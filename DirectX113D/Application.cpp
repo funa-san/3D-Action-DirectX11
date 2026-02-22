@@ -37,9 +37,9 @@ bool Application::GameLoop()
 	return true;
 }
 
-void Application::Initialize(HINSTANCE hInst)
+void Application::Init(HINSTANCE hInst)
 {
-	m_window.Initialize(hInst);
+	m_window.Init(hInst);
 
 	DXGI_SWAP_CHAIN_DESC sd = {};
 	sd.BufferCount = 1;

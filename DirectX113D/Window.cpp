@@ -16,7 +16,7 @@ Window::~Window()
 
 }
 
-bool Window::Initialize(HINSTANCE hInst)
+bool Window::Init(HINSTANCE hInst)
 {
 	// ウィンドウクラスの登録
 	m_wc.style         = CS_HREDRAW | CS_VREDRAW;

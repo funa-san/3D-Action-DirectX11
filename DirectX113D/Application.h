@@ -15,7 +15,7 @@ private:
 	bool GameLoop();
 
 public:
-	void Initialize(HINSTANCE hInst);
+	void Init(HINSTANCE hInst);
 	void Loop();
 	void Terminate();
 };

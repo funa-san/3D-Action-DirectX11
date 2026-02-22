@@ -9,7 +9,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
 	Application* application = new Application();
 
 	// アプリ初期化
-	application->Initialize(hInst);
+	application->Init(hInst);
 
 	// ループ : アプリメインの実装をかく
 	application->Loop();
