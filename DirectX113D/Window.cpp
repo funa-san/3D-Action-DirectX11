@@ -1,5 +1,8 @@
 #include "Window.h"
+#include "imgui.h"
 #include <tchar.h>
+
+extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
 Window::Window()
 	:m_sizeWindow()
@@ -81,6 +84,8 @@ bool Window::MessageLoop()
 
 LRESULT Window::MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
+	if (ImGui_ImplWin32_WndProcHandler(hWnd, msg, wParam, lParam))
+		return true;
 	switch (msg)
 	{
 	case WM_DESTROY:
