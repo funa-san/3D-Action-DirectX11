@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 #include <d3d11.h>
 #include <string>
 #include <vector>
@@ -18,8 +18,8 @@ public:
 	Model() = default;
 	~Model();
 
-	// ƒ‚ƒfƒ‹‚Ì‰Šú‰»
+	// ãƒ¢ãƒ‡ãƒ«ã®åˆæœŸåŒ–
 	bool Init(ID3D11Device* device, const std::string& filepath);
-	// •`‰æ
+	// æç”»
 	void Draw(ID3D11DeviceContext* context);
 };

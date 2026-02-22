@@ -1,17 +1,17 @@
-#pragma once
+ï»¿#pragma once
 #include <DirectXMath.h>
 
 namespace MyEngine
 {
-	// ’¸“_ƒf[ƒ^\‘¢
+	// é ‚ç‚¹ãƒ‡ãƒ¼ã‚¿æ§‹é€ 
 	struct Vertex
 	{
-		DirectX::XMFLOAT3 pos;    // À•W
-		DirectX::XMFLOAT3 normal; // –@ü
-		DirectX::XMFLOAT2 uv;     // ƒeƒNƒXƒ`ƒƒÀ•W
+		DirectX::XMFLOAT3 pos;    // åº§æ¨™
+		DirectX::XMFLOAT3 normal; // æ³•ç·š
+		DirectX::XMFLOAT2 uv;     // ãƒ†ã‚¯ã‚¹ãƒãƒ£åº§æ¨™
 	};
 
-	// ’è”ƒoƒbƒtƒ@\‘¢‘Ì
+	// å®šæ•°ãƒãƒƒãƒ•ã‚¡æ§‹é€ ä½“
 	struct ConstantBuffer
 	{
 		DirectX::XMMATRIX world;

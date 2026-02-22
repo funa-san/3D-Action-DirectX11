@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 #include <map>
 #include <string>
 #include <memory>
@@ -11,11 +11,11 @@ private:
 	ModelFactory() = default;
 	~ModelFactory() = default;
 
-	// ƒRƒs[‹Ö~İ’è
+	// ã‚³ãƒ”ãƒ¼ç¦æ­¢è¨­å®š
 	ModelFactory(const ModelFactory&) = delete;
 	ModelFactory& operator=(const ModelFactory&) = delete;
 
-	// ƒtƒ@ƒCƒ‹ƒpƒX‚ğƒL[‚É‚µ‚ÄModel‚ğŠÇ—
+	// ãƒ•ã‚¡ã‚¤ãƒ«ãƒ‘ã‚¹ã‚’ã‚­ãƒ¼ã«ã—ã¦Modelã‚’ç®¡ç†
 	std::map<std::string, std::unique_ptr<Model>> m_modelRegistry;
 
 public:

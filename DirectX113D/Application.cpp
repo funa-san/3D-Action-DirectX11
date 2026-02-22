@@ -1,15 +1,15 @@
-#include "Application.h"
+ï»¿#include "Application.h"
 #include <imgui.h>
 #include <imgui_impl_win32.h> 
 #include <imgui_impl_dx11.h>
 
 bool Application::GameLoop()
 {
-	// Ã“I‚È•Ï”iƒtƒŒ[ƒ€‚ğ‚Ü‚½‚¢‚Å’l‚ğ•Û‚·‚éj
+	// é™çš„ãªå¤‰æ•°ï¼ˆãƒ•ãƒ¬ãƒ¼ãƒ ã‚’ã¾ãŸã„ã§å€¤ã‚’ä¿æŒã™ã‚‹ï¼‰
 	static float color[3] = { 0.45f, 0.55f, 0.60f };
 	static int counter = 0;
 
-	// ”wŒiƒNƒŠƒAiImGui‚Åw’è‚µ‚½F‚ğg‚¤j
+	// èƒŒæ™¯ã‚¯ãƒªã‚¢ï¼ˆImGuiã§æŒ‡å®šã—ãŸè‰²ã‚’ä½¿ã†ï¼‰
 	m_pDeviceContext->OMSetRenderTargets(1, &m_pRenderTargetView, nullptr);
 	m_pDeviceContext->ClearRenderTargetView(m_pRenderTargetView, color);
 
@@ -19,10 +19,10 @@ bool Application::GameLoop()
 
 	ImGui::Begin("Debug Menu");
 
-	// ”wŒiF‚ğ•Ï‚¦‚éƒXƒ‰ƒCƒ_[
+	// èƒŒæ™¯è‰²ã‚’å¤‰ãˆã‚‹ã‚¹ãƒ©ã‚¤ãƒ€ãƒ¼
 	ImGui::ColorEdit3("Background Color", color);
 
-	// ƒNƒŠƒbƒN‚Å‘‚¦‚éƒJƒEƒ“ƒ^[
+	// ã‚¯ãƒªãƒƒã‚¯ã§å¢—ãˆã‚‹ã‚«ã‚¦ãƒ³ã‚¿ãƒ¼
 	if (ImGui::Button("Click Me!")) {
 		counter++;
 	}
@@ -59,13 +59,13 @@ void Application::Init(HINSTANCE hInst)
 		D3D11_SDK_VERSION, &sd, &m_pSwapChain, &m_pDevice, nullptr, &m_pDeviceContext
 	);
 
-	// ƒŒƒ“ƒ_[ƒ^[ƒQƒbƒgƒrƒ…[‚Ìì¬
+	// ãƒ¬ãƒ³ãƒ€ãƒ¼ã‚¿ãƒ¼ã‚²ãƒƒãƒˆãƒ“ãƒ¥ãƒ¼ã®ä½œæˆ
 	ID3D11Texture2D* pBackBuffer;
 	m_pSwapChain->GetBuffer(0, IID_PPV_ARGS(&pBackBuffer));
 	m_pDevice->CreateRenderTargetView(pBackBuffer, nullptr, &m_pRenderTargetView);
 	pBackBuffer->Release();
 
-	// ImGui‰Šú‰»
+	// ImGuiåˆæœŸåŒ–
 	IMGUI_CHECKVERSION();
 	ImGui::CreateContext();
 	ImGui_ImplWin32_Init(m_window.GetWindowHandle());
@@ -94,4 +94,3 @@ void Application::Terminate()
 {
 	m_window.Terminate();
 }
-

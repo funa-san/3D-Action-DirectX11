@@ -1,4 +1,4 @@
-#include "Model.h"
+ï»¿#include "Model.h"
 #include <assimp/Importer.hpp>
 #include <assimp/scene.h>
 #include <assimp/postprocess.h>
@@ -20,7 +20,7 @@ bool Model::LoadAssimp(const std::string filepath, std::vector<MyEngine::Vertex>
 		return false;
 	}
 
-	aiMesh* mesh = scene->mMeshes[0]; // ‚Ü‚¸‚Í1‚Â–Ú‚ÌƒƒbƒVƒ…‚ğ‘ÎÛ‚É‚·‚é
+	aiMesh* mesh = scene->mMeshes[0]; // ã¾ãšã¯1ã¤ç›®ã®ãƒ¡ãƒƒã‚·ãƒ¥ã‚’å¯¾è±¡ã«ã™ã‚‹
 
 	for (unsigned int i = 0; i < mesh->mNumVertices; i++) {
 		MyEngine::Vertex v;
@@ -48,13 +48,13 @@ bool Model::Init(ID3D11Device* device, const std::string& filepath)
 	std::vector<MyEngine::Vertex> vertices;
 	std::vector<unsigned int>     indices;
 
-	// Assimp‚Åƒtƒ@ƒCƒ‹‚ğƒ[ƒh
+	// Assimpã§ãƒ•ã‚¡ã‚¤ãƒ«ã‚’ãƒ­ãƒ¼ãƒ‰
 	if (!LoadAssimp(filepath, vertices, indices))
 	{
 		return false;
 	}
 
-	// ’¸“_ƒoƒbƒtƒ@‚Ìì¬
+	// é ‚ç‚¹ãƒãƒƒãƒ•ã‚¡ã®ä½œæˆ
 	D3D11_BUFFER_DESC vbd = {};
 	vbd.Usage = D3D11_USAGE_DEFAULT;
 	vbd.ByteWidth = sizeof(MyEngine::Vertex) * (UINT)vertices.size();
@@ -64,7 +64,7 @@ bool Model::Init(ID3D11Device* device, const std::string& filepath)
 	vinitdata.pSysMem = vertices.data();
 	device->CreateBuffer(&vbd, &vinitdata, &m_pVertexBuffer);
 
-	// ƒCƒ“ƒfƒbƒNƒXƒoƒbƒtƒ@‚Ìì¬
+	// ã‚¤ãƒ³ãƒ‡ãƒƒã‚¯ã‚¹ãƒãƒƒãƒ•ã‚¡ã®ä½œæˆ
 	m_indexcount = (UINT)indices.size();
 	D3D11_BUFFER_DESC ibd = {};
 	ibd.Usage = D3D11_USAGE_DEFAULT;
