@@ -1,0 +1,53 @@
+#include "GameObject.h"
+
+GameObject::GameObject(ModelType* type) : m_ptype(type)
+{
+    m_pos   = { 0.0f, 0.0f, 0.0f };
+    m_rot   = { 0.0f, 0.0f, 0.0f };
+    m_scale = { 1.0f, 1.0f, 1.0f };
+}
+
+void GameObject::Update() 
+{
+}
+
+void GameObject::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj)
+{
+    if (!m_ptype) return;
+
+    // オブジェクト専用のワールド行列
+    DirectX::XMMATRIX mscale = DirectX::XMMatrixScaling(m_scale.x, m_scale.y, m_scale.z);
+    DirectX::XMMATRIX mrot   = DirectX::XMMatrixRotationRollPitchYaw(m_rot.x, m_rot.y, m_rot.z);
+    DirectX::XMMATRIX mtrans = DirectX::XMMatrixTranslation(m_pos.x, m_pos.y, m_pos.z);
+    DirectX::XMMATRIX world  = mscale * mrot * mtrans;
+
+    // 共有されているモデルデータに、描画を依頼
+    Model* model = m_ptype->GetModelData();
+    if (model)
+    {
+        model->UpdateConstantBuffer(context, world, view, proj);
+        model->Draw(context);
+    }
+}
+
+void GameObject::SetPos(float x, float y, float z)
+{
+    m_pos = { x, y, z };
+}
+
+void GameObject::SetRot(float x, float y, float z)
+{
+    m_rot = { x, y, z };
+}
+
+void GameObject::SetScale(float x, float y, float z)
+{
+    m_scale = { x, y, z };
+}
+
+void GameObject::AddRot(float x, float y, float z)
+{
+    m_rot.x += x;
+    m_rot.y += y;
+    m_rot.z += z;
+}

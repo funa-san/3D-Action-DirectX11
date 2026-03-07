@@ -1,12 +1,14 @@
-﻿#pragma once
+#pragma once
 #include "Scene.h"
 #include "Model.h"
+#include "GameObject.h"
 #include <DirectXMath.h>
 
 class GameScene : public Scene
 {
 private:
 	Model* m_pPlayerModel;
+	std::vector<std::unique_ptr<GameObject>> m_gameObjects;
 
 	// 行列
 	DirectX::XMMATRIX m_world;
