@@ -1,29 +1,53 @@
 #include "Application.h"
+#include "SceneManager.h"
+#include "TitleScene.h"
+#include "GameScene.h"
 #include <imgui.h>
 #include <imgui_impl_win32.h> 
 #include <imgui_impl_dx11.h>
 
 bool Application::GameLoop()
 {
-	// Ã“I‚È•Ï”iƒtƒŒ[ƒ€‚ğ‚Ü‚½‚¢‚Å’l‚ğ•Û‚·‚éj
-	static float color[3] = { 0.45f, 0.55f, 0.60f };
+	// é™çš„ãªå¤‰æ•°
 	static int counter = 0;
+	static float color[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
 
-	// ”wŒiƒNƒŠƒAiImGui‚Åw’è‚µ‚½F‚ğg‚¤j
-	m_pDeviceContext->OMSetRenderTargets(1, &m_pRenderTargetView, nullptr);
+	// æ›´æ–°
+	SceneManager::Instance().Update();
+
+	// æç”»æº–å‚™
+	m_pDeviceContext->OMSetRenderTargets(1, &m_pRenderTargetView, m_pDepthStencilView);
+
+	// ImGuiãŒæ›¸ãæ›ãˆãŸçŠ¶æ…‹ã‚’ãƒªã‚»ãƒƒãƒˆã™ã‚‹ãŸã‚ã€æ¯ãƒ•ãƒ¬ãƒ¼ãƒ è¨­å®šã™ã‚‹
+	D3D11_VIEWPORT vp;
+	vp.Width = 1280.0f;
+	vp.Height = 720.0f;
+	vp.MinDepth = 0.0f;
+	vp.MaxDepth = 1.0f;
+	vp.TopLeftX = 0;
+	vp.TopLeftY = 0;
+	m_pDeviceContext->RSSetViewports(1, &vp);
+
+	// èƒŒæ™¯ã¨æ·±åº¦ã‚’ã‚¯ãƒªã‚¢
 	m_pDeviceContext->ClearRenderTargetView(m_pRenderTargetView, color);
+	m_pDeviceContext->ClearDepthStencilView(m_pDepthStencilView, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
 
+	// æç”»
+	SceneManager::Instance().Draw(m_pDeviceContext);
+
+	// ImGui
 	ImGui_ImplDX11_NewFrame();
 	ImGui_ImplWin32_NewFrame();
 	ImGui::NewFrame();
 
 	ImGui::Begin("Debug Menu");
 
-	// ”wŒiF‚ğ•Ï‚¦‚éƒXƒ‰ƒCƒ_[
+	// èƒŒæ™¯è‰²ã‚’å¤‰ãˆã‚‹ã‚¹ãƒ©ã‚¤ãƒ€ãƒ¼
 	ImGui::ColorEdit3("Background Color", color);
 
-	// ƒNƒŠƒbƒN‚Å‘‚¦‚éƒJƒEƒ“ƒ^[
-	if (ImGui::Button("Click Me!")) {
+	// ã‚¯ãƒªãƒƒã‚¯ã§å¢—ãˆã‚‹ã‚«ã‚¦ãƒ³ã‚¿ãƒ¼
+	if (ImGui::Button("Click Me!"))
+	{
 		counter++;
 	}
 	ImGui::Text("Counter: %d", counter);
@@ -37,9 +61,9 @@ bool Application::GameLoop()
 	return true;
 }
 
-void Application::Initialize(HINSTANCE hInst)
+void Application::Init(HINSTANCE hInst)
 {
-	m_window.Initialize(hInst);
+	m_window.Init(hInst);
 
 	DXGI_SWAP_CHAIN_DESC sd = {};
 	sd.BufferCount = 1;
@@ -59,17 +83,46 @@ void Application::Initialize(HINSTANCE hInst)
 		D3D11_SDK_VERSION, &sd, &m_pSwapChain, &m_pDevice, nullptr, &m_pDeviceContext
 	);
 
-	// ƒŒƒ“ƒ_[ƒ^[ƒQƒbƒgƒrƒ…[‚Ìì¬
+	// ãƒ¬ãƒ³ãƒ€ãƒ¼ã‚¿ãƒ¼ã‚²ãƒƒãƒˆãƒ“ãƒ¥ãƒ¼ã®ä½œæˆ
 	ID3D11Texture2D* pBackBuffer;
 	m_pSwapChain->GetBuffer(0, IID_PPV_ARGS(&pBackBuffer));
 	m_pDevice->CreateRenderTargetView(pBackBuffer, nullptr, &m_pRenderTargetView);
 	pBackBuffer->Release();
 
-	// ImGui‰Šú‰»
+	// æ·±åº¦ãƒãƒƒãƒ•ã‚¡ã®ä½œæˆ
+	D3D11_TEXTURE2D_DESC depthDesc = {};
+	depthDesc.Width = 1280;
+	depthDesc.Height = 720;
+	depthDesc.MipLevels = 1;
+	depthDesc.ArraySize = 1;
+	depthDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
+	depthDesc.SampleDesc.Count = 1;
+	depthDesc.Usage = D3D11_USAGE_DEFAULT;
+	depthDesc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
+
+	ID3D11Texture2D* pDepthBuffer = nullptr;
+	m_pDevice->CreateTexture2D(&depthDesc, nullptr, &pDepthBuffer);
+	m_pDevice->CreateDepthStencilView(pDepthBuffer, nullptr, &m_pDepthStencilView);
+	pDepthBuffer->Release();
+
+	// ãƒ“ãƒ¥ãƒ¼ãƒãƒ¼ãƒˆã®è¨­å®š
+	D3D11_VIEWPORT vp;
+	vp.Width = 1280.0f;
+	vp.Height = 720.0f;
+	vp.MinDepth = 0.0f;
+	vp.MaxDepth = 1.0f;
+	vp.TopLeftX = 0;
+	vp.TopLeftY = 0;
+	m_pDeviceContext->RSSetViewports(1, &vp);
+
+	// ImGuiåˆæœŸåŒ–
 	IMGUI_CHECKVERSION();
 	ImGui::CreateContext();
 	ImGui_ImplWin32_Init(m_window.GetWindowHandle());
 	ImGui_ImplDX11_Init(m_pDevice, m_pDeviceContext);
+
+	// æœ€åˆã®ã‚·ãƒ¼ãƒ³ã‚’ãƒ¡ãƒ¢ãƒªç¢ºä¿ã—ã¦é–‹å§‹
+	SceneManager::Instance().ChangeScene(new GameScene(), m_pDevice);
 }
 
 void Application::Loop()
@@ -94,4 +147,3 @@ void Application::Terminate()
 {
 	m_window.Terminate();
 }
-

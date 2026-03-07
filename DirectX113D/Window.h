@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <windows.h>
 
 class Window
@@ -13,7 +13,7 @@ public:
 	Window();
 	virtual ~Window();
 
-	bool Initialize(HINSTANCE hInst);
+	bool Init(HINSTANCE hInst);
 
 	bool Terminate();
 

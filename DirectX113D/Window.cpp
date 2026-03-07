@@ -1,4 +1,4 @@
-#include "Window.h"
+ï»¿#include "Window.h"
 #include "imgui.h"
 #include <tchar.h>
 
@@ -16,30 +16,30 @@ Window::~Window()
 
 }
 
-bool Window::Initialize(HINSTANCE hInst)
+bool Window::Init(HINSTANCE hInst)
 {
-	// ƒEƒBƒ“ƒhƒEƒNƒ‰ƒX‚Ì“o˜^
-	m_wc.style         = CS_HREDRAW | CS_VREDRAW;
-	m_wc.lpfnWndProc   = (WNDPROC)Window::MainWndProc;
-	m_wc.cbClsExtra    = 0;
-	m_wc.cbWndExtra    = 0;
-	m_wc.hInstance     = hInst;
-	m_wc.hIcon         = LoadIcon(hInst, IDI_APPLICATION);
-	m_wc.hCursor       = LoadCursor(hInst, IDC_ARROW);
+	// ã‚¦ã‚£ãƒ³ãƒ‰ã‚¦ã‚¯ãƒ©ã‚¹ã®ç™»éŒ²
+	m_wc.style = CS_HREDRAW | CS_VREDRAW;
+	m_wc.lpfnWndProc = (WNDPROC)Window::MainWndProc;
+	m_wc.cbClsExtra = 0;
+	m_wc.cbWndExtra = 0;
+	m_wc.hInstance = hInst;
+	m_wc.hIcon = LoadIcon(hInst, IDI_APPLICATION);
+	m_wc.hCursor = LoadCursor(hInst, IDC_ARROW);
 	m_wc.hbrBackground = GetSysColorBrush(COLOR_WINDOW);
-	m_wc.lpszMenuName  = nullptr;
+	m_wc.lpszMenuName = nullptr;
 	m_wc.lpszClassName = _T("ShowWindow");
 	if (!RegisterClass(&m_wc))
 	{
 		return false;
 	}
 
-	// ƒƒCƒ“ƒEƒBƒ“ƒhƒE‚Ìì¬
+	// ãƒ¡ã‚¤ãƒ³ã‚¦ã‚£ãƒ³ãƒ‰ã‚¦ã®ä½œæˆ
 	RECT rect;
 	rect.top = 0;
 	rect.left = 0;
 	rect.right = m_sizeWindow.cx;
-	rect.bottom =m_sizeWindow.cy;
+	rect.bottom = m_sizeWindow.cy;
 	AdjustWindowRect(&rect, WS_OVERLAPPEDWINDOW, FALSE);
 
 	m_hWindow = CreateWindow(m_wc.lpszClassName, _T("ShowWIndow"),
@@ -52,7 +52,7 @@ bool Window::Initialize(HINSTANCE hInst)
 		return false;
 	}
 
-	// ƒEƒBƒ“ƒhƒE•\¦
+	// ã‚¦ã‚£ãƒ³ãƒ‰ã‚¦è¡¨ç¤º
 	ShowWindow(m_hWindow, SW_SHOWNORMAL);
 	UpdateWindow(m_hWindow);
 
@@ -63,7 +63,7 @@ bool Window::Terminate()
 {
 	DestroyWindow(GetWindowHandle());
 
-	// ƒEƒCƒ“ƒhƒE ƒNƒ‰ƒX‚Ì“o˜^‰ğœ
+	// ã‚¦ã‚¤ãƒ³ãƒ‰ã‚¦ ã‚¯ãƒ©ã‚¹ã®ç™»éŒ²è§£é™¤
 	UnregisterClass(m_wc.lpszClassName, m_wc.hInstance);
 	m_hWindow = nullptr;
 	return true;
@@ -71,11 +71,11 @@ bool Window::Terminate()
 
 bool Window::MessageLoop()
 {
-	// WindowsƒƒbƒZ[ƒWƒ‹[ƒvˆ—
+	// Windowsãƒ¡ãƒƒã‚»ãƒ¼ã‚¸ãƒ«ãƒ¼ãƒ—å‡¦ç†
 	if (PeekMessage(&m_msg, nullptr, 0, 0, PM_REMOVE)) {
 		TranslateMessage(&m_msg); DispatchMessage(&m_msg);
 	}
-	// ƒAƒvƒŠƒP[ƒVƒ‡ƒ“‚ªI‚í‚é‚Æ‚«‚Émessage‚ªWM_QUIT‚É‚È‚é 
+	// ã‚¢ãƒ—ãƒªã‚±ãƒ¼ã‚·ãƒ§ãƒ³ãŒçµ‚ã‚ã‚‹ã¨ãã«messageãŒWM_QUITã«ãªã‚‹ 
 	if (m_msg.message == WM_QUIT) {
 		return false;
 	}
@@ -85,16 +85,19 @@ bool Window::MessageLoop()
 LRESULT Window::MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
 	if (ImGui_ImplWin32_WndProcHandler(hWnd, msg, wParam, lParam))
+	{
 		return true;
+	}
+
 	switch (msg)
 	{
 	case WM_DESTROY:
-		// ƒAƒvƒŠI—¹
+		// ã‚¢ãƒ—ãƒªçµ‚äº†
 		PostQuitMessage(0);
 		return 0;
 	}
 
-	// ƒfƒtƒHƒ‹ƒgˆ—
+	// ãƒ‡ãƒ•ã‚©ãƒ«ãƒˆå‡¦ç†
 	return DefWindowProc(hWnd, msg, wParam, lParam);
 }
 

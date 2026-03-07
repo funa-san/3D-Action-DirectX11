@@ -1,20 +1,20 @@
-#include <Windows.h>
+Ôªø#include <Windows.h>
 #include "Application.h"
 #include <imgui.h>
-#include <imgui_impl_win32.h> // Ç±ÇÍÇí«ãLÅiImGui_ImplWin32_Init ÇÃÇΩÇﬂÅj
+#include <imgui_impl_win32.h> 
 #include <imgui_impl_dx11.h> 
 
 int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
 {
 	Application* application = new Application();
 
-	// ÉAÉvÉäèâä˙âª
-	application->Initialize(hInst);
+	// „Ç¢„Éó„É™ÂàùÊúüÂåñ
+	application->Init(hInst);
 
-	// ÉãÅ[Év : ÉAÉvÉäÉÅÉCÉìÇÃé¿ëïÇÇ©Ç≠
+	// „É´„Éº„Éó : „Ç¢„Éó„É™„É°„Ç§„É≥„ÅÆÂÆüË£Ö„Çí„Åã„Åè
 	application->Loop();
 
-	// ÉAÉvÉäèIóπèàóù
+	// „Ç¢„Éó„É™ÁµÇ‰∫ÜÂá¶ÁêÜ
 	application->Terminate();
 
 	ImGui_ImplDX11_Shutdown();

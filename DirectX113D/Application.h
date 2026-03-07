@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 #include "Window.h"
 #include <d3d11.h> 
 #pragma comment(lib, "d3d11.lib") 
@@ -11,11 +11,12 @@ private:
 	ID3D11DeviceContext* m_pDeviceContext = nullptr;
 	IDXGISwapChain* m_pSwapChain = nullptr;
 	ID3D11RenderTargetView* m_pRenderTargetView = nullptr;
-	// ƒAƒvƒŠ‚ÌƒƒCƒ“ƒ‹[ƒv
+	ID3D11DepthStencilView* m_pDepthStencilView = nullptr;
+	// ã‚¢ãƒ—ãƒªã®ãƒ¡ã‚¤ãƒ³ãƒ«ãƒ¼ãƒ—
 	bool GameLoop();
 
 public:
-	void Initialize(HINSTANCE hInst);
+	void Init(HINSTANCE hInst);
 	void Loop();
 	void Terminate();
 };
