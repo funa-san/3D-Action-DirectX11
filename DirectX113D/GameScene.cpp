@@ -1,16 +1,25 @@
 #include "GameScene.h"
 #include "ModelFactory.h"
+#include <imgui.h>
+
 
 void GameScene::Init(ID3D11Device* device)
 {
 	// メモリ上にモデルをロード
-	m_pPlayerModel = ModelFactory::Instance().GetCreateModel(device, "Asset/Model/Gun.fbx");
+	ModelType* gunType = ModelFactory::Instance().GetType(device, "Asset/Model/Gun.fbx");
 
-	if (m_pPlayerModel == nullptr)
+	if (gunType) 
 	{
-		// 出力ウィンドウにエラーを出す
-		OutputDebugStringA("！！！モデルの読み込みに失敗しています！！！\n");
+		m_pPlayerModel = gunType->GetModelData();
 	}
+
+	auto obj1 = std::make_unique<GameObject>(gunType);
+	obj1->SetPos(-50.0f, 0, 0); // 左側に配置
+	m_gameObjects.push_back(std::move(obj1));
+
+	auto obj2 = std::make_unique<GameObject>(gunType);
+	obj2->SetPos(50.0f, 0, 0);  // 右側に配置
+	m_gameObjects.push_back(std::move(obj2));
 
 	// 行列の初期化
 	m_world = DirectX::XMMatrixIdentity();
@@ -25,34 +34,39 @@ void GameScene::Init(ID3D11Device* device)
 
 void GameScene::Update()
 {
-	// 各パラメータ（本来はメンバ変数にするのが望ましいです）
-	static DirectX::XMFLOAT3 scale = { 0.1f, 0.1f, 0.1f };
-	static DirectX::XMFLOAT3 pos = { 0.0f, 0.0f, 0.0f };
-	static DirectX::XMFLOAT3 rot = { 0.0f, 0.0f, 0.0f };
+	// ImGuiのウィンドウとスライダーを作成
+	ImGui::Begin("Object Control");
 
-	// 回転を少しずつ増やす
-	rot.y += 0.01f;
+	// X, Y, Z の回転角を保持する変数
+	static float rotX = 0.0f;
+	static float rotY = 0.0f;
+	static float rotZ = 0.0f;
 
-	// 1. 各行列を作成
-	DirectX::XMMATRIX mScale = DirectX::XMMatrixScaling(scale.x, scale.y, scale.z);
+	ImGui::SliderFloat("Rotation X", &rotX, 0.0f, 360.0f);
+	ImGui::SliderFloat("Rotation Y", &rotY, 0.0f, 360.0f);
+	ImGui::SliderFloat("Rotation Z", &rotZ, 0.0f, 360.0f);
 
-	// 回転は X, Y, Z の順番で合成（ピッチ・ヨー・ロール）
-	DirectX::XMMATRIX mRot = DirectX::XMMatrixRotationRollPitchYaw(rot.x, rot.y, rot.z);
+	ImGui::End();
 
-	DirectX::XMMATRIX mTrans = DirectX::XMMatrixTranslation(pos.x, pos.y, pos.z);
+	// 度数法からラジアンに変換してオブジェクトに適用
+	float radX = DirectX::XMConvertToRadians(rotX);
+	float radY = DirectX::XMConvertToRadians(rotY);
+	float radZ = DirectX::XMConvertToRadians(rotZ);
 
-	// 2. 行列を合成 (重要: S * R * T の順番)
-	m_world = mScale * mRot * mTrans;
+	for (auto& obj : m_gameObjects)
+	{
+		// 直接角度をセットする
+		obj->SetRot(radX, radY, radZ);
+
+		// オブジェクト内部の状態更新
+		obj->Update();
+	}
 }
 
 void GameScene::Draw(ID3D11DeviceContext* context)
 {
-	if (m_pPlayerModel)
+	for (auto& obj : m_gameObjects)
 	{
-		// 定数バッファに行列を転送
-		m_pPlayerModel->UpdateConstantBuffer(context, m_world, m_view, m_proj);
-
-		// モデルの描画
-		m_pPlayerModel->Draw(context);
+		obj->Draw(context, m_view, m_proj);
 	}
 }

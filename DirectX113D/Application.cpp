@@ -12,13 +12,17 @@ bool Application::GameLoop()
 	static int counter = 0;
 	static float color[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
 
-	// 更新
+	//ImGuiのフレームを開始
+	ImGui_ImplDX11_NewFrame();
+	ImGui_ImplWin32_NewFrame();
+	ImGui::NewFrame();
+
 	SceneManager::Instance().Update();
 
 	// 描画準備
 	m_pDeviceContext->OMSetRenderTargets(1, &m_pRenderTargetView, m_pDepthStencilView);
 
-	// ImGuiが書き換えた状態をリセットするため、毎フレーム設定する
+	// ビューポート設定
 	D3D11_VIEWPORT vp;
 	vp.Width = 1280.0f;
 	vp.Height = 720.0f;
@@ -35,25 +39,17 @@ bool Application::GameLoop()
 	// 描画
 	SceneManager::Instance().Draw(m_pDeviceContext);
 
-	// ImGui
-	ImGui_ImplDX11_NewFrame();
-	ImGui_ImplWin32_NewFrame();
-	ImGui::NewFrame();
-
+	// Applicationクラス側のデバッグメニュー
 	ImGui::Begin("Debug Menu");
-
-	// 背景色を変えるスライダー
 	ImGui::ColorEdit3("Background Color", color);
-
-	// クリックで増えるカウンター
 	if (ImGui::Button("Click Me!"))
 	{
 		counter++;
 	}
 	ImGui::Text("Counter: %d", counter);
-
 	ImGui::End();
 
+	// レンダリング
 	ImGui::Render();
 	ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
 	m_pSwapChain->Present(1, 0);

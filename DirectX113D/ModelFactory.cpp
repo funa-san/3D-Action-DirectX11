@@ -1,4 +1,4 @@
-﻿#include "ModelFactory.h"
+#include "ModelFactory.h"
 #include "SceneManager.h"
 
 ModelFactory& ModelFactory::Instance()
@@ -7,19 +7,19 @@ ModelFactory& ModelFactory::Instance()
 	return instance;
 }
 
-
-Model* ModelFactory::GetCreateModel(ID3D11Device* device, const std::string& filepath)
+ModelType* ModelFactory::GetType(ID3D11Device* device, const std::string& filepath)
 {
-	if (m_modelRegistry.count(filepath) > 0)
+	// TypeObjectを取得または生成
+	if (m_types.count(filepath) > 0)
 	{
-		return m_modelRegistry[filepath].get();
+		return m_types[filepath].get();
 	}
 
-	auto newmodel = std::make_unique<Model>();
-	if (newmodel->Init(device, filepath))
+	auto newType = std::make_unique<ModelType>(device, filepath);
+	if (newType->GetModelData())
 	{
-		Model* ptr = newmodel.get();
-		m_modelRegistry[filepath] = std::move(newmodel);
+		ModelType* ptr = newType.get();
+		m_types[filepath] = std::move(newType);
 		return ptr;
 	}
 

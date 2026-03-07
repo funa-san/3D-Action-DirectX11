@@ -1,4 +1,4 @@
-﻿#include "Model.h"
+#include "Model.h"
 
 #include <fstream>
 #include <vector>
@@ -73,7 +73,8 @@ bool Model::Init(ID3D11Device* device, const std::string& filepath)
 
 	D3D11_SUBRESOURCE_DATA vinitdata = {};
 	vinitdata.pSysMem = vertices.data();
-	device->CreateBuffer(&vbd, &vinitdata, &m_pVertexBuffer);
+	hr = device->CreateBuffer(&vbd, &vinitdata, &m_pVertexBuffer);
+	if (FAILED(hr)) return false;
 
 	// インデックスバッファの作成
 	m_indexcount = (UINT)indices.size();
@@ -84,7 +85,8 @@ bool Model::Init(ID3D11Device* device, const std::string& filepath)
 
 	D3D11_SUBRESOURCE_DATA iinitdata = {};
 	iinitdata.pSysMem = indices.data();
-	device->CreateBuffer(&ibd, &iinitdata, &m_pIndexBuffer);
+	hr = device->CreateBuffer(&ibd, &iinitdata, &m_pIndexBuffer);
+	if (FAILED(hr)) return false;
 
 	// 定数バッファの作成
 	D3D11_BUFFER_DESC cbd = {};
@@ -98,15 +100,6 @@ bool Model::Init(ID3D11Device* device, const std::string& filepath)
 	// シェーダーの読み込み 
 	hr = LoadShader(device);
 	if (FAILED(hr)) return false;
-
-	// 頂点バッファの作成
-	hr = device->CreateBuffer(&vbd, &vinitdata, &m_pVertexBuffer);
-	if (FAILED(hr)) return false; // ★追加
-
-	// インデックスバッファの作成
-	hr = device->CreateBuffer(&ibd, &iinitdata, &m_pIndexBuffer);
-	if (FAILED(hr)) return false; // ★追加
-
 
 	return true;
 }
