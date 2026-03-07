@@ -85,7 +85,10 @@ bool Window::MessageLoop()
 LRESULT Window::MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
 	if (ImGui_ImplWin32_WndProcHandler(hWnd, msg, wParam, lParam))
+	{
 		return true;
+	}
+
 	switch (msg)
 	{
 	case WM_DESTROY:

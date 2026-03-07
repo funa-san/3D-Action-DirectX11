@@ -1,18 +1,41 @@
-﻿#include "Application.h"
+#include "Application.h"
+#include "SceneManager.h"
+#include "TitleScene.h"
+#include "GameScene.h"
 #include <imgui.h>
 #include <imgui_impl_win32.h> 
 #include <imgui_impl_dx11.h>
 
 bool Application::GameLoop()
 {
-	// 静的な変数（フレームをまたいで値を保持する）
-	static float color[3] = { 0.45f, 0.55f, 0.60f };
+	// 静的な変数
 	static int counter = 0;
+	static float color[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
 
-	// 背景クリア（ImGuiで指定した色を使う）
-	m_pDeviceContext->OMSetRenderTargets(1, &m_pRenderTargetView, nullptr);
+	// 更新
+	SceneManager::Instance().Update();
+
+	// 描画準備
+	m_pDeviceContext->OMSetRenderTargets(1, &m_pRenderTargetView, m_pDepthStencilView);
+
+	// ImGuiが書き換えた状態をリセットするため、毎フレーム設定する
+	D3D11_VIEWPORT vp;
+	vp.Width = 1280.0f;
+	vp.Height = 720.0f;
+	vp.MinDepth = 0.0f;
+	vp.MaxDepth = 1.0f;
+	vp.TopLeftX = 0;
+	vp.TopLeftY = 0;
+	m_pDeviceContext->RSSetViewports(1, &vp);
+
+	// 背景と深度をクリア
 	m_pDeviceContext->ClearRenderTargetView(m_pRenderTargetView, color);
+	m_pDeviceContext->ClearDepthStencilView(m_pDepthStencilView, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
 
+	// 描画
+	SceneManager::Instance().Draw(m_pDeviceContext);
+
+	// ImGui
 	ImGui_ImplDX11_NewFrame();
 	ImGui_ImplWin32_NewFrame();
 	ImGui::NewFrame();
@@ -23,7 +46,8 @@ bool Application::GameLoop()
 	ImGui::ColorEdit3("Background Color", color);
 
 	// クリックで増えるカウンター
-	if (ImGui::Button("Click Me!")) {
+	if (ImGui::Button("Click Me!"))
+	{
 		counter++;
 	}
 	ImGui::Text("Counter: %d", counter);
@@ -65,11 +89,40 @@ void Application::Init(HINSTANCE hInst)
 	m_pDevice->CreateRenderTargetView(pBackBuffer, nullptr, &m_pRenderTargetView);
 	pBackBuffer->Release();
 
+	// 深度バッファの作成
+	D3D11_TEXTURE2D_DESC depthDesc = {};
+	depthDesc.Width = 1280;
+	depthDesc.Height = 720;
+	depthDesc.MipLevels = 1;
+	depthDesc.ArraySize = 1;
+	depthDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
+	depthDesc.SampleDesc.Count = 1;
+	depthDesc.Usage = D3D11_USAGE_DEFAULT;
+	depthDesc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
+
+	ID3D11Texture2D* pDepthBuffer = nullptr;
+	m_pDevice->CreateTexture2D(&depthDesc, nullptr, &pDepthBuffer);
+	m_pDevice->CreateDepthStencilView(pDepthBuffer, nullptr, &m_pDepthStencilView);
+	pDepthBuffer->Release();
+
+	// ビューポートの設定
+	D3D11_VIEWPORT vp;
+	vp.Width = 1280.0f;
+	vp.Height = 720.0f;
+	vp.MinDepth = 0.0f;
+	vp.MaxDepth = 1.0f;
+	vp.TopLeftX = 0;
+	vp.TopLeftY = 0;
+	m_pDeviceContext->RSSetViewports(1, &vp);
+
 	// ImGui初期化
 	IMGUI_CHECKVERSION();
 	ImGui::CreateContext();
 	ImGui_ImplWin32_Init(m_window.GetWindowHandle());
 	ImGui_ImplDX11_Init(m_pDevice, m_pDeviceContext);
+
+	// 最初のシーンをメモリ確保して開始
+	SceneManager::Instance().ChangeScene(new GameScene(), m_pDevice);
 }
 
 void Application::Loop()

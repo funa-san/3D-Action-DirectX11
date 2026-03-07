@@ -1,10 +1,12 @@
 ﻿#include "ModelFactory.h"
+#include "SceneManager.h"
 
 ModelFactory& ModelFactory::Instance()
 {
 	static ModelFactory instance;
 	return instance;
 }
+
 
 Model* ModelFactory::GetCreateModel(ID3D11Device* device, const std::string& filepath)
 {
