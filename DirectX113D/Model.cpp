@@ -7,128 +7,162 @@
 #include <assimp/Importer.hpp>
 #include <assimp/scene.h>
 #include <assimp/postprocess.h>
+#include <WICTextureLoader.h>
 
 #pragma comment(lib, "d3dcompiler.lib")
 #pragma comment(lib, "assimp-vc143-mtd.lib")
 
 Model::~Model()
 {
-	SafeRelease(m_pVertexBuffer);
-	SafeRelease(m_pIndexBuffer);
+	for (auto& mesh : m_meshes) 
+	{ 
+		mesh.Release();
+	}
 	SafeRelease(m_pConstantBuffer);
 	SafeRelease(m_pVertexShader);
 	SafeRelease(m_pPixelShader);
 	SafeRelease(m_pInputLayout);
+	SafeRelease(m_pSamplerState);
 }
 
-bool Model::LoadAssimp(const std::string filepath, std::vector<MyEngine::Vertex>& outvertices, std::vector<unsigned int>& outindices)
+bool Model::LoadAssimp(ID3D11Device* device, const std::string& filepath)
 {
 	Assimp::Importer importer;
 	const aiScene* scene = importer.ReadFile(filepath, aiProcess_Triangulate | aiProcess_FlipUVs);
+	if (!scene || !scene->mRootNode) return false;
 
-	if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode) {
-		return false;
-	}
+	// メッシュの数だけループ
+	for (unsigned int m = 0; m < scene->mNumMeshes; m++)
+	{
+		aiMesh* aiMeshPtr = scene->mMeshes[m];
+		Mesh mesh;
 
-	aiMesh* mesh = scene->mMeshes[0]; // まずは1つ目のメッシュを対象にする
-
-	for (unsigned int i = 0; i < mesh->mNumVertices; i++) {
-		MyEngine::Vertex v;
-		v.pos = { mesh->mVertices[i].x, mesh->mVertices[i].y, mesh->mVertices[i].z };
-		if (mesh->HasNormals()) {
-			v.normal = { mesh->mNormals[i].x, mesh->mNormals[i].y, mesh->mNormals[i].z };
+		std::vector<MyEngine::Vertex> vertices;
+		for (unsigned int i = 0; i < aiMeshPtr->mNumVertices; i++)
+		{
+			MyEngine::Vertex v;
+			v.pos = { aiMeshPtr->mVertices[i].x, aiMeshPtr->mVertices[i].y, aiMeshPtr->mVertices[i].z };
+			v.normal = aiMeshPtr->HasNormals() ? DirectX::XMFLOAT3(aiMeshPtr->mNormals[i].x, aiMeshPtr->mNormals[i].y, aiMeshPtr->mNormals[i].z) : DirectX::XMFLOAT3(0, 0, 0);
+			v.uv = aiMeshPtr->mTextureCoords[0] ? DirectX::XMFLOAT2(aiMeshPtr->mTextureCoords[0][i].x, aiMeshPtr->mTextureCoords[0][i].y) : DirectX::XMFLOAT2(0, 0);
+			vertices.push_back(v);
 		}
-		if (mesh->mTextureCoords[0]) {
-			v.uv = { mesh->mTextureCoords[0][i].x, mesh->mTextureCoords[0][i].y };
-		}
-		outvertices.push_back(v);
-	}
 
-	for (unsigned int i = 0; i < mesh->mNumFaces; i++) {
-		aiFace face = mesh->mFaces[i];
-		for (unsigned int j = 0; j < face.mNumIndices; j++) {
-			outindices.push_back(face.mIndices[j]);
+		std::vector<unsigned int> indices;
+		for (unsigned int i = 0; i < aiMeshPtr->mNumFaces; i++)
+		{
+			for (unsigned int j = 0; j < aiMeshPtr->mFaces[i].mNumIndices; j++)
+			{
+				indices.push_back(aiMeshPtr->mFaces[i].mIndices[j]);
+			}
 		}
+		mesh.indexCount = (UINT)indices.size();
+
+		// バッファ作成
+		D3D11_BUFFER_DESC vbd = { (UINT)(sizeof(MyEngine::Vertex) * vertices.size()), D3D11_USAGE_DEFAULT, D3D11_BIND_VERTEX_BUFFER, 0, 0, 0 };
+		D3D11_SUBRESOURCE_DATA vd = { vertices.data(), 0, 0 };
+		device->CreateBuffer(&vbd, &vd, &mesh.vertexBuffer);
+
+		D3D11_BUFFER_DESC ibd = { (UINT)(sizeof(unsigned int) * indices.size()), D3D11_USAGE_DEFAULT, D3D11_BIND_INDEX_BUFFER, 0, 0, 0 };
+		D3D11_SUBRESOURCE_DATA id = { indices.data(), 0, 0 };
+		device->CreateBuffer(&ibd, &id, &mesh.indexBuffer);
+
+		if (scene->HasMaterials()) {
+			aiMaterial* material = scene->mMaterials[aiMeshPtr->mMaterialIndex];
+			aiString texPath;
+
+			if (material->GetTexture(aiTextureType_DIFFUSE, 0, &texPath) == AI_SUCCESS) {
+				const char* pathStr = texPath.C_Str();
+
+				// 1. まずは「埋め込みテクスチャ」として存在するか確認
+				const aiTexture* embeddedTexture = scene->GetEmbeddedTexture(pathStr);
+
+				if (embeddedTexture) {
+					// --- 埋め込まれている場合 (メモリからロード) ---
+					if (embeddedTexture->mHeight == 0) {
+						// 圧縮データ（png/jpg）がメモリに乗っている状態
+						DirectX::CreateWICTextureFromMemory(
+							device,
+							reinterpret_cast<const uint8_t*>(embeddedTexture->pcData),
+							embeddedTexture->mWidth, // データサイズ
+							nullptr,
+							&mesh.textureSRV
+						);
+					}
+				}
+				else {
+					// --- 埋め込まれていない場合 (ファイルからロード) ---
+					std::string fileName = pathStr;
+					// パスからファイル名だけを抽出
+					size_t lastSlash = fileName.find_last_of("\\/");
+					if (std::string::npos != lastSlash) {
+						fileName = fileName.substr(lastSlash + 1);
+					}
+
+					std::string fullPath = "Asset/Model/" + fileName;
+					std::wstring wPath(fullPath.begin(), fullPath.end());
+
+					HRESULT hr = DirectX::CreateWICTextureFromFile(
+						device,
+						wPath.c_str(),
+						nullptr,
+						&mesh.textureSRV
+					);
+
+					if (FAILED(hr)) {
+						OutputDebugStringA(("Texture Load Failed: " + fullPath + "\n").c_str());
+					}
+				}
+			}
+		}
+
+		m_meshes.push_back(mesh);
 	}
 	return true;
 }
 
 bool Model::Init(ID3D11Device* device, const std::string& filepath)
 {
-	HRESULT hr;
-	std::vector<MyEngine::Vertex> vertices;
-	std::vector<unsigned int>     indices;
+	if (!LoadAssimp(device, filepath)) return false;
 
-	// Assimpでファイルをロード
-	if (!LoadAssimp(filepath, vertices, indices))
-	{
-		return false;
-	}
-
-	// 頂点バッファの作成
-	D3D11_BUFFER_DESC vbd = {};
-	vbd.Usage = D3D11_USAGE_DEFAULT;
-	vbd.ByteWidth = sizeof(MyEngine::Vertex) * (UINT)vertices.size();
-	vbd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
-
-	D3D11_SUBRESOURCE_DATA vinitdata = {};
-	vinitdata.pSysMem = vertices.data();
-	hr = device->CreateBuffer(&vbd, &vinitdata, &m_pVertexBuffer);
-	if (FAILED(hr)) return false;
-
-	// インデックスバッファの作成
-	m_indexcount = (UINT)indices.size();
-	D3D11_BUFFER_DESC ibd = {};
-	ibd.Usage = D3D11_USAGE_DEFAULT;
-	ibd.ByteWidth = sizeof(unsigned int) * m_indexcount;
-	ibd.BindFlags = D3D11_BIND_INDEX_BUFFER;
-
-	D3D11_SUBRESOURCE_DATA iinitdata = {};
-	iinitdata.pSysMem = indices.data();
-	hr = device->CreateBuffer(&ibd, &iinitdata, &m_pIndexBuffer);
-	if (FAILED(hr)) return false;
-
-	// 定数バッファの作成
 	D3D11_BUFFER_DESC cbd = {};
 	cbd.Usage = D3D11_USAGE_DEFAULT;
 	cbd.ByteWidth = sizeof(DirectX::XMMATRIX) * 3;
 	cbd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+	if (FAILED(device->CreateBuffer(&cbd, nullptr, &m_pConstantBuffer))) return false;
 
-	hr = device->CreateBuffer(&cbd, nullptr, &m_pConstantBuffer);
-	if (FAILED(hr)) return false;
+	// サンプラー作成
+	D3D11_SAMPLER_DESC sampDesc = {};
+	sampDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+	sampDesc.AddressU = D3D11_TEXTURE_ADDRESS_WRAP;
+	sampDesc.AddressV = D3D11_TEXTURE_ADDRESS_WRAP;
+	sampDesc.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
+	device->CreateSamplerState(&sampDesc, &m_pSamplerState);
 
-	// シェーダーの読み込み 
-	hr = LoadShader(device);
-	if (FAILED(hr)) return false;
+	if (FAILED(LoadShader(device))) return false;
 
 	return true;
 }
 
 void Model::Draw(ID3D11DeviceContext* context)
 {
-	// シェーダーをセット
 	context->IASetInputLayout(m_pInputLayout);
 	context->VSSetShader(m_pVertexShader, nullptr, 0);
 	context->PSSetShader(m_pPixelShader, nullptr, 0);
-
-	// 定数バッファをセット
 	context->VSSetConstantBuffers(0, 1, &m_pConstantBuffer);
+	context->PSSetSamplers(0, 1, &m_pSamplerState);
 
-	// 頂点バッファをセット
-	UINT stride = sizeof(MyEngine::Vertex); // 1頂点あたりのサイズ
-	UINT offset = 0;	context->IASetVertexBuffers(0, 1, &m_pVertexBuffer, &stride, &offset);
+	// メッシュごとに描画
+	for (auto& mesh : m_meshes)
+	{
+		UINT stride = sizeof(MyEngine::Vertex), offset = 0;
+		context->IASetVertexBuffers(0, 1, &mesh.vertexBuffer, &stride, &offset);
+		context->IASetIndexBuffer(mesh.indexBuffer, DXGI_FORMAT_R32_UINT, 0);
+		context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
-	// インデックスバッファをセット
-	context->IASetIndexBuffer(m_pIndexBuffer, DXGI_FORMAT_R32_UINT, 0);
+		if (mesh.textureSRV) context->PSSetShaderResources(0, 1, &mesh.textureSRV);
 
-	// プリミティブ形状をセット
-	context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-
-	context->RSSetState(nullptr);
-	context->OMSetDepthStencilState(nullptr, 0);
-
-	// 描画命令
-	context->DrawIndexed(m_indexcount, 0, 0);
+		context->DrawIndexed(mesh.indexCount, 0, 0);
+	}
 }
 
 void Model::UpdateConstantBuffer(ID3D11DeviceContext* context, DirectX::XMMATRIX world, DirectX::XMMATRIX view, DirectX::XMMATRIX proj)
@@ -166,8 +200,10 @@ HRESULT Model::LoadShader(ID3D11Device* device)
 		0, 0, &pVSBlob, &pErrorBlob
 	);
 
-	if (FAILED(hr)) {
-		if (pErrorBlob) {
+	if (FAILED(hr))
+	{
+		if (pErrorBlob)
+		{
 			OutputDebugStringA((char*)pErrorBlob->GetBufferPointer());
 			pErrorBlob->Release();
 		}
@@ -178,7 +214,8 @@ HRESULT Model::LoadShader(ID3D11Device* device)
 	if (FAILED(hr)) return hr;
 
 	// 入力レイアウトの作成 (変更なし)
-	D3D11_INPUT_ELEMENT_DESC layout[] = {
+	D3D11_INPUT_ELEMENT_DESC layout[] = 
+	{
 		{ "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 },
 		{ "NORMAL",   0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0 },
 		{ "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT,    0, 24, D3D11_INPUT_PER_VERTEX_DATA, 0 },

@@ -1,3 +1,9 @@
+// プログラムから送られたテクスチャ
+Texture2D tex : register(t0);
+
+// テクスチャの補間方法
+SamplerState samp : register(s0); 
+
 // 頂点シェーダーから受け取るデータ
 struct PS_INPUT
 {
@@ -9,6 +15,8 @@ struct PS_INPUT
 // ピクセルシェーダーのメイン関数
 float4 main(PS_INPUT input) : SV_Target
 {
+    float4 texColor = tex.Sample(samp, input.UV);
+    
    // 法線の正規化
     float3 N = normalize(input.Normal);
 
@@ -25,5 +33,7 @@ float4 main(PS_INPUT input) : SV_Target
     float brightness = diffuse + ambient;
 
     // 色
-    return float4(1.0f, 1.0f, 1.0f, 1.0f) * brightness;
+    float4 finalColor = texColor * float4(brightness, brightness, brightness, 1.0f);
+
+    return finalColor;
 }

@@ -6,20 +6,17 @@
 void GameScene::Init(ID3D11Device* device)
 {
 	// メモリ上にモデルをロード
-	ModelType* gunType = ModelFactory::Instance().GetType(device, "Asset/Model/Gun.fbx");
+	ModelType* charaType = ModelFactory::Instance().GetType(device, "Asset/Model/Idle.fbx");
 
-	if (gunType) 
+	if (charaType)
 	{
-		m_pPlayerModel = gunType->GetModelData();
+		m_pPlayerModel = charaType->GetModelData();
 	}
 
-	auto obj1 = std::make_unique<GameObject>(gunType);
-	obj1->SetPos(-50.0f, 0, 0); // 左側に配置
-	m_gameObjects.push_back(std::move(obj1));
-
-	auto obj2 = std::make_unique<GameObject>(gunType);
-	obj2->SetPos(50.0f, 0, 0);  // 右側に配置
-	m_gameObjects.push_back(std::move(obj2));
+	auto playerObj = std::make_unique<GameObject>(charaType);
+	playerObj->SetPos(0.0f, 0.0f, 0.0f);
+	playerObj->SetScale(1.0f, 1.0f, 1.0f); // モデルが大きすぎる/小さすぎる場合はここを調整
+	m_gameObjects.push_back(std::move(playerObj));
 
 	// 行列の初期化
 	m_world = DirectX::XMMatrixIdentity();
