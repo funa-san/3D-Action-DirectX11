@@ -4,6 +4,7 @@ cbuffer ConstantBuffer : register(b0)
     matrix World;
     matrix View;
     matrix Projection;
+    float4 UVScale;
 }
 
 // 頂点バッファ
@@ -35,6 +36,9 @@ PS_INPUT main(VS_INPUT input)
     output.Normal = mul(input.Normal, (float3x3) World);
 
     output.UV = input.UV;
+    
+    // UVにスケールを掛ける
+    output.UV = input.UV * UVScale.xy;
 
     return output;
 }

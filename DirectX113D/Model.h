@@ -5,6 +5,14 @@
 #include <DirectXMath.h>
 #include "Vertex.h"
 
+struct ConstantBuffer
+{
+	DirectX::XMMATRIX World;
+	DirectX::XMMATRIX View;
+	DirectX::XMMATRIX Projection;
+	DirectX::XMFLOAT4 UVScale;
+};
+
 class Model
 {
 public:
@@ -15,6 +23,7 @@ public:
 		ID3D11Buffer* indexBuffer = nullptr;
 		ID3D11ShaderResourceView* textureSRV = nullptr; // 各部位のテクスチャ
 		UINT indexCount = 0;
+		UINT startIndex = 0;
 
 		void Release() {
 			if (vertexBuffer) vertexBuffer->Release();
@@ -35,7 +44,14 @@ private:
 	ID3D11InputLayout* m_pInputLayout = nullptr;
 	ID3D11SamplerState* m_pSamplerState = nullptr;
 
-	bool LoadAssimp(ID3D11Device* device, const std::string& filepath);
+	ID3D11ShaderResourceView* m_pWhiteTextureSRV = nullptr;
+
+	// 非公開の初期化補助関数
+	//bool LoadAssimp(ID3D11Device* device, const std::string& filepath);
+	bool LoadMyMesh(ID3D11Device* device, const std::string& filepath);
+	bool CreateWhiteTexture(ID3D11Device* device);
+	bool SetupCommonResources(ID3D11Device* device);
+	ID3D11ShaderResourceView* LoadSRV(ID3D11Device* device, const std::string& path);
 
 public:
 	Model() = default;
@@ -43,8 +59,11 @@ public:
 
 	// モデルの初期化
 	bool Init(ID3D11Device* device, const std::string& filepath);
+
+	bool CreatePlane(ID3D11Device* device, const std::string& texturePath);
+
 	// 描画
-	void Draw(ID3D11DeviceContext* context);
+	void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX world, DirectX::XMMATRIX view, DirectX::XMMATRIX proj, DirectX::XMFLOAT2 uvScale);
 
 	void UpdateConstantBuffer(ID3D11DeviceContext* context, DirectX::XMMATRIX world, DirectX::XMMATRIX view, DirectX::XMMATRIX proj);
 
