@@ -14,3 +14,7 @@ Model* ModelType::GetModelData() const
 {
 	return m_modeldata.get();
 }
+
+void ModelType::SetModelData(std::unique_ptr<Model> model) {
+	m_modeldata = std::move(model);
+}

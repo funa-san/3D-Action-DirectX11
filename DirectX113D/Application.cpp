@@ -9,8 +9,7 @@
 bool Application::GameLoop()
 {
 	// 静的な変数
-	static int counter = 0;
-	static float color[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+	float color[4] = { 0.0f, 0.0f, 1.0f, 1.0f };
 
 	//ImGuiのフレームを開始
 	ImGui_ImplDX11_NewFrame();
@@ -39,16 +38,6 @@ bool Application::GameLoop()
 	// 描画
 	SceneManager::Instance().Draw(m_pDeviceContext);
 
-	// Applicationクラス側のデバッグメニュー
-	ImGui::Begin("Debug Menu");
-	ImGui::ColorEdit3("Background Color", color);
-	if (ImGui::Button("Click Me!"))
-	{
-		counter++;
-	}
-	ImGui::Text("Counter: %d", counter);
-	ImGui::End();
-
 	// レンダリング
 	ImGui::Render();
 	ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
@@ -61,6 +50,8 @@ void Application::Init(HINSTANCE hInst)
 {
 	m_window.Init(hInst);
 
+	UINT msaaQuality = 0;
+
 	DXGI_SWAP_CHAIN_DESC sd = {};
 	sd.BufferCount = 1;
 	sd.BufferDesc.Width = 1280;
@@ -70,13 +61,19 @@ void Application::Init(HINSTANCE hInst)
 	sd.BufferDesc.RefreshRate.Denominator = 1;
 	sd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
 	sd.OutputWindow = m_window.GetWindowHandle();
-	sd.SampleDesc.Count = 1;
+	sd.SampleDesc.Count = 4;
 	sd.SampleDesc.Quality = 0;
 	sd.Windowed = TRUE;
 
 	D3D11CreateDeviceAndSwapChain(
 		nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0,
 		D3D11_SDK_VERSION, &sd, &m_pSwapChain, &m_pDevice, nullptr, &m_pDeviceContext
+	);
+
+	m_pDevice->CheckMultisampleQualityLevels(
+		DXGI_FORMAT_R8G8B8A8_UNORM,
+		4,
+		&msaaQuality
 	);
 
 	// レンダーターゲットビューの作成
@@ -92,7 +89,8 @@ void Application::Init(HINSTANCE hInst)
 	depthDesc.MipLevels = 1;
 	depthDesc.ArraySize = 1;
 	depthDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
-	depthDesc.SampleDesc.Count = 1;
+	depthDesc.SampleDesc.Count = 4;
+	depthDesc.SampleDesc.Quality = 0;
 	depthDesc.Usage = D3D11_USAGE_DEFAULT;
 	depthDesc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
 
