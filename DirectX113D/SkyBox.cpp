@@ -1,4 +1,4 @@
-#include "SkyBox.h"
+﻿#include "SkyBox.h"
 #include <d3dcompiler.h>
 #include <DDSTextureLoader.h>
 
@@ -179,7 +179,7 @@ void SkyBox::Draw(ID3D11DeviceContext* context, const DirectX::XMMATRIX& view, c
 
     context->DrawIndexed(36, 0, 0);
 
-    // ステートの解除（他のオブジェクトに影響が出ないようにリセット）
+    // ステートの解除（z
     context->RSSetState(nullptr);
     context->OMSetDepthStencilState(nullptr, 0);
 }
@@ -188,17 +188,4 @@ void SkyBox::LoadTexture(ID3D11Device* device, const std::wstring& fileName)
 {
     if (m_pTextureRV) { m_pTextureRV->Release(); m_pTextureRV = nullptr; }
     DirectX::CreateDDSTextureFromFile(device, fileName.c_str(), nullptr, &m_pTextureRV);
-
-    // Initと同じ設定で上書きするように統一
-    if (m_pSampler) { m_pSampler->Release(); m_pSampler = nullptr; }
-
-    D3D11_SAMPLER_DESC sampDesc = {};
-    sampDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
-    sampDesc.AddressU = D3D11_TEXTURE_ADDRESS_WRAP;
-    sampDesc.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
-    sampDesc.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
-    sampDesc.ComparisonFunc = D3D11_COMPARISON_NEVER;
-    sampDesc.MinLOD = 0;
-    sampDesc.MaxLOD = 0;
-    device->CreateSamplerState(&sampDesc, &m_pSampler);
 }
