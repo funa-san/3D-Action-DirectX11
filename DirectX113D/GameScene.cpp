@@ -2,14 +2,18 @@
 #include "SceneManager.h"
 #include "ModelFactory.h"
 #include "Input.h"
+#include "StageEditorScene.h"
+#include "PhysicsManager.h"
+
 #include <imgui.h>
 #include <fstream>
 #include <iomanip>
-#include "StageEditorScene.h"
 
 GameScene::~GameScene() 
 {
 	Input::Release();
+	PhysicsManager::Instance().ClearScene();
+
 	SaveToJson();  // アプリが消える直前に現在の値を保存する
 }
 
@@ -19,6 +23,57 @@ void GameScene::Init(ID3D11Device* device)
 
 	Input::Create();
 
+	PhysicsManager::Instance().Init();
+
+	physx::PxPhysics* physics = PhysicsManager::Instance().GetPhysics();
+	physx::PxScene* scene = PhysicsManager::Instance().GetScene();
+
+	if (physics && scene)
+	{
+		physx::PxMaterial* material = physics->createMaterial(0.5f, 0.5f, 0.5f);
+
+		// 床の向きと、原点からの距離を指定する
+		physx::PxPlane plane(0.0f, 1.0f, 0.0f, 0.0f);
+		physx::PxRigidStatic* groundPlane = physx::PxCreatePlane(*physics, plane, *material);
+
+		groundPlane->setActorFlag(physx::PxActorFlag::eVISUALIZATION, true);
+
+		scene->addActor(*groundPlane);
+
+		// 車体（箱）＋ 4つのタイヤ（球）の複合ボディを作る
+		physx::PxTransform carPose(physx::PxVec3(0.0f, 100.0f, 0.0f));
+		m_carActor = physics->createRigidDynamic(carPose);
+
+		// 車体の箱
+		physx::PxBoxGeometry boxGeom(physx::PxVec3(1.0f, 0.4f, 2.0f));
+		physx::PxShape* boxShape = physics->createShape(boxGeom, *material);
+		boxShape->setLocalPose(physx::PxTransform(physx::PxVec3(0.0f, 0.8f, 0.0f))); // 箱の中心を高さ0.8mに
+		m_carActor->attachShape(*boxShape);
+		boxShape->release(); // くっつけたらShape単体のメモリは手放す
+
+		// 4つのタイヤ（球体）を作る
+		physx::PxSphereGeometry wheelGeom(0.35f);
+		physx::PxVec3 wheelPos[4] = {
+			physx::PxVec3(-0.9f, 0.35f,  1.4f), // 左前
+			physx::PxVec3(0.9f, 0.35f,  1.4f), // 右前
+			physx::PxVec3(-0.9f, 0.35f, -1.4f), // 左後
+			physx::PxVec3(0.9f, 0.35f, -1.4f)  // 右後
+		};
+
+		// for文で4つ分くっつける
+		for (int i = 0; i < 4; i++) {
+			physx::PxShape* wheelShape = physics->createShape(wheelGeom, *material);
+			wheelShape->setLocalPose(physx::PxTransform(wheelPos[i]));
+			m_carActor->attachShape(*wheelShape);
+			wheelShape->release();
+		}
+
+		// 重さを1000kgに設定
+		physx::PxRigidBodyExt::updateMassAndInertia(*m_carActor, 1000.0f);
+		m_carActor->setActorFlag(physx::PxActorFlag::eVISUALIZATION, true);
+		scene->addActor(*m_carActor);
+	}
+
 	m_camera = std::make_unique<Camera>(1280.0f, 720.0f);
 
 	// スカイボックスの初期化
@@ -26,13 +81,16 @@ void GameScene::Init(ID3D11Device* device)
 	m_pSkyBox->Init(device);
 
 	// テクスチャロード
-	m_pSkyBox->LoadTexture(device, L"Asset/Texture/blueskay.dds");
+	m_pSkyBox->LoadTexture(device, L"Asset/Texture/Sky.dds");
 
 	// Jsonファイルを読み込む
 	LoadFromJson();
 
 	m_camera->GetDistance() = 400.0f;
 	m_camera->GetHeight() = 120.0f;
+
+	m_debugDraw = std::make_unique<DebugDraw>();
+	m_debugDraw->Init(device);
 
 	// マップマネージャーの初期化
 	m_stageManager.Init(device, "Asset/Config/map.json");
@@ -80,6 +138,49 @@ void GameScene::Init(ID3D11Device* device)
 void GameScene::Update()
 {
 	Input::Update();
+
+	// PhysXのシミュレーション更新
+	physx::PxScene* scene = PhysicsManager::Instance().GetScene();
+	if (scene)
+	{
+		// PhysXの世界の時間を進める（1フレーム 1/60秒として計算）
+		scene->simulate(1.0f / 60.0f);
+		scene->fetchResults(true);
+
+		// 描画用の「線」データを取得する=
+		const physx::PxRenderBuffer& renderBuffer = scene->getRenderBuffer();
+
+		// 線の本数と、データの中身
+		physx::PxU32 lineCount = renderBuffer.getNbLines();
+		const physx::PxDebugLine* lines = renderBuffer.getLines();
+
+		for (physx::PxU32 i = 0; i < lineCount; i++)
+		{
+			// 座標を取り出す
+			DirectX::XMFLOAT3 p0(lines[i].pos0.x, lines[i].pos0.y, lines[i].pos0.z);
+			DirectX::XMFLOAT3 p1(lines[i].pos1.x, lines[i].pos1.y, lines[i].pos1.z);
+
+			// PhysXの色データを、DirectXのRGBA(float4)に変換する
+			physx::PxU32 color = lines[i].color0;
+			float r = ((color >> 16) & 0xff) / 255.0f;
+			float g = ((color >> 8) & 0xff) / 255.0f;
+			float b = (color & 0xff) / 255.0f;
+			DirectX::XMFLOAT4 col_float4(r, g, b, 1.0f);
+
+			// デバッグ描画クラスに線を登録
+			m_debugDraw->AddLine(p0, p1, col_float4);
+		}
+
+		// 物理演算された車の位置を、描画用の m_allOffset にコピーする
+		if (m_carActor)
+		{
+			physx::PxTransform pose = m_carActor->getGlobalPose();
+
+			// 今回は落下のテストなので、高さ(Y)だけを同期させる
+			m_allOffset.posY = pose.p.y + 0.1f;
+		}
+	}
+
 	// 車の移動処理
 
     // ==========================================
@@ -127,6 +228,19 @@ void GameScene::Update()
 	m_allOffset.posX += dirX * m_carSpeed;
 	m_allOffset.posZ += dirZ * m_carSpeed;
 
+	if (m_carActor)
+	{
+		physx::PxTransform pose = m_carActor->getGlobalPose();
+		// 自作のX, Z座標をPhysXに教える
+		pose.p.x = m_allOffset.posX;
+		pose.p.z = m_allOffset.posZ;
+
+		// Y軸の回転(rotY)をPhysX用のクォータニオン(四元数)に変換して適用
+		pose.q = physx::PxQuat(radY, physx::PxVec3(0.0f, 1.0f, 0.0f));
+
+		m_carActor->setGlobalPose(pose);
+	}
+
 	// カメラの更新
 	static float currentYawOffset = 0.0f;
 	float targetYawOffset = turnInput * DirectX::XMConvertToRadians(-20.0f); // 曲がる方向に少しカメラを振る
@@ -138,6 +252,35 @@ void GameScene::Update()
 	m_camera->Update(*m_gameObjects[0], carYawRad);
 
 	ImGui::Begin("Object Control");
+
+	// ==========================================
+	// PhysX レイキャスト（当たり判定）テスト
+	// ==========================================
+	if (ImGui::CollapsingHeader("PhysX Raycast Test", ImGuiTreeNodeFlags_DefaultOpen))
+	{
+		physx::PxScene* scene = PhysicsManager::Instance().GetScene();
+		if (scene)
+		{
+			// 車の現在座標を基準にする
+			physx::PxVec3 origin(m_allOffset.posX, m_allOffset.posY + 100.0f, m_allOffset.posZ);
+			physx::PxVec3 unitDir(0.0f, -1.0f, 0.0f); // 真下方向
+			physx::PxReal maxDistance = 200.0f;       // 200m先まで届く
+
+			physx::PxRaycastBuffer hit;
+			bool isHit = scene->raycast(origin, unitDir, maxDistance, hit);
+
+			if (isHit)
+			{
+				physx::PxVec3 hitPos = hit.block.position;
+				ImGui::TextColored(ImVec4(0, 1, 0, 1), "HIT! Ground Pos: (%.1f, %.1f, %.1f)", hitPos.x, hitPos.y, hitPos.z);
+				ImGui::Text("Distance to Ground: %.2f", hit.block.distance);
+			}
+			else
+			{
+				ImGui::TextColored(ImVec4(1, 0, 0, 1), "NO HIT (In the air...)");
+			}
+		}
+	}
 
 	// カメラ操作セクション
 	if (ImGui::CollapsingHeader("Camera Control", ImGuiTreeNodeFlags_DefaultOpen))
@@ -235,6 +378,11 @@ void GameScene::Draw(ID3D11DeviceContext* context)
 	for (auto& obj : m_gameObjects)
 	{
 		obj->Draw(context, m_view, m_proj);
+	}
+
+	if (m_debugDraw)
+	{
+		m_debugDraw->Draw(context, m_view, m_proj);
 	}
 }
 

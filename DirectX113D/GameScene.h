@@ -6,10 +6,13 @@
 #include "StageManager.h"
 #include "Camera.h"
 #include "SkyBox.h"
+#include "DebugDraw.h"
 
 #include <nlohmann/json.hpp>
 #include <vector>
 #include <map>
+#include <PxPhysicsAPI.h>
+
 
 using json = nlohmann::json;
 
@@ -34,6 +37,8 @@ private:
     DirectX::XMFLOAT3 m_cameraEye = { 0.0f, 10.0f, -500.0f };
     DirectX::XMFLOAT3 m_cameraTarget = { 0.0f, 0.0f, 0.0f };
 
+    std::unique_ptr<DebugDraw> m_debugDraw;
+
     // スカイドーム用変数
     std::unique_ptr<SkyBox> m_pSkyBox;
 
@@ -55,6 +60,8 @@ private:
 
     // デバイス保持（エディタでの生成用）
     ID3D11Device* m_pDevice = nullptr;
+
+    physx::PxRigidDynamic* m_carActor = nullptr;
 
     // 影（シャドウマッピング）用リソース
     ID3D11Texture2D* m_pShadowMap = nullptr; // テクスチャ本体
