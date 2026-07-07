@@ -1,4 +1,4 @@
-#include "GameObject.h"
+﻿#include "GameObject.h"
 
 GameObject::GameObject(ModelType* type) : m_ptype(type)
 {
@@ -9,24 +9,34 @@ GameObject::GameObject(ModelType* type) : m_ptype(type)
 
 void GameObject::Update() 
 {
+    for (auto& comp : m_components)
+    {
+        comp->Update();
+    }
 }
 
 void GameObject::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj)
 {
-    if (!m_ptype) return;
-
-    // オブジェクト専用のワールド行列
-    DirectX::XMMATRIX mscale = DirectX::XMMatrixScaling(m_scale.x, m_scale.y, m_scale.z);
-    DirectX::XMMATRIX mrot   = DirectX::XMMatrixRotationRollPitchYaw(m_rot.x, m_rot.y, m_rot.z);
-    DirectX::XMMATRIX mtrans = DirectX::XMMatrixTranslation(m_pos.x, m_pos.y, m_pos.z);
-    DirectX::XMMATRIX world  = mscale * mrot * mtrans;
-
-    // 共有されているモデルデータに、描画を依頼
-    Model* model = m_ptype->GetModelData();
-    if (model)
+    if (m_ptype)
     {
-        model->UpdateConstantBuffer(context, world, view, proj);
-        model->Draw(context, world, view, proj, m_uvScale);
+        // オブジェクト専用のワールド行列
+        DirectX::XMMATRIX mscale = DirectX::XMMatrixScaling(m_scale.x, m_scale.y, m_scale.z);
+        DirectX::XMMATRIX mrot = DirectX::XMMatrixRotationRollPitchYaw(m_rot.x, m_rot.y, m_rot.z);
+        DirectX::XMMATRIX mtrans = DirectX::XMMatrixTranslation(m_pos.x, m_pos.y, m_pos.z);
+        DirectX::XMMATRIX world = mscale * mrot * mtrans;
+
+        // 共有されているモデルデータに、描画を依頼
+        Model* model = m_ptype->GetModelData();
+        if (model)
+        {
+            model->UpdateConstantBuffer(context, world, view, proj);
+            model->Draw(context, world, view, proj, m_uvScale);
+        }
+    }
+    // 前コンポーネントの描画
+    for (auto& comp : m_components)
+    {
+        comp->Draw(context, view, proj);
     }
 }
 

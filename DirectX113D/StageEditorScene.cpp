@@ -1,6 +1,9 @@
-#include "StageEditorScene.h"
+﻿#include "StageEditorScene.h"
 #include "SceneManager.h"
 #include "GameScene.h"
+#include "TestRotateComponent.h"
+#include "ModelFactory.h"
+
 #include "Input.h"
 #include <imgui.h>
 #include <cmath>
@@ -8,7 +11,7 @@
 StageEditorScene::~StageEditorScene()
 {
     Input::Release();
-    m_stageManager.Save();
+    m_stageManager.Save(m_editingSpline.GetPoints());
 }
 
 void StageEditorScene::Init(ID3D11Device* device)
@@ -28,7 +31,31 @@ void StageEditorScene::Init(ID3D11Device* device)
     m_pSkyBox->LoadTexture(device, L"Asset/Texture/Sky.dds");
 
     // マップマネージャーの初期化
-    m_stageManager.Init(device, "Asset/Config/map.json");
+    std::vector<DirectX::XMFLOAT3> loadedPoints;
+    m_stageManager.Init(device, "Asset/Config/map.json", &loadedPoints, false);
+   
+    for (auto& p : loadedPoints)
+    {
+        m_editingSpline.AddPoint(p);
+    }
+    
+    // もしロードしたデータに2つ以上点があったら、開始時にメッシュを生成しておく
+    if (m_editingSpline.GetPoints().size() >= 2)
+    {
+        m_roadGenerator.Generate(m_editingSpline, 1000.0f, 10);
+        if (!m_dynamicRoadModel)
+        {
+            m_dynamicRoadModel = std::make_unique<Model>();
+        }
+        m_dynamicRoadModel->CreateFromDynamicMesh(
+            m_pDevice,
+            m_roadGenerator.GetVertices(),
+            m_roadGenerator.GetIndices(),
+            "Asset/Texture/road3.jpg"
+        );
+    }
+
+    m_pMarkerModel = ModelFactory::Instance().GetType(device, "#Plane");
 }
 
 void StageEditorScene::Update()
@@ -55,6 +82,7 @@ void StageEditorScene::Update()
     bool changeToGame = false;
     if (ImGui::Button("Go to Game Scene"))
     {
+        m_stageManager.Save(m_editingSpline.GetPoints());
         changeToGame = true;
     }
     ImGui::End();
@@ -65,9 +93,126 @@ void StageEditorScene::Update()
         return;
     }
 
+    // ==========================================
+    // 道路編集用エディタ
+    // ==========================================
+    ImGui::Begin("Road Editor");
+
+    ImGui::Text("Registered Points: %d", (int)m_editingSpline.GetPoints().size());
+    if (m_editingSpline.GetPoints().size() < 2)
+    {
+        ImGui::TextColored(ImVec4(1, 0, 0, 1), "Need at least 2 points to generate!");
+    }
+
+    // 追加ボタン
+    if (ImGui::Button("Add Point (at Camera Target)"))
+    {
+        m_editingSpline.AddPoint(m_camera->GetTarget());
+    }
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+
+    // 生成ボタン
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.2f, 0.7f, 0.2f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.3f, 0.8f, 0.3f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.1f, 0.6f, 0.1f, 1.0f));
+    // 幅いっぱい、高さ40の大きなボタン
+    if (ImGui::Button("Generate Road", ImVec2(ImGui::GetContentRegionAvail().x, 40)))
+    {
+        m_roadGenerator.Generate(m_editingSpline, 4000.0f, 10);
+
+        if (!m_roadGenerator.GetVertices().empty())
+        {
+            if (!m_dynamicRoadModel)
+            {
+                m_dynamicRoadModel = std::make_unique<Model>();
+            }
+
+            m_dynamicRoadModel->CreateFromDynamicMesh(
+                m_pDevice,
+                m_roadGenerator.GetVertices(),
+                m_roadGenerator.GetIndices(),
+                "Asset/Texture/road3.jpg"
+            );
+        }
+    }
+    ImGui::PopStyleColor(3);
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+
+    // 座標リスト
+    if (ImGui::CollapsingHeader("Points List", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        auto& points = const_cast<std::vector<DirectX::XMFLOAT3>&>(m_editingSpline.GetPoints());
+        if (points.size() >= 3)
+        {
+            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.2f, 0.5f, 0.8f, 1.0f)); // 青系の色で目立たせる
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.3f, 0.6f, 0.9f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.1f, 0.4f, 0.7f, 1.0f));
+            // 横幅いっぱいのボタン
+            if (ImGui::Button("Close Loop (Connect to Start)", ImVec2(ImGui::GetContentRegionAvail().x, 30.0f)))
+            {
+                // Point 0 の座標をコピーして、末尾に追加する
+                m_editingSpline.AddPoint(points[0]);
+            }
+            ImGui::PopStyleColor(3);
+            ImGui::Spacing();
+        }
+
+        for (size_t i = 0; i < points.size(); ++i)
+        {
+            // 同じ名前のボタン("Del")を区別するため
+            ImGui::PushID(static_cast<int>(i));
+
+            // DragFloat3の幅を少し縮めて、右側にDeleteボタンを置くスペースを作る
+            ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - 60.0f);
+
+            std::string label = "P" + std::to_string(i); // 省略してスッキリさせる
+            ImGui::DragFloat3(label.c_str(), &points[i].x, 1.0f);
+
+            // 個別の削除ボタン
+            ImGui::SameLine();
+            if (ImGui::Button("Del", ImVec2(50.0f, 0.0f)))
+            {
+                // vectorからこの要素を削除する
+                points.erase(points.begin() + i);
+
+                // 要素を削除して配列がズレるので、ループのインデックスを1つ戻す
+                --i;
+            }
+            ImGui::PopID();
+        }
+    }
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+
+    // クリアボタン
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.7f, 0.2f, 0.2f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.8f, 0.3f, 0.3f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.6f, 0.1f, 0.1f, 1.0f));
+    if (ImGui::Button("Clear All Points"))
+    {
+        m_editingSpline.Clear();
+        if (m_dynamicRoadModel)
+        {
+            m_dynamicRoadModel->ClearMeshes();
+        }
+    }
+    ImGui::PopStyleColor(3);
+
+    ImGui::End();
+
     // ステージエディタの更新
     DirectX::XMFLOAT3 playerPos = { 0.0f, 0.0f, 0.0f };
-    m_stageManager.Update(m_pDevice, playerPos);
+    m_stageManager.Update();
+
+    m_stageManager.DrawEditorGUI(m_pDevice, playerPos, m_editingSpline.GetPoints());
 }
 
 void StageEditorScene::Draw(ID3D11DeviceContext* context)
@@ -75,6 +220,22 @@ void StageEditorScene::Draw(ID3D11DeviceContext* context)
     // スカイドームを一番最初に描画する
     m_pSkyBox->Draw(context, m_camera->GetView(), m_camera->GetProj());
 
+    // 動的生成された道があれば描画
+    if (m_dynamicRoadModel)
+    {
+        DirectX::XMMATRIX world = DirectX::XMMatrixIdentity(); // 原点に配置
+        // 表示確認のため、UVスケールは 1.0f に設定
+        m_dynamicRoadModel->Draw(context, world, m_camera->GetView(), m_camera->GetProj(), { 1.0f, 1.0f });
+    }
+    if (m_pMarkerModel)
+    {
+        for (const auto& pt : m_editingSpline.GetPoints())
+        {
+            // 点の位置に 5x5 サイズの小さな板を配置
+            DirectX::XMMATRIX world = DirectX::XMMatrixScaling(40.0f, 1.0f, 40.0f) * DirectX::XMMatrixTranslation(pt.x, pt.y + 5.0f, pt.z);
+            m_pMarkerModel->GetModelData()->Draw(context, world, m_camera->GetView(), m_camera->GetProj(), { 1.0f, 1.0f });
+        }
+    }
     m_stageManager.Draw(context, m_camera->GetView(), m_camera->GetProj());
 }
 
@@ -83,58 +244,81 @@ void StageEditorScene::UpdateCamera()
     DirectX::XMFLOAT3& eye = m_camera->GetEye();
     DirectX::XMFLOAT3& target = m_camera->GetTarget();
 
-    float speed = 5.0f;
-    DirectX::XMFLOAT3 dir = { target.x - eye.x, target.y - eye.y, target.z - eye.z };
-    float length = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
+    // 現在のカメラベクトルと距離を取得
+    DirectX::XMVECTOR vEye = DirectX::XMLoadFloat3(&eye);
+    DirectX::XMVECTOR vTarget = DirectX::XMLoadFloat3(&target);
+    DirectX::XMVECTOR vDir = DirectX::XMVectorSubtract(vTarget, vEye);
 
-    if (length > 0.0001f)
+    // カメラとターゲットの距離を保存
+    float distance = DirectX::XMVectorGetX(DirectX::XMVector3Length(vDir));
+    if (distance < 0.001f) distance = 100.0f;
+
+    // 向きを正規化（長さ1にする）
+    vDir = DirectX::XMVector3Normalize(vDir);
+    DirectX::XMVECTOR vUp = DirectX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
+    DirectX::XMVECTOR vRight = DirectX::XMVector3Normalize(DirectX::XMVector3Cross(vUp, vDir));
+
+    // 視点移動
+    float rotSpeed = 0.03f;
+    float pitch = 0.0f; // 上下回転
+    float yaw = 0.0f;   // 左右回転
+
+    if (Input::GetKeyPress(VK_UP))    pitch += rotSpeed; // 上を向く
+    if (Input::GetKeyPress(VK_DOWN))  pitch -= rotSpeed; // 下を向く
+    if (Input::GetKeyPress(VK_RIGHT)) yaw += rotSpeed;   // 右を向く
+    if (Input::GetKeyPress(VK_LEFT))  yaw -= rotSpeed;   // 左を向く
+
+    if (pitch != 0.0f || yaw != 0.0f)
     {
-        dir.x /= length;
-        dir.y /= length;
-        dir.z /= length;
+        // 左右の回転 (Y軸基準)
+        DirectX::XMMATRIX mRotYaw = DirectX::XMMatrixRotationY(yaw);
+        vDir = DirectX::XMVector3TransformNormal(vDir, mRotYaw);
+        vRight = DirectX::XMVector3TransformNormal(vRight, mRotYaw);
+
+        // 上下の回転 (カメラの右方向ベクトル基準)
+        DirectX::XMMATRIX mRotPitch = DirectX::XMMatrixRotationAxis(vRight, pitch);
+        DirectX::XMVECTOR newDir = DirectX::XMVector3TransformNormal(vDir, mRotPitch);
+
+        // 真上や真下を向きすぎて画面が反転するバグ（ジンバルロック）を防止
+        float yDot = DirectX::XMVectorGetY(newDir);
+        if (yDot < 0.99f && yDot > -0.99f) {
+            vDir = newDir;
+        }
     }
 
-    DirectX::XMFLOAT3 right = { -dir.z, 0.0f, dir.x };
-    float lenRight = std::sqrt(right.x * right.x + right.z * right.z);
-    if (lenRight > 0.0001f)
+    // カメラの移動
+    float speed = 20.0f; // 元のスピード設定
+    if (Input::GetKeyPress(VK_SHIFT)) speed *= 3.0f; // Shiftキーで3倍速！
+
+    DirectX::XMVECTOR vMove = DirectX::XMVectorZero();
+
+    // 高さを維持したまま前進するための「水平な前方向ベクトル」
+    DirectX::XMVECTOR vForwardXZ = DirectX::XMVector3Normalize(DirectX::XMVector3Cross(vRight, vUp));
+
+    // 移動方向の加算
+    if (Input::GetKeyPress(VK_W)) vMove = DirectX::XMVectorAdd(vMove, vForwardXZ);        // W: 水平に前進
+    if (Input::GetKeyPress(VK_S)) vMove = DirectX::XMVectorSubtract(vMove, vForwardXZ);   // S: 水平に後退
+    if (Input::GetKeyPress(VK_D)) vMove = DirectX::XMVectorAdd(vMove, vRight);            // D: 右へカニ歩き
+    if (Input::GetKeyPress(VK_A)) vMove = DirectX::XMVectorSubtract(vMove, vRight);       // A: 左へカニ歩き
+    if (Input::GetKeyPress(VK_E)) vMove = DirectX::XMVectorAdd(vMove, vUp);              // E: 真上へ上昇
+    if (Input::GetKeyPress(VK_Q)) vMove = DirectX::XMVectorSubtract(vMove, vUp);         // Q: 真下へ下降
+
+    // 移動ベクトルがゼロでなければ適用
+    if (!DirectX::XMVector3Equal(vMove, DirectX::XMVectorZero()))
     {
-        right.x /= lenRight;
-        right.z /= lenRight;
+        // 斜め移動でもスピードが一定になるように正規化してからスピードを掛ける
+        vMove = DirectX::XMVector3Normalize(vMove);
+        vMove = DirectX::XMVectorScale(vMove, speed);
+        vEye = DirectX::XMVectorAdd(vEye, vMove);
     }
 
-    // WASDでカメラを移動
-    if (Input::GetKeyPress(VK_W))
-    {
-        eye.x += dir.x * speed;
-        eye.y += dir.y * speed;
-        eye.z += dir.z * speed;
-        target.x += dir.x * speed;
-        target.y += dir.y * speed;
-        target.z += dir.z * speed;
-    }
-    if (Input::GetKeyPress(VK_S))
-    {
-        eye.x -= dir.x * speed;
-        eye.y -= dir.y * speed;
-        eye.z -= dir.z * speed;
-        target.x -= dir.x * speed;
-        target.y -= dir.y * speed;
-        target.z -= dir.z * speed;
-    }
-    if (Input::GetKeyPress(VK_A))
-    {
-        eye.x -= right.x * speed;
-        eye.z -= right.z * speed;
-        target.x -= right.x * speed;
-        target.z -= right.z * speed;
-    }
-    if (Input::GetKeyPress(VK_D))
-    {
-        eye.x += right.x * speed;
-        eye.z += right.z * speed;
-        target.x += right.x * speed;
-        target.z += right.z * speed;
-    }
+    // Targetの再計算と適用
+    // 移動・回転したEyeとDirから、Targetの座標を再計算して距離分だけ前に押し出す
+    vTarget = DirectX::XMVectorAdd(vEye, DirectX::XMVectorScale(vDir, distance));
+
+    // クラスの変数に書き戻す
+    DirectX::XMStoreFloat3(&eye, vEye);
+    DirectX::XMStoreFloat3(&target, vTarget);
 
     // カメラの行列再計算
     m_camera->UpdateForEditor(eye, target);

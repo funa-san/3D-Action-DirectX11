@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "Scene.h"
 #include "Model.h"
 #include "GameObject.h"
@@ -13,24 +13,20 @@
 #include <map>
 #include <PxPhysicsAPI.h>
 
+struct TransformData {
+    float posX = 0.0f, posY = 0.0f, posZ = 0.0f;
+    float rotX = 0.0f, rotY = 0.0f, rotZ = 0.0f;
+    float scale = 1.0f;
+};
 
 using json = nlohmann::json;
+
+class CarController;
 
 class GameScene : public Scene
 {
 private:
-	struct TransformData {
-		float posX = 0.0f, posY = 0.0f, posZ = 0.0f;
-		float rotX = 0.0f, rotY = 0.0f, rotZ = 0.0f;
-		float scale = 1.0f;
-	} m_transform;
-
-    // --- 車の挙動パラメータ ---
-    float m_carSpeed = 0.0f;          // 現在のスピード
-    float m_carAcceleration = 0.3f;   // 加速度（アクセルを踏んだ時のパワー）
-    float m_carFriction = 0.98f;      // 摩擦（何もしない時に自然に減速する割合）
-    float m_carMaxSpeed = 25.0f;      // 最高速度
-
+    std::shared_ptr<CarController> m_carController;
 
     // カメラ
     std::unique_ptr<Camera> m_camera;
@@ -79,6 +75,8 @@ public:
 
     void SaveToJson();
     void LoadFromJson();
+    // デバッグUIの描画を専用の関数
+    bool DrawDebugGUI();
     void ApplyTransform(const std::string& name, GameObject* obj);
 };
 

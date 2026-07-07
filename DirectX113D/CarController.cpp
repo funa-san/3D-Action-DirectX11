@@ -1,0 +1,192 @@
+#include "CarController.h"
+#include "Input.h"
+
+#include <imgui.h>
+#include <cmath>
+
+void CarController::Init(physx::PxRigidDynamic* actor, TransformData* allOffset)
+{
+	m_carActor = actor;
+	m_pAllOffset = allOffset;
+}
+
+void CarController::SetCarObjects(
+	GameObject* car, TransformData* baseCar,
+	GameObject* fl, TransformData* baseFL,
+	GameObject* fr, TransformData* baseFR,
+	GameObject* rl, TransformData* baseRL,
+	GameObject* rr, TransformData* baseRR)
+{
+	m_carObj = car;     m_baseCar = baseCar;
+	m_wheelFL = fl;     m_baseFL = baseFL;
+	m_wheelFR = fr;     m_baseFR = baseFR;
+	m_wheelRL = rl;     m_baseRL = baseRL;
+	m_wheelRR = rr;     m_baseRR = baseRR;
+}
+
+void CarController::Update()
+{
+	// 車の移動処理
+	// 入力の取得 
+	float accelInput = 0.0f;
+	if (Input::GetKeyPress(VK_W)) accelInput = -1.0f;
+	if (Input::GetKeyPress(VK_S)) accelInput = 1.0f;
+
+	float turnInput = 0.0f;
+	if (Input::GetKeyPress(VK_D)) turnInput = -1.0f;
+	if (Input::GetKeyPress(VK_A)) turnInput = 1.0f;
+
+	// スペースキーでサイドブレーキ（後輪ロック＆ドリフト開始）
+	bool isHandbrake = Input::GetKeyPress(VK_SPACE);
+
+	// 現在の車が「向いている方向(Forward)」と「右方向(Right)」のベクトルを計算
+	float radY = DirectX::XMConvertToRadians(m_pAllOffset->rotY);
+	float forwardX = sin(radY);
+	float forwardZ = cos(radY);
+	float rightX = cos(radY);
+	float rightZ = -sin(radY);
+
+	// アクセルによる加速
+	m_velocityX += forwardX * accelInput * m_carAcceleration;
+	m_velocityZ += forwardZ * accelInput * m_carAcceleration;
+
+	// 現在の速度ベクトルを前方向のスピードと横方向の滑りに分解する
+	float forwardSpeed = (m_velocityX * forwardX) + (m_velocityZ * forwardZ);
+	float lateralSpeed = (m_velocityX * rightX) + (m_velocityZ * rightZ);
+
+	// 摩擦の計算
+	forwardSpeed *= 0.98f; // 空気抵抗など（前方向の減速）
+
+	float lateralFriction = m_normalFriction; // 通常時：横滑りせずしっかりグリップして曲がる
+	if (isHandbrake)
+	{
+		lateralFriction = m_handbrakeFriction; // サイドブレーキ時：タイヤが滑って氷の上のように流れる！
+	}
+	else if (abs(lateralSpeed) > 5.0f)
+	{
+		lateralFriction = m_driftFriction; // 一度滑り出したら、ある程度滑り続ける（慣性ドリフト）
+	}
+	lateralSpeed *= lateralFriction; // 横滑りを減衰させる
+
+	// ハンドル操作
+	if (abs(forwardSpeed) > 0.5f) // スピードが出ている時だけ曲がれる
+	{
+		float turnPower = (forwardSpeed > 0.0f) ? 1.0f : -1.0f;
+		float driftOversteer = (isHandbrake) ? m_driftOversteer : 1.0f; // ドリフト中は車体がスピンしやすくなる
+		m_pAllOffset->rotY += turnInput * m_turnSpeed * turnPower * driftOversteer;
+	}
+
+	// 分解した速度を合成して、実際のXYZの速度ベクトルに戻す
+	m_velocityX = (forwardSpeed * forwardX) + (lateralSpeed * rightX);
+	m_velocityZ = (forwardSpeed * forwardZ) + (lateralSpeed * rightZ);
+
+	// 最高速度の制限
+	float currentSpeedSq = m_velocityX * m_velocityX + m_velocityZ * m_velocityZ;
+	if (currentSpeedSq > m_carMaxSpeed * m_carMaxSpeed)
+	{
+		float ratio = m_carMaxSpeed / sqrt(currentSpeedSq);
+		m_velocityX *= ratio;
+		m_velocityZ *= ratio;
+	}
+
+	// 座標を更新
+	m_pAllOffset->posX += m_velocityX;
+	m_pAllOffset->posZ += m_velocityZ;
+
+	if (m_carActor)
+	{
+		physx::PxTransform pose = m_carActor->getGlobalPose();
+		pose.p.x = m_pAllOffset->posX;
+		pose.p.z = m_pAllOffset->posZ;
+		pose.q = physx::PxQuat(DirectX::XMConvertToRadians(m_pAllOffset->rotY), physx::PxVec3(0.0f, 1.0f, 0.0f));
+		m_carActor->setGlobalPose(pose);
+	}
+
+	// タイヤのビジュアル・アニメーション
+
+	// ステアリング角度
+	float targetSteerAngle = turnInput * -30.0f;
+	m_steerAngle += (targetSteerAngle - m_steerAngle) * 0.2f;
+
+	// 前輪の回転
+	m_frontSpinAngle += forwardSpeed * 1.0f;
+	if (m_frontSpinAngle > 360.0f) m_frontSpinAngle -= 360.0f;
+	if (m_frontSpinAngle < 0.0f) m_frontSpinAngle += 360.0f;
+
+	// 後輪の回転（サイドブレーキ中は停止）
+	if (!isHandbrake) {
+		m_rearSpinAngle += forwardSpeed * 1.0f;
+		if (m_rearSpinAngle > 360.0f) m_rearSpinAngle -= 360.0f;
+		if (m_rearSpinAngle < 0.0f) m_rearSpinAngle += 360.0f;
+	}
+
+	ApplyTransform(m_carObj, m_baseCar, 0.0f, 0.0f);
+	ApplyTransform(m_wheelFL, m_baseFL, -m_frontSpinAngle, m_steerAngle);
+	ApplyTransform(m_wheelFR, m_baseFR, m_frontSpinAngle, m_steerAngle);
+	ApplyTransform(m_wheelRL, m_baseRL, -m_rearSpinAngle, 0.0f);
+	ApplyTransform(m_wheelRR, m_baseRR, m_rearSpinAngle, 0.0f);
+}
+
+// 行列合成関数
+void CarController::ApplyTransform(GameObject* obj, TransformData* local, float animRotX, float animRotY)
+{
+	if (!obj || !local) return;
+
+	// ホイール自身の行列
+	DirectX::XMMATRIX mLocal =
+		DirectX::XMMatrixScaling(local->scale, local->scale, local->scale) *
+		DirectX::XMMatrixRotationRollPitchYaw(
+			DirectX::XMConvertToRadians(local->rotX + animRotX),
+			DirectX::XMConvertToRadians(local->rotY + animRotY),
+			DirectX::XMConvertToRadians(local->rotZ)
+		) *
+		DirectX::XMMatrixTranslation(local->posX, local->posY, local->posZ);
+
+	// 車体全体の行列
+	DirectX::XMMATRIX mAll =
+		DirectX::XMMatrixScaling(m_pAllOffset->scale, m_pAllOffset->scale, m_pAllOffset->scale) *
+		DirectX::XMMatrixRotationRollPitchYaw(
+			DirectX::XMConvertToRadians(m_pAllOffset->rotX),
+			DirectX::XMConvertToRadians(m_pAllOffset->rotY),
+			DirectX::XMConvertToRadians(m_pAllOffset->rotZ)
+		) *
+		DirectX::XMMatrixTranslation(m_pAllOffset->posX, m_pAllOffset->posY, m_pAllOffset->posZ);
+
+	// 合成
+	DirectX::XMMATRIX finalWorld = mLocal * mAll;
+
+	// 分解して GameObject にセット
+	DirectX::XMVECTOR s, r, t;
+	DirectX::XMMatrixDecompose(&s, &r, &t, finalWorld);
+
+	DirectX::XMFLOAT3 fPos, fScale;
+	DirectX::XMStoreFloat3(&fPos, t);
+	DirectX::XMStoreFloat3(&fScale, s);
+
+	obj->SetPos(fPos.x, fPos.y, fPos.z);
+	obj->SetScale(fScale.x, fScale.y, fScale.z);
+
+	// 回転は簡易的に加算で対応
+	obj->SetRot(DirectX::XMConvertToRadians(local->rotX + m_pAllOffset->rotX + animRotX),
+		DirectX::XMConvertToRadians(local->rotY + m_pAllOffset->rotY + animRotY),
+		DirectX::XMConvertToRadians(local->rotZ + m_pAllOffset->rotZ));
+}
+
+void CarController::DrawDebugGUI()
+{
+	if (ImGui::CollapsingHeader("Car Physics (Speed & Drift)", ImGuiTreeNodeFlags_DefaultOpen))
+	{
+		ImGui::DragFloat("Acceleration", &m_carAcceleration, 0.01f);
+		ImGui::DragFloat("Max Speed", &m_carMaxSpeed, 0.5f);
+		ImGui::DragFloat("Turn Speed (Base)", &m_turnSpeed, 0.1f);
+
+		ImGui::Separator();
+		ImGui::Text("Drift & Friction Settings");
+
+		// 0.0f(完全に止まる) ～ 1.0f(氷の上のように滑る) の範囲でスライダー化
+		ImGui::SliderFloat("Normal Grip", &m_normalFriction, 0.0f, 1.0f);
+		ImGui::SliderFloat("Drift Slide", &m_driftFriction, 0.0f, 1.0f);
+		ImGui::SliderFloat("Handbrake Slide", &m_handbrakeFriction, 0.0f, 1.0f);
+		ImGui::DragFloat("Drift Turn Multiplier", &m_driftOversteer, 0.1f);
+	}
+}
