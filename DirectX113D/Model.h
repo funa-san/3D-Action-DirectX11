@@ -3,7 +3,9 @@
 #include <string>
 #include <vector>
 #include <DirectXMath.h>
+
 #include "Vertex.h"
+#include "RoadMeshGenerator.h"
 
 struct ConstantBuffer
 {
@@ -68,6 +70,9 @@ public:
 	void UpdateConstantBuffer(ID3D11DeviceContext* context, DirectX::XMMATRIX world, DirectX::XMMATRIX view, DirectX::XMMATRIX proj);
 
 	HRESULT LoadShader(ID3D11Device* device);
+
+	bool CreateFromDynamicMesh(ID3D11Device* device, const std::vector<RoadVertex>& vertices, const std::vector<UINT>& indices, const std::string& texturePath = "");
+	void ClearMeshes(); // 再生成時に古いメッシュを破棄するため
 
 	template <typename T>
 	void SafeRelease(T*& p)

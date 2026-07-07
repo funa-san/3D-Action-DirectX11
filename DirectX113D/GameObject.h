@@ -1,5 +1,7 @@
-#pragma once
+﻿#pragma once
 #include "ModelType.h"
+#include "Component.h"
+
 #include <DirectXMath.h>
 
 class GameObject
@@ -15,8 +17,34 @@ private:
 
 	DirectX::XMFLOAT2 m_uvScale = { 1.0f, 1.0f };
 
+	// コンポーネントを管理するリスト
+	std::vector<std::shared_ptr<Component>> m_components;
+
 public:
-	GameObject(ModelType* type);
+	GameObject(ModelType* type = nullptr);
+
+	// コンポーネントシステムのテンプレート関数
+	template<class T>
+	std::shared_ptr<T> AddComponent()
+	{
+		auto comp = std::make_shared<T>();
+		comp->SetOwner(this);
+		comp->Init();
+		m_components.push_back(comp);
+		return comp;
+	}
+
+	template<class T>
+	std::shared_ptr<T> GetComponent()
+	{
+		for (auto& comp : m_components)
+		{
+			auto castedComp = std::dynamic_pointer_cast<T>(comp);
+			if (castedComp) return castedComp;
+		}
+		return nullptr;
+	}
+
 	void Update();
 
 	void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj);

@@ -1,10 +1,15 @@
 #pragma once
+#include <memory>
+
 #include "Scene.h"
 #include "StageManager.h"
 #include "Camera.h"
 #include "SkyBox.h"
+#include "Spline.h"
+#include "RoadMeshGenerator.h"
+#include "Model.h"
 
-#include <memory>
+class ModelType; // 前方宣言
 
 class StageEditorScene : public Scene
 {
@@ -14,6 +19,11 @@ private:
     ID3D11Device* m_pDevice = nullptr;
 
     std::unique_ptr<SkyBox> m_pSkyBox;
+
+    Spline m_editingSpline;
+    RoadMeshGenerator m_roadGenerator;
+    std::unique_ptr<Model> m_dynamicRoadModel; // 生成した道を描画するためのモデル
+    ModelType* m_pMarkerModel = nullptr;
 
     void UpdateCamera();
 

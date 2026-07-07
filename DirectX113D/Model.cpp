@@ -1,4 +1,4 @@
-﻿#include "Model.h"
+#include "Model.h"
 
 #include <fstream>
 #include <vector>
@@ -92,7 +92,8 @@ bool Model::LoadMyMesh(ID3D11Device* device, const std::string& filepath)
 	}
 
 	// Mesh構造体（描画単位）の構築
-	for (uint32_t i = 0; i < subsetCount; i++) {
+	for (uint32_t i = 0; i < subsetCount; i++)
+	{
 		Mesh mesh;
 
 		// バッファを共有する（解放時にエラーにならないよう参照カウントを増やす）
@@ -107,11 +108,13 @@ bool Model::LoadMyMesh(ID3D11Device* device, const std::string& filepath)
 
 		// テクスチャを設定（無ければ白）
 		uint32_t matIdx = subsets[i].materialIndex;
-		if (matIdx < materialCount && loadedSRVs[matIdx]) {
+		if (matIdx < materialCount && loadedSRVs[matIdx]) 
+		{
 			mesh.textureSRV = loadedSRVs[matIdx];
 			mesh.textureSRV->AddRef();
 		}
-		else {
+		else
+		{
 			mesh.textureSRV = m_pWhiteTextureSRV;
 			m_pWhiteTextureSRV->AddRef();
 		}
@@ -122,7 +125,8 @@ bool Model::LoadMyMesh(ID3D11Device* device, const std::string& filepath)
 	// 使い終わった共有ポインタの参照カウントを下げる
 	sharedVB->Release();
 	sharedIB->Release();
-	for (auto srv : loadedSRVs) {
+	for (auto srv : loadedSRVs) 
+	{
 		if (srv) srv->Release();
 	}
 
@@ -274,6 +278,7 @@ bool Model::CreatePlane(ID3D11Device* device, const std::string& texturePath)
 
 void Model::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX world, DirectX::XMMATRIX view, DirectX::XMMATRIX proj, DirectX::XMFLOAT2 uvScale)
 {
+	if (!m_pConstantBuffer || m_meshes.empty()) return;
 	ConstantBuffer cb;
 	cb.World = DirectX::XMMatrixTranspose(world);
 	cb.View = DirectX::XMMatrixTranspose(view);
@@ -355,4 +360,59 @@ HRESULT Model::LoadShader(ID3D11Device* device)
 	pPSBlob->Release(); // 使い終わったBlobはここで解放
 
 	return hr;
+}
+
+bool Model::CreateFromDynamicMesh(ID3D11Device* device, const std::vector<RoadVertex>& vertices, const std::vector<UINT>& indices, const std::string& texturePath)
+{
+	ClearMeshes(); // エディタで道を更新するたびに前回のメッシュを消す
+
+	if (vertices.empty() || indices.empty()) return false;
+
+	if (!SetupCommonResources(device)) return false;
+	CreateWhiteTexture(device);
+
+	// RoadVertex (道の頂点) を MyEngine::Vertex (描画用頂点) に変換
+	std::vector<MyEngine::Vertex> myVertices(vertices.size());
+	for (size_t i = 0; i < vertices.size(); ++i)
+	{
+		myVertices[i].pos = vertices[i].pos;
+		myVertices[i].normal = vertices[i].normal;
+		myVertices[i].uv = vertices[i].uv;
+	}
+
+	Mesh mesh;
+	mesh.indexCount = (UINT)indices.size();
+
+	// 頂点バッファの作成
+	D3D11_BUFFER_DESC vbd = { (UINT)(sizeof(MyEngine::Vertex) * myVertices.size()), D3D11_USAGE_DEFAULT, D3D11_BIND_VERTEX_BUFFER, 0, 0, 0 };
+	D3D11_SUBRESOURCE_DATA vd = { myVertices.data(), 0, 0 };
+	device->CreateBuffer(&vbd, &vd, &mesh.vertexBuffer);
+
+	// インデックスバッファの作成
+	D3D11_BUFFER_DESC ibd = { (UINT)(sizeof(UINT) * indices.size()), D3D11_USAGE_DEFAULT, D3D11_BIND_INDEX_BUFFER, 0, 0, 0 };
+	D3D11_SUBRESOURCE_DATA id = { indices.data(), 0, 0 };
+	device->CreateBuffer(&ibd, &id, &mesh.indexBuffer);
+
+	// テクスチャの設定
+	if (!texturePath.empty())
+	{
+		mesh.textureSRV = LoadSRV(device, texturePath);
+	}
+	if (!mesh.textureSRV)
+	{
+		mesh.textureSRV = m_pWhiteTextureSRV;
+		m_pWhiteTextureSRV->AddRef();
+	}
+
+	m_meshes.push_back(mesh);
+	return true;
+}
+
+void Model::ClearMeshes()
+{
+	for (auto& mesh : m_meshes)
+	{
+		mesh.Release();
+	}
+	m_meshes.clear();
 }
