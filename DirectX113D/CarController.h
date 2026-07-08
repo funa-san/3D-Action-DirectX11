@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "Component.h"
 #include "GameScene.h"
 #include "GameObject.h"
@@ -54,6 +54,10 @@ public:
     );
 
     void DrawDebugGUI();
+
+	// 車のパラメーターをJSONに保存・読み込みする関数
+    void SaveConfig();
+    void LoadConfig();
 
     // 外部からアニメーションの値を取得するためのゲッター
     float GetFrontSpin() const { return m_frontSpinAngle; }

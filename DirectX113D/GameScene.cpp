@@ -337,7 +337,11 @@ bool GameScene::DrawDebugGUI()
 		m_carController->DrawDebugGUI();
 	}
 
-	if (ImGui::Button("Save Config")) SaveToJson();
+	if (ImGui::Button("Save Config"))
+	{
+		SaveToJson(); // 座標の保存
+		if (m_carController) m_carController->SaveConfig(); // 車パラメーターの保存
+	}
 
 	ImGui::End();
 
