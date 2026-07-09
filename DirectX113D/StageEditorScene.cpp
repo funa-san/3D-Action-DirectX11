@@ -42,7 +42,7 @@ void StageEditorScene::Init(ID3D11Device* device)
     // もしロードしたデータに2つ以上点があったら、開始時にメッシュを生成しておく
     if (m_editingSpline.GetPoints().size() >= 2)
     {
-        m_roadGenerator.Generate(m_editingSpline, 1000.0f, 10);
+        m_roadGenerator.Generate(m_editingSpline, 4000.0f, 150.0f, 10);
         if (!m_dynamicRoadModel)
         {
             m_dynamicRoadModel = std::make_unique<Model>();
@@ -52,6 +52,13 @@ void StageEditorScene::Init(ID3D11Device* device)
             m_roadGenerator.GetVertices(),
             m_roadGenerator.GetIndices(),
             "Asset/Texture/road3.jpg"
+        );
+        if (!m_dynamicKerbModel) m_dynamicKerbModel = std::make_unique<Model>();
+        m_dynamicKerbModel->CreateFromDynamicMesh(
+            m_pDevice, 
+            m_roadGenerator.GetKerbVertices(),
+            m_roadGenerator.GetKerbIndices(),
+            "Asset/Texture/kerbtop.jpg"
         );
     }
 
@@ -121,7 +128,7 @@ void StageEditorScene::Update()
     // 幅いっぱい、高さ40の大きなボタン
     if (ImGui::Button("Generate Road", ImVec2(ImGui::GetContentRegionAvail().x, 40)))
     {
-        m_roadGenerator.Generate(m_editingSpline, 4000.0f, 10);
+        m_roadGenerator.Generate(m_editingSpline, 4000.0f, 150.0f, 10);
 
         if (!m_roadGenerator.GetVertices().empty())
         {
@@ -136,6 +143,18 @@ void StageEditorScene::Update()
                 m_roadGenerator.GetIndices(),
                 "Asset/Texture/road3.jpg"
             );
+
+            if (!m_dynamicKerbModel)
+            {
+                m_dynamicKerbModel = std::make_unique<Model>();
+            }
+            m_dynamicKerbModel->CreateFromDynamicMesh(
+                m_pDevice, 
+                m_roadGenerator.GetKerbVertices(), 
+                m_roadGenerator.GetKerbIndices(),
+                "Asset/Texture/kerbtop.jpg"
+            );
+
         }
     }
     ImGui::PopStyleColor(3);
@@ -212,8 +231,8 @@ void StageEditorScene::Update()
     DirectX::XMFLOAT3 playerPos = { 0.0f, 0.0f, 0.0f };
     m_stageManager.Update();
 
-    m_stageManager.DrawEditorGUI(m_pDevice, playerPos, m_editingSpline.GetPoints());
-}
+    m_stageManager.DrawEditorGUI(m_pDevice, playerPos, m_editingSpline.GetPoints(), m_roadGenerator.GetCenterPoints());
+ }
 
 void StageEditorScene::Draw(ID3D11DeviceContext* context)
 {
@@ -227,6 +246,11 @@ void StageEditorScene::Draw(ID3D11DeviceContext* context)
         // 表示確認のため、UVスケールは 1.0f に設定
         m_dynamicRoadModel->Draw(context, world, m_camera->GetView(), m_camera->GetProj(), { 1.0f, 1.0f });
     }
+    if (m_dynamicKerbModel)
+    {
+        DirectX::XMMATRIX world = DirectX::XMMatrixIdentity();
+        m_dynamicKerbModel->Draw(context, world, m_camera->GetView(), m_camera->GetProj(), { 1.0f, 1.0f });
+    }
     if (m_pMarkerModel)
     {
         for (const auto& pt : m_editingSpline.GetPoints())
@@ -236,7 +260,7 @@ void StageEditorScene::Draw(ID3D11DeviceContext* context)
             m_pMarkerModel->GetModelData()->Draw(context, world, m_camera->GetView(), m_camera->GetProj(), { 1.0f, 1.0f });
         }
     }
-    m_stageManager.Draw(context, m_camera->GetView(), m_camera->GetProj());
+    m_stageManager.Draw(context, m_camera->GetView(), m_camera->GetProj(), &m_roadGenerator.GetCenterPoints());
 }
 
 void StageEditorScene::UpdateCamera()
@@ -279,7 +303,7 @@ void StageEditorScene::UpdateCamera()
         DirectX::XMMATRIX mRotPitch = DirectX::XMMatrixRotationAxis(vRight, pitch);
         DirectX::XMVECTOR newDir = DirectX::XMVector3TransformNormal(vDir, mRotPitch);
 
-        // 真上や真下を向きすぎて画面が反転するバグ（ジンバルロック）を防止
+        // 真上や真下を向きすぎて画面が反転するバグを防止
         float yDot = DirectX::XMVectorGetY(newDir);
         if (yDot < 0.99f && yDot > -0.99f) {
             vDir = newDir;
@@ -288,11 +312,11 @@ void StageEditorScene::UpdateCamera()
 
     // カメラの移動
     float speed = 20.0f; // 元のスピード設定
-    if (Input::GetKeyPress(VK_SHIFT)) speed *= 3.0f; // Shiftキーで3倍速！
+    if (Input::GetKeyPress(VK_SHIFT)) speed *= 3.0f; // Shiftキーで3倍速
 
     DirectX::XMVECTOR vMove = DirectX::XMVectorZero();
 
-    // 高さを維持したまま前進するための「水平な前方向ベクトル」
+    // 高さを維持したまま前進するための水平な前方向ベクトル
     DirectX::XMVECTOR vForwardXZ = DirectX::XMVector3Normalize(DirectX::XMVector3Cross(vRight, vUp));
 
     // 移動方向の加算
@@ -300,8 +324,8 @@ void StageEditorScene::UpdateCamera()
     if (Input::GetKeyPress(VK_S)) vMove = DirectX::XMVectorSubtract(vMove, vForwardXZ);   // S: 水平に後退
     if (Input::GetKeyPress(VK_D)) vMove = DirectX::XMVectorAdd(vMove, vRight);            // D: 右へカニ歩き
     if (Input::GetKeyPress(VK_A)) vMove = DirectX::XMVectorSubtract(vMove, vRight);       // A: 左へカニ歩き
-    if (Input::GetKeyPress(VK_E)) vMove = DirectX::XMVectorAdd(vMove, vUp);              // E: 真上へ上昇
-    if (Input::GetKeyPress(VK_Q)) vMove = DirectX::XMVectorSubtract(vMove, vUp);         // Q: 真下へ下降
+    if (Input::GetKeyPress(VK_E)) vMove = DirectX::XMVectorAdd(vMove, vUp);               // E: 真上へ上昇
+    if (Input::GetKeyPress(VK_Q)) vMove = DirectX::XMVectorSubtract(vMove, vUp);          // Q: 真下へ下降
 
     // 移動ベクトルがゼロでなければ適用
     if (!DirectX::XMVector3Equal(vMove, DirectX::XMVectorZero()))

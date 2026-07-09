@@ -1,9 +1,14 @@
-#include "RoadMeshGenerator.h"
+﻿#include "RoadMeshGenerator.h"
 
-void RoadMeshGenerator::Generate(const Spline& spline, float roadWidth, int segmentsPerCurve)
+void RoadMeshGenerator::Generate(const Spline& spline, float roadWidth, float kerbWidth, int segmentsPerCurve) 
 {
+	// 既存の頂点とインデックスをクリア
     m_vertices.clear();
     m_indices.clear();
+    m_centerPoints.clear();
+    m_kerbVertices.clear();
+    m_kerbIndices.clear();
+
     // 既存のポイントを取得
     std::vector<DirectX::XMFLOAT3> pts = spline.GetPoints();
     // 点が2つ未満なら道は作れない
@@ -51,6 +56,9 @@ void RoadMeshGenerator::Generate(const Spline& spline, float roadWidth, int segm
             float t = (float)j / segmentsPerCurve;
             DirectX::XMFLOAT3 currentPos = GetCatmullRomPos(i - 1, i, i + 1, i + 2, t);
 
+			// 中心点のリストに追加
+            m_centerPoints.push_back(currentPos);
+
             // 前回位置からの距離を測って、合計距離に足す
             DirectX::XMVECTOR vLast = DirectX::XMLoadFloat3(&lastPos);
             DirectX::XMVECTOR vCurr = DirectX::XMLoadFloat3(&currentPos);
@@ -61,6 +69,9 @@ void RoadMeshGenerator::Generate(const Spline& spline, float roadWidth, int segm
 
             // 実際の距離を基準にしてUVのUを決める
             float currentU = accumulatedDistance / textureRepeatLength;
+
+            // 縁石は道よりも短い間隔で模様を繰り返す
+            float kerbU = accumulatedDistance / 500.0f;
 
             DirectX::XMFLOAT3 tangent = GetTangent(i - 1, i, i + 1, i + 2, t);
             DirectX::XMVECTOR vForward = DirectX::XMVector3Normalize(DirectX::XMLoadFloat3(&tangent));
@@ -96,6 +107,36 @@ void RoadMeshGenerator::Generate(const Spline& spline, float roadWidth, int segm
             rightVert.normal = normal;
             rightVert.uv = { currentU, 1.0f }; // Uに距離を入れる
             m_vertices.push_back(rightVert);
+
+            // 縁石のの座標を計算
+            DirectX::XMVECTOR vKerbOuterLeft = DirectX::XMVectorSubtract(vLeft, DirectX::XMVectorScale(vRight, kerbWidth));
+            DirectX::XMVECTOR vKerbOuterRight = DirectX::XMVectorAdd(vRightEdge, DirectX::XMVectorScale(vRight, kerbWidth));
+
+            // 縁石の頂点登録 (左側)
+            RoadVertex kerbOuterLeft;
+            DirectX::XMStoreFloat3(&kerbOuterLeft.pos, vKerbOuterLeft);
+            kerbOuterLeft.normal = normal;
+            kerbOuterLeft.uv = { kerbU, 0.0f }; // V=0.0 (画像の下半分)
+            m_kerbVertices.push_back(kerbOuterLeft);
+
+            RoadVertex kerbInnerLeft;
+            DirectX::XMStoreFloat3(&kerbInnerLeft.pos, vLeft);
+            kerbInnerLeft.normal = normal;
+            kerbInnerLeft.uv = { kerbU, 1.0f }; // V=1.0 (画像の上半分)
+            m_kerbVertices.push_back(kerbInnerLeft);
+
+            // 縁石の頂点登録 (右側)
+            RoadVertex kerbInnerRight;
+            DirectX::XMStoreFloat3(&kerbInnerRight.pos, vRightEdge);
+            kerbInnerRight.normal = normal;
+            kerbInnerRight.uv = { kerbU, 0.0f };
+            m_kerbVertices.push_back(kerbInnerRight);
+
+            RoadVertex kerbOuterRight;
+            DirectX::XMStoreFloat3(&kerbOuterRight.pos, vKerbOuterRight);
+            kerbOuterRight.normal = normal;
+            kerbOuterRight.uv = { kerbU, 1.0f };
+            m_kerbVertices.push_back(kerbOuterRight);
         }
     }
 
@@ -103,19 +144,19 @@ void RoadMeshGenerator::Generate(const Spline& spline, float roadWidth, int segm
     int totalPairs = m_vertices.size() / 2;
     for (int i = 0; i < totalPairs - 1; ++i)
     {
-        int bottomLeft = i * 2;
-        int bottomRight = i * 2 + 1;
-        int topLeft = (i + 1) * 2;
-        int topRight = (i + 1) * 2 + 1;
+        // 道の三角形
+        int rBL = i * 2, rBR = i * 2 + 1, rTL = (i + 1) * 2, rTR = (i + 1) * 2 + 1;
+        m_indices.push_back(rBL); m_indices.push_back(rTL); m_indices.push_back(rBR);
+        m_indices.push_back(rBR); m_indices.push_back(rTL); m_indices.push_back(rTR);
 
-        // 1つ目の三角形 (左下 -> 左上 -> 右下)
-        m_indices.push_back(bottomLeft);
-        m_indices.push_back(topLeft);
-        m_indices.push_back(bottomRight);
+        // 左の縁石の三角形
+        int klBL = i * 4 + 0, klBR = i * 4 + 1, klTL = (i + 1) * 4 + 0, klTR = (i + 1) * 4 + 1;
+        m_kerbIndices.push_back(klBL); m_kerbIndices.push_back(klTL); m_kerbIndices.push_back(klBR);
+        m_kerbIndices.push_back(klBR); m_kerbIndices.push_back(klTL); m_kerbIndices.push_back(klTR);
 
-        // 2つ目の三角形 (右下 -> 左上 -> 右上)
-        m_indices.push_back(bottomRight);
-        m_indices.push_back(topLeft);
-        m_indices.push_back(topRight);
+        // 右の縁石の三角形
+        int krBL = i * 4 + 2, krBR = i * 4 + 3, krTL = (i + 1) * 4 + 2, krTR = (i + 1) * 4 + 3;
+        m_kerbIndices.push_back(krBL); m_kerbIndices.push_back(krTL); m_kerbIndices.push_back(krBR);
+        m_kerbIndices.push_back(krBR); m_kerbIndices.push_back(krTL); m_kerbIndices.push_back(krTR);
     }
 }

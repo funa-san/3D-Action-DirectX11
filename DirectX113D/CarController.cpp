@@ -62,8 +62,25 @@ void CarController::Update()
 
 	// 摩擦の計算
 	forwardSpeed *= 0.98f; // 空気抵抗など
-
 	float lateralFriction = m_normalFriction; // 通常時
+
+
+	// ダートにいるときのペナルティ
+	if (!m_isOnRoad)
+	{
+		forwardSpeed *= 0.94f; // 毎フレーム強烈に減速する
+		lateralFriction = 0.995f; // 氷の上のように制御不能になる
+	}
+	if (isHandbrake)
+	{
+		lateralFriction = m_handbrakeFriction; // サイドブレーキ時
+	}
+	else if (abs(lateralSpeed) > 5.0f)
+	{
+		lateralFriction = m_driftFriction; // 一度滑り出したら、ある程度滑り続ける
+	}
+
+	lateralSpeed *= lateralFriction; // 横滑りを減衰させる
 	if (isHandbrake)
 	{
 		lateralFriction = m_handbrakeFriction; // サイドブレーキ時
@@ -131,6 +148,32 @@ void CarController::Update()
 	ApplyTransform(m_wheelFR, m_baseFR, m_frontSpinAngle, m_steerAngle);
 	ApplyTransform(m_wheelRL, m_baseRL, -m_rearSpinAngle, 0.0f);
 	ApplyTransform(m_wheelRR, m_baseRR, m_rearSpinAngle, 0.0f);
+}
+
+void CarController::UpdateLap(bool isCrossingGoal, int currentIndex, int goalIndex, int maxIndex, float deltaTime) 
+{
+	if (maxIndex < 2) return;
+
+	m_currentLapTime += deltaTime; // タイムを進める
+
+	// コースのちょうど反対側（中間地点）の番号を計算
+	int halfIndex = (goalIndex + (maxIndex / 2)) % maxIndex;
+
+	// 中間地点の近くを通過したら、フラグを立てる
+	int distToHalf = std::abs(currentIndex - halfIndex);
+	if (distToHalf < 10 || distToHalf > maxIndex - 10)
+	{
+		m_passedHalfway = true;
+	}
+
+	// 曖昧なインデックス距離ではなく、ゴールラインを「跨いだ瞬間」にラップを加算！
+	if (m_passedHalfway && isCrossingGoal)
+	{
+		m_currentLap++;
+		if (m_currentLapTime < m_bestLapTime) m_bestLapTime = m_currentLapTime;
+		m_currentLapTime = 0.0f;
+		m_passedHalfway = false;
+	}
 }
 
 // 行列合成関数

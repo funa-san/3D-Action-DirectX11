@@ -1,4 +1,4 @@
-#include "Camera.h"
+﻿#include "Camera.h"
 #include "GameObject.h"
 
 Camera::Camera(float width, float height) 
@@ -6,7 +6,7 @@ Camera::Camera(float width, float height)
     m_eye = { 0, 100, -500 };
     m_target = { 0, 0, 0 };
     // 透視投影行列の作成
-    m_proj = DirectX::XMMatrixPerspectiveFovLH(DirectX::XMConvertToRadians(45.0f), width / height, 0.1f, 50000.0f);
+    m_proj = DirectX::XMMatrixPerspectiveFovLH(DirectX::XMConvertToRadians(45.0f), width / height, 1.0f, 20000.0f);
 }
 
 void Camera::Update(const GameObject& target, float carYawRad)
