@@ -62,6 +62,18 @@ void GameScene::Init(ID3D11Device* device)
 	m_stageManager.Init(device, "Asset/Config/map.json");
 	ModelFactory::Instance().GetType(m_pDevice, "#Plane");
 
+	// スタート位置の取得
+	DirectX::XMFLOAT3 startPos = { 0.0f, 1.0f, 0.0f };
+	DirectX::XMFLOAT3 startRot = { 0.0f, 0.0f, 0.0f };
+	m_stageManager.GetStartPosition(startPos, startRot);
+
+	// JSONでロードされた前回の座標を上書きする
+	m_allOffset.posX = startPos.x;
+	m_allOffset.posY = startPos.y;
+	m_allOffset.posZ = startPos.z;
+	m_allOffset.rotY = startRot.y;
+
+	// 車の生成
 	m_carController = CarFactory::CreatePlayerCar(
 		device,
 		m_gameObjects,
@@ -69,6 +81,19 @@ void GameScene::Init(ID3D11Device* device)
 		&m_allOffset,
 		&m_carActor
 	);
+
+	// ゲーム開始時の位置を「過去の座標」としてセットしておく
+	m_carController->SetOldPos(startPos);
+
+	// PhysXの座標もスタート地点に瞬間移動させる
+	if (m_carActor)
+	{
+		physx::PxTransform pose = m_carActor->getGlobalPose();
+		pose.p = physx::PxVec3(startPos.x, startPos.y, startPos.z);
+		// クォータニオンを使ってY軸の回転をセット
+		pose.q = physx::PxQuat(DirectX::XMConvertToRadians(startRot.y), physx::PxVec3(0.0f, 1.0f, 0.0f));
+		m_carActor->setGlobalPose(pose);
+	}
 
 	// 行列の初期化
 	m_world = DirectX::XMMatrixIdentity();
@@ -126,6 +151,26 @@ void GameScene::Update()
 
 	if (m_carController)
 	{
+		// ダート判定
+		DirectX::XMFLOAT3 carPos = { m_allOffset.posX, m_allOffset.posY, m_allOffset.posZ };
+		bool isOnRoad = m_stageManager.IsOnRoad(carPos);
+		// 判定結果を車に教えてから、Updateを回す
+		m_carController->SetIsOnRoad(isOnRoad);
+
+		// ラップ判定
+		DirectX::XMFLOAT3 oldPos = m_carController->GetOldPos();
+		bool isCrossing = m_stageManager.CheckGoalLineCrossing(oldPos, carPos);
+
+		int closestIdx = m_stageManager.GetClosestPointIndex(carPos);
+		int goalIdx = m_stageManager.GetGoalLineIndex();
+		int maxIdx = m_stageManager.GetTotalPointsCount();
+
+		// isCrossing を渡す
+		m_carController->UpdateLap(isCrossing, closestIdx, goalIdx, maxIdx, 1.0f / 60.0f);
+
+		// 今の座標を、次のフレームのために過去の座標として保存する
+		m_carController->SetOldPos(carPos);
+
 		m_carController->Update();
 	}
 
@@ -272,6 +317,28 @@ void GameScene::LoadFromJson()
 
 bool GameScene::DrawDebugGUI()
 {
+	if (m_carController)
+	{
+		ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_FirstUseEver); // 左上に配置
+		ImGui::SetNextWindowSize(ImVec2(250, 120), ImGuiCond_FirstUseEver);
+		ImGui::Begin("RACE INFO", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize);
+
+		// フォントサイズを大きく見せる工夫
+		ImGui::SetWindowFontScale(1.5f);
+		ImGui::TextColored(ImVec4(1, 1, 0, 1), "LAP: %d", m_carController->GetCurrentLap());
+		ImGui::Text("TIME: %.2f", m_carController->GetCurrentLapTime());
+
+		if (m_carController->GetBestLapTime() < 9000.0f) {
+			ImGui::TextColored(ImVec4(0, 1, 1, 1), "BEST: %.2f", m_carController->GetBestLapTime());
+		}
+		else {
+			ImGui::TextColored(ImVec4(0.5f, 0.5f, 0.5f, 1), "BEST: --.--");
+		}
+
+		ImGui::SetWindowFontScale(1.0f); // 戻す
+		ImGui::End();
+	}
+
 	ImGui::Begin("Object Control");
 
 	// ==========================================
@@ -337,7 +404,11 @@ bool GameScene::DrawDebugGUI()
 		m_carController->DrawDebugGUI();
 	}
 
-	if (ImGui::Button("Save Config")) SaveToJson();
+	if (ImGui::Button("Save Config"))
+	{
+		SaveToJson(); // 座標の保存
+		if (m_carController) m_carController->SaveConfig(); // 車パラメーターの保存
+	}
 
 	ImGui::End();
 

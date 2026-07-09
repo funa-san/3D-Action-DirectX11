@@ -1,13 +1,19 @@
-#include "CarController.h"
+﻿#include "CarController.h"
 #include "Input.h"
 
 #include <imgui.h>
 #include <cmath>
+#include <fstream>
+#include <iomanip>
+#include <nlohmann/json.hpp>
 
 void CarController::Init(physx::PxRigidDynamic* actor, TransformData* allOffset)
 {
 	m_carActor = actor;
 	m_pAllOffset = allOffset;
+
+	// 車が制せされたら、JSONからパラメータを読み込む
+	LoadConfig();
 }
 
 void CarController::SetCarObjects(
@@ -17,11 +23,11 @@ void CarController::SetCarObjects(
 	GameObject* rl, TransformData* baseRL,
 	GameObject* rr, TransformData* baseRR)
 {
-	m_carObj = car;     m_baseCar = baseCar;
-	m_wheelFL = fl;     m_baseFL = baseFL;
-	m_wheelFR = fr;     m_baseFR = baseFR;
-	m_wheelRL = rl;     m_baseRL = baseRL;
-	m_wheelRR = rr;     m_baseRR = baseRR;
+	m_carObj  = car;     m_baseCar = baseCar;
+	m_wheelFL = fl;      m_baseFL  = baseFL;
+	m_wheelFR = fr;      m_baseFR  = baseFR;
+	m_wheelRL = rl;      m_baseRL  = baseRL;
+	m_wheelRR = rr;      m_baseRR  = baseRR;
 }
 
 void CarController::Update()
@@ -36,7 +42,7 @@ void CarController::Update()
 	if (Input::GetKeyPress(VK_D)) turnInput = -1.0f;
 	if (Input::GetKeyPress(VK_A)) turnInput = 1.0f;
 
-	// スペースキーでサイドブレーキ（後輪ロック＆ドリフト開始）
+	// スペースキーでサイドブレーキz
 	bool isHandbrake = Input::GetKeyPress(VK_SPACE);
 
 	// 現在の車が「向いている方向(Forward)」と「右方向(Right)」のベクトルを計算
@@ -55,16 +61,33 @@ void CarController::Update()
 	float lateralSpeed = (m_velocityX * rightX) + (m_velocityZ * rightZ);
 
 	// 摩擦の計算
-	forwardSpeed *= 0.98f; // 空気抵抗など（前方向の減速）
+	forwardSpeed *= 0.98f; // 空気抵抗など
+	float lateralFriction = m_normalFriction; // 通常時
 
-	float lateralFriction = m_normalFriction; // 通常時：横滑りせずしっかりグリップして曲がる
+
+	// ダートにいるときのペナルティ
+	if (!m_isOnRoad)
+	{
+		forwardSpeed *= 0.94f; // 毎フレーム強烈に減速する
+		lateralFriction = 0.995f; // 氷の上のように制御不能になる
+	}
 	if (isHandbrake)
 	{
-		lateralFriction = m_handbrakeFriction; // サイドブレーキ時：タイヤが滑って氷の上のように流れる！
+		lateralFriction = m_handbrakeFriction; // サイドブレーキ時
 	}
 	else if (abs(lateralSpeed) > 5.0f)
 	{
-		lateralFriction = m_driftFriction; // 一度滑り出したら、ある程度滑り続ける（慣性ドリフト）
+		lateralFriction = m_driftFriction; // 一度滑り出したら、ある程度滑り続ける
+	}
+
+	lateralSpeed *= lateralFriction; // 横滑りを減衰させる
+	if (isHandbrake)
+	{
+		lateralFriction = m_handbrakeFriction; // サイドブレーキ時
+	}
+	else if (abs(lateralSpeed) > 5.0f)
+	{
+		lateralFriction = m_driftFriction; // 一度滑り出したら、ある程度滑り続ける
 	}
 	lateralSpeed *= lateralFriction; // 横滑りを減衰させる
 
@@ -125,6 +148,32 @@ void CarController::Update()
 	ApplyTransform(m_wheelFR, m_baseFR, m_frontSpinAngle, m_steerAngle);
 	ApplyTransform(m_wheelRL, m_baseRL, -m_rearSpinAngle, 0.0f);
 	ApplyTransform(m_wheelRR, m_baseRR, m_rearSpinAngle, 0.0f);
+}
+
+void CarController::UpdateLap(bool isCrossingGoal, int currentIndex, int goalIndex, int maxIndex, float deltaTime) 
+{
+	if (maxIndex < 2) return;
+
+	m_currentLapTime += deltaTime; // タイムを進める
+
+	// コースのちょうど反対側（中間地点）の番号を計算
+	int halfIndex = (goalIndex + (maxIndex / 2)) % maxIndex;
+
+	// 中間地点の近くを通過したら、フラグを立てる
+	int distToHalf = std::abs(currentIndex - halfIndex);
+	if (distToHalf < 10 || distToHalf > maxIndex - 10)
+	{
+		m_passedHalfway = true;
+	}
+
+	// 曖昧なインデックス距離ではなく、ゴールラインを「跨いだ瞬間」にラップを加算！
+	if (m_passedHalfway && isCrossingGoal)
+	{
+		m_currentLap++;
+		if (m_currentLapTime < m_bestLapTime) m_bestLapTime = m_currentLapTime;
+		m_currentLapTime = 0.0f;
+		m_passedHalfway = false;
+	}
 }
 
 // 行列合成関数
@@ -189,4 +238,44 @@ void CarController::DrawDebugGUI()
 		ImGui::SliderFloat("Handbrake Slide", &m_handbrakeFriction, 0.0f, 1.0f);
 		ImGui::DragFloat("Drift Turn Multiplier", &m_driftOversteer, 0.1f);
 	}
+}
+
+void CarController::SaveConfig()
+{
+	json j;
+	j["acceleration"] = m_carAcceleration;
+	j["max_speed"] = m_carMaxSpeed;
+	j["turn_speed"] = m_turnSpeed;
+	j["normal_friction"] = m_normalFriction;
+	j["drift_friction"] = m_driftFriction;
+	j["handbrake_friction"] = m_handbrakeFriction;
+	j["drift_oversteer"] = m_driftOversteer;
+
+	std::ofstream file("Asset/Config/car_physics.json");
+	if (file.is_open()) file << std::setw(4) << j << std::endl;
+}
+
+void CarController::LoadConfig()
+{
+	std::ifstream file("Asset/Config/car_physics.json");
+	if (!file.is_open()) return;
+
+	json j;
+	try {
+		file >> j;
+	}
+	catch (...) {
+		return;
+	}
+
+	if (!j.is_object()) return;
+
+	// 保存されたデータがあれば上書きする
+	if (j.contains("acceleration"))       m_carAcceleration = j["acceleration"];
+	if (j.contains("max_speed"))          m_carMaxSpeed = j["max_speed"];
+	if (j.contains("turn_speed"))         m_turnSpeed = j["turn_speed"];
+	if (j.contains("normal_friction"))    m_normalFriction = j["normal_friction"];
+	if (j.contains("drift_friction"))     m_driftFriction = j["drift_friction"];
+	if (j.contains("handbrake_friction")) m_handbrakeFriction = j["handbrake_friction"];
+	if (j.contains("drift_oversteer"))    m_driftOversteer = j["drift_oversteer"];
 }

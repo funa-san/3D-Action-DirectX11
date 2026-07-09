@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <memory>
 
 #include "Scene.h"
@@ -23,6 +23,8 @@ private:
     Spline m_editingSpline;
     RoadMeshGenerator m_roadGenerator;
     std::unique_ptr<Model> m_dynamicRoadModel; // 生成した道を描画するためのモデル
+    std::unique_ptr<Model> m_dynamicKerbModel;
+
     ModelType* m_pMarkerModel = nullptr;
 
     void UpdateCamera();
