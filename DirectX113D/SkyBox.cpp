@@ -119,8 +119,10 @@ void SkyBox::Init(ID3D11Device* device)
     D3D11_SAMPLER_DESC samplerDesc = {};
     samplerDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
 
-    // 端っこのピクセルを引っ張って引き伸ばす設定
-    samplerDesc.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
+    // U方向(横)はパノラマが繋がるようにWRAP（ループ）させる
+    samplerDesc.AddressU = D3D11_TEXTURE_ADDRESS_WRAP;
+
+    // V(縦)とW(奥)は極部分がおかしくならないようCLAMPのままにする
     samplerDesc.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
     samplerDesc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
 

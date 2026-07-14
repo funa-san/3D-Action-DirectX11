@@ -30,10 +30,5 @@ float4 PS_main(PS_INPUT input) : SV_Target
         asin(-dir.y)
         / 3.14159265
         + 0.5;
-
-    return
-        g_SkyTex.Sample(
-            g_Sampler,
-            uv
-        );
+    return g_SkyTex.SampleLevel(g_Sampler, uv, 0);
 }
