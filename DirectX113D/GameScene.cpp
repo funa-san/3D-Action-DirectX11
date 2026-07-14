@@ -1,4 +1,4 @@
-﻿#include "GameScene.h"
+#include "GameScene.h"
 #include "SceneManager.h"
 #include "ModelFactory.h"
 #include "Input.h"
@@ -6,10 +6,12 @@
 #include "PhysicsManager.h"
 #include "CarController.h"
 #include "CarFactory.h"
+#include "NetworkPacket.h"
 
 #include <imgui.h>
 #include <fstream>
 #include <iomanip>
+#include <iostream>
 
 GameScene::~GameScene() 
 {
@@ -425,6 +427,34 @@ bool GameScene::DrawDebugGUI()
 		SceneManager::Instance().ChangeScene(new StageEditorScene(), m_pDevice);
 		return true; // シーンが変わったことを知らせる
 	}
+
+	// ==========================================
+	// ネットワークパケット受信シミュレーター 
+	// ==========================================
+	ImGui::Begin("Network Simulator");
+	static uint32_t lastReceivedSeq = 0;
+	static int simulateSeq = 1;
+
+	ImGui::Text("Latest Seq: %d", lastReceivedSeq);
+	ImGui::InputInt("Incoming Packet Seq", &simulateSeq);
+
+	// パケットを受信したフリをするボタン
+	if (ImGui::Button("Simulate Receive"))
+	{
+		if (simulateSeq > lastReceivedSeq)
+		{
+			// 正常な最新パケットが届いた場合
+			lastReceivedSeq = simulateSeq;
+			std::cout << "[Network] Success! Received NEW packet. (Seq: " << simulateSeq << ")\n";
+		}
+		else
+		{
+			// 過去のパケットが遅れて届いた場合
+			std::cout << "[Network Warning] Dropped OLD packet! (Seq: " << simulateSeq << ")\n";
+		}
+		simulateSeq++; // 次のテスト用に自動で+1しておく
+	}
+	ImGui::End();
 
 	return false;
 }

@@ -156,7 +156,7 @@ void CarController::UpdateLap(bool isCrossingGoal, int currentIndex, int goalInd
 
 	m_currentLapTime += deltaTime; // タイムを進める
 
-	// コースのちょうど反対側（中間地点）の番号を計算
+	// コースのちょうど反対側の番号を計算
 	int halfIndex = (goalIndex + (maxIndex / 2)) % maxIndex;
 
 	// 中間地点の近くを通過したら、フラグを立てる
@@ -166,7 +166,7 @@ void CarController::UpdateLap(bool isCrossingGoal, int currentIndex, int goalInd
 		m_passedHalfway = true;
 	}
 
-	// 曖昧なインデックス距離ではなく、ゴールラインを「跨いだ瞬間」にラップを加算！
+	// 曖昧なインデックス距離ではなくゴールラインを跨いだ瞬間にラップを加算
 	if (m_passedHalfway && isCrossingGoal)
 	{
 		m_currentLap++;
