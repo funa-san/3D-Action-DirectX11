@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "Component.h"
 #include "GameScene.h"
 #include "GameObject.h"
@@ -84,6 +84,10 @@ public:
     float GetFrontSpin() const { return m_frontSpinAngle; }
     float GetRearSpin() const { return m_rearSpinAngle; }
     float GetSteer() const { return m_steerAngle; }
+
+    // 外部から速度を取得するためのゲッター
+    float GetVelocityX() const { return m_velocityX; }
+    float GetVelocityZ() const { return m_velocityZ; }
 
     int GetCurrentLap() const { return m_currentLap; }
     float GetCurrentLapTime() const { return m_currentLapTime; }

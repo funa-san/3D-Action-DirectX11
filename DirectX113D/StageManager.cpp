@@ -1,4 +1,4 @@
-﻿#include "StageManager.h"
+#include "StageManager.h"
 #include "ModelFactory.h"
 #include "MathUtility.h"
 
@@ -47,7 +47,7 @@ void StageManager::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, Di
     {
         // インデックスが範囲外にならないよう安全対策
         if (m_goalLineIndex < 0) m_goalLineIndex = 0;
-        if (m_goalLineIndex >= pts.size()) m_goalLineIndex = pts.size() - 1;
+        if (m_goalLineIndex >= static_cast<int>(pts.size())) m_goalLineIndex = static_cast<int>(pts.size()) - 1;
 
         DirectX::XMFLOAT3 pos = pts[m_goalLineIndex];
 

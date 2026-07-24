@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "Scene.h"
 #include "Model.h"
 #include "GameObject.h"
@@ -6,21 +6,18 @@
 #include "StageManager.h"
 #include "Camera.h"
 #include "SkyBox.h"
-#include "DebugDraw.h"
+#include "NetworkManager.h"
+#include "NetworkCar.h"
+#include "TransformData.h"
 
 #include <nlohmann/json.hpp>
 #include <vector>
 #include <map>
 #include <PxPhysicsAPI.h>
 
-struct TransformData {
-    float posX = 0.0f, posY = 0.0f, posZ = 0.0f;
-    float rotX = 0.0f, rotY = 0.0f, rotZ = 0.0f;
-    float scale = 1.0f;
-};
-
 using json = nlohmann::json;
 
+// 前方宣言
 class CarController;
 
 class GameScene : public Scene
@@ -32,8 +29,6 @@ private:
     std::unique_ptr<Camera> m_camera;
     DirectX::XMFLOAT3 m_cameraEye = { 0.0f, 10.0f, -500.0f };
     DirectX::XMFLOAT3 m_cameraTarget = { 0.0f, 0.0f, 0.0f };
-
-    std::unique_ptr<DebugDraw> m_debugDraw;
 
     // スカイドーム用変数
     std::unique_ptr<SkyBox> m_pSkyBox;
@@ -49,6 +44,10 @@ private:
 
     StageManager m_stageManager;
 
+    NetworkManager m_networkManager;
+    // クライアントIDをキーにして、他車を管理するリスト
+    std::map<uint8_t, std::unique_ptr<NetworkCar>> m_networkCars;
+
     // 行列
     DirectX::XMMATRIX m_world;
     DirectX::XMMATRIX m_view;
@@ -58,6 +57,14 @@ private:
     ID3D11Device* m_pDevice = nullptr;
 
     physx::PxRigidDynamic* m_carActor = nullptr;
+
+    // ネットワーク接続用情報
+    //uint16_t m_myPort = 0;       // 自分が待ち受けるポート
+    //uint16_t m_targetPort = 0;   // 相手に送るポート
+    uint8_t  m_myClientId = 0;   // 自分のプレイヤーID
+
+    const uint16_t SERVER_PORT = 50000;
+    const std::string SERVER_IP = "127.0.0.1";
 
     // 影（シャドウマッピング）用リソース
     ID3D11Texture2D* m_pShadowMap = nullptr; // テクスチャ本体

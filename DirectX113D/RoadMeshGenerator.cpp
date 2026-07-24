@@ -1,4 +1,4 @@
-﻿#include "RoadMeshGenerator.h"
+#include "RoadMeshGenerator.h"
 
 void RoadMeshGenerator::Generate(const Spline& spline, float roadWidth, float kerbWidth, int segmentsPerCurve) 
 {
@@ -47,7 +47,8 @@ void RoadMeshGenerator::Generate(const Spline& spline, float roadWidth, float ke
     // テクスチャが1周する距離
     float textureRepeatLength = roadWidth;
 
-    for (size_t i = 1; i < pts.size() - 2; ++i)
+    int maxPts = static_cast<int>(pts.size()) - 2;
+    for (int i = 1; i < maxPts; ++i)
     {
         for (int j = 0; j <= segmentsPerCurve; ++j)
         {
@@ -141,7 +142,7 @@ void RoadMeshGenerator::Generate(const Spline& spline, float roadWidth, float ke
     }
 
     // インデックス（三角形）の生成
-    int totalPairs = m_vertices.size() / 2;
+    int totalPairs = static_cast<int>(m_vertices.size()) / 2;
     for (int i = 0; i < totalPairs - 1; ++i)
     {
         // 道の三角形

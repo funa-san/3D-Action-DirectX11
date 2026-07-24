@@ -1,3 +1,5 @@
+#include "NetworkManager.h"
+
 #include "GameScene.h"
 #include "SceneManager.h"
 #include "ModelFactory.h"
@@ -6,7 +8,6 @@
 #include "PhysicsManager.h"
 #include "CarController.h"
 #include "CarFactory.h"
-#include "NetworkPacket.h"
 
 #include <imgui.h>
 #include <fstream>
@@ -17,7 +18,7 @@ GameScene::~GameScene()
 {
 	Input::Release();
 	PhysicsManager::Instance().ClearScene();
-
+	m_networkManager.Release(); // ネットワークの解放
 	SaveToJson();  // アプリが消える直前に現在の値を保存する
 }
 
@@ -56,9 +57,6 @@ void GameScene::Init(ID3D11Device* device)
 
 	m_camera->GetDistance() = 400.0f;
 	m_camera->GetHeight() = 120.0f;
-
-	m_debugDraw = std::make_unique<DebugDraw>();
-	m_debugDraw->Init(device);
 
 	// マップマネージャーの初期化
 	m_stageManager.Init(device, "Asset/Config/map.json");
@@ -103,6 +101,41 @@ void GameScene::Init(ID3D11Device* device)
     // JSONから読み込んだ値をCameraに反映
     m_camera->GetEye()    = m_cameraEye;
     m_camera->GetTarget() = m_cameraTarget;
+
+	// ==========================================
+	// ネットワークの初期化（自動ポート振り分け）
+	// ==========================================
+	//m_myPort = 50000;
+	//m_targetPort = 50001;
+	//m_myClientId = 1; // 最初は自分を「プレイヤー1」とする
+
+	// まず 50000番 で初期化（待ち受け）を試みる
+	//if (!m_networkManager.Init(m_myPort))
+	//{
+	//	// 失敗した場合＝すでに1つ目のexeが50000番を使っている証拠！
+	//	// ならば自分は「プレイヤー2」として、50001番で起動する
+	//	m_myPort = 50001;
+	//	m_targetPort = 50000;
+	//	m_myClientId = 2;
+
+	//	m_networkManager.Init(m_myPort);
+	//	std::cout << "Starting as Player 2 (Port:" << m_myPort << ")" << std::endl;
+	//}
+	//else
+	//{
+	//	std::cout << "Starting as Player 1 (Port:" << m_myPort << ")" << std::endl;
+	//}
+
+	if (!m_networkManager.Init(0))
+	{
+		std::cout << "[Network Error] Failed to init network." << std::endl;
+	}
+	else
+	{
+		std::cout << "[Network] Client initialized." << std::endl;
+		m_myClientId = (uint8_t)(GetCurrentProcessId() % 250 + 1);
+		std::cout << "My Client ID: " << (int)m_myClientId << std::endl;
+	}
 }
 
 void GameScene::Update()
@@ -136,9 +169,6 @@ void GameScene::Update()
 			float g = ((color >> 8) & 0xff) / 255.0f;
 			float b = (color & 0xff) / 255.0f;
 			DirectX::XMFLOAT4 col_float4(r, g, b, 1.0f);
-
-			// デバッグ描画クラスに線を登録
-			m_debugDraw->AddLine(p0, p1, col_float4);
 		}
 
 		// 物理演算された車の位置を、描画用の m_allOffset にコピーする
@@ -174,6 +204,77 @@ void GameScene::Update()
 		m_carController->SetOldPos(carPos);
 
 		m_carController->Update();
+
+		// 毎フレーム自車の座標をパケットに詰めて送信する
+		PacketCarUpdate myCarData = {};
+		myCarData.type = PacketType::CarUpdate;
+		myCarData.clientId = m_myClientId;// 自分のID
+
+		// 座標と回転を詰め込む
+		myCarData.posX = m_allOffset.posX;
+		myCarData.posY = m_allOffset.posY;
+		myCarData.posZ = m_allOffset.posZ;
+		myCarData.rotX = m_allOffset.rotX;
+		myCarData.rotY = m_allOffset.rotY;
+		myCarData.rotZ = m_allOffset.rotZ;
+
+		// デッドレコニング用に現在の速度をパケットに詰める
+		myCarData.velX = m_carController->GetVelocityX();
+		myCarData.velY = 0.0f; // 現在は上下のジャンプ速度がないので0
+		myCarData.velZ = m_carController->GetVelocityZ();
+
+		// アニメーション用のステアリング角度
+		myCarData.steerAngle = m_carController->GetSteer();
+
+		// フラグ
+		myCarData.flags.isOnRoad = isOnRoad ? 1 : 0;
+		// ※速度ベクトルなどは後日必要になったタイミングで追加します
+
+		// 自分のPC(127.0.0.1)のポート50000番に向けて送信
+		//m_networkManager.SendCarUpdate("127.0.0.1", m_targetPort, myCarData);
+		m_networkManager.SendCarUpdate(SERVER_IP, SERVER_PORT, myCarData);
+
+		// ネットワークからパケットを受信する
+		std::vector<PacketCarUpdate> receivedPackets;
+		m_networkManager.ReceivePackets(receivedPackets);
+
+		// 届いたパケットの中身を確認する
+		for (const auto& pkt : receivedPackets)
+		{
+			// ※テストのため、receivedPackets(ID:1)のパケットも他車として生成してしまいます。
+			// マルチプレイ本番では if (pkt.clientId != 1) とします。
+			if (pkt.clientId == myCarData.clientId)
+			{
+				continue; // これ以下の処理（他車の生成など）を行わずにスキップ
+			}
+
+			uint8_t id = pkt.clientId;
+
+			// もし知らないIDのパケットが届いたら、動的に車を生成
+			if (m_networkCars.find(id) == m_networkCars.end())
+			{
+				std::cout << "[Network] New player detected! Generating car for ID: " << (int)id << std::endl;
+
+				auto newCar = std::make_unique<NetworkCar>();
+
+				// マップの中にある構造体データをそのまま渡す
+				auto& transforms = m_objectTransforms;
+
+				newCar->Init(m_pDevice, id, m_allOffset.scale,
+					transforms["Car"],
+					transforms["Wheel_FL"], transforms["Wheel_FR"],
+					transforms["Wheel_RL"], transforms["Wheel_RR"]);
+
+				m_networkCars[id] = std::move(newCar);
+			}
+
+			// 受け取ったパケットの座標データで、他車の位置を更新！
+			m_networkCars[id]->UpdateFromPacket(pkt);
+		}
+		for (auto& [id, car] : m_networkCars)
+		{
+			car->Update();
+		}
 	}
 
 	// カメラの更新
@@ -208,9 +309,10 @@ void GameScene::Draw(ID3D11DeviceContext* context)
 		obj->Draw(context, m_view, m_proj);
 	}
 
-	if (m_debugDraw)
+	// ネットワークで繋がった他のプレイヤーの車を描画！
+	for (auto& [id, car] : m_networkCars)
 	{
-		m_debugDraw->Draw(context, m_view, m_proj);
+		car->Draw(context, m_view, m_proj);
 	}
 }
 
@@ -441,11 +543,10 @@ bool GameScene::DrawDebugGUI()
 	// パケットを受信したフリをするボタン
 	if (ImGui::Button("Simulate Receive"))
 	{
-		if (simulateSeq > lastReceivedSeq)
+		if (static_cast<uint32_t>(simulateSeq) > lastReceivedSeq) 
 		{
 			// 正常な最新パケットが届いた場合
-			lastReceivedSeq = simulateSeq;
-			std::cout << "[Network] Success! Received NEW packet. (Seq: " << simulateSeq << ")\n";
+			lastReceivedSeq = static_cast<uint32_t>(simulateSeq);			std::cout << "[Network] Success! Received NEW packet. (Seq: " << simulateSeq << ")\n";
 		}
 		else
 		{

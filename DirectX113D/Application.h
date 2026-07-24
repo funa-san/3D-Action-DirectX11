@@ -1,4 +1,6 @@
-﻿#pragma once
+#pragma once
+#include <winsock2.h>
+
 #include "Window.h"
 #include <d3d11.h> 
 #pragma comment(lib, "d3d11.lib") 
