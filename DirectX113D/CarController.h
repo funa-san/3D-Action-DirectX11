@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "Component.h"
 #include "GameScene.h"
 #include "GameObject.h"
@@ -76,6 +76,33 @@ public:
         GameObject* rr, TransformData* baseRR
     );
 
+    /**
+     * @brief 外部から車体に押し出しの力（ノックバック）を加える
+     *
+     * 他車との衝突判定時などに呼び出し、現在の速度ベクトルに強制的に力を加算します。
+     * @param pushX X軸方向へ加える力の大きさ
+     * @param pushZ Z軸方向へ加える力の大きさ
+     */
+    void AddKnockback(float pushX, float pushZ) {
+        m_velocityX += pushX;
+        m_velocityZ += pushZ;
+    }
+
+    /**
+     * @brief めり込み解消のため、速度（勢い）ではなく座標のみを強制的に移動させる
+     *
+     * 他車との衝突判定時に、お互いのオブジェクトが重なっている（めり込んでいる）場合、
+     * 物理的な反発（ノックバック）とは別に、座標を直接ズラしてめり込みを即座に解消します。
+     * @param shiftX X軸方向への強制移動量
+     * @param shiftZ Z軸方向への強制移動量
+     */
+    void ShiftPosition(float shiftX, float shiftZ) {
+        if (m_pAllOffset) {
+            m_pAllOffset->posX += shiftX;
+            m_pAllOffset->posZ += shiftZ;
+        }
+    }
+
     // 過去の座標のゲッター・セッター
     void SetOldPos(DirectX::XMFLOAT3 pos) { m_oldPos = pos; }
     DirectX::XMFLOAT3 GetOldPos() const { return m_oldPos; }
@@ -84,6 +111,10 @@ public:
     float GetFrontSpin() const { return m_frontSpinAngle; }
     float GetRearSpin() const { return m_rearSpinAngle; }
     float GetSteer() const { return m_steerAngle; }
+
+    // 外部から速度を取得するためのゲッター
+    float GetVelocityX() const { return m_velocityX; }
+    float GetVelocityZ() const { return m_velocityZ; }
 
     int GetCurrentLap() const { return m_currentLap; }
     float GetCurrentLapTime() const { return m_currentLapTime; }

@@ -27,21 +27,30 @@
     <ClCompile Include="..\imgui\imgui_tables.cpp" />
     <ClCompile Include="..\imgui\imgui_widgets.cpp" />
     <ClCompile Include="Application.cpp" />
-    <ClCompile Include="Camera.cpp" />
+    <ClCompile Include="CarVisualComponent.cpp" />
+    <ClCompile Include="DebugUIManager.cpp" />
+    <ClCompile Include="EditorCamera.cpp" />
+    <ClCompile Include="CameraComponent.cpp" />
     <ClCompile Include="CarController.cpp" />
     <ClCompile Include="CarFactory.cpp" />
+    <ClCompile Include="CollisionDetector.cpp" />
     <ClCompile Include="Component.cpp" />
     <ClCompile Include="DebugDraw.cpp" />
+    <ClCompile Include="GameConfig.cpp" />
     <ClCompile Include="GameObject.cpp" />
     <ClCompile Include="GameScene.cpp" />
     <ClCompile Include="Input.cpp" />
+    <ClCompile Include="LobbyScene.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="MathUtility.cpp" />
     <ClCompile Include="Model.cpp" />
     <ClCompile Include="ModelFactory.cpp" />
     <ClCompile Include="ModelType.cpp" />
+    <ClCompile Include="MultiplayerManager.cpp" />
+    <ClCompile Include="NetworkCar.cpp" />
     <ClCompile Include="NetworkManager.cpp" />
     <ClCompile Include="PhysicsManager.cpp" />
+    <ClCompile Include="RaceManager.cpp" />
     <ClCompile Include="RoadMeshGenerator.cpp" />
     <ClCompile Include="SceneManager.cpp" />
     <ClCompile Include="SkyBox.cpp" />
@@ -50,6 +59,7 @@
     <ClCompile Include="StageManager.cpp" />
     <ClCompile Include="StageObject.cpp" />
     <ClCompile Include="TestRotateComponent.cpp" />
+    <ClCompile Include="TimeManager.cpp" />
     <ClCompile Include="TitleScene.cpp" />
     <ClCompile Include="Window.cpp" />
   </ItemGroup>
@@ -63,20 +73,30 @@
     <ClInclude Include="..\imgui\imstb_textedit.h" />
     <ClInclude Include="..\imgui\imstb_truetype.h" />
     <ClInclude Include="Application.h" />
-    <ClInclude Include="Camera.h" />
+    <ClInclude Include="CarVisualComponent.h" />
+    <ClInclude Include="DebugUIManager.h" />
+    <ClInclude Include="EditorCamera.h" />
+    <ClInclude Include="CameraComponent.h" />
     <ClInclude Include="CarController.h" />
     <ClInclude Include="CarFactory.h" />
+    <ClInclude Include="CollisionDetector.h" />
     <ClInclude Include="Component.h" />
     <ClInclude Include="DebugDraw.h" />
+    <ClInclude Include="GameConfig.h" />
     <ClInclude Include="GameObject.h" />
     <ClInclude Include="GameScene.h" />
     <ClInclude Include="Input.h" />
+    <ClInclude Include="LobbyScene.h" />
     <ClInclude Include="MathUtility.h" />
     <ClInclude Include="Model.h" />
     <ClInclude Include="ModelFactory.h" />
     <ClInclude Include="ModelType.h" />
+    <ClInclude Include="MultiplayerManager.h" />
+    <ClInclude Include="NetworkCar.h" />
+    <ClInclude Include="NetworkManager.h" />
     <ClInclude Include="NetworkPacket.h" />
     <ClInclude Include="PhysicsManager.h" />
+    <ClInclude Include="RaceManager.h" />
     <ClInclude Include="RoadMeshGenerator.h" />
     <ClInclude Include="Scene.h" />
     <ClInclude Include="SceneManager.h" />
@@ -86,7 +106,9 @@
     <ClInclude Include="StageManager.h" />
     <ClInclude Include="StageObject.h" />
     <ClInclude Include="TestRotateComponent.h" />
+    <ClInclude Include="TimeManager.h" />
     <ClInclude Include="TitleScene.h" />
+    <ClInclude Include="TransformData.h" />
     <ClInclude Include="Vertex.h" />
     <ClInclude Include="Window.h" />
   </ItemGroup>
@@ -268,7 +290,7 @@
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_DEBUG;_CONSOLE;WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <AdditionalIncludeDirectories>C:\Users\PC_User\Documents\GitHub\DirectX113D\imgui;C:\Users\PC_User\Documents\GitHub\DirectX113D\imgui\backends</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp20</LanguageStandard>
@@ -282,6 +304,7 @@
     </Link>
     <FxCompile>
       <ShaderModel>5.0</ShaderModel>
+      <ObjectFileOutput>Asset\Shader\%(Filename).cso</ObjectFileOutput>
     </FxCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -290,7 +313,7 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>NDEBUG;_CONSOLE;WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <AdditionalIncludeDirectories>C:\Users\PC_User\Documents\GitHub\DirectX113D\imgui;C:\Users\PC_User\Documents\GitHub\DirectX113D\imgui\backends</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp20</LanguageStandard>
@@ -304,6 +327,7 @@
     </Link>
     <FxCompile>
       <ShaderModel>5.0</ShaderModel>
+      <ObjectFileOutput>Asset\Shader\%(Filename).cso</ObjectFileOutput>
     </FxCompile>
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

@@ -1,9 +1,9 @@
-﻿#pragma once
+#pragma once
 #include <memory>
 
 #include "Scene.h"
 #include "StageManager.h"
-#include "Camera.h"
+#include "EditorCamera.h"
 #include "SkyBox.h"
 #include "Spline.h"
 #include "RoadMeshGenerator.h"
@@ -14,7 +14,7 @@ class ModelType; // 前方宣言
 class StageEditorScene : public Scene
 {
 private:
-    std::unique_ptr<Camera> m_camera;
+    std::unique_ptr<EditorCamera> m_camera;
     StageManager m_stageManager;
     ID3D11Device* m_pDevice = nullptr;
 

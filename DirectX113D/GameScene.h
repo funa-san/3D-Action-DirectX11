@@ -1,26 +1,22 @@
-﻿#pragma once
+#pragma once
+
 #include "Scene.h"
 #include "Model.h"
 #include "GameObject.h"
 #include "StageObject.h"
 #include "StageManager.h"
-#include "Camera.h"
+#include "CameraComponent.h"
 #include "SkyBox.h"
-#include "DebugDraw.h"
+#include "MultiplayerManager.h"
+#include "TransformData.h"
+#include "DebugUIManager.h"
+#include "RaceManager.h"
 
-#include <nlohmann/json.hpp>
 #include <vector>
 #include <map>
 #include <PxPhysicsAPI.h>
 
-struct TransformData {
-    float posX = 0.0f, posY = 0.0f, posZ = 0.0f;
-    float rotX = 0.0f, rotY = 0.0f, rotZ = 0.0f;
-    float scale = 1.0f;
-};
-
-using json = nlohmann::json;
-
+// 前方宣言
 class CarController;
 
 class GameScene : public Scene
@@ -29,11 +25,14 @@ private:
     std::shared_ptr<CarController> m_carController;
 
     // カメラ
-    std::unique_ptr<Camera> m_camera;
+    std::unique_ptr<GameObject> m_cameraObject;
+    std::shared_ptr<CameraComponent> m_cameraComp;
     DirectX::XMFLOAT3 m_cameraEye = { 0.0f, 10.0f, -500.0f };
     DirectX::XMFLOAT3 m_cameraTarget = { 0.0f, 0.0f, 0.0f };
 
-    std::unique_ptr<DebugDraw> m_debugDraw;
+    // JSONから読み込んだ距離と高さを一時保存する変数
+    float m_cameraDistance = 400.0f;
+    float m_cameraHeight = 120.0f;
 
     // スカイドーム用変数
     std::unique_ptr<SkyBox> m_pSkyBox;
@@ -59,24 +58,13 @@ private:
 
     physx::PxRigidDynamic* m_carActor = nullptr;
 
-    // 影（シャドウマッピング）用リソース
-    ID3D11Texture2D* m_pShadowMap = nullptr; // テクスチャ本体
-    ID3D11DepthStencilView* m_pShadowDSV = nullptr; // パス1：書き込み用（深さ）
-    ID3D11ShaderResourceView* m_pShadowSRV = nullptr; // パス2：読み込み用（テクスチャとして）
+    DebugUIManager m_debugUIManager;
 
-    // 影の綺麗さ（解像度）。高すぎると重くなるのでまずは2048か4096あたりで。
-    const int SHADOW_MAP_SIZE = 4096;
+    RaceManager m_raceManager;
 
 public:
     virtual ~GameScene();
     void Init(ID3D11Device* device) override;
     void Update() override;
     void Draw(ID3D11DeviceContext* context) override;
-
-    void SaveToJson();
-    void LoadFromJson();
-    // デバッグUIの描画を専用の関数
-    bool DrawDebugGUI();
-    void ApplyTransform(const std::string& name, GameObject* obj);
 };
-

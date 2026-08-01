@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include <vector>
 #include <memory>
 #include <string>
@@ -48,8 +48,8 @@ public:
     // ラップ判定用の関数
     int GetClosestPointIndex(DirectX::XMFLOAT3 pos) const;
     int GetGoalLineIndex() const { return m_goalLineIndex; }
-    int GetTotalPointsCount() const { return m_roadGenerator.GetCenterPoints().size(); }
-   
+    int GetTotalPointsCount() const { return static_cast<int>(m_roadGenerator.GetCenterPoints().size()); }
+
     // ゴールラインの手前のスタート位置を計算して返す関数
     void GetStartPosition(DirectX::XMFLOAT3& outPos, DirectX::XMFLOAT3& outRot) const;
 

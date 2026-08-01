@@ -1,4 +1,4 @@
-﻿#include "CarController.h"
+#include "CarController.h"
 #include "Input.h"
 
 #include <imgui.h>
@@ -6,6 +6,7 @@
 #include <fstream>
 #include <iomanip>
 #include <nlohmann/json.hpp>
+using json = nlohmann::json;
 
 void CarController::Init(physx::PxRigidDynamic* actor, TransformData* allOffset)
 {
@@ -81,15 +82,6 @@ void CarController::Update()
 	}
 
 	lateralSpeed *= lateralFriction; // 横滑りを減衰させる
-	if (isHandbrake)
-	{
-		lateralFriction = m_handbrakeFriction; // サイドブレーキ時
-	}
-	else if (abs(lateralSpeed) > 5.0f)
-	{
-		lateralFriction = m_driftFriction; // 一度滑り出したら、ある程度滑り続ける
-	}
-	lateralSpeed *= lateralFriction; // 横滑りを減衰させる
 
 	// ハンドル操作
 	if (abs(forwardSpeed) > 0.5f) // スピードが出ている時だけ曲がれる
@@ -107,9 +99,8 @@ void CarController::Update()
 	float currentSpeedSq = m_velocityX * m_velocityX + m_velocityZ * m_velocityZ;
 	if (currentSpeedSq > m_carMaxSpeed * m_carMaxSpeed)
 	{
-		float ratio = m_carMaxSpeed / sqrt(currentSpeedSq);
-		m_velocityX *= ratio;
-		m_velocityZ *= ratio;
+		m_velocityX *= 0.95f;
+		m_velocityZ *= 0.95f;
 	}
 
 	// 座標を更新
