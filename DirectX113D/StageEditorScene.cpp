@@ -1,4 +1,4 @@
-﻿#include "StageEditorScene.h"
+#include "StageEditorScene.h"
 #include "SceneManager.h"
 #include "GameScene.h"
 #include "TestRotateComponent.h"
@@ -20,7 +20,7 @@ void StageEditorScene::Init(ID3D11Device* device)
     m_pDevice = device;
 
     // カメラの初期化
-    m_camera = std::make_unique<Camera>(1280.0f, 720.0f);
+    m_camera = std::make_unique<EditorCamera>(1280.0f, 720.0f);
     DirectX::XMFLOAT3 eye = { 0.0f, 300.0f, -600.0f };
     DirectX::XMFLOAT3 target = { 0.0f, 0.0f, 0.0f };
     m_camera->UpdateForEditor(eye, target);
@@ -75,8 +75,7 @@ void StageEditorScene::Update()
     ImGui::Begin("Camera Control");
     ImGui::DragFloat3("Camera Pos (Eye)", &m_camera->GetEye().x, 1.0f);
     ImGui::DragFloat3("Camera Target", &m_camera->GetTarget().x, 1.0f);
-    ImGui::DragFloat("Camera Distance", &m_camera->GetDistance(), 5.0f);
-    ImGui::DragFloat("Camera Height", &m_camera->GetHeight(), 5.0f);
+
     if (ImGui::Button("Reset Camera"))
     {
         m_camera->GetEye() = { 0.0f, 300.0f, -600.0f };

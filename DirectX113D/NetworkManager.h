@@ -67,15 +67,32 @@ public:
     bool SendCarUpdate(const std::string& targetIP, uint16_t targetPort, PacketCarUpdate& packet);
     
     /**
-     * @brief ソケットに届いているすべてのUDPパケットを受信する
-     * 
-     * ノンブロッキングで動作し、届いているパケットがなくなるまでループして取得します
-     * 取得したデータはサイズチェックと順序チェックを通過した
-     * 正常な最新パケットのみが配列に追加されます
-     * 
-     * @param outPackets 受信して検証に合格したパケットを格納するリスト
+     * @brief 準備完了（Ready）イベントを特定のターゲットに送信する
+     *
+     * ロビー画面で自身の準備が完了した際、相手に対して「準備OK」の合図を送ります。
+     *
+     * @param targetIP 送信先のIPアドレス（例: "127.0.0.1"）
+     * @param targetPort 送信先のポート番号
+     * @param packet 送信する準備完了イベントのデータ
+     * @return true 送信成功
+     * @return false ソケットエラー、または初期化されていない場合
      */
-	void ReceivePackets(std::vector<PacketCarUpdate>& outPackets);
+    bool SendHitEvent(const std::string& targetIP, uint16_t targetPort, const PacketHitEvent& packet);
+
+    // Readyパケットを送信する関数
+    bool SendReady(const std::string& targetIP, uint16_t targetPort, const PacketReady& packet);
+
+    /**
+     * @brief ソケットに届いているすべてのUDPパケットを受信する
+     *
+     * ノンブロッキングで動作し、届いているパケットがなくなるまでループして取得します。
+     * 取得したデータはパケットの種類（PacketType）に応じて分類されます。
+     *
+     * @param outPackets 受信して検証に合格した車両アップデートパケットを格納するリスト
+     * @param outHitEvents 受信した衝突（ヒット）イベントパケットを格納するリスト
+     * @param outReadyEvents 受信した準備完了（Ready）パケットを格納するリスト
+     */
+    void ReceivePackets(std::vector<PacketCarUpdate>& outPackets, std::vector<PacketHitEvent>& outHitEvents, std::vector<PacketReady>& outReadyEvents);
 
     // ※ 送信(Send)・受信(Receive)の関数は次のタスクでここに追加します！
 };

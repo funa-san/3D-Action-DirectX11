@@ -116,7 +116,7 @@ void Application::Init(HINSTANCE hInst)
 	ImGui_ImplDX11_Init(m_pDevice, m_pDeviceContext);
 
 	// 最初のシーンをメモリ確保して開始
-	SceneManager::Instance().ChangeScene(new GameScene(), m_pDevice);
+	SceneManager::Instance().ChangeScene(new TitleScene(), m_pDevice);
 }
 
 void Application::Loop()

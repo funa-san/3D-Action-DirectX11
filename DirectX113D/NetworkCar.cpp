@@ -43,28 +43,28 @@ void NetworkCar::Init(ID3D11Device* device, uint8_t clientId, float allScale,
     m_wheelRR = std::make_unique<GameObject>(wheelModel);
 
     // キネマティックアクターの生成
-    physx::PxPhysics* physics = PhysicsManager::Instance().GetPhysics();
-    physx::PxScene* scene = PhysicsManager::Instance().GetScene();
+    //physx::PxPhysics* physics = PhysicsManager::Instance().GetPhysics();
+    //physx::PxScene* scene = PhysicsManager::Instance().GetScene();
 
-    if (physics && scene)
-    {
-        // 当たり判定のサイズ
-        physx::PxBoxGeometry boxGeom(70.0f, 30.0f, 140.0f);
-        physx::PxMaterial* material = physics->createMaterial(0.5f, 0.5f, 0.5f);
+    //if (physics && scene)
+    //{
+    //    // 当たり判定のサイズ
+    //    physx::PxBoxGeometry boxGeom(70.0f, 30.0f, 140.0f);
+    //    physx::PxMaterial* material = physics->createMaterial(0.5f, 0.5f, 0.5f);
 
-        // 初期位置を設定
-        physx::PxTransform pose(physx::PxVec3(0.0f, -5000.0f, 0.0f));
-        m_kinematicActor = physics->createRigidDynamic(pose);
+    //    // 初期位置を設定
+    //    physx::PxTransform pose(physx::PxVec3(0.0f, -5000.0f, 0.0f));
+    //    m_kinematicActor = physics->createRigidDynamic(pose);
 
-        // 形をアクターにセット
-        physx::PxRigidActorExt::createExclusiveShape(*m_kinematicActor, boxGeom, *material);
+    //    // 形をアクターにセット
+    //    physx::PxRigidActorExt::createExclusiveShape(*m_kinematicActor, boxGeom, *material);
 
-        // このアクターをキネマティックに設定する！
-        m_kinematicActor->setRigidBodyFlag(physx::PxRigidBodyFlag::eKINEMATIC, true);
+    //    // このアクターをキネマティックに設定する！
+    //    m_kinematicActor->setRigidBodyFlag(physx::PxRigidBodyFlag::eKINEMATIC, true);
 
-        // シーンに追加
-        scene->addActor(*m_kinematicActor);
-    }
+    //    // シーンに追加
+    //    scene->addActor(*m_kinematicActor);
+    //}
 }
 
 void NetworkCar::UpdateFromPacket(const PacketCarUpdate& packet)
@@ -103,6 +103,17 @@ void NetworkCar::Update()
     m_targetPosY += m_targetVelY;
     m_targetPosZ += m_targetVelZ;
 
+    // ノックバック速度の減衰と適用
+    // 毎フレーム減衰させる
+    m_knockbackVelX *= 0.85f;
+    m_knockbackVelZ *= 0.85f;
+
+    // ノックバックの勢いを、現在地と目標地点の両方に足す
+    m_posX += m_knockbackVelX;
+    m_posZ += m_knockbackVelZ;
+    m_targetPosX += m_knockbackVelX;
+    m_targetPosZ += m_knockbackVelZ;
+
     // Lerpのスピードが小さいほど滑らか（遅延大）、大きいほど機敏（遅延小）。
     float lerpSpeed = 0.2f;
 
@@ -129,18 +140,18 @@ void NetworkCar::Update()
     m_bodyObj->Update();
 
     // 当たり判定を、最新の描画座標に追従させる
-    if (m_kinematicActor)
-    {
-        physx::PxTransform targetPose;
-        targetPose.p = physx::PxVec3(m_posX, m_posY, m_posZ);
+    //if (m_kinematicActor)
+    //{
+    //    physx::PxTransform targetPose;
+    //    targetPose.p = physx::PxVec3(m_posX, m_posY, m_posZ);
 
-        // Y軸の回転（車の向き）をクォータニオンに変換して適用
-        targetPose.q = physx::PxQuat(DirectX::XMConvertToRadians(m_rotY), physx::PxVec3(0.0f, 1.0f, 0.0f));
+    //    // Y軸の回転（車の向き）をクォータニオンに変換して適用
+    //    targetPose.q = physx::PxQuat(DirectX::XMConvertToRadians(m_rotY), physx::PxVec3(0.0f, 1.0f, 0.0f));
 
-        // setKinematicTargetを使うと、物理エンジンが「移動中」として認識し、
-        // 間に他の物体（自車など）があれば、物理法則に従って弾き飛ばしてくれます
-        m_kinematicActor->setKinematicTarget(targetPose);
-    }
+    //    // setKinematicTargetを使うと、物理エンジンが「移動中」として認識し、
+    //    // 間に他の物体（自車など）があれば、物理法則に従って弾き飛ばしてくれます
+    //    m_kinematicActor->setKinematicTarget(targetPose);
+    //}
 }
 
 void NetworkCar::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj)

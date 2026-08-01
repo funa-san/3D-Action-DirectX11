@@ -132,54 +132,98 @@ bool NetworkManager::SendCarUpdate(const std::string& targetIP, uint16_t targetP
     return true;
 }
 
-void NetworkManager::ReceivePackets(std::vector<PacketCarUpdate>& outPackets)
+bool NetworkManager::SendHitEvent(const std::string& targetIP, uint16_t targetPort, const PacketHitEvent& packet)
 {
-	if (!m_isInitialized || m_socket == INVALID_SOCKET) return;
+    if (!m_isInitialized || m_socket == INVALID_SOCKET) return false;
+
+    sockaddr_in destAddr;
+    destAddr.sin_family = AF_INET;
+    destAddr.sin_port = htons(targetPort);
+    inet_pton(AF_INET, targetIP.c_str(), &destAddr.sin_addr);
+
+    int result = sendto(
+        m_socket,
+        (const char*)&packet,
+        sizeof(PacketHitEvent),
+        0,
+        (struct sockaddr*)&destAddr,
+        sizeof(destAddr)
+    );
+
+    if (result == SOCKET_ERROR) return false;
+    return true;
+}
+
+bool NetworkManager::SendReady(const std::string& targetIP, uint16_t targetPort, const PacketReady& packet)
+{
+    if (!m_isInitialized || m_socket == INVALID_SOCKET) return false;
+
+    sockaddr_in destAddr;
+    destAddr.sin_family = AF_INET;
+    destAddr.sin_port = htons(targetPort);
+    inet_pton(AF_INET, targetIP.c_str(), &destAddr.sin_addr);
+
+    int result = sendto(m_socket, (const char*)&packet, sizeof(PacketReady), 0, (struct sockaddr*)&destAddr, sizeof(destAddr));
+    return (result != SOCKET_ERROR);
+}
+
+void NetworkManager::ReceivePackets(std::vector<PacketCarUpdate>& outPackets, std::vector<PacketHitEvent>& outHitEvents, std::vector<PacketReady>& outReadyEvents)
+{
+    if (!m_isInitialized || m_socket == INVALID_SOCKET) return;
 
     char buffer[1024]; // パケットを受け取るための一時的な箱
     sockaddr_in senderAddr;
-	int senderAddrSize = sizeof(senderAddr);
+    int senderAddrSize = sizeof(senderAddr);
 
     // 1フレームの間に複数のパケットが届いている可能性があるので空になるまでループして全部取る
     while (true)
     {
         // ソケットを除いてパケットを取り出す
-		int bytesReceived = recvfrom(
-			m_socket,
-			buffer,
-			sizeof(buffer),
-			0,
-			(struct sockaddr*)&senderAddr,
-			&senderAddrSize
-		);
+        int bytesReceived = recvfrom(
+            m_socket,
+            buffer,
+            sizeof(buffer),
+            0,
+            (struct sockaddr*)&senderAddr,
+            &senderAddrSize
+        );
 
-		// 受信するパケットがない場合の処理
-		if (bytesReceived == SOCKET_ERROR)
-		{
-			int error = WSAGetLastError();
-			if (error == WSAEWOULDBLOCK)
-			{
-				// 受信するパケットがない場合はループを抜ける
-				break;
-			}
-			else
-			{
-				std::cout << "[Network Error] recvfrom failed with error: " << error << "\n";
-				break;
-			}
-		}
-
-        // 届いたデータのサイズが設計した構造体のサイズと一致するかチェック
-        if (bytesReceived == sizeof(PacketCarUpdate))
+        // 受信するパケットがない場合のエラー処理
+        if (bytesReceived == SOCKET_ERROR)
         {
-			// 受信したバッファをPacketCarUpdate構造体に変換して処理する
-            PacketCarUpdate* receivedPacket = reinterpret_cast<PacketCarUpdate*>(buffer);
-
-			// 受信したパケットの順序を検証し、最新のパケットであればoutPacketsに追加する
-            if (ProcessReceivedPacket(*receivedPacket))
+            int error = WSAGetLastError();
+            if (error == WSAEWOULDBLOCK) break; // 受信するパケットがない場合はループを抜ける
+            else
             {
-				// outPacketsに追加する
-                outPackets.push_back(*receivedPacket);
+                std::cout << "[Network Error] recvfrom failed with error: " << error << "\n";
+                break;
+            }
+        }
+
+        if (bytesReceived > 0)
+        {
+            // まず先頭のデータを見てパケットの種類を判定
+            PacketType* pType = reinterpret_cast<PacketType*>(buffer);
+
+            if (*pType == PacketType::CarUpdate && bytesReceived == sizeof(PacketCarUpdate))
+            {
+                PacketCarUpdate* receivedPacket = reinterpret_cast<PacketCarUpdate*>(buffer);
+                // 受信したパケットの順序を検証し、最新のパケットであればoutPacketsに追加する
+                if (ProcessReceivedPacket(*receivedPacket))
+                {
+                    outPackets.push_back(*receivedPacket);
+                }
+            }
+            else if (*pType == PacketType::HitEvent && bytesReceived == sizeof(PacketHitEvent))
+            {
+                PacketHitEvent* hitPacket = reinterpret_cast<PacketHitEvent*>(buffer);
+                outHitEvents.push_back(*hitPacket);
+            }
+            // Readyパケットが届いた時の処理
+            else if (*pType == PacketType::Ready && bytesReceived == sizeof(PacketReady))
+            {
+                PacketReady* readyPacket = reinterpret_cast<PacketReady*>(buffer);
+                outReadyEvents.push_back(*readyPacket);
             }
         }
     }

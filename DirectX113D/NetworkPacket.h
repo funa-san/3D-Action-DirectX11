@@ -10,7 +10,9 @@ enum class PacketType : uint8_t
 {
     Join = 0,       // 新規接続要求
     Leave = 1,      // 接続切断通知
-    CarUpdate = 2   // 車両の座標・状態更新データ
+    CarUpdate = 2,  // 車両の座標・状態更新データ
+	HitEvent = 3,   // 衝突イベント通知
+    Ready = 4       // 準備完了通知
 };
 
 /**
@@ -55,6 +57,31 @@ struct PacketCarUpdate
     // --- 見た目・演出用 ---
     float steerAngle;       // タイヤのステアリング切れ角（他プレイヤーからの見た目反映用）
     CarStateFlags flags;    // 各種アクションの状態フラグ
+};
+
+/**
+ * @brief 他車との衝突（ヒット）イベントを通知するためのパケット構造体
+ *
+ * 車両同士が衝突した際、ぶつけた側が対象（ぶつけられた側）に対して
+ * ノックバックの力を適用させるために送信します。
+ *
+ * @note #pragma pack(push, 1) によりパディングが無効化されています。
+ */
+struct PacketHitEvent
+{
+    PacketType type;      // パケットの種類
+    uint8_t targetId;     //ノックバックを受ける対象のクライアントID 
+    float knockbackX;     // X軸方向に加えるノックバックの力
+    float knockbackZ;     // Z軸方向に加えるノックバックの力
+};
+
+/**
+ * @brief マッチング時の準備完了（Ready）を通知するパケット
+ */
+struct PacketReady
+{
+    PacketType type;  // パケットの種類
+    uint8_t clientId; // 準備完了したクライアントのID
 };
 
 #pragma pack(pop) // パディング設定を復元

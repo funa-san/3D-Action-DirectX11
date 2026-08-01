@@ -1,0 +1,31 @@
+#pragma once
+#include <string>
+#include <map>
+#include <memory>
+#include <DirectXMath.h>
+#include "TransformData.h"
+#include "CameraComponent.h"
+
+/**
+ * @class GameConfig
+ * @brief ゲームの初期設定や配置データの読み書きを専門に行うクラス
+ * @details 外部ライブラリをこのクラス内に隠蔽し、SceneとファイルI/Oを分離します。
+ */
+class GameConfig
+{
+public:
+    static void SaveTransformConfig(
+        const std::string& savePath,
+        const std::shared_ptr<CameraComponent>& camera,
+        const TransformData& allOffset,
+        const std::map<std::string, TransformData>& objectTransforms);
+
+    static bool LoadTransformConfig(
+        const std::string& savePath,
+        DirectX::XMFLOAT3& outCamEye,
+        DirectX::XMFLOAT3& outCamTarget,
+        float& outCamDist,
+        float& outCamHeight,
+        TransformData& outAllOffset,
+        std::map<std::string, TransformData>& outObjTransforms);
+};

@@ -54,6 +54,10 @@ private:
     float m_steerAngle = 0.0f;
     float m_wheelSpin = 0.0f;
 
+    // 弾き飛ばされたときの速度
+    float m_knockbackVelX = 0.0f;
+    float m_knockbackVelZ = 0.0f;
+
     // 相手の車の当たり判定（キネマティックアクター）
     physx::PxRigidDynamic* m_kinematicActor = nullptr;
 
@@ -96,6 +100,61 @@ public:
      * @brief 他車のモデルを描画する
      */
     void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj);
+
+    /**
+     * @brief 外部から見た目上のノックバックを加える
+     *
+     * 衝突時に相手の車も強制的に移動させることで、自分が過剰に吹っ飛ぶのを防ぐ
+     */
+    void AddKnockback(float pushX, float pushZ) {
+        m_knockbackVelX += pushX;
+        m_knockbackVelZ += pushZ;
+    }
+
+    /**
+     * @brief めり込み解消のため、速度（勢い）ではなく座標のみを強制的に移動させる
+     *
+     * 衝突判定時に、お互いのオブジェクトが重なっている（めり込んでいる）場合、
+     * 物理的な反発とは別に、見た目の座標を直接ズラして引き離すために使用します。
+     * @param shiftX X軸方向への強制移動量
+     * @param shiftZ Z軸方向への強制移動量
+     */
+    void ShiftPosition(float shiftX, float shiftZ) {
+        m_posX += shiftX;
+        m_posZ += shiftZ;
+        m_targetPosX += shiftX;
+        m_targetPosZ += shiftZ;
+    }
+
+    /**
+     * @brief 他車の現在のX座標を取得する
+     * @return float ワールドX座標
+     */
+    float GetPosX() const { return m_posX; }
+
+    /**
+     * @brief 他車の現在のZ座標を取得する
+     * @return float ワールドZ座標
+     */
+    float GetPosZ() const { return m_posZ; }
+
+    /**
+     * @brief 他車の現在のY軸回転角度（向き）を取得する
+     * @return float Y軸の回転角度（度数法）
+     */
+    float GetRotY() const { return m_rotY; }
+
+    /**
+     * @brief 他車の現在のX軸方向の速度（予測移動用）を取得する
+     * @return float X軸方向の速度ベクトル
+     */
+    float GetVelX() const { return m_targetVelX; }
+
+    /**
+     * @brief 他車の現在のZ軸方向の速度（予測移動用）を取得する
+     * @return float Z軸方向の速度ベクトル
+     */
+    float GetVelZ() const { return m_targetVelZ; }
 
     uint8_t GetClientId() const { return m_clientId; }
 };
