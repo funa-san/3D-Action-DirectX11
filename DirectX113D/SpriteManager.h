@@ -1,0 +1,49 @@
+#pragma once
+#include <d3d11.h>
+#include <SpriteBatch.h>
+#include <CommonStates.h>
+#include <memory>
+
+/**
+ * @brief 2D描画（スプライト）を管理するシングルトンクラス
+ * @details DirectX Tool KitのSpriteBatchを利用し、高速かつアルファブレンド（透過）に
+ * 対応した2D描画基盤を提供します。
+ */
+class SpriteManager
+{
+private:
+    std::unique_ptr<DirectX::SpriteBatch> m_spriteBatch;
+    std::unique_ptr<DirectX::CommonStates> m_states;
+
+    // シングルトンのためコンストラクタを隠蔽
+    SpriteManager() = default;
+
+public:
+    static SpriteManager& Instance()
+    {
+        static SpriteManager instance;
+        return instance;
+    }
+
+    /**
+     * @brief スプライトバッチとステートの初期化
+     */
+    void Init(ID3D11Device* device, ID3D11DeviceContext* context);
+
+    /**
+     * @brief 2D描画モードの開始
+     * @details 3D描画がすべて終わった後、UIを描画する直前に呼び出します。
+     */
+    void Begin();
+
+    /**
+     * @brief 2D描画モードの終了
+     * @details UIの描画がすべて終わった後に呼び出します。
+     */
+    void End();
+
+    /**
+     * @brief Sprite2Dクラスが描画時にバッチを受け取るためのゲッター
+     */
+    DirectX::SpriteBatch* GetSpriteBatch() const { return m_spriteBatch.get(); }
+};

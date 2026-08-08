@@ -32,12 +32,15 @@ void MultiplayerManager::Update(ID3D11Device* device, CarController* localCar, c
 {
     if (!localCar) return;
 
+    // オフラインモードなら、以降の通信処理（送信・受信・他車更新）を一切行わずスキップする
+    if (!m_isOnlineMode) return;
+
     if (m_hitCooldown > 0) m_hitCooldown--;
 
     // 毎フレーム自車の座標をパケットに詰めて送信する
     PacketCarUpdate myCarData = {};
-    myCarData.type = PacketType::CarUpdate;
-    myCarData.clientId = m_myClientId;
+    myCarData.header.type = PacketType::CarUpdate;
+    myCarData.header.clientId = m_myClientId;
 
     myCarData.posX = localOffset.posX;
     myCarData.posY = localOffset.posY;
@@ -52,7 +55,7 @@ void MultiplayerManager::Update(ID3D11Device* device, CarController* localCar, c
     myCarData.steerAngle = localCar->GetSteer();
     myCarData.flags.isOnRoad = isOnRoad ? 1 : 0;
 
-    m_networkManager.SendCarUpdate(SERVER_IP, SERVER_PORT, myCarData);
+    m_networkManager.SendPacket(SERVER_IP, SERVER_PORT, myCarData);
 
     // ネットワークからパケットを受信する
     std::vector<PacketCarUpdate> receivedPackets;
@@ -72,9 +75,9 @@ void MultiplayerManager::Update(ID3D11Device* device, CarController* localCar, c
     // 届いたパケットの中身を確認する
     for (const auto& pkt : receivedPackets)
     {
-        if (pkt.clientId == m_myClientId) continue;
+        if (pkt.header.clientId == m_myClientId) continue;
 
-        uint8_t id = pkt.clientId;
+        uint8_t id = pkt.header.clientId;
         if (m_networkCars.find(id) == m_networkCars.end())
         {
             std::cout << "[Network] New player detected! Generating car for ID: " << (int)id << std::endl;
@@ -123,11 +126,11 @@ void MultiplayerManager::Update(ID3D11Device* device, CarController* localCar, c
             car->AddKnockback(-knockbackX, -knockbackZ);
 
             PacketHitEvent hitEvent = {};
-            hitEvent.type = PacketType::HitEvent;
+            hitEvent.header.type = PacketType::HitEvent;
             hitEvent.targetId = car->GetClientId();
             hitEvent.knockbackX = -knockbackX;
             hitEvent.knockbackZ = -knockbackZ;
-            m_networkManager.SendHitEvent(SERVER_IP, SERVER_PORT, hitEvent);
+            m_networkManager.SendPacket(SERVER_IP, SERVER_PORT, hitEvent);
 
             m_hitCooldown = 15;
         }
@@ -174,4 +177,83 @@ void MultiplayerManager::DrawDebugGUI()
         simulateSeq++; // 次のテスト用に自動で+1しておく
     }
     ImGui::End();
+}
+
+// ========================================================
+// ロビー＆マッチング関連の処理
+// ========================================================
+
+void MultiplayerManager::SendReadySignal()
+{
+    if (!m_isOnlineMode) return;
+
+    // 自分をReadyリストに追加
+    m_readyPlayers.insert(m_myClientId);
+
+    // パケットを作って相手に送信する
+    PacketReady readyPacket = {};
+    readyPacket.header.type = PacketType::Ready;
+    readyPacket.header.clientId = m_myClientId;
+
+    readyPacket.isStart = 0; // 待機中を送る
+
+    m_networkManager.SendPacket(SERVER_IP, SERVER_PORT, readyPacket);
+    //std::cout << "[Lobby] Sent Ready Signal!" << std::endl;
+}
+
+void MultiplayerManager::UpdateLobby()
+{
+    // ソロプレイ（オフライン）なら通信待ちをする必要はない
+    if (!m_isOnlineMode) return;
+
+    std::vector<PacketCarUpdate> receivedPackets;
+    std::vector<PacketHitEvent> receivedHitEvents;
+    std::vector<PacketReady> receivedReadyEvents;
+
+    // パケットを受信
+    m_networkManager.ReceivePackets(receivedPackets, receivedHitEvents, receivedReadyEvents);
+
+    // 相手からのReadyパケットが届いているか確認する
+    for (const auto& pkt : receivedReadyEvents)
+    {
+        // 届いた人のIDをリストに登録していく（N人対応）
+        m_readyPlayers.insert(pkt.header.clientId);
+
+		// ゲーム開始の合図が届いたら、フラグを立てる
+        if (pkt.isStart == 1)
+        {
+            m_isGameStarted = true;
+        }
+    }
+}
+
+bool MultiplayerManager::IsAllReady() const
+{
+    // オフラインモードなら、待つ相手がいないので常に「揃っている」と判定
+    if (!m_isOnlineMode) return true;
+
+    // 目標人数に達したらスタート
+    return (m_readyPlayers.size() >= m_targetPlayerCount);
+}
+
+void MultiplayerManager::ResetLobbyState()
+{
+    m_readyPlayers.clear(); // リストを空にする
+    m_isGameStarted = false; // ゲーム終了時に開始フラグも元に戻す
+}
+
+void MultiplayerManager::SendGameStartSignal()
+{
+    if (!m_isOnlineMode) return;
+
+    m_isGameStarted = true; // 自分自身を開始状態にする
+
+    PacketReady startPacket = {};
+    startPacket.header.type = PacketType::Ready;
+    startPacket.header.clientId = m_myClientId;
+
+    // 強制スタートの合図を相手に送る
+    startPacket.isStart = 1;
+
+    m_networkManager.SendPacket(SERVER_IP, SERVER_PORT, startPacket);
 }

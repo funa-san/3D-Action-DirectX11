@@ -25,6 +25,9 @@ private:
     bool m_isInitialized;   // 初期化が成功しているかどうかのフラグ
     uint32_t m_outSequence; // 送信したパケットの連番を数えるカウンター
 
+    // クライアントIDごとの最新シーケンス番号を管理するリスト
+    std::map<uint8_t, uint32_t> m_clientSequences;
+
 public:
     NetworkManager();
     ~NetworkManager();
@@ -53,34 +56,32 @@ public:
     bool ProcessReceivedPacket(const PacketCarUpdate& packet);
 
     /**
-     * @brief 自車の座標や状態（PacketCarUpdate）をUDPで送信する
-     *
-     * 毎フレーム呼び出されることを想定しています。パケットの連番（sequence）は
-     * この関数内で自動的に加算されてから送信されます。
-     *
-     * @param targetIP 送信先のIPアドレス（例: "127.0.0.1" は自分のPC）
-     * @param targetPort 送信先のポート番号（サーバーが待ち受けているポート）
-     * @param packet 送信するパケット構造体のデータ
-     * @return true 送信成功
-     * @return false ソケットエラー、または初期化されていない場合
-     */
-    bool SendCarUpdate(const std::string& targetIP, uint16_t targetPort, PacketCarUpdate& packet);
-    
-    /**
-     * @brief 準備完了（Ready）イベントを特定のターゲットに送信する
-     *
-     * ロビー画面で自身の準備が完了した際、相手に対して「準備OK」の合図を送ります。
-     *
-     * @param targetIP 送信先のIPアドレス（例: "127.0.0.1"）
-     * @param targetPort 送信先のポート番号
-     * @param packet 送信する準備完了イベントのデータ
-     * @return true 送信成功
-     * @return false ソケットエラー、または初期化されていない場合
-     */
-    bool SendHitEvent(const std::string& targetIP, uint16_t targetPort, const PacketHitEvent& packet);
+       * @brief 任意のパケット構造体をUDPで送信するテンプレート関数
+       * @details
+       * パケットの構造体の型 `T` からサイズを自動計算し、送信処理を行います。
+       * 今後新しい種類のパケット（チャットやアイテムなど）を追加した際も、
+       * NetworkManagerクラスを一切変更せずに、この関数一つで全ての送信に対応できます（単一責任の原則）。
+       *
+       * @tparam T 送信するパケット構造体の型
+       * @param targetIP 送信先のIPアドレス（例: "127.0.0.1"）
+       * @param targetPort 送信先のポート番号（サーバーが待ち受けているポート）
+       * @param packet 送信するパケット構造体のデータ
+       * @return true 送信成功
+       * @return false ソケットエラー、または初期化されていない場合
+       */
+    template <typename T>
+    bool SendPacket(const std::string& targetIP, uint16_t targetPort, const T& packet)
+    {
+        if (!m_isInitialized || m_socket == INVALID_SOCKET) return false;
 
-    // Readyパケットを送信する関数
-    bool SendReady(const std::string& targetIP, uint16_t targetPort, const PacketReady& packet);
+        sockaddr_in destAddr;
+        destAddr.sin_family = AF_INET;
+        destAddr.sin_port = htons(targetPort);
+        inet_pton(AF_INET, targetIP.c_str(), &destAddr.sin_addr);
+
+        int result = sendto(m_socket, reinterpret_cast<const char*>(&packet), sizeof(T), 0, (struct sockaddr*)&destAddr, sizeof(destAddr));
+        return (result != SOCKET_ERROR);
+    }
 
     /**
      * @brief ソケットに届いているすべてのUDPパケットを受信する

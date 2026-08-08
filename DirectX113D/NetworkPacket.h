@@ -32,6 +32,19 @@ struct CarStateFlags
 #pragma pack(push, 1) 
 
 /**
+ * @brief すべてのUDPパケットの先頭に付与される共通ヘッダー
+ * @details
+ * パケットの種類と送信者を特定するための基本情報です。
+ * サーバーはこのヘッダーだけを読み取ることで、パケットの詳細な中身を知らなくても
+ * 誰から送られてきたかを判別し、他のクライアントへ転送することができます。
+ */
+struct PacketHeader
+{
+    PacketType type;  // パケットの種類
+    uint8_t clientId; // 送信者のクライアントID（絶対に2バイト目に来る）
+};
+
+/**
  * @brief ゲーム中の車両情報を送受信するためのメインパケット構造体
  *
  * UDP通信を使用して毎フレーム送信されます。パケットロスや順序逆転を考慮し、
@@ -42,9 +55,7 @@ struct CarStateFlags
  */
 struct PacketCarUpdate
 {
-    // --- ヘッダー部分 ---
-    PacketType type;        // パケットの種類
-    uint8_t clientId;       // クライアントID（誰の車かを識別する番号）
+    PacketHeader header;    // 共通ヘッダー
     uint32_t sequence;      // パケットの連番（順序逆転・ロス検出用）
 
     // --- 車のトランスフォーム ---
@@ -69,7 +80,7 @@ struct PacketCarUpdate
  */
 struct PacketHitEvent
 {
-    PacketType type;      // パケットの種類
+    PacketHeader header;  // 共通ヘッダー
     uint8_t targetId;     //ノックバックを受ける対象のクライアントID 
     float knockbackX;     // X軸方向に加えるノックバックの力
     float knockbackZ;     // Z軸方向に加えるノックバックの力
@@ -80,8 +91,8 @@ struct PacketHitEvent
  */
 struct PacketReady
 {
-    PacketType type;  // パケットの種類
-    uint8_t clientId; // 準備完了したクライアントのID
+    PacketHeader header;  // 共通ヘッダー
+    uint8_t isStart;      // 0なら待機中、1ならゲーム開始
 };
 
 #pragma pack(pop) // パディング設定を復元

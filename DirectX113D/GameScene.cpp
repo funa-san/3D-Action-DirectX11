@@ -11,6 +11,7 @@
 #include "CarFactory.h"
 #include "CollisionDetector.h"
 #include "CarVisualComponent.h"
+#include "SpriteManager.h"
 
 #include <imgui.h>
 #include <fstream>
@@ -121,7 +122,21 @@ void GameScene::Init(ID3D11Device* device)
 	m_cameraComp->GetEye() = m_cameraEye;
 	m_cameraComp->GetTarget() = m_cameraTarget;
 
-	MultiplayerManager::Instance().Init();
+    // UIの初期化（スピードメーター）
+	float scale = 0.3f;       // サイズ（0.5f から 0.3f に小さくしました）
+	float startX = 1000.0f;    // 最初の数字（百の位）のX座標（右に寄せました）
+	float startY = 300.0f;     // Y座標（少し下に下げました）
+	float spacing = 70.0f;      // 数字同士の間隔（ここを大きくすると間隔が広がります）
+
+	for (int i = 0; i < 3; ++i)
+	{
+		m_speedDigits[i] = std::make_unique<Sprite2D>();
+		m_speedDigits[i]->Load(m_pDevice, "Asset/Texture/Speedometer1.png");
+
+		// 上で設定した変数を使って、サイズと位置を適用する
+		m_speedDigits[i]->SetScale(scale, scale);
+		m_speedDigits[i]->SetPos(startX + (i * spacing), startY);
+	}
 
 	// UIマネージャーに監視対象のポインタを渡す
 	m_debugUIManager.Init(
@@ -177,6 +192,39 @@ void GameScene::Update()
 		// m_raceManager から道の上にいるか取得して通信へ渡す
 		bool isOnRoad = m_raceManager.GetIsOnRoad();
 		MultiplayerManager::Instance().Update(m_pDevice, m_carController.get(), m_allOffset, m_objectTransforms, isOnRoad);
+
+		// Sprite2DによるスピードメーターのUV更新 ▼
+		float vx = m_carController->GetVelocityX();
+		float vz = m_carController->GetVelocityZ();
+		float speedMagnitude = std::sqrt(vx * vx + vz * vz);
+
+		// 空気抵抗をシミュレートする
+		float maxSpeed = 220.0f;           // 最高速度を220km/hに設定
+		float accelerationCurve = 0.04f;   // 上がりの緩やかさ
+
+		// std::exp を使うことで、最初はグンと上がり、220に近づくほどジワジワ上がるようになります
+		int speedKmH = static_cast<int>(maxSpeed * (1.0f - std::exp(-speedMagnitude * accelerationCurve)));
+
+		// 安全のためのカンスト処理（絶対に220を超えないようにする）
+		if (speedKmH > 220) speedKmH = 220;
+		if (speedKmH < 0) speedKmH = 0;
+
+		int digits[3];
+		digits[0] = (speedKmH / 100) % 10; // 百の位
+		digits[1] = (speedKmH / 10) % 10; // 十の位
+		digits[2] = speedKmH % 10; // 一の位
+
+		for (int i = 0; i < 3; ++i)
+		{
+			if (!m_speedDigits[i]) continue;
+
+			// ▼ 修正：透明にする処理（ゼロサプレス）を完全に消し、常に不透明(1.0f)で描画する ▼
+			m_speedDigits[i]->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+
+			// 1列に並んだ画像(Speedometer1.png)用のUV切り取り
+			int uvIndex = (digits[i] == 0) ? 9 : (digits[i] - 1);
+			m_speedDigits[i]->SetUVRect(uvIndex * 0.1f, 0.0f, 0.1f, 1.0f);
+		}
 	}
 
 	// カメラオブジェクトの更新
@@ -210,4 +258,16 @@ void GameScene::Draw(ID3D11DeviceContext* context)
 	}
 
 	MultiplayerManager::Instance().Draw(context, m_view, m_proj);
+
+	SpriteManager::Instance().Begin();
+
+	for (int i = 0; i < 3; ++i)
+	{
+		if (m_speedDigits[i])
+		{
+			m_speedDigits[i]->Draw();
+		}
+	}
+
+	SpriteManager::Instance().End();
 }
