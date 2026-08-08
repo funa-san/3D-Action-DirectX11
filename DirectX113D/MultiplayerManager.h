@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <set>
 
 // 前方宣言
 class CarController;
@@ -31,6 +32,13 @@ private:
     const std::string SERVER_IP = "127.0.0.1"; // 接続先IPアドレス
 
     int m_hitCooldown = 0;                     // 多段ヒット防止用タイマー
+
+    bool m_isOnlineMode = true;    // オンライン対戦モードかどうかのフラグ
+    // N人のReadyを管理するリストと、ゲームを開始する目標人数
+    std::set<uint8_t> m_readyPlayers;
+    int m_targetPlayerCount = 4;
+
+    bool m_isGameStarted = false;  // ゲーム開始を受け取ったかどうかのフラグ
 
     /**
      * @brief プライベートコンストラクタ
@@ -87,4 +95,59 @@ public:
      * @brief 通信リソースの解放
      */
     void Release();
+
+    /**
+     * @brief オンライン/オフラインモードを切り替える
+     * @param isOnline trueなら通信対戦、falseならソロプレイ
+     */
+    void SetOnlineMode(bool isOnline) { m_isOnlineMode = isOnline; }
+
+    /**
+     * @brief 現在オンラインモードかどうかを取得する
+     */
+    bool IsOnlineMode() const { return m_isOnlineMode; }
+
+    /**
+     * @brief 自分の準備完了（Ready）を相手に送信し、フラグを立てる
+     */
+    void SendReadySignal();
+
+    /**
+     * @brief ロビー画面で毎フレーム呼び出し、相手からのReady通信を待機する
+     */
+    void UpdateLobby();
+
+    /**
+     * @brief 全員の準備が完了したかどうかを判定する
+     * @details オフラインモードの場合は無条件で即trueを返します。
+     * @return true 全員準備完了（ゲーム開始） / false 待機中
+     */
+    bool IsAllReady() const;
+
+    /**
+     * @brief ロビーの状態（Readyフラグなど）を初期化する
+     */
+    void ResetLobbyState();
+
+    /**
+     * @brief 全員にゲーム開始の合図を送る
+     */
+    void SendGameStartSignal();
+
+    /**
+     * @brief ゲーム開始の合図が送信（または受信）されたかを取得する
+     */
+    bool IsGameStarted() const { return m_isGameStarted; }
+
+    /**
+     * @brief 現在準備完了（Ready）しているプレイヤーの人数を取得する
+     * @return int 準備完了プレイヤー数
+     */
+    int GetReadyPlayerCount() const { return static_cast<int>(m_readyPlayers.size()); }
+
+    /**
+     * @brief ゲーム開始に必要な目標人数（最大人数）を取得する
+     * @return int 目標プレイヤー数
+     */
+    int GetTargetPlayerCount() const { return m_targetPlayerCount; }
 };

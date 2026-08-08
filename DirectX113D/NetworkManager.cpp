@@ -77,94 +77,18 @@ void NetworkManager::Release()
 bool NetworkManager::ProcessReceivedPacket(const PacketCarUpdate& packet)
 {
     // 最後に正常に受け取ったシーケンス番号を保持
-    static uint32_t lastReceivedSeq = 0;
+    uint8_t id = packet.header.clientId;
 
     // 新しいパケットかどうか判定
-    if (packet.sequence > lastReceivedSeq)
+    if (packet.sequence > m_clientSequences[id] || m_clientSequences[id] == 0)
     {
-        lastReceivedSeq = packet.sequence;
-
-        // TODO: ここで他車の座標や速度を更新する関数を呼ぶ
+        m_clientSequences[id] = packet.sequence;
         return true;
     }
     else
     {
-        // 順序逆転、または重複パケットの場合は破棄してログ出力
-        std::cout << "[Network Warning] Dropped delayed packet! "
-            << " ClientID: " << (int)packet.clientId
-            << ", Seq: " << packet.sequence
-            << " (Current Latest: " << lastReceivedSeq << ")" << std::endl;
-
-        return false;
+        return false; // 古いパケットなので破棄
     }
-}
-
-bool NetworkManager::SendCarUpdate(const std::string& targetIP, uint16_t targetPort, PacketCarUpdate& packet)
-{
-    if (!m_isInitialized || m_socket == INVALID_SOCKET) return false;
-
-    // パケットに最新の　シーケンス番号を刻印する
-    m_outSequence++;
-    packet.sequence = m_outSequence;
-
-    // 宛先IPアドレスとポート番号の構造体をセットアップする
-    sockaddr_in destAddr;
-    destAddr.sin_family = AF_INET;
-    destAddr.sin_port = htons(targetPort);
-    inet_pton(AF_INET, targetIP.c_str(), &destAddr.sin_addr);
-
-    // sendtoでパケットを投げる！
-    int result = sendto(
-        m_socket,
-        (const char*)&packet,        // 送信するデータ（構造体の先頭アドレス）
-        sizeof(PacketCarUpdate),     // 送信するサイズ（47バイト）
-        0,                           // 特殊なフラグ
-        (struct sockaddr*)&destAddr, // 宛先情報
-        sizeof(destAddr)             // 宛先情報のサイズ
-    );
-
-    // 送信失敗時のエラーチェック
-    if (result == SOCKET_ERROR)
-    {
-        return false;
-    }
-
-    return true;
-}
-
-bool NetworkManager::SendHitEvent(const std::string& targetIP, uint16_t targetPort, const PacketHitEvent& packet)
-{
-    if (!m_isInitialized || m_socket == INVALID_SOCKET) return false;
-
-    sockaddr_in destAddr;
-    destAddr.sin_family = AF_INET;
-    destAddr.sin_port = htons(targetPort);
-    inet_pton(AF_INET, targetIP.c_str(), &destAddr.sin_addr);
-
-    int result = sendto(
-        m_socket,
-        (const char*)&packet,
-        sizeof(PacketHitEvent),
-        0,
-        (struct sockaddr*)&destAddr,
-        sizeof(destAddr)
-    );
-
-    if (result == SOCKET_ERROR) return false;
-    return true;
-}
-
-bool NetworkManager::SendReady(const std::string& targetIP, uint16_t targetPort, const PacketReady& packet)
-{
-    if (!m_isInitialized || m_socket == INVALID_SOCKET) return false;
-
-    sockaddr_in destAddr;
-    destAddr.sin_family = AF_INET;
-    destAddr.sin_port = htons(targetPort);
-    inet_pton(AF_INET, targetIP.c_str(), &destAddr.sin_addr);
-
-    int result = sendto(m_socket, (const char*)&packet, sizeof(PacketReady), 0, (struct sockaddr*)&destAddr, sizeof(destAddr));
-    return (result != SOCKET_ERROR);
 }
 
 void NetworkManager::ReceivePackets(std::vector<PacketCarUpdate>& outPackets, std::vector<PacketHitEvent>& outHitEvents, std::vector<PacketReady>& outReadyEvents)
@@ -202,28 +126,22 @@ void NetworkManager::ReceivePackets(std::vector<PacketCarUpdate>& outPackets, st
 
         if (bytesReceived > 0)
         {
-            // まず先頭のデータを見てパケットの種類を判定
-            PacketType* pType = reinterpret_cast<PacketType*>(buffer);
+            // まず共通ヘッダーとして読み取り、種類を判定する
+            PacketHeader* header = reinterpret_cast<PacketHeader*>(buffer);
 
-            if (*pType == PacketType::CarUpdate && bytesReceived == sizeof(PacketCarUpdate))
+            if (header->type == PacketType::CarUpdate && bytesReceived == sizeof(PacketCarUpdate))
             {
-                PacketCarUpdate* receivedPacket = reinterpret_cast<PacketCarUpdate*>(buffer);
-                // 受信したパケットの順序を検証し、最新のパケットであればoutPacketsに追加する
-                if (ProcessReceivedPacket(*receivedPacket))
-                {
-                    outPackets.push_back(*receivedPacket);
-                }
+                PacketCarUpdate* pkt = reinterpret_cast<PacketCarUpdate*>(buffer);
+                if (ProcessReceivedPacket(*pkt)) outPackets.push_back(*pkt);
             }
-            else if (*pType == PacketType::HitEvent && bytesReceived == sizeof(PacketHitEvent))
+            else if (header->type == PacketType::HitEvent && bytesReceived == sizeof(PacketHitEvent))
             {
-                PacketHitEvent* hitPacket = reinterpret_cast<PacketHitEvent*>(buffer);
-                outHitEvents.push_back(*hitPacket);
+                outHitEvents.push_back(*reinterpret_cast<PacketHitEvent*>(buffer));
             }
             // Readyパケットが届いた時の処理
-            else if (*pType == PacketType::Ready && bytesReceived == sizeof(PacketReady))
+            else if (header->type == PacketType::Ready && bytesReceived == sizeof(PacketReady))
             {
-                PacketReady* readyPacket = reinterpret_cast<PacketReady*>(buffer);
-                outReadyEvents.push_back(*readyPacket);
+                outReadyEvents.push_back(*reinterpret_cast<PacketReady*>(buffer));
             }
         }
     }

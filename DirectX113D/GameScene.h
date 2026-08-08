@@ -11,6 +11,8 @@
 #include "TransformData.h"
 #include "DebugUIManager.h"
 #include "RaceManager.h"
+#include "Texture2D.h"
+#include "Sprite2D.h"
 
 #include <vector>
 #include <map>
@@ -61,6 +63,11 @@ private:
     DebugUIManager m_debugUIManager;
 
     RaceManager m_raceManager;
+
+    // UI用のテクスチャ
+    std::unique_ptr<Texture2D> m_uiSpeedometer;
+    std::unique_ptr<Texture2D> m_uiRank;
+    std::unique_ptr<Sprite2D> m_speedDigits[3]; // スピードメーターの3桁
 
 public:
     virtual ~GameScene();
