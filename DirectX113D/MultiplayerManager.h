@@ -1,5 +1,6 @@
 #pragma once
 #include "NetworkManager.h"
+#include "TcpNetworkManager.h"
 #include "NetworkCar.h"
 #include "TransformData.h"
 #include <d3d11.h>
@@ -13,18 +14,29 @@
 class CarController;
 
 /**
+ * @brief 車体と各タイヤのベーストランスフォームをまとめる構造体
+ * std::mapによる文字列検索の負荷をなくすために使用します。
+ */
+struct CarPartsTransforms
+{
+    TransformData body;
+    TransformData wheelFL;
+    TransformData wheelFR;
+    TransformData wheelRL;
+    TransformData wheelRR;
+};
+
+/**
  * @class MultiplayerManager
  * @brief マルチプレイにおけるネットワーク通信と他プレイヤーの管理を行うシングルトンクラス
  * @details
- * パケットの送受信、他車の生成・更新・描画、および自車と他車間の衝突判定（ノックバック処理）をカプセル化します。
- * GameSceneの肥大化を防ぐため、通信関連の責務を単一化して引き受けます。
- * また、シーン遷移時（ロビー画面 ➔ ゲーム本編 ➔ リザルト画面）に通信が切断されるのを防ぐため、
- * シングルトンパターンを採用してアプリケーション全体で単一のインスタンスを保持します。
+ * パケットの送受信、他車の生成・更新・描画をカプセル化します。
  */
 class MultiplayerManager
 {
 private:
-    NetworkManager m_networkManager;                               // ネットワーク通信の実体
+    NetworkManager m_udpManager;                                   // ネットワーク通信の実体
+    TcpNetworkManager m_tcpManager;                                // ロビー用のTCP通信マネージャー
     std::map<uint8_t, std::unique_ptr<NetworkCar>> m_networkCars;  // IDをキーとした他車のリスト
 
     uint8_t m_myClientId = 0;                  // 自身のクライアントID
@@ -39,6 +51,9 @@ private:
     int m_targetPlayerCount = 4;
 
     bool m_isGameStarted = false;  // ゲーム開始を受け取ったかどうかのフラグ
+
+    // 他車から受けたヒットイベントを一時保存するキュー
+    std::vector<PacketHitEvent> m_recentHitEvents;
 
     /**
      * @brief プライベートコンストラクタ
@@ -72,14 +87,31 @@ public:
     void Init();
 
     /**
-     * @brief 通信処理と他車の更新、当たり判定を実行する（毎フレーム呼び出し）
-     * @param device モデル生成用のD3D11デバイス
-     * @param localCar 自車のコントローラーポインタ（速度やノックバック用）
-     * @param localOffset 自車の現在座標・回転データ
-     * @param baseTransforms 他車を生成する際の初期パーツデータ
-     * @param isOnRoad 自車がコース上にいるかどうかのフラグ
+     * @brief 通信リソースの解放
      */
-    void Update(ID3D11Device* device, CarController* localCar, const TransformData& localOffset, std::map<std::string, TransformData>& baseTransforms, bool isOnRoad);
+    void Release();
+
+
+    /**
+     * @brief 自車の最新座標を送信し、他車の状態を受信・更新する
+     * @details CarControllerオブジェクトは受け取らず、必要な数値データだけを受け取ります。
+     */
+    void SyncGameState(ID3D11Device* device, const TransformData& localOffset, float velX, float velZ, float steerAngle, bool isOnRoad, const CarPartsTransforms& baseTransforms);
+
+    /**
+     * @brief 相手に攻撃を当てたというイベントを送信する
+     */
+    void SendHitEvent(uint8_t targetId, float knockbackX, float knockbackZ);
+
+    /**
+     * @brief 受信したヒットイベントを取得し、キューを空にする
+     */
+    std::vector<PacketHitEvent> GetAndClearHitEvents();
+
+    /**
+     * @brief 当たり判定用に、現在の他車のリストを取得する
+     */
+    const std::map<uint8_t, std::unique_ptr<NetworkCar>>& GetNetworkCars() const { return m_networkCars; }
 
     /**
      * @brief ネットワーク上の他車を描画する
@@ -92,15 +124,10 @@ public:
     void DrawDebugGUI();
 
     /**
-     * @brief 通信リソースの解放
-     */
-    void Release();
-
-    /**
      * @brief オンライン/オフラインモードを切り替える
      * @param isOnline trueなら通信対戦、falseならソロプレイ
      */
-    void SetOnlineMode(bool isOnline) { m_isOnlineMode = isOnline; }
+    void SetOnlineMode(bool isOnline);
 
     /**
      * @brief 現在オンラインモードかどうかを取得する
@@ -150,4 +177,15 @@ public:
      * @return int 目標プレイヤー数
      */
     int GetTargetPlayerCount() const { return m_targetPlayerCount; }
+
+    /**
+     * @brief 自身のクライアントIDを取得する
+     */
+    uint8_t GetMyClientId() const { return m_myClientId; }
+
+    /**
+     * @brief ロビー内の参加者リストにおける自分の順位（グリッドインデックス 0〜3）を取得する
+     * @details std::set の自動ソート特性を利用し、IDの小さい順に 0, 1, 2, 3 を確実に割り当てます。
+     */
+    int GetMyGridIndex() const;
 };

@@ -1,9 +1,9 @@
 {
     "acceleration": 0.5,
-    "drift_friction": 0.8009999990463257,
-    "drift_oversteer": 1.5,
-    "handbrake_friction": 0.9039999842643738,
+    "drift_friction": 0.9399999976158142,
+    "drift_oversteer": 4.0,
+    "handbrake_friction": 0.9670000076293945,
     "max_speed": 30.0,
-    "normal_friction": 0.9520000219345093,
-    "turn_speed": 0.5
+    "normal_friction": 0.8370000123977661,
+    "turn_speed": 0.10000000149011612
 }

@@ -32,6 +32,13 @@ void TitleScene::Init(ID3D11Device* device)
     float dummyDist, dummyHeight;
     GameConfig::LoadTransformConfig("Asset/Config/transform.json", dummyEye, dummyTarget, dummyDist, dummyHeight, m_allOffset, m_objectTransforms);
 
+    // ロード直後に、mapのメモリアドレスを取得しておく（O(1)アクセスの準備）
+    m_pTransCar = &m_objectTransforms["Car"];
+    m_pTransFL = &m_objectTransforms["Wheel_FL"];
+    m_pTransFR = &m_objectTransforms["Wheel_FR"];
+    m_pTransRL = &m_objectTransforms["Wheel_RL"];
+    m_pTransRR = &m_objectTransforms["Wheel_RR"];
+
     //  3Dモデルの初期化
     ModelType* carModel = ModelFactory::Instance().GetType(device, "Asset/Model/Carbody.mymesh");
     ModelType* wheelModel = ModelFactory::Instance().GetType(device, "Asset/Model/wheel.mymesh");
@@ -81,13 +88,13 @@ void TitleScene::Update()
     // 演出中でなければ入力を受け付ける
     else if (!m_isTransitioning)
     {
-        if (Input::GetKeyPress(VK_RETURN))
+        if (Input::GetKeyPress(VK_RETURN) || Input::GetButtonPress(XINPUT_A))
         {
             m_isEnterPressed = true;
         }
 
         // エンターを離した瞬間に演出スタートのフラグを立てる！
-        if (m_isEnterPressed && Input::GetKeyRelease(VK_RETURN))
+        if (m_isEnterPressed && (Input::GetKeyRelease(VK_RETURN) || Input::GetButtonRelease(XINPUT_A)))
         {
             m_isTransitioning = true;
         }
@@ -140,15 +147,15 @@ void TitleScene::Update()
         m_carRotation += 0.3f;
     }
 
-    // ▼ 修正：高速回転に対応するため、whileを使って360度の範囲に安全に収める
+    // 高速回転に対応するため、whileを使って360度の範囲に安全に収める
     while (m_carRotation >= 360.0f) m_carRotation -= 360.0f;
 
     // 各パーツに適用
-    if (m_objectTransforms.count("Car"))      ApplyTransform(m_titleCar.get(), m_objectTransforms["Car"], m_carRotation);
-    if (m_objectTransforms.count("Wheel_FL")) ApplyTransform(m_wheelFL.get(), m_objectTransforms["Wheel_FL"], m_carRotation);
-    if (m_objectTransforms.count("Wheel_FR")) ApplyTransform(m_wheelFR.get(), m_objectTransforms["Wheel_FR"], m_carRotation);
-    if (m_objectTransforms.count("Wheel_RL")) ApplyTransform(m_wheelRL.get(), m_objectTransforms["Wheel_RL"], m_carRotation);
-    if (m_objectTransforms.count("Wheel_RR")) ApplyTransform(m_wheelRR.get(), m_objectTransforms["Wheel_RR"], m_carRotation);
+    if (m_pTransCar) ApplyTransform(m_titleCar.get(), *m_pTransCar, m_carRotation);
+    if (m_pTransFL)  ApplyTransform(m_wheelFL.get(), *m_pTransFL, m_carRotation);
+    if (m_pTransFR)  ApplyTransform(m_wheelFR.get(), *m_pTransFR, m_carRotation);
+    if (m_pTransRL)  ApplyTransform(m_wheelRL.get(), *m_pTransRL, m_carRotation);
+    if (m_pTransRR)  ApplyTransform(m_wheelRR.get(), *m_pTransRR, m_carRotation);
 
     // PRESS A BUTTON を点滅させるアニメーション
     m_alphaTimer += 0.05f;

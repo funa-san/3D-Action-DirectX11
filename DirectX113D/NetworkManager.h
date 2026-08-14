@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include <map>
+#include <type_traits>
 
 #include "NetworkPacket.h"
 
@@ -56,23 +57,24 @@ public:
     bool ProcessReceivedPacket(const PacketCarUpdate& packet);
 
     /**
-       * @brief 任意のパケット構造体をUDPで送信するテンプレート関数
-       * @details
-       * パケットの構造体の型 `T` からサイズを自動計算し、送信処理を行います。
-       * 今後新しい種類のパケット（チャットやアイテムなど）を追加した際も、
-       * NetworkManagerクラスを一切変更せずに、この関数一つで全ての送信に対応できます（単一責任の原則）。
-       *
-       * @tparam T 送信するパケット構造体の型
-       * @param targetIP 送信先のIPアドレス（例: "127.0.0.1"）
-       * @param targetPort 送信先のポート番号（サーバーが待ち受けているポート）
-       * @param packet 送信するパケット構造体のデータ
-       * @return true 送信成功
-       * @return false ソケットエラー、または初期化されていない場合
-       */
+     * @brief 任意のパケット構造体をUDPで送信するテンプレート関数
+     * @details
+     * std::is_trivially_copyable を用いて、安全にメモリコピーできる型のみを許可します。
+     * また、パケットが PacketCarUpdate 型の場合、自動的に sequence を付与します。
+     */
     template <typename T>
-    bool SendPacket(const std::string& targetIP, uint16_t targetPort, const T& packet)
+    bool SendPacket(const std::string& targetIP, uint16_t targetPort, T packet)
     {
         if (!m_isInitialized || m_socket == INVALID_SOCKET) return false;
+
+        // 送ろうとしている型が安全な構造体（POD）かコンパイル時にチェックする
+        static_assert(std::is_trivially_copyable<T>::value, "Only trivially copyable types can be sent over network.");
+
+        // パケットがCarUpdateの場合、内部でシーケンス番号を自動付与してインクリメントする
+        if constexpr (std::is_same_v<T, PacketCarUpdate>)
+        {
+            packet.sequence = ++m_outSequence;
+        }
 
         sockaddr_in destAddr;
         destAddr.sin_family = AF_INET;
@@ -93,7 +95,5 @@ public:
      * @param outHitEvents 受信した衝突（ヒット）イベントパケットを格納するリスト
      * @param outReadyEvents 受信した準備完了（Ready）パケットを格納するリスト
      */
-    void ReceivePackets(std::vector<PacketCarUpdate>& outPackets, std::vector<PacketHitEvent>& outHitEvents, std::vector<PacketReady>& outReadyEvents);
-
-    // ※ 送信(Send)・受信(Receive)の関数は次のタスクでここに追加します！
+    void ReceivePackets(std::vector<PacketCarUpdate>& outPackets, std::vector<PacketHitEvent>& outHitEvents);
 };

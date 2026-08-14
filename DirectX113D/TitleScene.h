@@ -42,6 +42,11 @@ private:
     float m_alphaTimer = 0.0f; // ボタン点滅用タイマー
 
     std::map<std::string, TransformData> m_objectTransforms;
+    TransformData* m_pTransCar = nullptr;
+    TransformData* m_pTransFL = nullptr;
+    TransformData* m_pTransFR = nullptr;
+    TransformData* m_pTransRL = nullptr;
+    TransformData* m_pTransRR = nullptr;
     TransformData m_allOffset;
 
     float m_carRotation = 0.0f;

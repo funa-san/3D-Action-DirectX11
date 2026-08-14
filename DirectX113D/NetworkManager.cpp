@@ -76,22 +76,32 @@ void NetworkManager::Release()
 
 bool NetworkManager::ProcessReceivedPacket(const PacketCarUpdate& packet)
 {
-    // 最後に正常に受け取ったシーケンス番号を保持
     uint8_t id = packet.header.clientId;
 
-    // 新しいパケットかどうか判定
-    if (packet.sequence > m_clientSequences[id] || m_clientSequences[id] == 0)
+    // 初めて通信する相手の場合
+    if (m_clientSequences.find(id) == m_clientSequences.end() || m_clientSequences[id] == 0)
+    {
+        m_clientSequences[id] = packet.sequence;
+        return true;
+    }
+
+    // オーバーフロー（ラップアラウンド）を考慮したシーケンス比較
+    int32_t sequenceDifference = static_cast<int32_t>(packet.sequence - m_clientSequences[id]);
+
+    // 差分が正（新しいパケット）の場合のみ処理する
+    if (sequenceDifference > 0)
     {
         m_clientSequences[id] = packet.sequence;
         return true;
     }
     else
     {
-        return false; // 古いパケットなので破棄
+        // 差分が負（古いパケット）、または0（重複パケット）の場合は破棄
+        return false;
     }
 }
 
-void NetworkManager::ReceivePackets(std::vector<PacketCarUpdate>& outPackets, std::vector<PacketHitEvent>& outHitEvents, std::vector<PacketReady>& outReadyEvents)
+void NetworkManager::ReceivePackets(std::vector<PacketCarUpdate>& outPackets, std::vector<PacketHitEvent>& outHitEvents)
 {
     if (!m_isInitialized || m_socket == INVALID_SOCKET) return;
 
@@ -137,11 +147,6 @@ void NetworkManager::ReceivePackets(std::vector<PacketCarUpdate>& outPackets, st
             else if (header->type == PacketType::HitEvent && bytesReceived == sizeof(PacketHitEvent))
             {
                 outHitEvents.push_back(*reinterpret_cast<PacketHitEvent*>(buffer));
-            }
-            // Readyパケットが届いた時の処理
-            else if (header->type == PacketType::Ready && bytesReceived == sizeof(PacketReady))
-            {
-                outReadyEvents.push_back(*reinterpret_cast<PacketReady*>(buffer));
             }
         }
     }

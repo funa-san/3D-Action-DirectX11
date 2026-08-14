@@ -8,7 +8,11 @@ ModelFactory& ModelFactory::Instance() {
 
 ModelType* ModelFactory::GetType(ID3D11Device* device, const std::string& filepath)
 {
-    if (m_types.count(filepath) > 0) return m_types[filepath].get();
+    auto it = m_types.find(filepath);
+    if (it != m_types.end())
+    {
+        return it->second.get();
+    }
 
     auto newType = std::make_unique<ModelType>();
     auto model = std::make_unique<Model>();

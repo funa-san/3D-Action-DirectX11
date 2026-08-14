@@ -57,6 +57,32 @@
             0.0
         ]
     ],
+    "spawnPoints": [
+        {
+            "posX": -2400.0,
+            "posY": 1.0,
+            "posZ": 1280.0,
+            "rotY": -90.0
+        },
+        {
+            "posX": -3150.0,
+            "posY": 1.0,
+            "posZ": 299.0,
+            "rotY": -90.0
+        },
+        {
+            "posX": -3900.0,
+            "posY": 1.0,
+            "posZ": -492.0,
+            "rotY": -90.0
+        },
+        {
+            "posX": -4650.0,
+            "posY": 1.0,
+            "posZ": -1237.0,
+            "rotY": -90.0
+        }
+    ],
     "tiles": [
         {
             "model": "#Plane:Asset/Texture/siba1.jpg",

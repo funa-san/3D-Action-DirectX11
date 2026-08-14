@@ -10,6 +10,13 @@
 #include "RoadMeshGenerator.h"
 #include "Model.h"
 
+// スポーン地点を管理する構造体
+struct SpawnPoint
+{
+    DirectX::XMFLOAT3 pos = { 0.0f, 1.0f, 0.0f };
+    float rotY = 0.0f; // スタート時の車の向き
+};
+
 class StageManager {
 private:
     std::string m_configPath;
@@ -23,6 +30,12 @@ private:
 
     int m_goalLineIndex = 0; // コース上のどの位置かを示す番号
     std::unique_ptr<Model> m_goalLineModel; // ゴールラインのメッシュ
+
+    // 4人分のスタート地点を保持する配列
+    SpawnPoint m_spawnPoints[4];
+
+    // 画像ファイル不要の `#Plane` を流用するためのポインタ
+    ModelType* m_spawnMarkerModel = nullptr;
 
 public:
     StageManager() = default;
@@ -45,13 +58,20 @@ public:
 
     void DrawEditorGUI(ID3D11Device* device, DirectX::XMFLOAT3 playerPos, const std::vector<DirectX::XMFLOAT3>& roadPoints, const std::vector<DirectX::XMFLOAT3>& centerPoints);
 
+    // ImGuiで4人分のスポーン地点を編集するUI
+    void DrawSpawnEditorImGui();
+
+    // 指定したプレイヤーID（0〜3）のスタート位置と回転を取得する
+    void GetStartPosition(int playerId, DirectX::XMFLOAT3& outPos, DirectX::XMFLOAT3& outRot) const;
+
     // ラップ判定用の関数
-    int GetClosestPointIndex(DirectX::XMFLOAT3 pos) const;
+    int GetClosestPointIndex(DirectX::XMFLOAT3 pos, int hintIndex = -1, int searchRange = 5) const;
+   
+    // 車の先端座標からフロート値を取得する
+    float GetRaceProgress(DirectX::XMFLOAT3 pos, int hintIndex = -1, int searchRange = 5) const;
+
     int GetGoalLineIndex() const { return m_goalLineIndex; }
     int GetTotalPointsCount() const { return static_cast<int>(m_roadGenerator.GetCenterPoints().size()); }
-
-    // ゴールラインの手前のスタート位置を計算して返す関数
-    void GetStartPosition(DirectX::XMFLOAT3& outPos, DirectX::XMFLOAT3& outRot) const;
 
     // 前のフレームと今のフレームの座標を比較して、線を跨いだか判定する
     bool CheckGoalLineCrossing(DirectX::XMFLOAT3 oldPos, DirectX::XMFLOAT3 newPos) const;

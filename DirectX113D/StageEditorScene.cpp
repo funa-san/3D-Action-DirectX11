@@ -104,6 +104,12 @@ void StageEditorScene::Update()
     // ==========================================
     ImGui::Begin("Road Editor");
 
+    m_stageManager.DrawSpawnEditorImGui();
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+
     ImGui::Text("Registered Points: %d", (int)m_editingSpline.GetPoints().size());
     if (m_editingSpline.GetPoints().size() < 2)
     {

@@ -10,7 +10,7 @@
 bool Application::GameLoop()
 {
 	// 静的な変数
-	float color[4] = { 0.0f, 0.0f, 1.0f, 1.0f };
+	static const float color[4] = { 0.0f, 0.0f, 1.0f, 1.0f };
 
 	//ImGuiのフレームを開始
 	ImGui_ImplDX11_NewFrame();
@@ -20,7 +20,8 @@ bool Application::GameLoop()
 	SceneManager::Instance().Update();
 
 	// 描画準備
-	m_pDeviceContext->OMSetRenderTargets(1, &m_pRenderTargetView, m_pDepthStencilView);
+	ID3D11RenderTargetView* rtv = m_pRenderTargetView.Get();
+	m_pDeviceContext->OMSetRenderTargets(1, &rtv, m_pDepthStencilView.Get());
 
 	// ビューポート設定
 	D3D11_VIEWPORT vp;
@@ -33,11 +34,11 @@ bool Application::GameLoop()
 	m_pDeviceContext->RSSetViewports(1, &vp);
 
 	// 背景と深度をクリア
-	m_pDeviceContext->ClearRenderTargetView(m_pRenderTargetView, color);
-	m_pDeviceContext->ClearDepthStencilView(m_pDepthStencilView, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
+	m_pDeviceContext->ClearRenderTargetView(m_pRenderTargetView.Get(), color);
+	m_pDeviceContext->ClearDepthStencilView(m_pDepthStencilView.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
 
 	// 描画
-	SceneManager::Instance().Draw(m_pDeviceContext);
+	SceneManager::Instance().Draw(m_pDeviceContext.Get());
 
 	// レンダリング
 	ImGui::Render();
@@ -68,7 +69,7 @@ void Application::Init(HINSTANCE hInst)
 
 	D3D11CreateDeviceAndSwapChain(
 		nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0,
-		D3D11_SDK_VERSION, &sd, &m_pSwapChain, &m_pDevice, nullptr, &m_pDeviceContext
+		D3D11_SDK_VERSION, &sd, m_pSwapChain.GetAddressOf(), m_pDevice.GetAddressOf(), nullptr, m_pDeviceContext.GetAddressOf()
 	);
 
 	m_pDevice->CheckMultisampleQualityLevels(
@@ -78,10 +79,9 @@ void Application::Init(HINSTANCE hInst)
 	);
 
 	// レンダーターゲットビューの作成
-	ID3D11Texture2D* pBackBuffer;
+	Microsoft::WRL::ComPtr<ID3D11Texture2D> pBackBuffer;
 	m_pSwapChain->GetBuffer(0, IID_PPV_ARGS(&pBackBuffer));
-	m_pDevice->CreateRenderTargetView(pBackBuffer, nullptr, &m_pRenderTargetView);
-	pBackBuffer->Release();
+	m_pDevice->CreateRenderTargetView(pBackBuffer.Get(), nullptr, m_pRenderTargetView.GetAddressOf());
 
 	// 深度バッファの作成
 	D3D11_TEXTURE2D_DESC depthDesc = {};
@@ -95,10 +95,9 @@ void Application::Init(HINSTANCE hInst)
 	depthDesc.Usage = D3D11_USAGE_DEFAULT;
 	depthDesc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
 
-	ID3D11Texture2D* pDepthBuffer = nullptr;
-	m_pDevice->CreateTexture2D(&depthDesc, nullptr, &pDepthBuffer);
-	m_pDevice->CreateDepthStencilView(pDepthBuffer, nullptr, &m_pDepthStencilView);
-	pDepthBuffer->Release();
+	Microsoft::WRL::ComPtr<ID3D11Texture2D> pDepthBuffer;
+	m_pDevice->CreateTexture2D(&depthDesc, nullptr, pDepthBuffer.GetAddressOf());
+	m_pDevice->CreateDepthStencilView(pDepthBuffer.Get(), nullptr, m_pDepthStencilView.GetAddressOf());
 
 	// ビューポートの設定
 	D3D11_VIEWPORT vp;
@@ -114,13 +113,13 @@ void Application::Init(HINSTANCE hInst)
 	IMGUI_CHECKVERSION();
 	ImGui::CreateContext();
 	ImGui_ImplWin32_Init(m_window.GetWindowHandle());
-	ImGui_ImplDX11_Init(m_pDevice, m_pDeviceContext);
+	ImGui_ImplDX11_Init(m_pDevice.Get(), m_pDeviceContext.Get());
 
 	// 2D描画用のスプライトバッチを初期化
-	SpriteManager::Instance().Init(m_pDevice, m_pDeviceContext);
+	SpriteManager::Instance().Init(m_pDevice.Get(), m_pDeviceContext.Get());
 
 	// 最初のシーンをメモリ確保して開始
-	SceneManager::Instance().ChangeScene(new TitleScene(), m_pDevice);
+	SceneManager::Instance().ChangeScene(new TitleScene(), m_pDevice.Get());
 }
 
 void Application::Loop()
@@ -143,5 +142,21 @@ void Application::Loop()
 
 void Application::Terminate()
 {
+	// 2重終了を防ぐためのガード
+	static bool isTerminated = false;
+	if (isTerminated) return;
+	isTerminated = true;
+
+	// ImGuiの終了処理
+	if (ImGui::GetCurrentContext())
+	{
+		if (ImGui::GetIO().BackendRendererUserData != nullptr)
+		{
+			ImGui_ImplDX11_Shutdown();
+			ImGui_ImplWin32_Shutdown();
+		}
+		ImGui::DestroyContext();
+	}
+
 	m_window.Terminate();
 }

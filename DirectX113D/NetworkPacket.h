@@ -8,11 +8,14 @@
  */
 enum class PacketType : uint8_t
 {
+    // === TCP用（ロビー・確実な状態遷移） ===
     Join = 0,       // 新規接続要求
     Leave = 1,      // 接続切断通知
+    Ready = 4,      // 準備完了・ゲーム開始通知
+
+    // === UDP用（インゲーム・リアルタイム同期） ===
     CarUpdate = 2,  // 車両の座標・状態更新データ
-	HitEvent = 3,   // 衝突イベント通知
-    Ready = 4       // 準備完了通知
+    HitEvent = 3    // 衝突イベント通知
 };
 
 /**
@@ -32,16 +35,16 @@ struct CarStateFlags
 #pragma pack(push, 1) 
 
 /**
- * @brief すべてのUDPパケットの先頭に付与される共通ヘッダー
+ * @brief すべての通信パケットの先頭に付与される共通ヘッダー
  * @details
- * パケットの種類と送信者を特定するための基本情報です。
- * サーバーはこのヘッダーだけを読み取ることで、パケットの詳細な中身を知らなくても
- * 誰から送られてきたかを判別し、他のクライアントへ転送することができます。
+ * パケットの種類、送信者ID、および総サイズを管理します。
+ * TCP通信におけるストリームデータのフレーミング（切り出し）処理に packetSize が必須となります。
  */
 struct PacketHeader
 {
-    PacketType type;  // パケットの種類
-    uint8_t clientId; // 送信者のクライアントID（絶対に2バイト目に来る）
+    PacketType type;      // パケットの種類 (1 byte)
+    uint8_t clientId;     // 送信者のクライアントID (1 byte)
+    uint16_t packetSize;  // このパケットの総サイズ (2 bytes)
 };
 
 /**

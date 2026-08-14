@@ -7,6 +7,8 @@
 #include "StageManager.h"
 #include "TransformData.h"
 #include "Sprite2D.h"
+#include "LobbyUIManager.h"
+
 #include <memory>
 #include <map>
 #include <string>
@@ -33,8 +35,14 @@ private:
     ID3D11Device* m_pDevice = nullptr;  // 描画用DirectX11デバイスのポインタ
     int m_waitTime = 30;                // シーン遷移直後のキー誤爆を防ぐための待機フレーム数
 
+    // カーソルの状態（0 = ソロモード、1 = マルチモード）
+    int m_cursorIndex = 0;
+    bool m_stickMoved = false; // スティックの連続入力を防ぐフラグ
+
     // 現在のUIの状態を管理する変数
     LobbyState m_state = LobbyState::ModeSelect;
+
+    std::unique_ptr<LobbyUIManager> m_uiManager; // UIの描画と設定を管理するマネージャー
 
     // TitleSceneから引き継いだ3Dデータ群
     std::unique_ptr<GameObject> m_cameraObject;
@@ -51,49 +59,42 @@ private:
     DirectX::XMMATRIX m_view;           // ビュー行列
     DirectX::XMMATRIX m_proj;           // プロジェクション行列
     std::map<std::string, TransformData> m_objectTransforms;
+    TransformData* m_pTransCar = nullptr;
+    TransformData* m_pTransFL = nullptr;
+    TransformData* m_pTransFR = nullptr;
+    TransformData* m_pTransRL = nullptr;
+    TransformData* m_pTransRR = nullptr;
     TransformData m_allOffset;
     float m_carRotation = 0.0f;         // 現在の車の回転角度
 
-    // 2D UIとアニメーション・設定値
-    std::unique_ptr<Sprite2D> m_soloLogo;
-    std::unique_ptr<Sprite2D> m_multiLogo;
+    /**
+     * @brief 3Dモデル（背景、車体、タイヤ）の更新処理を行う
+     * @details ステージの更新、車の回転計算、および行列の適用をこのメソッドに集約します。
+     */
+    void Update3DModels();
 
-    // UIの現在の位置
-    DirectX::XMFLOAT2 m_soloCurrentPos;
-    DirectX::XMFLOAT2 m_multiCurrentPos;
+    /**
+     * @brief 現在のシーン状態に応じた入出力およびネットワークロジックの振り分けを行う
+     */
+    void ProcessStateLogic();
 
-    // ImGui操作＆JSON保存用の目標位置とスケール
-    DirectX::XMFLOAT2 m_soloTargetPos = { 640.0f, 300.0f };
-    DirectX::XMFLOAT2 m_soloScale = { 0.5f, 0.5f };
+    /**
+     * @brief モード選択中（ソロ/マルチ）のキー入力と画面遷移のロジックを処理する
+     */
+    void ProcessModeSelectLogic();
 
-    DirectX::XMFLOAT2 m_multiTargetPos = { 640.0f, 450.0f };
-    DirectX::XMFLOAT2 m_multiScale = { 0.5f, 0.5f };
-
-    // マッチング待機プログレスバー関連
-    std::unique_ptr<Sprite2D> m_lobbyBar; // 待機人数UI
-    DirectX::XMFLOAT2 m_lobbyBarTargetPos = { 640.0f, 600.0f }; // 目標位置
-    DirectX::XMFLOAT2 m_lobbyBarScale = { 0.6f, 0.6f };     // スケール
-    DirectX::XMFLOAT2 m_lobbyBarCurrentPos; // 現在位置（アニメーション用）
-
-    // アニメーションの補間速度（0.0～1.0。1.0に近いほど一瞬で移動する）
-    float m_uiLerpSpeed = 0.05f;
-
-    const std::string m_lobbyConfigPath = "Asset/Config/lobby_config.json"; // 保存先
-
-    // UV切り替え関数
-    void UpdateLobbyBarUV();
+    /**
+     * @brief マルチプレイ待機中のネットワーク受信およびゲーム開始ロジックを処理する
+     */
+    void ProcessWaitingLogic();
 
     /**
      * @brief JSONのローカル座標と全体の回転を加味してオブジェクトの姿勢を更新する
      * @param obj 姿勢を適用する対象のGameObjectポインタ
      * @param local 対象オブジェクトのローカルTransformデータ
-     * @param rotY 全体に適用するY軸の回転角度（ラジアンではなく度数法）
+     * @param rotY 全体に適用するY軸の回転角度（度数法）
      */
     void ApplyTransform(GameObject* obj, const TransformData& local, float rotY);
-
-    // 設定の保存と読み込み関数
-    void SaveConfig();
-    void LoadConfig();
 
 public:
     /**

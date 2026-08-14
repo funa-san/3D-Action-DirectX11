@@ -34,4 +34,12 @@ public:
 
     // 自車が現在ダート（道外）にいるかどうかを返す
     bool GetIsOnRoad() const;
+
+    /**
+     * @brief コースの進行度をもとに全員の順位を計算し、自車に適用する
+     * @details
+     * 自車と他車（NetworkCar）の現在通過ポイントインデックスを比較し、
+     * 進行状況の差分から現在の順位（1位〜4位）をリアルタイムに決定します。
+     */
+    void CalculateRankings();
 };
