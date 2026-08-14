@@ -6,10 +6,28 @@
 
 #include <DirectXMath.h>
 #include <string>
-#include <map>
+#include <vector>
 #include <memory>
 
 class GameObject;
+
+// 文字列比較を避けるための列挙型
+enum class CarPartType 
+{
+    Body,
+    WheelFL,
+    WheelFR,
+    WheelRL,
+    WheelRR
+};
+
+// 各パーツの情報をまとめる構造体
+struct VisualTarget
+{
+    CarPartType type;
+    GameObject* obj;
+    TransformData* localTransform; // 直接ポインタを保持して検索を省く
+};
 
 /**
  * @class CarVisualComponent
@@ -25,14 +43,13 @@ private:
     std::map<std::string, TransformData>* m_pTransforms = nullptr; // 各パーツの初期Transform情報のリストへのポインタ
     std::shared_ptr<CarController> m_carController;                // アニメーション情報を取得するためのコントローラー
 
-    std::map<std::string, GameObject*> m_targets;                  // 行列計算を適用する対象のGameObjectのリスト
+    std::vector<VisualTarget> m_targets;                           // 行列計算を適用する対象のGameObjectのリスト
 
     /**
      * @brief 指定されたパーツの行列計算を行い、GameObjectの座標・回転・スケールを更新する
      * @param name パーツ名（"Car", "Wheel_FL"など）
-     * @param obj 対象となるGameObjectのポインタ
      */
-    void ApplyTransform(const std::string& name, GameObject* obj);
+    void ApplyTransform(const VisualTarget& target);
 
 public:
     /**
@@ -41,14 +58,14 @@ public:
      * @param transforms 各パーツのベースとなるTransform情報群へのポインタ
      * @param controller タイヤのスピン量などを取得するためのCarController
      */
-    void SetupVisuals(TransformData* allOffset, std::map<std::string, TransformData>* transforms, std::shared_ptr<CarController> controller);
+    void SetupVisuals(TransformData* allOffset, std::shared_ptr<CarController> controller);
 
     /**
      * @brief 行列計算の適用対象となるGameObjectを登録する
      * @param name パーツの識別名
      * @param obj 登録するGameObjectのポインタ
      */
-    void AddTarget(const std::string& name, GameObject* obj);
+    void AddTarget(CarPartType type, GameObject* obj, TransformData* localTransform);
 
     /**
      * @brief 登録されたすべてのパーツに対して行列計算と姿勢の更新を行う

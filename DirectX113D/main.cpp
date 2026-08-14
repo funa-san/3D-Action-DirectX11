@@ -1,25 +1,22 @@
-﻿#include <Windows.h>
+#include <Windows.h>
 #include "Application.h"
-#include <imgui.h>
-#include <imgui_impl_win32.h> 
-#include <imgui_impl_dx11.h> 
 
-int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
+int WINAPI WinMain(
+	_In_ HINSTANCE hInstance,
+	_In_opt_ HINSTANCE hPrevInstance,
+	_In_ LPSTR lpCmdLine,
+	_In_ int nShowCmd)
 {
 	Application* application = new Application();
 
 	// アプリ初期化
-	application->Init(hInst);
+	application->Init(hInstance);
 
 	// ループ : アプリメインの実装をかく
 	application->Loop();
 
 	// アプリ終了処理
 	application->Terminate();
-
-	ImGui_ImplDX11_Shutdown();
-	ImGui_ImplWin32_Shutdown();
-	ImGui::DestroyContext();
 
 	delete(application);
 

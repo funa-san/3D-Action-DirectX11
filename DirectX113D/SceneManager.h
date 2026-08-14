@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include <memory>
 #include "Scene.h"
 
@@ -7,6 +7,9 @@ class SceneManager
 private:
 	//現在のシーンのメモリを管理
 	std::unique_ptr<Scene> m_pCurrentScene = nullptr;
+	// 遷移先のシーンを予約しておくためのポインタ
+	Scene* m_pNextScene = nullptr;
+	ID3D11Device* m_pNextDevice = nullptr;
 	SceneManager() = default;
 
 public:

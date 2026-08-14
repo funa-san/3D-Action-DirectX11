@@ -8,46 +8,56 @@
 #include "CameraComponent.h"
 #include "SkyBox.h"
 #include "MultiplayerManager.h"
+#include "NetworkCollisionManager.h" 
 #include "TransformData.h"
 #include "DebugUIManager.h"
 #include "RaceManager.h"
 #include "Texture2D.h"
-#include "Sprite2D.h"
+#include "GameSceneUI.h"
 
 #include <vector>
 #include <map>
+#include <memory>
+#include <string>
 #include <PxPhysicsAPI.h>
 
 // 前方宣言
 class CarController;
 
+/**
+ * @class GameScene
+ * @brief ゲーム本編（レース）の進行、物理演算、通信同期、描画を統括するシーンクラス
+ * @details
+ * 単一責任の原則（SRP）に基づき、肥大化しがちなシーンの初期化と更新処理を
+ * 「物理」「ステージ」「プレイヤー」「カメラ」「ネットワーク・当たり判定」の役割ごとに分割しています。
+ */
 class GameScene : public Scene
 {
 private:
-    std::shared_ptr<CarController> m_carController;
+    std::shared_ptr<CarController> m_carController; // プレイヤーが操作する自車のコントローラー
 
-    // カメラ
+    // カメラ関連
     std::unique_ptr<GameObject> m_cameraObject;
     std::shared_ptr<CameraComponent> m_cameraComp;
     DirectX::XMFLOAT3 m_cameraEye = { 0.0f, 10.0f, -500.0f };
     DirectX::XMFLOAT3 m_cameraTarget = { 0.0f, 0.0f, 0.0f };
+    float m_cameraDistance = 400.0f; // JSONから読み込んだカメラ距離を一時保存する変数
+    float m_cameraHeight = 120.0f;   // JSONから読み込んだカメラ高さを一時保存する変数
 
-    // JSONから読み込んだ距離と高さを一時保存する変数
-    float m_cameraDistance = 400.0f;
-    float m_cameraHeight = 120.0f;
+    // ゲームバランス用定数
+    static constexpr float MAX_SPEED_KMH = 220.0f;
+    static constexpr float ACCELERATION_CURVE = 0.04f;
 
     // スカイドーム用変数
     std::unique_ptr<SkyBox> m_pSkyBox;
 
     // 設定・保存関連
     const std::string m_savePath = "Asset/Config/transform.json";
-
     std::map<std::string, TransformData> m_objectTransforms;
     TransformData m_allOffset;
 
     // オブジェクト管理
     std::vector<std::unique_ptr<GameObject>> m_gameObjects;
-
     StageManager m_stageManager;
 
     // 行列
@@ -58,20 +68,83 @@ private:
     // デバイス保持（エディタでの生成用）
     ID3D11Device* m_pDevice = nullptr;
 
-    physx::PxRigidDynamic* m_carActor = nullptr;
+    physx::PxRigidDynamic* m_carActor = nullptr; // PhysXの物理アクター
 
     DebugUIManager m_debugUIManager;
-
     RaceManager m_raceManager;
 
     // UI用のテクスチャ
-    std::unique_ptr<Texture2D> m_uiSpeedometer;
     std::unique_ptr<Texture2D> m_uiRank;
-    std::unique_ptr<Sprite2D> m_speedDigits[3]; // スピードメーターの3桁
+    std::unique_ptr<GameSceneUI> m_gameUI;
+
+    // 役割ごとに分割した初期化関数群
+
+    /**
+     * @brief 物理エンジン（PhysX）の初期化と地面の生成を行う
+     */
+    void InitPhysics();
+
+    /**
+     * @brief スカイドームとマップ（ステージマネージャー）のロードと初期化を行う
+     */
+    void InitStage();
+
+    /**
+     * @brief プレイヤーの車（CarController）の生成と初期配置の設定を行う
+     */
+    void InitPlayer();
+
+    /**
+     * @brief 追従カメラの生成と、JSON設定に基づく初期パラメータの設定を行う
+     */
+    void InitCamera();
+
+    /**
+     * @brief スピードメーターなどの2D UIコンポーネントの初期化を行う
+     */
+    void InitUI();
+
+    // 役割ごとに分割した更新関数群
+
+    /**
+     * @brief 物理エンジンのシミュレーションを進める
+     * @param dt 前フレームからの経過時間（デルタタイム）
+     */
+    void UpdatePhysics(float dt);
+
+    /**
+     * @brief プレイヤー入力の適用、車の挙動更新、およびレース状況の判定を行う
+     */
+    void UpdatePlayer(float dt);
+
+    /**
+     * @brief ネットワークを介した他車との同期と、自車との当たり判定・ノックバック処理を行う
+     * @details 通信マネージャーに自車の状態を渡し、他車の状態を取得した上で物理的な衝突を計算します。
+     */
+    void UpdateNetworkAndCollision();
+
+    /**
+     * @brief カメラの追従計算と、UI（スピードメーター等）の数値を最新の状態に更新する
+     */
+    void UpdateCameraAndUI();
 
 public:
     virtual ~GameScene();
+
+    /**
+     * @brief シーンの初期化処理
+     * @param device DirectX11デバイス
+     */
     void Init(ID3D11Device* device) override;
+
+    /**
+     * @brief シーンの毎フレームの更新処理
+     */
     void Update() override;
+
+    /**
+     * @brief シーンの描画処理
+     * @param context DirectX11デバイスコンテキスト
+     */
     void Draw(ID3D11DeviceContext* context) override;
 };

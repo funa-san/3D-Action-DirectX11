@@ -12,6 +12,14 @@ void CarController::Init(physx::PxRigidDynamic* actor, TransformData* allOffset)
 {
 	m_carActor = actor;
 	m_pAllOffset = allOffset;
+	m_currentLap = 1;
+	m_currentLapTime = 0.0f;
+	m_passedHalfway = false;
+	m_hasStartedRace = false;
+
+	// 順位用変数の初期化
+	m_currentPointIndex = 0;
+	m_currentRank = 1;
 
 	// 車が制せされたら、JSONからパラメータを読み込む
 	LoadConfig();
@@ -31,20 +39,48 @@ void CarController::SetCarObjects(
 	m_wheelRR = rr;      m_baseRR  = baseRR;
 }
 
-void CarController::Update()
+void CarController::Update(float dt)
 {
+	// 無敵時間（クールダウン）の更新
+	UpdateInvincibleTimer();
+
 	// 車の移動処理
 	// 入力の取得 
 	float accelInput = 0.0f;
-	if (Input::GetKeyPress(VK_W)) accelInput = -1.0f;
-	if (Input::GetKeyPress(VK_S)) accelInput = 1.0f;
+
+	// キーボード入力（Wで前進(-1)、Sで後退(+1)）
+	if (Input::GetKeyPress(VK_W)) accelInput -= 1.0f;
+	if (Input::GetKeyPress(VK_S)) accelInput += 1.0f;
+
+	// コントローラー入力（トリガー）
+	float rt = Input::GetRightTrigger(); // アクセル
+	float lt = Input::GetLeftTrigger();  // ブレーキ/バック
+	if (rt > 0.1f) accelInput -= rt; // アクセルは前進方向（マイナス）へ
+	if (lt > 0.1f) accelInput += lt; // ブレーキは後退方向（プラス）へ
+
+	// 複数の入力が重なった場合でも最大値を -1.0 ～ 1.0 に収める
+	accelInput = std::clamp(accelInput, -1.0f, 1.0f);
 
 	float turnInput = 0.0f;
-	if (Input::GetKeyPress(VK_D)) turnInput = -1.0f;
-	if (Input::GetKeyPress(VK_A)) turnInput = 1.0f;
 
-	// スペースキーでサイドブレーキz
-	bool isHandbrake = Input::GetKeyPress(VK_SPACE);
+	// キーボード入力（Dで右折(-1)、Aで左折(+1)）
+	if (Input::GetKeyPress(VK_D)) turnInput -= 1.0f;
+	if (Input::GetKeyPress(VK_A)) turnInput += 1.0f;
+
+	// コントローラー入力（左スティック）
+	float stickX = Input::GetLeftAnalogStick().x;
+
+	// デッドゾーンの設定
+	if (std::abs(stickX) > 0.15f)
+	{
+		turnInput -= stickX;
+	}
+
+	// 最大値を -1.0 ～ 1.0 に収める
+	turnInput = std::clamp(turnInput, -1.0f, 1.0f);
+
+	// スペースキー または XBOXのAボタン でサイドブレーキ
+	bool isHandbrake = Input::GetKeyPress(VK_SPACE) || Input::GetButtonPress(XINPUT_A);
 
 	// 現在の車が「向いている方向(Forward)」と「右方向(Right)」のベクトルを計算
 	float radY = DirectX::XMConvertToRadians(m_pAllOffset->rotY);
@@ -65,7 +101,6 @@ void CarController::Update()
 	forwardSpeed *= 0.98f; // 空気抵抗など
 	float lateralFriction = m_normalFriction; // 通常時
 
-
 	// ダートにいるときのペナルティ
 	if (!m_isOnRoad)
 	{
@@ -76,7 +111,7 @@ void CarController::Update()
 	{
 		lateralFriction = m_handbrakeFriction; // サイドブレーキ時
 	}
-	else if (abs(lateralSpeed) > 5.0f)
+	else if (std::abs(lateralSpeed) > 5.0f)
 	{
 		lateralFriction = m_driftFriction; // 一度滑り出したら、ある程度滑り続ける
 	}
@@ -84,7 +119,7 @@ void CarController::Update()
 	lateralSpeed *= lateralFriction; // 横滑りを減衰させる
 
 	// ハンドル操作
-	if (abs(forwardSpeed) > 0.5f) // スピードが出ている時だけ曲がれる
+	if (std::abs(forwardSpeed) > 0.5f) // スピードが出ている時だけ曲がれる
 	{
 		float turnPower = (forwardSpeed > 0.0f) ? 1.0f : -1.0f;
 		float driftOversteer = (isHandbrake) ? m_driftOversteer : 1.0f; // ドリフト中は車体がスピンしやすくなる
@@ -158,13 +193,83 @@ void CarController::UpdateLap(bool isCrossingGoal, int currentIndex, int goalInd
 	}
 
 	// 曖昧なインデックス距離ではなくゴールラインを跨いだ瞬間にラップを加算
-	if (m_passedHalfway && isCrossingGoal)
+	if (isCrossingGoal)
 	{
-		m_currentLap++;
-		if (m_currentLapTime < m_bestLapTime) m_bestLapTime = m_currentLapTime;
-		m_currentLapTime = 0.0f;
-		m_passedHalfway = false;
+		if (!m_hasStartedRace)
+		{
+			// 最初のスタートライン通過時：タイム計測を開始する
+			m_currentLapTime = 0.0f;
+			m_hasStartedRace = true;
+			// 最初の通過なので、ラップ数は増やさない
+		}
+		else if (m_passedHalfway)
+		{
+			// 正規の周回完了
+			m_currentLap++;
+			if (m_currentLapTime < m_bestLapTime) m_bestLapTime = m_currentLapTime;
+			m_currentLapTime = 0.0f;
+			m_passedHalfway = false; // 次の周回のためにリセット
+		}
 	}
+}
+
+DirectX::XMFLOAT3 CarController::GetFrontBumperPos() const
+{
+	if (!m_pAllOffset) return { 0.0f, 0.0f, 0.0f };
+
+	// 車の向いている方向（ラジアン）
+	float radY = DirectX::XMConvertToRadians(m_pAllOffset->rotY);
+
+	// 車の前方向ベクトル
+	float forwardX = std::sin(radY);
+	float forwardZ = std::cos(radY);
+
+	// 車の中心から先端（フロントバンパー）までの距離
+	// ※ 140.0f（当たり判定のOBBの縦幅の半分）など、モデルのサイズに合わせて調整してください
+	float bumperOffset = 70.0f;
+
+	DirectX::XMFLOAT3 bumperPos;
+	bumperPos.x = m_pAllOffset->posX + (forwardX * bumperOffset);
+	bumperPos.y = m_pAllOffset->posY;
+	bumperPos.z = m_pAllOffset->posZ + (forwardZ * bumperOffset);
+
+	return bumperPos;
+}
+
+std::array<DirectX::XMFLOAT3, 4> CarController::GetCarCorners() const
+{
+	// ゼロ初期化された4つの要素を持つ配列をスタックに確保
+	std::array<DirectX::XMFLOAT3, 4> corners{};
+	if (!m_pAllOffset) return corners;
+
+	float radY = DirectX::XMConvertToRadians(m_pAllOffset->rotY);
+
+	// 車の向いている方向
+	float s, c;
+	DirectX::XMScalarSinCos(&s, &c, radY);
+
+	// 車の前方向・右方向ベクトル
+	float forwardX = s;
+	float forwardZ = c;
+	float rightX = c;
+	float rightZ = -s;
+
+	float cx = m_pAllOffset->posX;
+	float cy = m_pAllOffset->posY;
+	float cz = m_pAllOffset->posZ;
+
+	// 車の中心から各端までの距離
+	float fl = forwardX * CAR_HALF_LENGTH;
+	float fz = forwardZ * CAR_HALF_LENGTH;
+	float rl = rightX * CAR_HALF_WIDTH;
+	float rz = rightZ * CAR_HALF_WIDTH;
+
+	corners[0] = { cx + fl - rl, cy, cz + fz - rz }; // 左前
+	corners[1] = { cx + fl + rl, cy, cz + fz + rz }; // 右前
+	corners[2] = { cx - fl - rl, cy, cz - fz - rz }; // 左後
+	corners[3] = { cx - fl + rl, cy, cz - fz + rz }; // 右後
+
+	return corners;
 }
 
 // 行列合成関数

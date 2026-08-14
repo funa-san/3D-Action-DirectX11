@@ -1,40 +1,58 @@
 #include "CarVisualComponent.h"
 
-void CarVisualComponent::SetupVisuals(TransformData* allOffset, std::map<std::string, TransformData>* transforms, std::shared_ptr<CarController> controller)
+void CarVisualComponent::SetupVisuals(TransformData* allOffset, std::shared_ptr<CarController> controller)
 {
     m_pAllOffset = allOffset;
-    m_pTransforms = transforms;
     m_carController = controller;
 }
 
-void CarVisualComponent::AddTarget(const std::string& name, GameObject* obj)
+void CarVisualComponent::AddTarget(CarPartType type, GameObject* obj, TransformData* localTransform)
 {
-    m_targets[name] = obj;
+    m_targets.push_back({ type, obj, localTransform });
 }
 
 void CarVisualComponent::Update()
 {
     if (!m_pAllOffset || !m_pTransforms || !m_carController) return;
 
-    for (auto& [name, obj] : m_targets)
+    for (const auto& target : m_targets)
     {
-        ApplyTransform(name, obj);
+        ApplyTransform(target);
     }
 }
 
-void CarVisualComponent::ApplyTransform(const std::string& name, GameObject* obj)
+void CarVisualComponent::ApplyTransform(const VisualTarget& target)
 {
-    auto& local = (*m_pTransforms)[name];
+    if (!target.obj || !target.localTransform) return;
 
     // アニメーション用の変数を準備
     float animRotX = 0.0f;
     float animRotY = 0.0f;
 
     // タイヤごとにアニメーションを割り当てる
-    if (name == "Wheel_FL") { animRotX = -m_carController->GetFrontSpin(); animRotY = m_carController->GetSteer(); }
-    if (name == "Wheel_FR") { animRotX = m_carController->GetFrontSpin(); animRotY = m_carController->GetSteer(); }
-    if (name == "Wheel_RL") { animRotX = -m_carController->GetRearSpin(); }
-    if (name == "Wheel_RR") { animRotX = m_carController->GetRearSpin(); }
+    switch (target.type)
+    {
+    case CarPartType::WheelFL:
+        animRotX = -m_carController->GetFrontSpin();
+        animRotY = m_carController->GetSteer();
+        break;
+    case CarPartType::WheelFR:
+        animRotX = m_carController->GetFrontSpin();
+        animRotY = m_carController->GetSteer();
+        break;
+    case CarPartType::WheelRL:
+        animRotX = -m_carController->GetRearSpin();
+        break;
+    case CarPartType::WheelRR:
+        animRotX = m_carController->GetRearSpin();
+        break;
+    case CarPartType::Body:
+    default:
+        break;
+    }
+
+    // ポインタから直接座標を取得する
+    auto& local = *(target.localTransform);
 
     // ホイール自身の行列
     DirectX::XMMATRIX mLocal =
@@ -65,11 +83,11 @@ void CarVisualComponent::ApplyTransform(const std::string& name, GameObject* obj
     DirectX::XMStoreFloat3(&fPos, t);
     DirectX::XMStoreFloat3(&fScale, s);
 
-    obj->SetPos(fPos.x, fPos.y, fPos.z);
-    obj->SetScale(fScale.x, fScale.y, fScale.z);
+    target.obj->SetPos(fPos.x, fPos.y, fPos.z);
+    target.obj->SetScale(fScale.x, fScale.y, fScale.z);
 
     // 回転は簡易的に加算で対応
-    obj->SetRot(DirectX::XMConvertToRadians(local.rotX + m_pAllOffset->rotX + animRotX),
+    target.obj->SetRot(DirectX::XMConvertToRadians(local.rotX + m_pAllOffset->rotX + animRotX),
         DirectX::XMConvertToRadians(local.rotY + m_pAllOffset->rotY + animRotY),
         DirectX::XMConvertToRadians(local.rotZ + m_pAllOffset->rotZ));
 }

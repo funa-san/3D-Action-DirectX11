@@ -15,19 +15,6 @@ struct BinaryMeshSubset {
 	uint32_t indexCount;
 };
 
-Model::~Model()
-{
-	for (auto& mesh : m_meshes) 
-	{ 
-		mesh.Release();
-	}
-	SafeRelease(m_pConstantBuffer);
-	SafeRelease(m_pVertexShader);
-	SafeRelease(m_pPixelShader);
-	SafeRelease(m_pInputLayout);
-	SafeRelease(m_pSamplerState);
-}
-
 bool Model::LoadMyMesh(ID3D11Device* device, const std::string& filepath)
 {
 	std::ifstream file(filepath, std::ios::in | std::ios::binary);
@@ -64,8 +51,8 @@ bool Model::LoadMyMesh(ID3D11Device* device, const std::string& filepath)
 	file.close();
 
 	// DirectXのバッファ作成（全体で1つだけ作る！）
-	ID3D11Buffer* sharedVB = nullptr;
-	ID3D11Buffer* sharedIB = nullptr;
+	Microsoft::WRL::ComPtr<ID3D11Buffer> sharedVB;
+	Microsoft::WRL::ComPtr<ID3D11Buffer> sharedIB;
 
 	D3D11_BUFFER_DESC vbd = { (UINT)(sizeof(MyEngine::Vertex) * vertexCount), D3D11_USAGE_DEFAULT, D3D11_BIND_VERTEX_BUFFER, 0, 0, 0 };
 	D3D11_SUBRESOURCE_DATA vd = { vertices.data(), 0, 0 };
@@ -76,7 +63,7 @@ bool Model::LoadMyMesh(ID3D11Device* device, const std::string& filepath)
 	device->CreateBuffer(&ibd, &id, &sharedIB);
 
 	// テクスチャのロード
-	std::vector<ID3D11ShaderResourceView*> loadedSRVs(materialCount, nullptr);
+	std::vector<Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>> loadedSRVs(materialCount);
 
 	for (uint32_t i = 0; i < materialCount; i++) {
 		if (!texturePaths[i].empty()) {
@@ -102,38 +89,28 @@ bool Model::LoadMyMesh(ID3D11Device* device, const std::string& filepath)
 		sharedVB->AddRef();
 		sharedIB->AddRef();
 
-		// 描画範囲を設定
 		mesh.startIndex = subsets[i].indexStart;
 		mesh.indexCount = subsets[i].indexCount;
 
 		// テクスチャを設定（無ければ白）
 		uint32_t matIdx = subsets[i].materialIndex;
-		if (matIdx < materialCount && loadedSRVs[matIdx]) 
+		if (matIdx < materialCount && loadedSRVs[matIdx])
 		{
 			mesh.textureSRV = loadedSRVs[matIdx];
-			mesh.textureSRV->AddRef();
 		}
 		else
 		{
 			mesh.textureSRV = m_pWhiteTextureSRV;
-			m_pWhiteTextureSRV->AddRef();
 		}
 
 		m_meshes.push_back(mesh);
 	}
 
-	// 使い終わった共有ポインタの参照カウントを下げる
-	sharedVB->Release();
-	sharedIB->Release();
-	for (auto srv : loadedSRVs) 
-	{
-		if (srv) srv->Release();
-	}
-
 	return true;
 }
 
-bool Model::CreateWhiteTexture(ID3D11Device* device) {
+bool Model::CreateWhiteTexture(ID3D11Device* device) 
+{
 	if (m_pWhiteTextureSRV) return true;
 	D3D11_TEXTURE2D_DESC texDesc = {};
 	texDesc.Width = texDesc.Height = texDesc.MipLevels = texDesc.ArraySize = 1;
@@ -144,16 +121,16 @@ bool Model::CreateWhiteTexture(ID3D11Device* device) {
 
 	UINT whitePixel = 0xffffffff;
 	D3D11_SUBRESOURCE_DATA initData = { &whitePixel, sizeof(UINT), 0 };
-	ID3D11Texture2D* tex = nullptr;
-	HRESULT hr = device->CreateTexture2D(&texDesc, &initData, &tex);
+	Microsoft::WRL::ComPtr<ID3D11Texture2D> tex;
+	HRESULT hr = device->CreateTexture2D(&texDesc, &initData, tex.GetAddressOf());
 	if (FAILED(hr)) return false;
 
-	hr = device->CreateShaderResourceView(tex, nullptr, &m_pWhiteTextureSRV);
-	tex->Release();
+	hr = device->CreateShaderResourceView(tex.Get(), nullptr, m_pWhiteTextureSRV.GetAddressOf());
 	return SUCCEEDED(hr);
 }
 
-bool Model::SetupCommonResources(ID3D11Device* device) {
+bool Model::SetupCommonResources(ID3D11Device* device)
+{
 	D3D11_BUFFER_DESC cbd = { sizeof(ConstantBuffer), D3D11_USAGE_DEFAULT, D3D11_BIND_CONSTANT_BUFFER, 0, 0, 0 };
 	if (FAILED(device->CreateBuffer(&cbd, nullptr, &m_pConstantBuffer))) return false;
 
@@ -166,39 +143,17 @@ bool Model::SetupCommonResources(ID3D11Device* device) {
 }
 
 // テクスチャ読み込みヘルパー
-ID3D11ShaderResourceView* Model::LoadSRV(ID3D11Device* device, const std::string& path) 
+Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> Model::LoadSRV(ID3D11Device* device, const std::string& path) 
 {
-	ID3D11ShaderResourceView* srv = nullptr;
+	Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> srv;
 	std::wstring wpath = std::wstring(path.begin(), path.end());
-	HRESULT hr = DirectX::CreateWICTextureFromFile(device, wpath.c_str(), nullptr, &srv);
+	HRESULT hr = DirectX::CreateWICTextureFromFile(device, wpath.c_str(), nullptr, srv.GetAddressOf());
 	return SUCCEEDED(hr) ? srv : nullptr;
 }
 
 bool Model::Init(ID3D11Device* device, const std::string& filepath)
 {
-	D3D11_TEXTURE2D_DESC texDesc = {};
-	texDesc.Width = 1;
-	texDesc.Height = 1;
-	texDesc.MipLevels = 1;
-	texDesc.ArraySize = 1;
-	texDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-	texDesc.SampleDesc.Count = 1;
-	texDesc.Usage = D3D11_USAGE_IMMUTABLE;
-	texDesc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-
-	UINT whitePixel = 0xffffffff;
-	D3D11_SUBRESOURCE_DATA initData = { &whitePixel, sizeof(UINT), 0 };
-
-	ID3D11Texture2D* tex = nullptr;
-	device->CreateTexture2D(&texDesc, &initData, &tex);
-
-	D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
-	srvDesc.Format = texDesc.Format;
-	srvDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
-	srvDesc.Texture2D.MipLevels = 1;
-
-	device->CreateShaderResourceView(tex, &srvDesc, &m_pWhiteTextureSRV);
-	tex->Release();
+	if (!CreateWhiteTexture(device)) return false;
 
 	if (filepath.ends_with(".mymesh"))
 	{
@@ -206,7 +161,6 @@ bool Model::Init(ID3D11Device* device, const std::string& filepath)
 	}
 	else
 	{
-		//if (!LoadAssimp(device, filepath)) return false;
 		return false;
 	}
 
@@ -253,11 +207,11 @@ bool Model::CreatePlane(ID3D11Device* device, const std::string& texturePath)
 	// バッファ作成
 	D3D11_BUFFER_DESC vbd = { (UINT)(sizeof(MyEngine::Vertex) * vertices.size()), D3D11_USAGE_DEFAULT, D3D11_BIND_VERTEX_BUFFER, 0, 0, 0 };
 	D3D11_SUBRESOURCE_DATA vd = { vertices.data(), 0, 0 };
-	device->CreateBuffer(&vbd, &vd, &mesh.vertexBuffer);
+	device->CreateBuffer(&vbd, &vd, mesh.vertexBuffer.GetAddressOf());
 
 	D3D11_BUFFER_DESC ibd = { (UINT)(sizeof(unsigned int) * indices.size()), D3D11_USAGE_DEFAULT, D3D11_BIND_INDEX_BUFFER, 0, 0, 0 };
 	D3D11_SUBRESOURCE_DATA id = { indices.data(), 0, 0 };
-	device->CreateBuffer(&ibd, &id, &mesh.indexBuffer);
+	device->CreateBuffer(&ibd, &id, mesh.indexBuffer.GetAddressOf());
 
 	// テクスチャの設定
 	if (!texturePath.empty())
@@ -269,7 +223,6 @@ bool Model::CreatePlane(ID3D11Device* device, const std::string& texturePath)
 	if (!mesh.textureSRV)
 	{
 		mesh.textureSRV = m_pWhiteTextureSRV;
-		m_pWhiteTextureSRV->AddRef(); // 解放時のカウント合わせ
 	}
 
 	m_meshes.push_back(mesh);
@@ -283,21 +236,30 @@ void Model::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX world, DirectX:
 	cb.World = DirectX::XMMatrixTranspose(world);
 	cb.View = DirectX::XMMatrixTranspose(view);
 	cb.Projection = DirectX::XMMatrixTranspose(proj);
-	cb.UVScale = { uvScale.x, uvScale.y, 1.0f, 1.0f }; // UVスケールをセット
+	cb.UVScale = { uvScale.x, uvScale.y, 1.0f, 1.0f };
 
-	context->UpdateSubresource(m_pConstantBuffer, 0, nullptr, &cb, 0, 0);
-	context->IASetInputLayout(m_pInputLayout);
-	context->VSSetShader(m_pVertexShader, nullptr, 0);
-	context->PSSetShader(m_pPixelShader, nullptr, 0);
-	context->VSSetConstantBuffers(0, 1, &m_pConstantBuffer);
-	context->PSSetSamplers(0, 1, &m_pSamplerState);
+	context->UpdateSubresource(m_pConstantBuffer.Get(), 0, nullptr, &cb, 0, 0);
+	context->IASetInputLayout(m_pInputLayout.Get());
+	context->VSSetShader(m_pVertexShader.Get(), nullptr, 0);
+	context->PSSetShader(m_pPixelShader.Get(), nullptr, 0);
 
-	for (auto& mesh : m_meshes) {
+	ID3D11Buffer* pCB = m_pConstantBuffer.Get();
+	context->VSSetConstantBuffers(0, 1, &pCB);
+
+	ID3D11SamplerState* pSS = m_pSamplerState.Get();
+	context->PSSetSamplers(0, 1, &pSS);
+
+	for (auto& mesh : m_meshes) 
+	{
 		UINT stride = sizeof(MyEngine::Vertex), offset = 0;
-		context->IASetVertexBuffers(0, 1, &mesh.vertexBuffer, &stride, &offset);
-		context->IASetIndexBuffer(mesh.indexBuffer, DXGI_FORMAT_R32_UINT, 0);
+		ID3D11Buffer* pVB = mesh.vertexBuffer.Get();
+		context->IASetVertexBuffers(0, 1, &pVB, &stride, &offset);
+		context->IASetIndexBuffer(mesh.indexBuffer.Get(), DXGI_FORMAT_R32_UINT, 0);
 		context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-		context->PSSetShaderResources(0, 1, &mesh.textureSRV);
+
+		ID3D11ShaderResourceView* pSRV = mesh.textureSRV.Get();
+		context->PSSetShaderResources(0, 1, &pSRV);
+
 		context->DrawIndexed(mesh.indexCount, mesh.startIndex, 0);
 	}
 }
@@ -308,34 +270,30 @@ void Model::UpdateConstantBuffer(ID3D11DeviceContext* context, DirectX::XMMATRIX
 	cb.World = DirectX::XMMatrixTranspose(world);
 	cb.View = DirectX::XMMatrixTranspose(view);
 	cb.Projection = DirectX::XMMatrixTranspose(proj);
-	cb.UVScale = { 1.0f, 1.0f, 1.0f, 1.0f }; // デフォルト値を入れておく
+	cb.UVScale = { 1.0f, 1.0f, 1.0f, 1.0f };
 
-	// バッファを更新
-	context->UpdateSubresource(m_pConstantBuffer, 0, nullptr, &cb, 0, 0);
+	context->UpdateSubresource(m_pConstantBuffer.Get(), 0, nullptr, &cb, 0, 0);
 
-	context->VSSetConstantBuffers(0, 1, &m_pConstantBuffer);
+	ID3D11Buffer* pCB = m_pConstantBuffer.Get();
+	context->VSSetConstantBuffers(0, 1, &pCB);
 }
 
 HRESULT Model::LoadShader(ID3D11Device* device)
 {
 	HRESULT hr;
-	ID3DBlob* pVSBlob = nullptr;
-	ID3DBlob* pPSBlob = nullptr;
+	Microsoft::WRL::ComPtr<ID3DBlob> pVSBlob;
+	Microsoft::WRL::ComPtr<ID3DBlob> pPSBlob;
 
 	// 頂点シェーダーの読み込み
-	hr = D3DReadFileToBlob(L"Asset/Shader/VertexShader.cso", &pVSBlob);
+	hr = D3DReadFileToBlob(L"Asset/Shader/VertexShader.cso", pVSBlob.GetAddressOf());
 	if (FAILED(hr))
 	{
 		OutputDebugStringA("Failed to load VertexShader.cso\n");
 		return hr;
 	}
 
-	hr = device->CreateVertexShader(pVSBlob->GetBufferPointer(), pVSBlob->GetBufferSize(), nullptr, &m_pVertexShader);
-	if (FAILED(hr))
-	{
-		pVSBlob->Release();
-		return hr;
-	}
+	hr = device->CreateVertexShader(pVSBlob->GetBufferPointer(), pVSBlob->GetBufferSize(), nullptr, m_pVertexShader.GetAddressOf());
+	if (FAILED(hr)) return hr;
 
 	// 入力レイアウトの作成
 	D3D11_INPUT_ELEMENT_DESC layout[] =
@@ -344,21 +302,18 @@ HRESULT Model::LoadShader(ID3D11Device* device)
 		{ "NORMAL",   0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0 },
 		{ "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT,    0, 24, D3D11_INPUT_PER_VERTEX_DATA, 0 },
 	};
-	hr = device->CreateInputLayout(layout, ARRAYSIZE(layout), pVSBlob->GetBufferPointer(), pVSBlob->GetBufferSize(), &m_pInputLayout);
-	pVSBlob->Release(); // 使い終わったBlobはここで解放
+	hr = device->CreateInputLayout(layout, ARRAYSIZE(layout), pVSBlob->GetBufferPointer(), pVSBlob->GetBufferSize(), m_pInputLayout.GetAddressOf());
 	if (FAILED(hr)) return hr;
 
 	// ピクセルシェーダーの読み込み
-	hr = D3DReadFileToBlob(L"Asset/Shader/PixelShader.cso", &pPSBlob);
+	hr = D3DReadFileToBlob(L"Asset/Shader/PixelShader.cso", pPSBlob.GetAddressOf());
 	if (FAILED(hr))
 	{
 		OutputDebugStringA("Failed to load PixelShader.cso\n");
 		return hr;
 	}
 
-	hr = device->CreatePixelShader(pPSBlob->GetBufferPointer(), pPSBlob->GetBufferSize(), nullptr, &m_pPixelShader);
-	pPSBlob->Release(); // 使い終わったBlobはここで解放
-
+	hr = device->CreatePixelShader(pPSBlob->GetBufferPointer(), pPSBlob->GetBufferSize(), nullptr, m_pPixelShader.GetAddressOf());
 	return hr;
 }
 
@@ -367,7 +322,6 @@ bool Model::CreateFromDynamicMesh(ID3D11Device* device, const std::vector<RoadVe
 	ClearMeshes(); // エディタで道を更新するたびに前回のメッシュを消す
 
 	if (vertices.empty() || indices.empty()) return false;
-
 	if (!SetupCommonResources(device)) return false;
 	CreateWhiteTexture(device);
 
@@ -386,12 +340,12 @@ bool Model::CreateFromDynamicMesh(ID3D11Device* device, const std::vector<RoadVe
 	// 頂点バッファの作成
 	D3D11_BUFFER_DESC vbd = { (UINT)(sizeof(MyEngine::Vertex) * myVertices.size()), D3D11_USAGE_DEFAULT, D3D11_BIND_VERTEX_BUFFER, 0, 0, 0 };
 	D3D11_SUBRESOURCE_DATA vd = { myVertices.data(), 0, 0 };
-	device->CreateBuffer(&vbd, &vd, &mesh.vertexBuffer);
+	device->CreateBuffer(&vbd, &vd, mesh.vertexBuffer.GetAddressOf());
 
 	// インデックスバッファの作成
 	D3D11_BUFFER_DESC ibd = { (UINT)(sizeof(UINT) * indices.size()), D3D11_USAGE_DEFAULT, D3D11_BIND_INDEX_BUFFER, 0, 0, 0 };
 	D3D11_SUBRESOURCE_DATA id = { indices.data(), 0, 0 };
-	device->CreateBuffer(&ibd, &id, &mesh.indexBuffer);
+	device->CreateBuffer(&ibd, &id, mesh.indexBuffer.GetAddressOf());
 
 	// テクスチャの設定
 	if (!texturePath.empty())
@@ -401,7 +355,6 @@ bool Model::CreateFromDynamicMesh(ID3D11Device* device, const std::vector<RoadVe
 	if (!mesh.textureSRV)
 	{
 		mesh.textureSRV = m_pWhiteTextureSRV;
-		m_pWhiteTextureSRV->AddRef();
 	}
 
 	m_meshes.push_back(mesh);
@@ -410,9 +363,5 @@ bool Model::CreateFromDynamicMesh(ID3D11Device* device, const std::vector<RoadVe
 
 void Model::ClearMeshes()
 {
-	for (auto& mesh : m_meshes)
-	{
-		mesh.Release();
-	}
 	m_meshes.clear();
 }

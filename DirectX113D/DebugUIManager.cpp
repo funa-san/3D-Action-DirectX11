@@ -138,7 +138,7 @@ bool DebugUIManager::Draw()
     if (changeToStageEditor && m_pDevice)
     {
         SceneManager::Instance().ChangeScene(new StageEditorScene(), m_pDevice);
-        return true; // シーンが変わったことを知らせる
+        return true;
     }
 
     if (m_multiplayerManager) {

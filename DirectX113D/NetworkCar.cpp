@@ -3,6 +3,8 @@
 #include "ModelFactory.h"
 #include "PhysicsManager.h"
 
+#include <cmath>
+
 NetworkCar::~NetworkCar()
 {
     // 削除処理
@@ -96,9 +98,9 @@ void NetworkCar::UpdateFromPacket(const PacketCarUpdate& packet)
     }
 }
 
-void NetworkCar::Update()
+void NetworkCar::Update(float dt)
 {
-	// デッドレコニングで予測移動
+    // デッドレコニングで予測移動
     m_targetPosX += m_targetVelX;
     m_targetPosY += m_targetVelY;
     m_targetPosZ += m_targetVelZ;
@@ -108,23 +110,23 @@ void NetworkCar::Update()
     m_knockbackVelX *= 0.85f;
     m_knockbackVelZ *= 0.85f;
 
-    // ノックバックの勢いを、現在地と目標地点の両方に足す
     m_posX += m_knockbackVelX;
     m_posZ += m_knockbackVelZ;
     m_targetPosX += m_knockbackVelX;
     m_targetPosZ += m_knockbackVelZ;
 
-    // Lerpのスピードが小さいほど滑らか（遅延大）、大きいほど機敏（遅延小）。
-    float lerpSpeed = 0.2f;
+    // Lerp係数の計算
+    // 追従の鋭さ
+    float lerpSharpness = 15.0f;
+    float blend = 1.0f - std::exp(-lerpSharpness * dt);
 
-    // 現在地 += (目標地点 - 現在地) * スピード
-    m_posX += (m_targetPosX - m_posX) * lerpSpeed;
-    m_posY += (m_targetPosY - m_posY) * lerpSpeed;
-    m_posZ += (m_targetPosZ - m_posZ) * lerpSpeed;
+    // 現在地 += (目標地点 - 現在地) * blend
+    m_posX += (m_targetPosX - m_posX) * blend;
+    m_posY += (m_targetPosY - m_posY) * blend;
+    m_posZ += (m_targetPosZ - m_posZ) * blend;
 
-    // ハンドルのキレ角と車の向きも滑らかに補間
-    m_steerAngle += (m_targetSteerAngle - m_steerAngle) * lerpSpeed;
-    m_rotY += (m_targetRotY - m_rotY) * lerpSpeed;
+    m_steerAngle += (m_targetSteerAngle - m_steerAngle) * blend;
+    m_rotY += (m_targetRotY - m_rotY) * blend;
 
     // タイヤの回転アニメーション
     m_wheelSpin += 15.0f;
@@ -138,20 +140,6 @@ void NetworkCar::Update()
     ApplyTransform(m_wheelRR.get(), m_baseRR, m_wheelSpin, 0.0f);
 
     m_bodyObj->Update();
-
-    // 当たり判定を、最新の描画座標に追従させる
-    //if (m_kinematicActor)
-    //{
-    //    physx::PxTransform targetPose;
-    //    targetPose.p = physx::PxVec3(m_posX, m_posY, m_posZ);
-
-    //    // Y軸の回転（車の向き）をクォータニオンに変換して適用
-    //    targetPose.q = physx::PxQuat(DirectX::XMConvertToRadians(m_rotY), physx::PxVec3(0.0f, 1.0f, 0.0f));
-
-    //    // setKinematicTargetを使うと、物理エンジンが「移動中」として認識し、
-    //    // 間に他の物体（自車など）があれば、物理法則に従って弾き飛ばしてくれます
-    //    m_kinematicActor->setKinematicTarget(targetPose);
-    //}
 }
 
 void NetworkCar::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj)
