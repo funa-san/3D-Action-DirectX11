@@ -15,6 +15,7 @@ struct PS_INPUT
     float4 Pos : SV_POSITION;
     float2 UV : TEXCOORD0;
     float3 Normal : NORMAL;
+    float Alpha : COLOR0;
 };
 
 float4 main(PS_INPUT input) : SV_Target
@@ -43,7 +44,7 @@ float4 main(PS_INPUT input) : SV_Target
     float3 brightness = ambient + lightColor * diffuse;
 
     // 色
-    float4 finalColor = texColor * float4(brightness, 1.0f);
+    float4 finalColor = texColor * float4(brightness, input.Alpha);
 
     return finalColor;
 }

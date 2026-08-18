@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "ModelType.h"
 #include "Component.h"
 
@@ -16,6 +16,8 @@ private:
 	DirectX::XMFLOAT3 m_scale;
 
 	DirectX::XMFLOAT2 m_uvScale = { 1.0f, 1.0f };
+
+	float m_alpha = 1.0f;
 
 	// コンポーネントを管理するリスト
 	std::vector<std::shared_ptr<Component>> m_components;
@@ -54,6 +56,8 @@ public:
 	void SetRot(float x, float y, float z);
 	void SetScale(float x, float y, float z);
 	void SetUVScale(float u, float v) { m_uvScale = { u, v }; }
+	void SetAlpha(float alpha) { m_alpha = alpha; }
+
 	DirectX::XMFLOAT2 GetUVScale() const { return m_uvScale; }
 
 	void AddRot(float x, float y, float z);

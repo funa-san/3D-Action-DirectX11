@@ -1,76 +1,60 @@
+/**
+ * @file NetworkManager.h
+ * @brief UDPソケット通信とリアルタイムパケットの送受信を管理するクラス
+ * @details
+ * リアルタイム性を最優先するため、到達保証や順序保証のないUDPを使用します。
+ * パケットの順序逆転や遅延に対処するため、シーケンス番号を用いた独自の新旧判定機構を備えています。
+ */
 #pragma once
 #include <winsock2.h>
-
 #include <ws2tcpip.h>
 #include <cstdint>
 #include <string>
 #include <vector>
-#include <map>
+#include <array>
 #include <type_traits>
 
 #include "NetworkPacket.h"
 
-// Windowsの通信ライブラリをリンクする
 #pragma comment(lib, "ws2_32.lib")
 
-/**
- * @brief UDPソケット通信を管理するクラス
- *
- * Winsockの初期化、UDPソケットの作成、バインド、および非同期（ノンブロッキング）設定を行います。
- * ゲームループを止めずにリアルタイム通信を行うための基盤となります。
- */
 class NetworkManager
 {
 private:
-    SOCKET m_socket;        // UDP通信に使用するソケット
-    bool m_isInitialized;   // 初期化が成功しているかどうかのフラグ
-    uint32_t m_outSequence; // 送信したパケットの連番を数えるカウンター
+    SOCKET m_socket;
+    bool m_isInitialized;
+    uint32_t m_outSequence;
 
-    // クライアントIDごとの最新シーケンス番号を管理するリスト
-    std::map<uint8_t, uint32_t> m_clientSequences;
+    // メモリの断片化を防ぎ、O(1)で高速アクセスするための固定長配列
+    std::array<uint32_t, 256> m_clientSequences;
 
 public:
     NetworkManager();
     ~NetworkManager();
 
-    /**
-     * @brief Winsockの初期化とUDPソケットのセットアップを行う
-     *
-     * @param port 自分のPCでパケットを待ち受ける（受信する）ポート番号
-     * @return true 初期化成功
-     * @return false 初期化失敗（エラーログがコンソールに出力されます）
-     */
     bool Init(uint16_t port);
-
-    /**
-     * @brief ソケットを閉じ、Winsockのリソースを解放する
-     */
     void Release();
 
     /**
-     * @brief 受信したUDPパケットの順序を検証し、処理または破棄を行う
-     *
+     * @brief 受信したUDPパケットの順序（シーケンス）を検証する
+     * @details UDP特有の「古いパケットが遅れて届く」問題を防ぐため、シーケンス番号の差分を計算します。
      * @param packet 受信した車両アップデートパケット
-     * @return true パケットが最新であり、座標更新処理を受け付けた場合
-     * @return false パケットが古く（遅延・順序逆転）、破棄された場合
+     * @return true パケットが最新であり受理された場合 / false 過去のパケットとして破棄された場合
      */
     bool ProcessReceivedPacket(const PacketCarUpdate& packet);
 
     /**
      * @brief 任意のパケット構造体をUDPで送信するテンプレート関数
-     * @details
-     * std::is_trivially_copyable を用いて、安全にメモリコピーできる型のみを許可します。
-     * また、パケットが PacketCarUpdate 型の場合、自動的に sequence を付与します。
+     * @details PacketCarUpdate型の場合は、内部で自動的にシーケンス番号をインクリメントして付与します。
      */
     template <typename T>
     bool SendPacket(const std::string& targetIP, uint16_t targetPort, T packet)
     {
         if (!m_isInitialized || m_socket == INVALID_SOCKET) return false;
 
-        // 送ろうとしている型が安全な構造体（POD）かコンパイル時にチェックする
+        // ネットワーク越しに安全にバイナリ送信できるPOD型のみを許可
         static_assert(std::is_trivially_copyable<T>::value, "Only trivially copyable types can be sent over network.");
 
-        // パケットがCarUpdateの場合、内部でシーケンス番号を自動付与してインクリメントする
         if constexpr (std::is_same_v<T, PacketCarUpdate>)
         {
             packet.sequence = ++m_outSequence;
@@ -86,14 +70,9 @@ public:
     }
 
     /**
-     * @brief ソケットに届いているすべてのUDPパケットを受信する
-     *
-     * ノンブロッキングで動作し、届いているパケットがなくなるまでループして取得します。
-     * 取得したデータはパケットの種類（PacketType）に応じて分類されます。
-     *
-     * @param outPackets 受信して検証に合格した車両アップデートパケットを格納するリスト
-     * @param outHitEvents 受信した衝突（ヒット）イベントパケットを格納するリスト
-     * @param outReadyEvents 受信した準備完了（Ready）パケットを格納するリスト
+     * @brief ソケットのOSバッファに届いているすべてのUDPパケットを一括受信する
+     * @param outPackets 受信して順序検証に合格した座標更新パケットのリスト
+     * @param outHitEvents 受信した衝突イベントパケットのリスト
      */
     void ReceivePackets(std::vector<PacketCarUpdate>& outPackets, std::vector<PacketHitEvent>& outHitEvents);
 };

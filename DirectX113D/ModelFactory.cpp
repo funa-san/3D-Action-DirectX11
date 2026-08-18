@@ -8,6 +8,7 @@ ModelFactory& ModelFactory::Instance() {
 
 ModelType* ModelFactory::GetType(ID3D11Device* device, const std::string& filepath)
 {
+    // すでに読み込み済みの場合はキャッシュから返す
     auto it = m_types.find(filepath);
     if (it != m_types.end())
     {
@@ -18,7 +19,7 @@ ModelType* ModelFactory::GetType(ID3D11Device* device, const std::string& filepa
     auto model = std::make_unique<Model>();
 
     bool success = false;
-    if (filepath.substr(0, 6) == "#Plane")
+    if (filepath.starts_with("#Plane"))
     {
         std::string texPath = "";
         // "#Plane:パス" の形式ならパスを抽出
@@ -33,7 +34,7 @@ ModelType* ModelFactory::GetType(ID3D11Device* device, const std::string& filepa
         success = model->Init(device, filepath);
     }
 
-    if (success) 
+    if (success)
     {
         newType->SetModelData(std::move(model));
         ModelType* ptr = newType.get();

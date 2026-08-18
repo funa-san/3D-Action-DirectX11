@@ -80,12 +80,15 @@ public:
     void Draw(LobbyState state);
 
     /**
-     * @brief デバッグ用およびプレイヤー案内のImGuiを描画する
-     * @param isReady プレイヤー自身が準備完了しているか
-     * @param readyCount 現在準備完了しているプレイヤーの人数
-     * @param maxCount マッチングに必要な最大人数
-     */
-    void DrawImGui(bool isReady, int readyCount, int maxCount);
+      * @brief デバッグ用およびプレイヤー案内のImGuiを描画する
+      * @param isModeSelected モードが選択済みか（マルチ待機中か）
+      * @param isHost 自分がホスト（部屋長）かどうか
+      * @param isMeReady 自分自身が準備完了しているか
+      * @param currentPlayers 部屋にいる現在の人数
+      * @param readyPlayers 準備完了している人数
+      * @param maxPlayers マッチングに必要な最大人数
+      */
+    void DrawImGui(bool isModeSelected, bool isHost, bool isMeReady, int currentPlayers, int readyPlayers, int maxPlayers);
 
     /**
      * @brief ロゴが画面外へ退場するアニメーションが完了したかどうかを判定する

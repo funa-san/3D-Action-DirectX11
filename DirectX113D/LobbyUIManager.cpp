@@ -135,39 +135,61 @@ void LobbyUIManager::Draw(LobbyState state)
     SpriteManager::Instance().End();
 }
 
-void LobbyUIManager::DrawImGui(bool isReady, int readyCount, int maxCount)
+void LobbyUIManager::DrawImGui(bool isModeSelected, bool isHost, bool isMeReady, int currentPlayers, int readyPlayers, int maxPlayers)
 {
 #ifdef _DEBUG
     // ----------------------------------------
-    // ゲーム内案内用のImGui
+    // ゲーム内案内用のImGui（プレイヤー向け）
     // ----------------------------------------
     ImGui::SetNextWindowPos(ImVec2(1280.0f / 2.0f - 150.0f, 720.0f / 2.0f - 100.0f), ImGuiCond_Once);
-    ImGui::SetNextWindowSize(ImVec2(300.0f, 200.0f), ImGuiCond_Once);
+    ImGui::SetNextWindowSize(ImVec2(300.0f, 220.0f), ImGuiCond_Once);
 
     ImGui::Begin("Lobby Menu", nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize);
 
-    if (!isReady)
+    if (!isModeSelected)
     {
         ImGui::Text("--- Select Game Mode ---");
         ImGui::Spacing(); ImGui::Spacing();
-        ImGui::Text("[Enter] Solo Play (Offline)");
-        ImGui::Text("[Space] Online Match");
+        ImGui::Text("[Up/Down] Select Mode");
+        ImGui::Text("[Enter] Confirm");
     }
     else
     {
-        ImGui::Text("--- Waiting for Players ---");
-        ImGui::Spacing(); ImGui::Spacing();
-        ImGui::Text("Ready: %d / %d", readyCount, maxCount);
-        ImGui::Spacing(); ImGui::Spacing();
+        ImGui::Text("--- Room Status ---");
+        ImGui::Text("Players in Room: %d / %d", currentPlayers, maxPlayers);
+        ImGui::Text("Ready Players  : %d / %d", readyPlayers, currentPlayers);
+        ImGui::Spacing();
 
-        float progress = static_cast<float>(readyCount) / static_cast<float>(maxCount);
-        ImGui::ProgressBar(progress, ImVec2(-1, 0), "Loading...");
-        ImGui::Spacing(); ImGui::Spacing();
+        // 進行度バー
+        float progress = static_cast<float>(readyPlayers) / static_cast<float>(currentPlayers > 0 ? currentPlayers : 1);
+        ImGui::ProgressBar(progress, ImVec2(-1, 0), "Ready Progress");
+        ImGui::Spacing();
 
-        ImGui::TextColored(ImVec4(1.0f, 1.0f, 0.0f, 1.0f), "[Enter] Press to FORCE START!");
+        // 【UI演出】自分の現在の状態を色付きで表示
+        if (isMeReady) {
+            ImGui::TextColored(ImVec4(0.0f, 1.0f, 0.0f, 1.0f), ">>> YOU ARE READY <<<");
+        }
+        else {
+            ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.0f, 1.0f), ">>> WAITING... <<<");
+        }
+        ImGui::Spacing();
+
+        // 【UI演出】権限に応じた操作案内
+        if (isHost)
+        {
+            if (isMeReady && readyPlayers == currentPlayers) {
+                ImGui::TextColored(ImVec4(0.0f, 1.0f, 1.0f, 1.0f), "[Host] ALL READY!\nPress [Enter] to START GAME!");
+            }
+            else {
+                ImGui::Text("[Host] Press [Enter] to Ready/Cancel");
+            }
+        }
+        else
+        {
+            ImGui::Text("[Client] Press [Enter] to Ready/Cancel");
+        }
     }
     ImGui::End();
-
     // ----------------------------------------
     // 開発者設定用のImGui
     // ----------------------------------------

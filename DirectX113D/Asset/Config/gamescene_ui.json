@@ -1,4 +1,18 @@
 {
+    "countdown": {
+        "goOffsetX": 456.0,
+        "goOffsetY": 0.0,
+        "posX": 453.0,
+        "posY": 91.0,
+        "scale": 0.44999998807907104
+    },
+    "goal": {
+        "offsetX": 324.0,
+        "offsetY": 150.0,
+        "posX": 528.0,
+        "posY": 280.0,
+        "scale": 0.23000000417232513
+    },
     "lap": {
         "maxOffsetX": 944.0,
         "maxOffsetY": 11.0,
@@ -9,7 +23,7 @@
         "slashOffsetY": 9.0
     },
     "rank": {
-        "posX": 1025.0,
+        "posX": 1018.0,
         "posY": 467.0,
         "scale": 0.30000001192092896
     },

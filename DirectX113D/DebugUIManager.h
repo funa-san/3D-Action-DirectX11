@@ -1,23 +1,20 @@
+/**
+ * @file DebugUIManager.h
+ * @brief 開発用・デバッグ用のImGui描画を専門に行う管理クラス
+ * @details
+ * UIの描画コードをGameSceneから完全に分離
+ */
 #pragma once
-
 #include "TransformData.h"
-
 #include <d3d11.h>
 #include <string>
 #include <map>
 #include <memory>
 
-// 前方宣言
 class CarController;
 class CameraComponent;
 class MultiplayerManager;
 
-/**
- * @class DebugUIManager
- * @brief 開発用・デバッグ用のImGui描画を専門に行うクラス
- * @details
- * GameSceneからUI関連の処理を分離し、シーンクラスの肥大化を防ぎます。
- */
 class DebugUIManager
 {
 private:
@@ -47,8 +44,8 @@ public:
     );
 
     /**
-     * @brief ImGuiの描画を行う
-     * @return シーン遷移（StageEditorへの移動）が要求された場合はtrueを返す
+     * @brief 登録された情報に基づきImGuiの各種ウィンドウを描画する
+     * @return bool シーン遷移（StageEditorへの移動など）が要求された場合はtrueを返す
      */
     bool Draw();
 };

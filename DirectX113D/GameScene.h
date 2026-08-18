@@ -77,8 +77,10 @@ private:
     std::unique_ptr<Texture2D> m_uiRank;
     std::unique_ptr<GameSceneUI> m_gameUI;
 
-    // 役割ごとに分割した初期化関数群
+    // 再プレイ時のバグを防ぐための初回起動フラグ
+    bool m_isFirstFrame = true;
 
+    // 役割ごとに分割した初期化関数群
     /**
      * @brief 物理エンジン（PhysX）の初期化と地面の生成を行う
      */
@@ -105,7 +107,6 @@ private:
     void InitUI();
 
     // 役割ごとに分割した更新関数群
-
     /**
      * @brief 物理エンジンのシミュレーションを進める
      * @param dt 前フレームからの経過時間（デルタタイム）

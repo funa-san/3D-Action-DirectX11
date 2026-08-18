@@ -2,20 +2,12 @@
 #include "GameObject.h"
 #include "ModelFactory.h"
 #include "PhysicsManager.h"
-
 #include <cmath>
 
-NetworkCar::~NetworkCar()
-{
-    // 削除処理
-    if (m_kinematicActor)
-    {
-        if (auto scene = m_kinematicActor->getScene()) {
-            scene->removeActor(*m_kinematicActor);
-        }
-        m_kinematicActor->release();
-        m_kinematicActor = nullptr;
-    }
+namespace {
+    constexpr float LERP_SHARPNESS = 15.0f;    // 予測地点への追従の鋭さ
+    constexpr float KNOCKBACK_DECAY = 10.0f;   // ノックバックの減衰係数
+    constexpr float WHEEL_SPIN_COEF = 2.0f;    // 速度に応じたタイヤ回転係数
 }
 
 void NetworkCar::Init(ID3D11Device* device, uint8_t clientId, float allScale,
@@ -26,69 +18,43 @@ void NetworkCar::Init(ID3D11Device* device, uint8_t clientId, float allScale,
     m_clientId = clientId;
     m_allScale = allScale;
 
-    // 構造体ごと丸っとコピーして保存
     m_baseCar = carTransform;
     m_baseFL = wheelFL;
     m_baseFR = wheelFR;
     m_baseRL = wheelRL;
     m_baseRR = wheelRR;
 
-    // モデルデータの取得
     ModelType* bodyModel = ModelFactory::Instance().GetType(device, "Asset/Model/Carbody.mymesh");
     ModelType* wheelModel = ModelFactory::Instance().GetType(device, "Asset/Model/wheel.mymesh");
 
-    // GameObjectの生成
     m_bodyObj = std::make_unique<GameObject>(bodyModel);
     m_wheelFL = std::make_unique<GameObject>(wheelModel);
     m_wheelFR = std::make_unique<GameObject>(wheelModel);
     m_wheelRL = std::make_unique<GameObject>(wheelModel);
     m_wheelRR = std::make_unique<GameObject>(wheelModel);
-
-    // キネマティックアクターの生成
-    //physx::PxPhysics* physics = PhysicsManager::Instance().GetPhysics();
-    //physx::PxScene* scene = PhysicsManager::Instance().GetScene();
-
-    //if (physics && scene)
-    //{
-    //    // 当たり判定のサイズ
-    //    physx::PxBoxGeometry boxGeom(70.0f, 30.0f, 140.0f);
-    //    physx::PxMaterial* material = physics->createMaterial(0.5f, 0.5f, 0.5f);
-
-    //    // 初期位置を設定
-    //    physx::PxTransform pose(physx::PxVec3(0.0f, -5000.0f, 0.0f));
-    //    m_kinematicActor = physics->createRigidDynamic(pose);
-
-    //    // 形をアクターにセット
-    //    physx::PxRigidActorExt::createExclusiveShape(*m_kinematicActor, boxGeom, *material);
-
-    //    // このアクターをキネマティックに設定する！
-    //    m_kinematicActor->setRigidBodyFlag(physx::PxRigidBodyFlag::eKINEMATIC, true);
-
-    //    // シーンに追加
-    //    scene->addActor(*m_kinematicActor);
-    //}
 }
 
 void NetworkCar::UpdateFromPacket(const PacketCarUpdate& packet)
 {
-    // 目標地点としてパケットの座標を記憶する
+    // パケットから取得した最新の目標地点と速度を記憶
+    // ※この時点では自分の座標を即座に上書きせず、Update関数で滑らかに近づける
     m_targetPosX = packet.posX;
     m_targetPosY = packet.posY;
     m_targetPosZ = packet.posZ;
     m_targetRotY = packet.rotY;
     m_targetSteerAngle = packet.steerAngle;
 
-	// 速度ベクトルも記憶しておく
     m_targetVelX = packet.velX;
     m_targetVelY = packet.velY;
     m_targetVelZ = packet.velZ;
 
-    // XとZの回転は直接代入
     m_rotX = packet.rotX;
     m_rotZ = packet.rotZ;
 
-    // もし現在の位置が 0.0f だったら
-    // 遠くから飛んでこないように、初回だけはワープさせる
+    m_isFinished = (packet.flags.isFinished == 1);
+    m_rawLapData = packet.flags.lap;
+
+    // 接続直後に遠くから飛んでくる視覚的バグを防ぐため、初回のみワープさせる
     if (m_posX == 0.0f && m_posZ == 0.0f)
     {
         m_posX = m_targetPosX;
@@ -100,27 +66,24 @@ void NetworkCar::UpdateFromPacket(const PacketCarUpdate& packet)
 
 void NetworkCar::Update(float dt)
 {
-    // デッドレコニングで予測移動
+    // デッドレコニング
     m_targetPosX += m_targetVelX;
     m_targetPosY += m_targetVelY;
     m_targetPosZ += m_targetVelZ;
 
-    // ノックバック速度の減衰と適用
-    // 毎フレーム減衰させる
-    m_knockbackVelX *= 0.85f;
-    m_knockbackVelZ *= 0.85f;
+    // ノックバックのフレームレート非依存な減衰
+    float knockbackDecay = std::exp(-KNOCKBACK_DECAY * dt);
+    m_knockbackVelX *= knockbackDecay;
+    m_knockbackVelZ *= knockbackDecay;
 
     m_posX += m_knockbackVelX;
     m_posZ += m_knockbackVelZ;
     m_targetPosX += m_knockbackVelX;
     m_targetPosZ += m_knockbackVelZ;
 
-    // Lerp係数の計算
-    // 追従の鋭さ
-    float lerpSharpness = 15.0f;
-    float blend = 1.0f - std::exp(-lerpSharpness * dt);
+    // Lerpによる滑らかな追従
+    float blend = 1.0f - std::exp(-LERP_SHARPNESS * dt);
 
-    // 現在地 += (目標地点 - 現在地) * blend
     m_posX += (m_targetPosX - m_posX) * blend;
     m_posY += (m_targetPosY - m_posY) * blend;
     m_posZ += (m_targetPosZ - m_posZ) * blend;
@@ -128,11 +91,12 @@ void NetworkCar::Update(float dt)
     m_steerAngle += (m_targetSteerAngle - m_steerAngle) * blend;
     m_rotY += (m_targetRotY - m_rotY) * blend;
 
-    // タイヤの回転アニメーション
-    m_wheelSpin += 15.0f;
+    // 車輪の回転アニメーション（速度依存・フレームレート非依存）
+    float currentSpeed = std::sqrt(m_targetVelX * m_targetVelX + m_targetVelZ * m_targetVelZ);
+    m_wheelSpin += currentSpeed * WHEEL_SPIN_COEF * (dt * 60.0f); // 60FPS基準での回転量に正規化
     if (m_wheelSpin > 360.0f) m_wheelSpin -= 360.0f;
 
-    // 行列を計算して GameObject に適用
+    // 行列の適用
     ApplyTransform(m_bodyObj.get(), m_baseCar, 0.0f, 0.0f);
     ApplyTransform(m_wheelFL.get(), m_baseFL, -m_wheelSpin, m_steerAngle);
     ApplyTransform(m_wheelFR.get(), m_baseFR, m_wheelSpin, m_steerAngle);
@@ -144,7 +108,14 @@ void NetworkCar::Update(float dt)
 
 void NetworkCar::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj)
 {
-    // 各パーツを描画
+    float alpha = m_isFinished ? 0.2f : 1.0f;
+
+    m_bodyObj->SetAlpha(alpha);
+    m_wheelFL->SetAlpha(alpha);
+    m_wheelFR->SetAlpha(alpha);
+    m_wheelRL->SetAlpha(alpha);
+    m_wheelRR->SetAlpha(alpha);
+
     m_bodyObj->Draw(context, view, proj);
     m_wheelFL->Draw(context, view, proj);
     m_wheelFR->Draw(context, view, proj);
@@ -154,7 +125,7 @@ void NetworkCar::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, Dire
 
 void NetworkCar::ApplyTransform(GameObject* obj, const TransformData& local, float animRotX, float animRotY)
 {
-    // パーツのローカル行列
+    // パーツのローカル行列と車体全体のワールド行列をそれぞれ作成して合成する。
     DirectX::XMMATRIX mLocal =
         DirectX::XMMatrixScaling(local.scale, local.scale, local.scale) *
         DirectX::XMMatrixRotationRollPitchYaw(
@@ -163,7 +134,6 @@ void NetworkCar::ApplyTransform(GameObject* obj, const TransformData& local, flo
             DirectX::XMConvertToRadians(local.rotZ)) *
         DirectX::XMMatrixTranslation(local.posX, local.posY, local.posZ);
 
-    // 車体全体のワールド行列
     DirectX::XMMATRIX mAll =
         DirectX::XMMatrixScaling(m_allScale, m_allScale, m_allScale) *
         DirectX::XMMatrixRotationRollPitchYaw(
@@ -172,8 +142,9 @@ void NetworkCar::ApplyTransform(GameObject* obj, const TransformData& local, flo
             DirectX::XMConvertToRadians(m_rotZ)) *
         DirectX::XMMatrixTranslation(m_posX, m_posY, m_posZ);
 
-    // 合成して分解
     DirectX::XMMATRIX finalWorld = mLocal * mAll;
+
+    // 合成した行列を再度位置・回転・スケールに分解してGameObjectに流し込む
     DirectX::XMVECTOR s, r, t;
     DirectX::XMMatrixDecompose(&s, &r, &t, finalWorld);
 
@@ -184,9 +155,20 @@ void NetworkCar::ApplyTransform(GameObject* obj, const TransformData& local, flo
     obj->SetPos(fPos.x, fPos.y, fPos.z);
     obj->SetScale(fScale.x, fScale.y, fScale.z);
 
-    // 回転は簡易加算
+    // 回転は分解されたクォータニオンからではなく単純加算で疑似的に再現する
     obj->SetRot(
         DirectX::XMConvertToRadians(m_rotX + local.rotX + animRotX),
         DirectX::XMConvertToRadians(m_rotY + local.rotY + animRotY),
         DirectX::XMConvertToRadians(m_rotZ + local.rotZ));
+}
+
+// --- IRaceVehicleの実装 ---
+DirectX::XMFLOAT3 NetworkCar::GetFrontBumperPos() const
+{
+    float radY = DirectX::XMConvertToRadians(m_rotY);
+    DirectX::XMFLOAT3 bumperPos;
+    bumperPos.x = m_posX + (std::sin(radY) * BUMPER_OFFSET_Z);
+    bumperPos.y = m_posY;
+    bumperPos.z = m_posZ + (std::cos(radY) * BUMPER_OFFSET_Z);
+    return bumperPos;
 }

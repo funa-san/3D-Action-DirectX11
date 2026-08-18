@@ -15,8 +15,11 @@
 class GameSceneUI
 {
 private:
-    std::unique_ptr<Sprite2D> m_speedSprite; // スピードメーター用の統合スプライト
-    std::unique_ptr<Sprite2D> m_lapSprite;   // ラップカウンター用の統合スプライト
+    std::unique_ptr<Sprite2D> m_speedSprite;     // スピードメーター用の統合スプライト
+    std::unique_ptr<Sprite2D> m_lapSprite;       // ラップカウンター用の統合スプライト
+    std::unique_ptr<Sprite2D> m_rankSprite;      // 順位表示用の統合スプライト
+	std::unique_ptr<Sprite2D> m_countdownSprite; // カウントダウン用の統合スプライト
+    std::unique_ptr<Sprite2D> m_goalSprite;      // GOAL画像用スプライト
 
     // 描画用の状態を保持する変数
     int m_currentSpeedKmH = 0;
@@ -32,13 +35,27 @@ private:
     float m_speedScale = 0.3f;
     float m_speedSpacing = 70.0f;
 
-    const std::string m_uiConfigPath = "Asset/Config/gamescene_ui.json"; // 保存先
-
-
-    std::unique_ptr<Sprite2D> m_rankSprite; // 順位表示用の統合スプライト
-
     DirectX::XMFLOAT2 m_rankPos = { 1100.0f, 50.0f }; // 順位UIの画面座標
     float m_rankScale = 0.5f;                         // 順位UIのスケール値
+
+    DirectX::XMFLOAT2 m_countdownPos = { 640.0f, 360.0f }; ///< 画面中央（デフォルト）
+    float m_countdownBaseScale = 1.0f;                     ///< カウントダウンの基本サイズ
+    DirectX::XMFLOAT2 m_goOffset = { 200.0f, 0.0f };       ///< "GO!!"描画時専用のズレ補正
+
+    // GOAL用の調整変数
+    DirectX::XMFLOAT2 m_goalPos = { 640.0f, 360.0f };
+    float m_goalScale = 1.0f;
+    DirectX::XMFLOAT2 m_goalOffset = { 400.0f, 150.0f };
+
+    // UI調整用のテスト再生（リプレイ）変数
+    float m_testCountdownTimer = -2.0f;
+    bool m_isTestPlaying = false;
+
+    // GOAL UIのテスト再生用
+    float m_testGoalTimer = -1.0f;
+    bool m_isTestGoalPlaying = false;
+
+    const std::string m_uiConfigPath = "Asset/Config/gamescene_ui.json"; // 保存先
 
     /**
      * @brief Lapcount.png から適切なUV座標を切り出して設定する内部関数
@@ -64,6 +81,11 @@ public:
     void Init(ID3D11Device* device);
 
     /**
+     * @brief UIのアニメーション用タイマー（テスト再生用）を更新する
+     */
+    void Update(float dt);
+
+    /**
      * @brief プレイヤーの速度をもとにスピードメーターの表示を更新する
      * @param speedKmH 現在の時速
      */
@@ -86,6 +108,19 @@ public:
      * @note SpriteManager::Instance().Begin() と End() の間で呼んでください。
      */
     void Draw();
+
+    /**
+     * @brief カウントダウンのUI状態を更新して描画する
+    * @param state 現在のレース状態
+    * @param timer カウントダウンの残り時間
+    */
+    void DrawCountdown(int state, float timer);
+
+    /**
+     * @brief ゴール時のUIアニメーションを描画する
+     * @param timer ゴール後の残り時間（3.0秒〜0.0秒）
+     */
+    void DrawGoal(float timer);
 
     /**
      * @brief UI調整用のImGuiウィンドウを描画する

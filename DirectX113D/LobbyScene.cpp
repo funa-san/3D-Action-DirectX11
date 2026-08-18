@@ -31,7 +31,8 @@ LobbyScene::LobbyScene(TitleToLobbyData&& data)
     m_carRotation = data.carRotation;
 
     // 遷移直後の1フレーム目のチラつき防止
-    if (m_cameraComp) {
+    if (m_cameraComp) 
+    {
         m_view = m_cameraComp->GetView();
         m_proj = m_cameraComp->GetProj();
     }
@@ -71,7 +72,7 @@ void LobbyScene::Update()
     // UIの更新
     if (m_uiManager)
     {
-        m_uiManager->Update(m_state, MultiplayerManager::Instance().GetReadyPlayerCount(), m_cursorIndex);
+        m_uiManager->Update(m_state, MultiplayerManager::Instance().GetReadyMemberCount(), m_cursorIndex);
     }
 
     // 待機中なら以降のロジックは処理しない
@@ -160,9 +161,17 @@ void LobbyScene::ProcessModeSelectLogic()
         }
         else // マルチモード選択時
         {
-            MultiplayerManager::Instance().SetOnlineMode(true);
-            m_isReady = true;
-            m_state = LobbyState::TransitionToMulti;
+            // サーバー接続に成功した場合のみマルチ待機画面へ移行する
+            if (MultiplayerManager::Instance().SetOnlineMode(true))
+            {
+                m_isReady = true;
+                m_state = LobbyState::TransitionToMulti;
+            }
+            else
+            {
+                // 接続失敗時は画面を進めずコンソールにエラーを出す
+                std::cout << "[Lobby Error] Failed to connect to server. Please start GameServer.exe first!" << std::endl;
+            }
         }
     }
 }
@@ -181,14 +190,45 @@ void LobbyScene::ProcessWaitingLogic()
 
     if (m_state == LobbyState::WaitingForMatch)
     {
-        if (Input::GetKeyPress(VK_RETURN) || Input::GetButtonPress(XINPUT_A))
+        // 連続入力を防ぐため、ボタンを離した瞬間に反応させる
+        if (Input::GetKeyRelease(VK_RETURN) || Input::GetButtonRelease(XINPUT_A))
         {
-            // 1回だけTCPで開始合図を送信する
-            MultiplayerManager::Instance().SendGameStartSignal();
+            auto& netManager = MultiplayerManager::Instance();
+            bool amIReady = netManager.IsPlayerReady(netManager.GetMyClientId());
+
+            // 自分がホストの場合
+            if (netManager.IsHost())
+            {
+                if (!amIReady)
+                {
+                    // 自分が未準備なら、まずは準備完了状態にする
+                    netManager.SendReadySignal();
+                }
+                else
+                {
+                    // 自分が既に準備完了している場合
+                    if (netManager.IsAllOthersReady())
+                    {
+                        // 他の全員も準備OKならゲームスタート
+                        netManager.SendGameStartSignal();
+                    }
+                    else
+                    {
+                        // 誰かがまだなら、自分の準備状態をキャンセルして未準備に戻る
+                        netManager.SendReadySignal();
+                    }
+                }
+            }
+            // 自分がクライアントの場合
+            else
+            {
+                // クライアントは自分の状態を切り替えるだけ（スタート権限なし）
+                netManager.SendReadySignal();
+            }
         }
     }
 
-    // 誰かがEnterを押した、または誰かから開始合図を受け取った場合
+    // ホストから開始合図を受け取った場合
     if (MultiplayerManager::Instance().IsGameStarted())
     {
         SceneManager::Instance().ChangeScene(new GameScene(), m_pDevice);
@@ -197,7 +237,7 @@ void LobbyScene::ProcessWaitingLogic()
 
 void LobbyScene::Draw(ID3D11DeviceContext* context)
 {
-    // 背景と車を描画す
+    // 背景と車を描画する
     if (m_pSkyBox) m_pSkyBox->Draw(context, m_view, m_proj);
     if (m_stageManager) m_stageManager->Draw(context, m_view, m_proj);
 
@@ -210,12 +250,16 @@ void LobbyScene::Draw(ID3D11DeviceContext* context)
     // UIとImGuiの描画
     if (m_uiManager)
     {
+        auto& net = MultiplayerManager::Instance();
         m_uiManager->Draw(m_state);
 
         m_uiManager->DrawImGui(
-            m_isReady,
-            MultiplayerManager::Instance().GetReadyPlayerCount(),
-            MultiplayerManager::Instance().GetTargetPlayerCount()
+            m_isReady,                               // モード選択が終わったか
+            net.IsHost(),                            // 自分がホストか
+            net.IsPlayerReady(net.GetMyClientId()),  // 自分が準備完了しているか
+            net.GetReadyPlayerCount(),               // 部屋にいる合計人数
+            net.GetReadyMemberCount(),               // 準備完了している人数
+            net.GetTargetPlayerCount()               // 最大人数
         );
     }
 }

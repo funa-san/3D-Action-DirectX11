@@ -35,13 +35,15 @@ bool DebugUIManager::Draw()
         ImGui::Begin("RACE INFO", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize);
 
         ImGui::SetWindowFontScale(1.5f);
-        ImGui::TextColored(ImVec4(1, 1, 0, 1), "LAP: %d", m_carController->GetCurrentLap());
-        ImGui::Text("TIME: %.2f", m_carController->GetCurrentLapTime());
+        ImGui::TextColored(ImVec4(1, 1, 0, 1), "LAP: %d", m_carController->GetRaceData().GetCurrentLap());
+        ImGui::Text("TIME: %.2f", m_carController->GetRaceData().GetCurrentLapTime());
 
-        if (m_carController->GetBestLapTime() < 9000.0f) {
-            ImGui::TextColored(ImVec4(0, 1, 1, 1), "BEST: %.2f", m_carController->GetBestLapTime());
+        if (m_carController->GetRaceData().GetBestLapTime() < 9000.0f) 
+        {
+            ImGui::TextColored(ImVec4(0, 1, 1, 1), "BEST: %.2f", m_carController->GetRaceData().GetBestLapTime());
         }
-        else {
+        else
+        {
             ImGui::TextColored(ImVec4(0.5f, 0.5f, 0.5f, 1), "BEST: --.--");
         }
 

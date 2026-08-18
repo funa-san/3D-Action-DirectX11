@@ -7,6 +7,11 @@ void Input::Create()
 	if (m_Instance)return;
 	m_Instance = new Input;
 
+	ZeroMemory(m_Instance->keyState, sizeof(m_Instance->keyState));
+	ZeroMemory(m_Instance->keyState_old, sizeof(m_Instance->keyState_old));
+	ZeroMemory(&(m_Instance->controllerState), sizeof(XINPUT_STATE));
+	ZeroMemory(&(m_Instance->controllerState_old), sizeof(XINPUT_STATE));
+
 	m_Instance->VibrationTime = 0;
 }
 
@@ -24,6 +29,11 @@ void Input::Update()
 
 	//コントローラー入力を更新(XInput)
 	XInputGetState(0, &(m_Instance->controllerState));
+
+	if (XInputGetState(0, &(m_Instance->controllerState)) != ERROR_SUCCESS)
+	{
+		ZeroMemory(&(m_Instance->controllerState), sizeof(XINPUT_STATE));
+	}
 
 	//振動継続時間をカウント
 	if (m_Instance->VibrationTime > 0)
