@@ -11,6 +11,7 @@
 #include "CarFactory.h"
 #include "CarVisualComponent.h"
 #include "SpriteManager.h"
+#include "ICarInput.h"
 
 #include <imgui.h>
 #include <fstream>
@@ -213,13 +214,111 @@ void GameScene::UpdatePlayer(float dt)
     // レースの判定
     m_raceManager.Update();
 
-    // 自車の物理挙動・入力処理の更新
-    m_carController->Update(dt);
-
     // Map更新もワールド座標
     m_stageManager.Update();
 
+    // 完全同期スタートロジック
+    RaceState currentState = m_raceManager.GetState();
+
+    if (currentState == RaceState::WaitSync)
+    {
+        // 自分の操作をロック
+        m_carController->SetControlEnabled(false);
+
+        // 車の真正面からスタートし後ろへ回り込む
+        if (m_isFirstFrame)
+        {
+            float carYawRad = DirectX::XMConvertToRadians(m_allOffset.rotY);
+
+            // 真正面だと左右のどちらに回るかブレるため、約170度からスタートする
+            m_cameraComp->SetCurrentYaw(carYawRad + 3.0f);
+
+            // カメラをその角度の位置へ一瞬でワープさせ、そこから演出を始める
+            m_cameraComp->SnapToTarget();
+            m_cameraComp->SetCinematicMode(true);
+
+            // バグ防止：1回だけ実行するためのフラグを折る
+            m_isFirstFrame = false;
+        }
+
+        // カメラが回り切るまではタイマーを減らし続ける
+        float timer = m_raceManager.GetCountdownTimer() - dt;
+        m_raceManager.SetCountdownTimer(timer);
+
+        // マルチプレイの場合の同期確認
+        bool isNetworkReady = true;
+        if (MultiplayerManager::Instance().IsOnlineMode())
+        {
+            int currentPlayers = MultiplayerManager::Instance().GetNetworkCars().size() + 1;
+            // ロビーにいる人数を目標人数とする
+            int targetPlayers = MultiplayerManager::Instance().GetReadyPlayerCount();
+            if (currentPlayers < targetPlayers) isNetworkReady = false;
+        }
+
+        // 全員のロードが完了かつ演出の最低保証時間(3秒)が経過したら次へ
+        if (isNetworkReady && timer <= 0.0f)
+        {
+            m_cameraComp->SetCinematicMode(false);
+
+            // カウントダウンUI用にタイマーを再セット (ジャスト3秒)
+            m_raceManager.SetCountdownTimer(2.99f);
+            m_raceManager.SetState(RaceState::Countdown);
+        }
+    }
+    else if (currentState == RaceState::Countdown)
+    {
+        // タイマーを減らす
+        float timer = m_raceManager.GetCountdownTimer() - dt;
+        m_raceManager.SetCountdownTimer(timer);
+
+        if (timer <= 0.0f)
+        {
+            // 0秒になったらGO!!へ移行し、操作を解禁する
+            m_raceManager.SetState(RaceState::Go);
+            m_carController->SetControlEnabled(true);
+        }
+    }
+    else if (currentState == RaceState::Go)
+    {
+        // GO!!の表示時間（マイナス1秒まで表示する）
+        float timer = m_raceManager.GetCountdownTimer() - dt;
+        m_raceManager.SetCountdownTimer(timer);
+
+        if (timer <= -1.0f)
+        {
+            m_raceManager.SetState(RaceState::Racing);
+        }
+    }
+
+    // 自車の物理挙動・入力処理の更新
+    m_carController->Update(dt);
+
     for (auto& obj : m_gameObjects) obj->Update();
+
+    //　ゴール判定と状態遷移
+    auto& raceData = m_carController->GetRaceData();
+
+    // 現在レース中で、かつ3周走り終えた瞬間
+    if (currentState == RaceState::Racing && raceData.GetCurrentLap() > 3 && !raceData.IsFinished())
+    {
+        raceData.SetFinished(true); // 完走フラグを立てる
+
+        // レース管理の状態をFinishedに変更する
+        m_raceManager.SetState(RaceState::Finished);
+
+        // GOAL UIのアニメーション用に、タイマーを3.0秒にセットする
+        m_raceManager.SetCountdownTimer(3.0f);
+
+        // プレイヤー操作からAI自動運転に差し替える
+        m_carController->SetInputStrategy(std::make_unique<AIInput>());
+    }
+    // ゴール後の処理
+    else if (currentState == RaceState::Finished)
+    {
+        // GOAL UIを徐々にフェードアウト・ズームさせるために、タイマーを減らし続ける
+        float timer = m_raceManager.GetCountdownTimer() - dt;
+        m_raceManager.SetCountdownTimer(timer);
+    }
 }
 
 void GameScene::UpdateNetworkAndCollision()
@@ -234,6 +333,12 @@ void GameScene::UpdateNetworkAndCollision()
     }
 
     bool isOnRoad = m_raceManager.GetIsOnRoad();
+    // 自車が完走しているかどうかのフラグを取得
+    bool isFinished = m_carController->GetRaceData().IsFinished();
+
+    // 自分の現在のラップ数を取得する
+    // 相手がマイナスを正しく受け取れるように +2 して送る
+    uint8_t vLapToSend = static_cast<uint8_t>(m_carController->GetRaceData().GetVirtualLap() + 2);
 
     // std::mapの中身を専用の構造体に詰め替える
     CarPartsTransforms parts;
@@ -251,6 +356,8 @@ void GameScene::UpdateNetworkAndCollision()
         m_carController->GetVelocityZ(),
         m_carController->GetSteer(),
         isOnRoad,
+        isFinished,
+        vLapToSend,
         parts
     );
     // ゲーム側で当たり判定とノックバック処理を行う
@@ -270,7 +377,8 @@ void GameScene::UpdateCameraAndUI()
         m_gameUI->UpdateSpeed(speedKmH);
 
         // ラップカウンターの更新
-        int currentLap = m_carController->GetCurrentLap(); // 現在の周回数を取得
+        auto& raceData = m_carController->GetRaceData();
+        int currentLap = raceData.GetCurrentLap(); // 現在の周回数を取得
 
         // 最初の周は内部的に0になっているかもしれないので、UI上は1周目として表示する
         if (currentLap == 0) currentLap = 1;
@@ -278,8 +386,11 @@ void GameScene::UpdateCameraAndUI()
         m_gameUI->UpdateLap(currentLap);
 
         // 順位の更新
-        int currentRank = m_carController->GetCurrentRank();
+        int currentRank = raceData.GetCurrentRank();
         m_gameUI->UpdateRank(currentRank);
+
+        // UIのテスト再生用タイマーを進める
+        m_gameUI->Update(TimeManager::Instance().GetDeltaTime());
     }
 
     m_cameraObject->Update();
@@ -317,5 +428,22 @@ void GameScene::Draw(ID3D11DeviceContext* context)
     {
         if (m_gameUI) m_gameUI->Draw();
     }
+
+    // カウントダウンとゴールのアニメーション描画
+    if (m_gameUI) 
+    {
+        // スタート時の描画
+        m_gameUI->DrawCountdown(
+            static_cast<int>(m_raceManager.GetState()),
+            m_raceManager.GetCountdownTimer()
+        );
+
+        // ゴール時の描画
+        if (m_raceManager.GetState() == RaceState::Finished)
+        {
+            m_gameUI->DrawGoal(m_raceManager.GetCountdownTimer());
+        }
+    }
+
     SpriteManager::Instance().End();
 }

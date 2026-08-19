@@ -70,6 +70,9 @@ public:
     // 車の先端座標からフロート値を取得する
     float GetRaceProgress(DirectX::XMFLOAT3 pos, int hintIndex = -1, int searchRange = 5) const;
 
+    // 自動運転AIのために、指定したインデックスのコース中心座標を取得する
+    DirectX::XMFLOAT3 GetCenterPoint(int index) const;
+
     int GetGoalLineIndex() const { return m_goalLineIndex; }
     int GetTotalPointsCount() const { return static_cast<int>(m_roadGenerator.GetCenterPoints().size()); }
 

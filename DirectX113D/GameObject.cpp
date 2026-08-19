@@ -1,4 +1,4 @@
-﻿#include "GameObject.h"
+#include "GameObject.h"
 
 GameObject::GameObject(ModelType* type) : m_ptype(type)
 {
@@ -30,7 +30,7 @@ void GameObject::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, Dire
         if (model)
         {
             model->UpdateConstantBuffer(context, world, view, proj);
-            model->Draw(context, world, view, proj, m_uvScale);
+            model->Draw(context, world, view, proj, m_uvScale, m_alpha);
         }
     }
     // 前コンポーネントの描画

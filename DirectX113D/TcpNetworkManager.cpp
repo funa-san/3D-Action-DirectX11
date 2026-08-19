@@ -4,6 +4,8 @@
 TcpNetworkManager::TcpNetworkManager()
     : m_socket(INVALID_SOCKET), m_isConnected(false)
 {
+    // TCPの受信バッファを事前に十分なサイズで確保しておく
+    m_recvBuffer.reserve(4096);
 }
 
 TcpNetworkManager::~TcpNetworkManager()
@@ -13,14 +15,9 @@ TcpNetworkManager::~TcpNetworkManager()
 
 bool TcpNetworkManager::Connect(const std::string& ip, uint16_t port)
 {
-    // Winsockの初期化（複数回呼ばれても内部でカウントされるので安全です）
     WSADATA wsaData;
-    if (WSAStartup(MAKEWORD(2, 2), &wsaData) != 0)
-    {
-        return false;
-    }
+    if (WSAStartup(MAKEWORD(2, 2), &wsaData) != 0) return false;
 
-    // TCPソケットの作成 (SOCK_STREAMがTCPの証拠)
     m_socket = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (m_socket == INVALID_SOCKET)
     {
@@ -28,7 +25,7 @@ bool TcpNetworkManager::Connect(const std::string& ip, uint16_t port)
         return false;
     }
 
-    // connect() を呼ぶ前にノンブロッキングモードにする
+    // ノンブロッキング接続のセットアップ
     u_long nonBlockingMode = 1;
     if (ioctlsocket(m_socket, FIONBIO, &nonBlockingMode) != 0)
     {
@@ -44,31 +41,31 @@ bool TcpNetworkManager::Connect(const std::string& ip, uint16_t port)
 
     std::cout << "[TCP] Connecting to Server..." << std::endl;
 
-    // ノンブロッキングなので、接続進行中として即座に次の行へ進む
+    // ノンブロッキング状態のため、接続要求を出して即座に処理が戻る
     connect(m_socket, (struct sockaddr*)&serverAddr, sizeof(serverAddr));
 
-    // select() を使って、画面が固まらない程度の時間だけ接続を待つ
+    // ゲームのメインループを止めないために、
+    // select関数を用いて最大50ミリ秒だけ接続結果を待つと
     fd_set writeSet;
     FD_ZERO(&writeSet);
-    FD_SET(m_socket, &writeSet); // 接続成功を監視
+    FD_SET(m_socket, &writeSet);
 
     fd_set errorSet;
     FD_ZERO(&errorSet);
-    FD_SET(m_socket, &errorSet); // 接続失敗を監視
+    FD_SET(m_socket, &errorSet);
 
     timeval timeout;
     timeout.tv_sec = 0;
-    timeout.tv_usec = 50000; // 50,000マイクロ秒 ＝ 50ミリ秒
+    timeout.tv_usec = 50000; // 50ミリ秒
 
-    // ソケットの状態変化を待つ
     int result = select(0, nullptr, &writeSet, &errorSet, &timeout);
 
-    // タイムアウトまたは errorSetにフラグが立った場合
+    // タイムアウト、またはエラーフラグが立った場合
     if (result <= 0 || FD_ISSET(m_socket, &errorSet))
     {
         std::cout << "[TCP Error] Server is not running or connection timed out." << std::endl;
         Disconnect();
-        return false; // 接続失敗として扱い、メインループにすぐ処理を返す
+        return false;
     }
 
     m_isConnected = true;
@@ -104,7 +101,7 @@ std::vector<std::vector<char>> TcpNetworkManager::ReceivePackets()
     if (bytesReceived == SOCKET_ERROR)
     {
         int error = WSAGetLastError();
-        if (error != WSAEWOULDBLOCK)
+        if (error != WSAEWOULDBLOCK) // WSAEWOULDBLOCKはまだデータが無いだけなので無視
         {
             std::cout << "[TCP Error] Disconnected. Error: " << error << std::endl;
             Disconnect();
@@ -113,19 +110,21 @@ std::vector<std::vector<char>> TcpNetworkManager::ReceivePackets()
     }
     else if (bytesReceived > 0)
     {
-        // 届いたデータを内部バッファの末尾に追加する
+        // 届いたデータを内部バッファの末尾に追加
         m_recvBuffer.insert(m_recvBuffer.end(), tempBuf, tempBuf + bytesReceived);
     }
 
-    size_t readOffset = 0; // 読み込み済みの位置を追跡する
+    size_t readOffset = 0;
 
     // フレーミング処理
-    while (m_recvBuffer.size() >= sizeof(PacketHeader))
+    // 未処理のバッファサイズがヘッダーサイズ以上残っている限りループ
+    while (m_recvBuffer.size() - readOffset >= sizeof(PacketHeader))
     {
-        PacketHeader* header = reinterpret_cast<PacketHeader*>(m_recvBuffer.data());
+        // 【data()にreadOffsetを足すことで、常に次に読むべきパケットの先頭を正しく指す
+        PacketHeader* header = reinterpret_cast<PacketHeader*>(m_recvBuffer.data() + readOffset);
         uint16_t requiredSize = header->packetSize;
 
-        // 防御的プログラミング
+        // 防御的プログラミング：パケットサイズが異常な場合はサーバー切断・攻撃とみなす
         if (requiredSize < sizeof(PacketHeader) || requiredSize > 4096)
         {
             std::cout << "[TCP Error] Invalid packet size detected." << std::endl;
@@ -133,21 +132,21 @@ std::vector<std::vector<char>> TcpNetworkManager::ReceivePackets()
             break;
         }
 
-        // 必要なサイズ分がまだ届いていなければ待つ
+        // 1つのパケットの全データがまだ届ききっていなければ、次フレームに持ち越す
         if (m_recvBuffer.size() - readOffset < requiredSize) break;
 
-        // 1パケット分として切り出してリストに追加
+        // 必要なサイズ分だけ切り出してリストに追加
         std::vector<char> packetData(
             m_recvBuffer.begin() + readOffset,
             m_recvBuffer.begin() + readOffset + requiredSize
         );
         completePackets.push_back(packetData);
 
-        // オフセットを進める
+        // 次のパケットを読むためにオフセットを進める
         readOffset += requiredSize;
     }
 
-    // パケットを切り出し終わった後、処理済みの部分を1回だけ削除する
+    // パケットを切り出し終わった後、処理済みの部分を1回だけ削除する\
     if (readOffset > 0)
     {
         m_recvBuffer.erase(m_recvBuffer.begin(), m_recvBuffer.begin() + readOffset);

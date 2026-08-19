@@ -4,7 +4,9 @@
 #include "TimeManager.h"
 
 #include <iostream>
+#include <algorithm>
 #include <imgui.h>
+#include <random>
 
 MultiplayerManager::~MultiplayerManager()
 {
@@ -26,16 +28,27 @@ void MultiplayerManager::Init()
     else
     {
         std::cout << "[Network] Client initialized." << std::endl;
-        m_myClientId = (uint8_t)(GetCurrentProcessId() % 250 + 1);
-        std::cout << "My Client ID: " << (int)m_myClientId << std::endl;
+
+        // ID生成
+        std::random_device rd;
+        unsigned int seed = rd() ^ static_cast<unsigned int>(std::time(nullptr)) ^ static_cast<unsigned int>(GetCurrentProcessId());
+
+        // 初期化
+        std::mt19937 engine(seed);
+        // 1〜250の範囲で均等に分布する整数を生成
+        std::uniform_int_distribution<int> dist(1, 250);
+
+        m_myClientId = static_cast<uint8_t>(dist(engine));
+
+        std::cout << "[Network] My Generated Client ID: " << (int)m_myClientId << std::endl;
     }
 }
 
-void MultiplayerManager::SyncGameState(ID3D11Device* device, const TransformData& localOffset, float velX, float velZ, float steerAngle, bool isOnRoad, const CarPartsTransforms& baseTransforms)
+void MultiplayerManager::SyncGameState(ID3D11Device* device, const TransformData& localOffset, float velX, float velZ, float steerAngle, bool isOnRoad, bool isFinished, uint8_t currentLap, const CarPartsTransforms& baseTransforms)
 {
     if (!m_isOnlineMode) return;
 
-    // 自車の状態をパケットに詰めて送信
+    // 通信帯域を最小化するため、CarControllerそのものではなく必要な数値データだけをパケットに詰める
     PacketCarUpdate myCarData = {};
     myCarData.header.type = PacketType::CarUpdate;
     myCarData.header.clientId = m_myClientId;
@@ -53,15 +66,17 @@ void MultiplayerManager::SyncGameState(ID3D11Device* device, const TransformData
     myCarData.velZ = velZ;
     myCarData.steerAngle = steerAngle;
     myCarData.flags.isOnRoad = isOnRoad ? 1 : 0;
+    myCarData.flags.isFinished = isFinished ? 1 : 0;
+    myCarData.flags.lap = currentLap & 0x07;
 
     m_udpManager.SendPacket(SERVER_IP, SERVER_PORT, myCarData);
 
-    // ネットワークからパケットを受信
+    // ネットワークから届いている全パケットを処理
     std::vector<PacketCarUpdate> receivedPackets;
     std::vector<PacketHitEvent> receivedHitEvents;
     m_udpManager.ReceivePackets(receivedPackets, receivedHitEvents);
 
-    // 自分宛てのヒットイベントは、後でGameSceneに渡すために貯めておく
+    // 自分宛てのヒットイベント（攻撃）を抽出してキューに貯める
     for (const auto& hit : receivedHitEvents)
     {
         if (hit.targetId == m_myClientId)
@@ -70,17 +85,15 @@ void MultiplayerManager::SyncGameState(ID3D11Device* device, const TransformData
         }
     }
 
-    // 他車の座標更新と生成
     for (const auto& pkt : receivedPackets)
     {
         uint8_t id = pkt.header.clientId;
-        if (id == m_myClientId) continue; // 自分は無視
+        if (id == m_myClientId) continue; // 自分自身のパケットの跳ね返りは無視する
 
+        // 未知のIDからパケットが届いた場合、新しく他車を生成してハッシュマップに登録
         if (m_networkCars.find(id) == m_networkCars.end())
         {
-            std::cout << "[Network] New player detected! Generating car for ID: " << (int)id << std::endl;
             auto newCar = std::make_unique<NetworkCar>();
-
             newCar->Init(device, id, localOffset.scale,
                 baseTransforms.body,
                 baseTransforms.wheelFL, baseTransforms.wheelFR,
@@ -88,14 +101,15 @@ void MultiplayerManager::SyncGameState(ID3D11Device* device, const TransformData
 
             m_networkCars[id] = std::move(newCar);
         }
+
+        // 届いたパケットで他車の目標座標を上書きする
         m_networkCars[id]->UpdateFromPacket(pkt);
     }
 
+    // 他車のデッドレコニング（予測移動）を進める
     float dt = TimeManager::Instance().GetDeltaTime();
-
     for (auto& [id, carPtr] : m_networkCars)
     {
-        // NetworkCarのUpdateにだけ dt を渡す
         carPtr->Update(dt);
     }
 }
@@ -117,8 +131,11 @@ void MultiplayerManager::SendHitEvent(uint8_t targetId, float knockbackX, float 
 
 std::vector<PacketHitEvent> MultiplayerManager::GetAndClearHitEvents()
 {
-    std::vector<PacketHitEvent> events = m_recentHitEvents;
-    m_recentHitEvents.clear(); // 取得したら空にする
+    // std::moveによる所有権の移動
+    std::vector<PacketHitEvent> events = std::move(m_recentHitEvents);
+
+    // move後のベクターは空になるため、clearを呼んで安全に再利用可能な状態にする
+    m_recentHitEvents.clear();
     return events;
 }
 
@@ -132,6 +149,7 @@ void MultiplayerManager::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX vi
 
 void MultiplayerManager::DrawDebugGUI()
 {
+    // 開発用のネットワークシミュレーターUIを描画
     ImGui::Begin("Network Simulator");
     static uint32_t lastReceivedSeq = 0;
     static int simulateSeq = 1;
@@ -141,6 +159,7 @@ void MultiplayerManager::DrawDebugGUI()
 
     if (ImGui::Button("Simulate Receive"))
     {
+        // 古いパケットの破棄ロジックのテスト
         if (static_cast<uint32_t>(simulateSeq) > lastReceivedSeq)
         {
             lastReceivedSeq = static_cast<uint32_t>(simulateSeq);
@@ -155,18 +174,15 @@ void MultiplayerManager::DrawDebugGUI()
     ImGui::End();
 }
 
-// ========================================================
-// ロビー＆マッチング関連の処理 (TCP)
-// ========================================================
-void MultiplayerManager::SetOnlineMode(bool isOnline)
+bool MultiplayerManager::SetOnlineMode(bool isOnline)
 {
     m_isOnlineMode = isOnline;
 
     if (m_isOnlineMode && !m_tcpManager.IsConnected())
     {
+        // TCPによる確実な接続を確立し、初期パケット（Join）を送信
         if (m_tcpManager.Connect(SERVER_IP, SERVER_PORT))
         {
-            // TCP接続確立直後にJoinパケットを1回だけ送る
             PacketHeader joinPacket = {};
             joinPacket.type = PacketType::Join;
             joinPacket.clientId = m_myClientId;
@@ -174,17 +190,40 @@ void MultiplayerManager::SetOnlineMode(bool isOnline)
 
             m_tcpManager.SendPacket(joinPacket);
 
-            // ロビー状態をリセットし、自分自身をリストに追加しておく
+            // ロビー状態をリセットし、自分自身をリストの先頭に追加
             m_readyPlayers.clear();
-            m_readyPlayers.insert(m_myClientId);
+            m_readyPlayers.push_back(m_myClientId);
+
+            // 入室直後は未準備状態とする
+            m_playerReadyState.clear();
+            m_playerReadyState[m_myClientId] = false;
+
+            return true; // 接続成功
+        }
+        else
+        {
+            // 接続失敗時はオンラインモードを解除し、falseを返す
+            m_isOnlineMode = false;
+            return false;
         }
     }
+    return true; // オフライン指定、または既に接続済みの場合は成功扱い
 }
 
 void MultiplayerManager::SendReadySignal()
 {
-    // TCPでのJoinパケットが「待機」の意味を兼ねるため、
-    // ここで無駄なパケットを毎フレーム送信して帯域を潰すことはしません。（イベント駆動の純化）
+    if (!m_isOnlineMode) return;
+
+    // 自身の状態をトグルさせる
+    m_playerReadyState[m_myClientId] = !m_playerReadyState[m_myClientId];
+
+    PacketReady readyPkt = {};
+    readyPkt.header.type = PacketType::Ready;
+    readyPkt.header.clientId = m_myClientId;
+    readyPkt.header.packetSize = sizeof(PacketReady);
+    readyPkt.isStart = m_playerReadyState[m_myClientId] ? 1 : 0; // 1:Ready, 0:Not Ready
+
+    m_tcpManager.SendPacket(readyPkt);
 }
 
 void MultiplayerManager::SendGameStartSignal()
@@ -193,36 +232,34 @@ void MultiplayerManager::SendGameStartSignal()
 
     m_isGameStarted = true;
 
-    PacketReady startPacket = {};
-    startPacket.header.type = PacketType::Ready;
-    startPacket.header.clientId = m_myClientId;
-    startPacket.header.packetSize = sizeof(PacketReady);
-    startPacket.isStart = 1;
+    // ゲーム開始シグナルをTCPで確実に送信（ロスを許さないためUDPは使わない）
+    PacketReady startPkt = {};
+    startPkt.header.type = PacketType::Ready;
+    startPkt.header.clientId = m_myClientId;
+    startPkt.header.packetSize = sizeof(PacketReady);
+    startPkt.isStart = 2;
 
-    m_tcpManager.SendPacket(startPacket);
+    m_tcpManager.SendPacket(startPkt);
 }
 
 int MultiplayerManager::GetMyGridIndex() const
 {
-    if (!m_isOnlineMode) return 0; // オフラインなら常に0P
+    if (!m_isOnlineMode) return 0;
 
+    // O(N)かつアロケーションゼロ
     int index = 0;
     for (uint8_t id : m_readyPlayers)
     {
-        if (id == m_myClientId)
-        {
-            return index; // 参加者の中で自分が何番目か
-        }
-        index++;
+        if (id < m_myClientId) index++;
     }
-    return 0;
+    return index;
 }
 
 void MultiplayerManager::UpdateLobby()
 {
     if (!m_isOnlineMode) return;
 
-    // フレーミング済みの完全なパケットのリストを受け取る
+    // TCPのフレーミング（切り出し）済みパケットを一括で受け取る
     std::vector<std::vector<char>> packets = m_tcpManager.ReceivePackets();
 
     for (const auto& packetData : packets)
@@ -231,26 +268,45 @@ void MultiplayerManager::UpdateLobby()
 
         PacketHeader* header = reinterpret_cast<PacketHeader*>(const_cast<char*>(packetData.data()));
 
-        // サーバーから「誰かが入室した(Join)」、または「元からいた」と教えられた場合
+        // サーバーから「誰かが入室した(Join)」と通知された場合
         if (header->type == PacketType::Join)
         {
-            m_readyPlayers.insert(header->clientId);
-            std::cout << "[Lobby] Player ID " << (int)header->clientId << " is in the lobby." << std::endl;
+            if (std::find(m_readyPlayers.begin(), m_readyPlayers.end(), header->clientId) == m_readyPlayers.end())
+            {
+                m_readyPlayers.push_back(header->clientId);
+                m_playerReadyState[header->clientId] = false; // 新規参加者はNot Ready
+
+                // もし自分が既にReadyなら、新規参加者へ自分の状態を教える
+                if (m_myClientId != header->clientId && m_playerReadyState[m_myClientId])
+                {
+                    PacketReady readyPkt = {};
+                    readyPkt.header.type = PacketType::Ready;
+                    readyPkt.header.clientId = m_myClientId;
+                    readyPkt.header.packetSize = sizeof(PacketReady);
+                    readyPkt.isStart = 1;
+                    m_tcpManager.SendPacket(readyPkt);
+                }
+            }
         }
         // 誰かが退出した(Leave)場合
         else if (header->type == PacketType::Leave)
         {
-            m_readyPlayers.erase(header->clientId);
-            std::cout << "[Lobby] Player ID " << (int)header->clientId << " left the lobby." << std::endl;
+            m_readyPlayers.erase(std::remove(m_readyPlayers.begin(), m_readyPlayers.end(), header->clientId), m_readyPlayers.end());
+            m_playerReadyState.erase(header->clientId); // 退出者の状態も消去
         }
-        // 誰かがゲーム開始(Start)を押した場合
+        // ゲーム開始(Start)を押した場合
         else if (header->type == PacketType::Ready && packetData.size() == sizeof(PacketReady))
         {
             PacketReady* pkt = reinterpret_cast<PacketReady*>(const_cast<char*>(packetData.data()));
-            if (pkt->isStart == 1)
+
+            if (pkt->isStart == 2)
             {
-                m_isGameStarted = true;
-                std::cout << "[Lobby] Game Start Signal received from ID " << (int)header->clientId << "!" << std::endl;
+                m_isGameStarted = true; // ホストが開始ボタンを押した
+            }
+            else
+            {
+                // 1ならReady, 0なら未Readyを記録
+                m_playerReadyState[header->clientId] = (pkt->isStart == 1);
             }
         }
     }
@@ -266,4 +322,41 @@ void MultiplayerManager::ResetLobbyState()
 {
     m_readyPlayers.clear();
     m_isGameStarted = false;
+}
+
+bool MultiplayerManager::IsHost() const
+{
+    // 自分一人しかいない場合は、文句なしに自分がホスト
+    if (m_readyPlayers.size() <= 1) return true;
+
+    // ロビーにいる最もIDの小さいプレイヤーをホストとする
+    uint8_t minId = 255;
+    for (uint8_t id : m_readyPlayers) {
+        if (id < minId) minId = id;
+    }
+
+    // 自分のIDが、部屋の中で一番小さければホスト
+    return m_myClientId == minId;
+}
+
+bool MultiplayerManager::IsAllOthersReady() const
+{
+    // 自分一人しかいない場合は、他の全員は存在しないので無条件でTrue（準備完了）
+    if (m_readyPlayers.size() <= 1) return true;
+
+    // 自分以外のメンバーが全員Ready状態になっているか確認する
+    for (uint8_t id : m_readyPlayers)
+    {
+        // 自分自身は判定から除外する
+        if (id != m_myClientId)
+        {
+            auto it = m_playerReadyState.find(id);
+
+            // 情報がない、もしくは false(Not Ready) の人が「一人でもいれば」即座に開始不可
+            if (it == m_playerReadyState.end() || !it->second) return false;
+        }
+    }
+
+    // 全員のチェックをすり抜けた ＝ 他の全員がReady状態である
+    return true;
 }

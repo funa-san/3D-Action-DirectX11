@@ -21,6 +21,7 @@ struct PS_INPUT
     float4 Pos : SV_POSITION; // 画面上の最終的な位置
     float2 UV : TEXCOORD0; // 引き継ぐテクスチャ座標
     float3 Normal : NORMAL;
+    float Alpha : COLOR0;
 };
 
 PS_INPUT main(VS_INPUT input)
@@ -39,6 +40,8 @@ PS_INPUT main(VS_INPUT input)
     
     // UVにスケールを掛ける
     output.UV = input.UV * UVScale.xy;
-
+    
+    output.Alpha = UVScale.z;
+    
     return output;
 }

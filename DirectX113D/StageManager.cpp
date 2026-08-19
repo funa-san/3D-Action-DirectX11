@@ -509,6 +509,16 @@ float StageManager::GetRaceProgress(DirectX::XMFLOAT3 pos, int hintIndex, int se
     return bestProgress;
 }
 
+DirectX::XMFLOAT3 StageManager::GetCenterPoint(int index) const
+{
+    const auto& pts = m_roadGenerator.GetCenterPoints();
+    if (pts.empty()) return { 0.0f, 0.0f, 0.0f };
+
+    // 配列の範囲外アクセスでクラッシュしないように、安全にループ（モジュロ演算）させる
+    int safeIdx = (index % pts.size() + pts.size()) % pts.size();
+    return pts[safeIdx];
+}
+
 bool StageManager::CheckGoalLineCrossing(DirectX::XMFLOAT3 oldPos, DirectX::XMFLOAT3 newPos) const
 {
     auto pts = m_roadGenerator.GetCenterPoints();

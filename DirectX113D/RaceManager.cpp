@@ -4,6 +4,7 @@
 #include "StageManager.h"
 #include "TransformData.h"
 #include "MultiplayerManager.h"
+#include "IRaceVehicle.h"
 #include <algorithm> 
 
 void RaceManager::Init(StageManager* stageManager, std::shared_ptr<CarController> carController, TransformData* allOffset)
@@ -19,34 +20,56 @@ void RaceManager::Update()
 
     DirectX::XMFLOAT3 carPos = { m_pAllOffset->posX, m_pAllOffset->posY, m_pAllOffset->posZ };
     DirectX::XMFLOAT3 frontBumperPos = m_carController->GetFrontBumperPos();
-    DirectX::XMFLOAT3 oldBumperPos = m_carController->GetOldBumperPos(); // 過去の座標もバンパーを使う
+    DirectX::XMFLOAT3 oldBumperPos = m_carController->GetOldBumperPos();
 
-    // ダート判定は車体中心で行う
     bool isOnRoad = m_pStageManager->IsOnRoad(carPos);
     m_carController->SetIsOnRoad(isOnRoad);
 
-    // バンパーの「前回位置」と「今回位置」でゴールライン通過を判定
-    bool isCrossing = m_pStageManager->CheckGoalLineCrossing(oldBumperPos, frontBumperPos);
-
-    // 自車の前フレームのインデックスを取得
-    int currentIdx = m_carController->GetCurrentPointIndex();
-
-    // 進捗（インデックス）の判定も先端座標基準にする
-    int closestIdx = m_pStageManager->GetClosestPointIndex(frontBumperPos, currentIdx);
-    m_carController->SetCurrentPointIndex(closestIdx);
-
     int goalIdx = m_pStageManager->GetGoalLineIndex();
     int maxIdx = m_pStageManager->GetTotalPointsCount();
+    float goalIdxFloat = static_cast<float>(goalIdx);
+
+    // 進行度をゴールラインを 0.0 とした相対距離に変換するラムダ関数
+    auto GetRelativeProgress = [&](DirectX::XMFLOAT3 bumperPos, int hintIdx) -> float
+        {
+            float rawProg = m_pStageManager->GetRaceProgress(bumperPos, hintIdx);
+            float relProg = rawProg - goalIdxFloat;
+
+            if (relProg < 0.0f) relProg += static_cast<float>(maxIdx);
+            if (relProg >= static_cast<float>(maxIdx)) relProg -= static_cast<float>(maxIdx);
+            return relProg;
+        };
+
+    int currentIdx = m_carController->GetRaceData().GetCurrentPointIndex();
+
+    float oldProg = GetRelativeProgress(oldBumperPos, currentIdx);
+    float newProg = GetRelativeProgress(frontBumperPos, currentIdx);
+
+    // 進捗のジャンプを用いて物理演算に依存しない確実なゴール判定を行う
+    bool isCrossingForward = (oldProg > maxIdx * 0.8f && newProg < maxIdx * 0.2f);
+    bool isCrossingBackward = (oldProg < maxIdx * 0.2f && newProg > maxIdx * 0.8f);
+
+    int closestIdx = m_pStageManager->GetClosestPointIndex(frontBumperPos, currentIdx);
+    m_carController->GetRaceData().SetCurrentPointIndex(closestIdx);
 
     float dt = TimeManager::Instance().GetDeltaTime();
-    m_carController->UpdateLap(isCrossing, closestIdx, goalIdx, maxIdx, dt);
+    m_carController->GetRaceData().UpdateLap(isCrossingForward, isCrossingBackward, newProg, closestIdx, goalIdx, maxIdx, dt);
 
-    // 次のフレームのために現在の座標を保存
     m_carController->SetOldPos(carPos);
-    m_carController->SetOldBumperPos(frontBumperPos); // ★追加：次のフレーム用にバンパーも保存
+    m_carController->SetOldBumperPos(frontBumperPos);
 
-    // 進捗が更新されたので、順位を計算する
     CalculateRankings();
+
+    // 完走した場合はAI操作に切り替えるためのターゲット座標を流し込む
+    if (m_carController->GetRaceData().IsFinished())
+    {
+        int targetIdx = m_carController->GetRaceData().GetCurrentPointIndex() + 8;
+        DirectX::XMFLOAT3 targetPos = m_pStageManager->GetCenterPoint(targetIdx);
+
+        if (auto strategy = m_carController->GetInputStrategy()) {
+            strategy->SetTarget(targetPos.x, targetPos.z);
+        }
+    }
 }
 
 bool RaceManager::GetIsOnRoad() const
@@ -63,93 +86,64 @@ void RaceManager::CalculateRankings()
     int maxIdx = m_pStageManager->GetTotalPointsCount();
     if (maxIdx == 0) return;
 
-    // 4つの頂点を受け取り、最大値の進行度を返す処理
-    auto GetMaxProgress = [&](const std::array<DirectX::XMFLOAT3, 4>& corners, int hintIdx) -> float
+    // 順位が確定（ロック）されている場合は計算をスキップ
+    if (m_carController->GetRaceData().IsRankLocked()) return;
+    if (m_carController->GetRaceData().IsFinished())
     {
-        float maxProg = -1.0f;
-        for (const auto& corner : corners)
+        m_carController->GetRaceData().SetRankLocked(true);
+        return;
+    }
+
+    float goalIdxFloat = static_cast<float>(m_pStageManager->GetGoalLineIndex());
+
+    auto GetRelativeProgress = [&](DirectX::XMFLOAT3 bumperPos, int hintIdx) -> float
         {
-            // ここでヒントを渡すことで、O(N)の全探索がO(1)の局所探索になり超高速化！
-            float p = m_pStageManager->GetRaceProgress(corner, hintIdx);
-            if (p > maxProg) maxProg = p;
-        }
-        return maxProg;
-    };
+            float rawProg = m_pStageManager->GetRaceProgress(bumperPos, hintIdx);
+            float relProg = rawProg - goalIdxFloat;
+            if (relProg < 0.0f) relProg += static_cast<float>(maxIdx);
+            if (relProg >= static_cast<float>(maxIdx)) relProg -= static_cast<float>(maxIdx);
+            return relProg;
+        };
 
-    // 自車の進行度を取得
-    int myCurrentIdx = m_carController->GetCurrentPointIndex();
-    float myProgress = GetMaxProgress(m_carController->GetCarCorners(), myCurrentIdx);
+    // IRaceVehicle インターフェースを利用し、自車・他車を区別せずリストアップ
+    std::vector<IRaceVehicle*> allVehicles;
+    allVehicles.push_back(m_carController.get());
 
-    // 他車の進行度と比較して順位を決める
-    int myRank = 1; // 最初は1位と仮定する
-
-    // オンラインモードの時だけ他車と比較する
     if (MultiplayerManager::Instance().IsOnlineMode())
     {
-        const auto& networkCars = MultiplayerManager::Instance().GetNetworkCars();
-        uint8_t myId = MultiplayerManager::Instance().GetMyClientId();
-
-        for (const auto& [id, carPtr] : networkCars)
+        for (const auto& [id, carPtr] : MultiplayerManager::Instance().GetNetworkCars())
         {
-            // 他車の進行度も四隅の中で最も進んでいる値
-            float radY = DirectX::XMConvertToRadians(carPtr->GetRotY());
-            float s, c;
-            DirectX::XMScalarSinCos(&s, &c, radY);
-
-            float forwardX = s;
-            float forwardZ = c;
-            float rightX = c;
-            float rightZ = -s;
-
-            float lengthOffset = 70.0f; // CarControllerと合わせる
-            float widthOffset = 35.0f;
-
-            float cx = carPtr->GetPosX();
-            float cy = 0.0f;
-            float cz = carPtr->GetPosZ();
-
-            // CarController側の定数を使用することで、マジックナンバーへの依存を解消
-            float fl = forwardX * CarController::CAR_HALF_LENGTH;
-            float fz = forwardZ * CarController::CAR_HALF_LENGTH;
-            float rl = rightX * CarController::CAR_HALF_WIDTH;
-            float rz = rightZ * CarController::CAR_HALF_WIDTH;
-
-            // 他車の四隅の座標を計算
-            std::array<DirectX::XMFLOAT3, 4> corners = {
-                 DirectX::XMFLOAT3{ cx + fl - rl, cy, cz + fz - rz },
-                 DirectX::XMFLOAT3{ cx + fl + rl, cy, cz + fz + rz },
-                 DirectX::XMFLOAT3{ cx - fl - rl, cy, cz - fz - rz },
-                 DirectX::XMFLOAT3{ cx - fl + rl, cy, cz - fz + rz }
-            };
-
-            // 他車は現状ヒントを持たないので -1 を渡す
-            float otherProgress = GetMaxProgress(corners, -1);
-
-            // 進行度の差分を計算
-            float diff = otherProgress - myProgress;
-            float halfMax = static_cast<float>(maxIdx) * 0.5f;
-
-            // 周回遅れ・境界越えの判定
-            if (diff > halfMax) {
-                // 自分が勝っている
-            }
-            else if (diff < -halfMax) {
-                // 相手が勝っている
-                myRank++;
-            }
-            else if (diff > 0.0f) {
-                // 相手が1ミリでも前に出ている
-                myRank++;
-            }
-            else if (diff == 0.0f) {
-                // 万が一ミリ単位まで完全同着ならIDで決める（同順位防止）
-                if (id < myId) {
-                    myRank++;
-                }
-            }
+            allVehicles.push_back(carPtr.get());
         }
     }
 
-    // 計算した順位を自車にセット
-    m_carController->SetCurrentRank(myRank);
+    // 自車の総走行距離（ラップ数 × コース長 ＋ 現在の進行度）を計算
+    int myCurrentIdx = m_carController->GetRaceData().GetCurrentPointIndex();
+    DirectX::XMFLOAT3 myBumperPos = m_carController->GetFrontBumperPos();
+    float myProgress = GetRelativeProgress(myBumperPos, myCurrentIdx);
+    float myTotalProgress = (m_carController->GetVirtualLap() * maxIdx) + myProgress;
+
+    uint8_t myId = m_carController->GetId();
+    int myRank = 1;
+
+    // ポリモーフィズムを活用して全車両の総走行距離を統一ロジックで比較
+    for (auto* vehicle : allVehicles)
+    {
+        if (vehicle->GetId() == myId) continue; // 自分自身との比較はスキップ
+
+        DirectX::XMFLOAT3 otherBumper = vehicle->GetFrontBumperPos();
+        float otherProgress = GetRelativeProgress(otherBumper, -1);
+        float otherTotalProgress = (vehicle->GetVirtualLap() * maxIdx) + otherProgress;
+
+        float diff = otherTotalProgress - myTotalProgress;
+
+        if (diff > 0.0f) {
+            myRank++; // 相手の方が進んでいれば順位を下げる
+        }
+        else if (diff == 0.0f) {
+            if (vehicle->GetId() < myId) myRank++; // 距離が完全同値の場合はIDで同着を回避
+        }
+    }
+
+    m_carController->GetRaceData().SetCurrentRank(myRank);
 }
