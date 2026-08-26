@@ -4,21 +4,27 @@
 #include "GameScene.h"
 #include "MultiplayerManager.h"
 #include "SpriteManager.h"
+#include "GameConfig.h"
+#include "ModelFactory.h"
+#include "SkyBoxComponent.h"
+#include "ShowcaseCarComponent.h"
+#include "Sound.h"
 
 LobbyScene::LobbyScene(TitleToLobbyData&& data)
 {
     // std::move を使って、箱の中から安全に所有権を受け取る
-    m_cameraObject = std::move(data.cameraObject);
-    m_cameraComp = data.cameraComp;
+    m_gameObjects = std::move(data.gameObjects);
 
-    m_pSkyBox = std::move(data.skyBox);
+    m_cameraObject = data.cameraObject;
+    m_cameraComp = data.cameraComp;
+    m_skyBoxObject = data.skyBoxObject;
     m_stageManager = std::move(data.stageManager);
 
-    m_titleCar = std::move(data.titleCar);
-    m_wheelFL = std::move(data.wheelFL);
-    m_wheelFR = std::move(data.wheelFR);
-    m_wheelRL = std::move(data.wheelRL);
-    m_wheelRR = std::move(data.wheelRR);
+    m_titleCar = data.titleCar;
+    m_wheelFL = data.wheelFL;
+    m_wheelFR = data.wheelFR;
+    m_wheelRL = data.wheelRL;
+    m_wheelRR = data.wheelRR;
 
     m_objectTransforms = data.objectTransforms;
     m_pTransCar = &m_objectTransforms["Car"];
@@ -28,7 +34,6 @@ LobbyScene::LobbyScene(TitleToLobbyData&& data)
     m_pTransRR = &m_objectTransforms["Wheel_RR"];
 
     m_allOffset = data.allOffset;
-    m_carRotation = data.carRotation;
 
     // 遷移直後の1フレーム目のチラつき防止
     if (m_cameraComp) 
@@ -44,17 +49,51 @@ void LobbyScene::Init(ID3D11Device* device)
     // 初期化時に渡されたデバイスを記憶しておく
     m_pDevice = device;
 
-    // ネットワークを初期化
-    MultiplayerManager::Instance().Init();
-
-    // Ready状態をリセットしておく
-    MultiplayerManager::Instance().ResetLobbyState();
-
     // UIの初期化をマネージャーに委譲
     m_uiManager = std::make_unique<LobbyUIManager>();
     m_uiManager->Init(device);
 
-    m_state = LobbyState::ModeSelect; // 初期状態はモード選択
+    // GameSceneから来た場合自分で生成する
+    if (m_gameObjects.empty())
+    {
+        SetupShowroom(device);
+    }
+
+    // マルチプレイの再戦かどうかで初期化を分ける
+    if (MultiplayerManager::Instance().IsOnlineMode())
+    {
+        // 再戦時はネットワークを切断せず、待機画面からスタート
+        m_isReady = true;
+        m_state = LobbyState::WaitingForMatch;
+        MultiplayerManager::Instance().ResetForRematch();
+
+        // アニメーションをスキップして即座にUIを部屋に配置する
+        m_uiManager->SetupRematchAnimation();
+    }
+    else
+    {
+        // 初回 または ソロプレイからの戻り
+        MultiplayerManager::Instance().Init();
+        MultiplayerManager::Instance().ResetLobbyState();
+        m_state = LobbyState::ModeSelect;
+    }
+
+    if (m_titleCar)
+    {
+        // 車からコンポーネントを取得
+        auto showcaseComp = m_titleCar->GetComponent<ShowcaseCarComponent>();
+        if (showcaseComp)
+        {
+            // 元の速度に戻す
+            showcaseComp->SetSpinSpeed(0.3f);
+        }
+    }
+
+    // ロビーに戻ってきた時にBGMが鳴っていなければ再生
+    if (!Sound::Instance().IsPlaying(SOUND_LABEL::TitleBGM))
+    {
+        Sound::Instance().Play(SOUND_LABEL::TitleBGM);
+    }
 }
 
 void LobbyScene::Update()
@@ -87,23 +126,13 @@ void LobbyScene::Update()
 // --------------------------------------------------------
 void LobbyScene::Update3DModels()
 {
+    if (m_skyBoxObject) m_skyBoxObject->Update();
     if (m_stageManager) m_stageManager->Update();
 
-    m_carRotation += 0.3f;
-    if (m_carRotation > 360.0f) m_carRotation -= 360.0f;
-
-    if (m_pTransCar) ApplyTransform(m_titleCar.get(), *m_pTransCar, m_carRotation);
-    if (m_pTransFL)  ApplyTransform(m_wheelFL.get(), *m_pTransFL, m_carRotation);
-    if (m_pTransFR)  ApplyTransform(m_wheelFR.get(), *m_pTransFR, m_carRotation);
-    if (m_pTransRL)  ApplyTransform(m_wheelRL.get(), *m_pTransRL, m_carRotation);
-    if (m_pTransRR)  ApplyTransform(m_wheelRR.get(), *m_pTransRR, m_carRotation);
-
-    if (m_cameraObject) m_cameraObject->Update();
-    if (m_titleCar) m_titleCar->Update();
-    if (m_wheelFL) m_wheelFL->Update();
-    if (m_wheelFR) m_wheelFR->Update();
-    if (m_wheelRL) m_wheelRL->Update();
-    if (m_wheelRR) m_wheelRR->Update();
+    for (auto& obj : m_gameObjects)
+    {
+        obj->Update();
+    }
 
     if (m_cameraComp) {
         m_view = m_cameraComp->GetView();
@@ -137,11 +166,13 @@ void LobbyScene::ProcessModeSelectLogic()
 
     if (upInput) 
     {
+        if (m_cursorIndex != 0) Sound::Instance().Play(SOUND_LABEL::CursorSE);
         m_cursorIndex = 0; // ソロモード
         m_stickMoved = true;
     }
     else if (downInput)
     {
+        if (m_cursorIndex != 1) Sound::Instance().Play(SOUND_LABEL::CursorSE);
         m_cursorIndex = 1; // マルチモード
         m_stickMoved = true;
     }
@@ -154,6 +185,9 @@ void LobbyScene::ProcessModeSelectLogic()
     // Aボタン または Enterキー で決定
     if ((Input::GetKeyRelease(VK_RETURN) || Input::GetButtonRelease(XINPUT_A)) && !m_isReady)
     {
+        // 決定のSE
+        Sound::Instance().Play(SOUND_LABEL::DecisionSE);
+
         if (m_cursorIndex == 0) // ソロモード選択時
         {
             MultiplayerManager::Instance().SetOnlineMode(false);
@@ -190,40 +224,48 @@ void LobbyScene::ProcessWaitingLogic()
 
     if (m_state == LobbyState::WaitingForMatch)
     {
-        // 連続入力を防ぐため、ボタンを離した瞬間に反応させる
+        auto& netManager = MultiplayerManager::Instance();
+        bool isHost = netManager.IsHost();
+        const auto& players = netManager.GetPlayersInRoom();
+        bool isEveryoneReady = (players.size() > 0) && (netManager.GetReadyMemberCount() == players.size());
+
+        // 準備 / キャンセルの切り替え（Enter / Aボタン）
         if (Input::GetKeyRelease(VK_RETURN) || Input::GetButtonRelease(XINPUT_A))
         {
-            auto& netManager = MultiplayerManager::Instance();
-            bool amIReady = netManager.IsPlayerReady(netManager.GetMyClientId());
+            // 自分の現在の状態を取得して、音を切り替える
+            bool isReadyNow = netManager.IsPlayerReady(netManager.GetMyClientId());
 
-            // 自分がホストの場合
-            if (netManager.IsHost())
+            if (!isReadyNow) 
             {
-                if (!amIReady)
-                {
-                    // 自分が未準備なら、まずは準備完了状態にする
-                    netManager.SendReadySignal();
-                }
-                else
-                {
-                    // 自分が既に準備完了している場合
-                    if (netManager.IsAllOthersReady())
-                    {
-                        // 他の全員も準備OKならゲームスタート
-                        netManager.SendGameStartSignal();
-                    }
-                    else
-                    {
-                        // 誰かがまだなら、自分の準備状態をキャンセルして未準備に戻る
-                        netManager.SendReadySignal();
-                    }
-                }
+                // これからReadyになる場合
+                Sound::Instance().Play(SOUND_LABEL::ReadySE);
             }
-            // 自分がクライアントの場合
-            else
+            else 
             {
-                // クライアントは自分の状態を切り替えるだけ（スタート権限なし）
-                netManager.SendReadySignal();
+                // キャンセルして準備中に戻る場合
+                Sound::Instance().Play(SOUND_LABEL::CancelSE);
+            }
+
+            netManager.SendReadySignal();
+        }
+
+        // ゲームスタートの判定（ホスト専用）
+        // ホスト権限を持ち、かつ部屋の全員が準備完了状態の時だけ入力を受け付ける
+        if (isHost && isEveryoneReady)
+        {
+            // アナログ値（0.0f ～ 1.0f）で取得し、半分（0.5f）以上押し込まれたらONとする
+            bool isLTPressed = Input::GetLeftTrigger() > 0.5f;
+            bool isRTPressed = Input::GetRightTrigger() > 0.5f;
+
+            // LTとRTが両方押し込まれていたらスタート
+            bool startPadPressed = (isLTPressed && isRTPressed);
+
+            // キーボードのスペースキーでもスタートできるように
+            bool startKeyPressed = Input::GetKeyTrigger(VK_SPACE);
+
+            if (startKeyPressed || startPadPressed)
+            {
+                netManager.SendGameStartSignal();
             }
         }
     }
@@ -235,17 +277,78 @@ void LobbyScene::ProcessWaitingLogic()
     }
 }
 
+void LobbyScene::SetupShowroom(ID3D11Device* device)
+{
+    // カメラの生成と設定（JSONから綺麗に読み込む！）
+    auto cameraObj = std::make_unique<GameObject>();
+    m_cameraComp = cameraObj->AddComponent<CameraComponent>();
+    m_cameraComp->InitCamera(1280.0f, 720.0f);
+
+    DirectX::XMFLOAT3 camEye = { 57.0f, 200.0f, -600.0f };
+    DirectX::XMFLOAT3 camTarget = { -157.0f, 22.0f, -94.0f };
+    GameConfig::LoadTitleConfig("Asset/Config/title_config.json", camEye, camTarget);
+
+    m_cameraComp->GetEye() = camEye;
+    m_cameraComp->GetTarget() = camTarget;
+    m_cameraComp->UpdateForEditor(camEye, camTarget);
+
+    m_cameraObject = cameraObj.get();
+    m_gameObjects.push_back(std::move(cameraObj));
+
+    // スカイボックス
+    auto skyBoxObj = std::make_unique<GameObject>();
+    skyBoxObj->AddComponent<SkyBoxComponent>()->InitSkyBox(device, L"Asset/Texture/Sky.dds");
+    m_skyBoxObject = skyBoxObj.get();
+    m_gameObjects.push_back(std::move(skyBoxObj));
+
+    // マップ
+    m_stageManager = std::make_unique<StageManager>();
+    m_stageManager->Init(device, "Asset/Config/map.json");
+    ModelFactory::Instance().GetType(device, "#Plane");
+
+    // 車とコンポーネントの生成
+    DirectX::XMFLOAT3 dummyEye, dummyTarget; float dummyDist, dummyHeight;
+    GameConfig::LoadTransformConfig("Asset/Config/transform.json", dummyEye, dummyTarget, dummyDist, dummyHeight, m_allOffset, m_objectTransforms);
+
+    ModelType* carModel = ModelFactory::Instance().GetType(device, "Asset/Model/Carbody.mymesh");
+    ModelType* wheelModel = ModelFactory::Instance().GetType(device, "Asset/Model/wheel.mymesh");
+
+    auto titleCar = std::make_unique<GameObject>(carModel);
+    m_titleCar = titleCar.get();
+    auto showcaseComp = m_titleCar->AddComponent<ShowcaseCarComponent>();
+    showcaseComp->Setup(m_allOffset);
+    showcaseComp->AddPart(m_titleCar, m_objectTransforms["Car"]);
+    m_gameObjects.push_back(std::move(titleCar));
+
+    auto wheelFL = std::make_unique<GameObject>(wheelModel);
+    m_wheelFL = wheelFL.get();
+    showcaseComp->AddPart(m_wheelFL, m_objectTransforms["Wheel_FL"]);
+    m_gameObjects.push_back(std::move(wheelFL));
+
+    auto wheelFR = std::make_unique<GameObject>(wheelModel);
+    m_wheelFR = wheelFR.get();
+    showcaseComp->AddPart(m_wheelFR, m_objectTransforms["Wheel_FR"]);
+    m_gameObjects.push_back(std::move(wheelFR));
+
+    auto wheelRL = std::make_unique<GameObject>(wheelModel);
+    m_wheelRL = wheelRL.get();
+    showcaseComp->AddPart(m_wheelRL, m_objectTransforms["Wheel_RL"]);
+    m_gameObjects.push_back(std::move(wheelRL));
+
+    auto wheelRR = std::make_unique<GameObject>(wheelModel);
+    m_wheelRR = wheelRR.get();
+    showcaseComp->AddPart(m_wheelRR, m_objectTransforms["Wheel_RR"]);
+    m_gameObjects.push_back(std::move(wheelRR));
+}
+
 void LobbyScene::Draw(ID3D11DeviceContext* context)
 {
     // 背景と車を描画する
-    if (m_pSkyBox) m_pSkyBox->Draw(context, m_view, m_proj);
+    for (auto& obj : m_gameObjects)
+    {
+        obj->Draw(context, m_view, m_proj);
+    }
     if (m_stageManager) m_stageManager->Draw(context, m_view, m_proj);
-
-    if (m_titleCar) m_titleCar->Draw(context, m_view, m_proj);
-    if (m_wheelFL)  m_wheelFL->Draw(context, m_view, m_proj);
-    if (m_wheelFR)  m_wheelFR->Draw(context, m_view, m_proj);
-    if (m_wheelRL)  m_wheelRL->Draw(context, m_view, m_proj);
-    if (m_wheelRR)  m_wheelRR->Draw(context, m_view, m_proj);
 
     // UIとImGuiの描画
     if (m_uiManager)
@@ -262,40 +365,4 @@ void LobbyScene::Draw(ID3D11DeviceContext* context)
             net.GetTargetPlayerCount()               // 最大人数
         );
     }
-}
-
-void LobbyScene::ApplyTransform(GameObject* obj, const TransformData& local, float rotY)
-{
-    if (!obj) return;
-
-    DirectX::XMMATRIX mLocal =
-        DirectX::XMMatrixScaling(local.scale, local.scale, local.scale) *
-        DirectX::XMMatrixRotationRollPitchYaw(
-            DirectX::XMConvertToRadians(local.rotX),
-            DirectX::XMConvertToRadians(local.rotY),
-            DirectX::XMConvertToRadians(local.rotZ)) *
-        DirectX::XMMatrixTranslation(local.posX, local.posY, local.posZ);
-
-    DirectX::XMMATRIX mAll =
-        DirectX::XMMatrixScaling(m_allOffset.scale, m_allOffset.scale, m_allOffset.scale) *
-        DirectX::XMMatrixRotationRollPitchYaw(
-            DirectX::XMConvertToRadians(m_allOffset.rotX),
-            DirectX::XMConvertToRadians(m_allOffset.rotY + rotY),
-            DirectX::XMConvertToRadians(m_allOffset.rotZ));
-
-    DirectX::XMMATRIX finalWorld = mLocal * mAll;
-
-    DirectX::XMVECTOR s, r, t;
-    DirectX::XMMatrixDecompose(&s, &r, &t, finalWorld);
-
-    DirectX::XMFLOAT3 fPos, fScale;
-    DirectX::XMStoreFloat3(&fPos, t);
-    DirectX::XMStoreFloat3(&fScale, s);
-
-    obj->SetPos(fPos.x, fPos.y, fPos.z);
-    obj->SetScale(fScale.x, fScale.y, fScale.z);
-
-    obj->SetRot(DirectX::XMConvertToRadians(local.rotX + m_allOffset.rotX),
-        DirectX::XMConvertToRadians(local.rotY + m_allOffset.rotY + rotY),
-        DirectX::XMConvertToRadians(local.rotZ + m_allOffset.rotZ));
 }

@@ -1,11 +1,13 @@
 #include "CarController.h"
 #include "MultiplayerManager.h"
+#include "Sound.h"
+
 #include <imgui.h>
 #include <cmath>
+#include <algorithm>
 
-void CarController::Init(physx::PxRigidDynamic* actor, TransformData* allOffset)
+void CarController::Init(TransformData* allOffset)
 {
-    m_carActor = actor;
     m_pAllOffset = allOffset;
 
     m_raceData.Init();
@@ -37,21 +39,72 @@ void CarController::Update(float dt)
         m_currentInput = CarInputState();
     }
 
-    // 理演算の更新
+    // 自作の物理演算の更新
     if (m_physics)
     {
         m_physics->Update(dt, m_currentInput, m_pAllOffset, m_isOnRoad);
     }
 
-    // 物理エンジン(PhysX)のアクター座標を同期
-    if (m_carActor && m_pAllOffset)
+    // 毎フレームサウンドのボリュームを更新する
+    UpdateSound(dt);
+}
+
+void CarController::UpdateSound(float dt)
+{
+    // 最初の1回だけ再生を開始
+    if (!m_isEngineSoundStarted)
     {
-        physx::PxTransform pose = m_carActor->getGlobalPose();
-        pose.p.x = m_pAllOffset->posX;
-        pose.p.z = m_pAllOffset->posZ;
-        pose.q = physx::PxQuat(DirectX::XMConvertToRadians(m_pAllOffset->rotY), physx::PxVec3(0.0f, 1.0f, 0.0f));
-        m_carActor->setGlobalPose(pose);
+        Sound::Instance().Play(SOUND_LABEL::AcceleratorSE);
+        Sound::Instance().Play(SOUND_LABEL::CurveSE);
+
+        // 初期音量はゼロにしておく
+        Sound::Instance().SetVolume(SOUND_LABEL::AcceleratorSE, 0.0f);
+        Sound::Instance().SetVolume(SOUND_LABEL::CurveSE, 0.0f);
+
+        m_isEngineSoundStarted = true;
     }
+
+    // プレイヤーが操作可能な時だけ音を鳴らす
+    if (m_isControlEnabled && !m_raceData.IsFinished())
+    {
+        // アクセル音
+        if (m_currentInput.accel < -0.1f) 
+        {
+            m_accelVolume += dt * 3.0f; // 踏んだらすぐ鳴る
+        }
+        else {
+            m_accelVolume -= dt * 2.0f; // 離したら少しずつ余韻を残して消える
+        }
+
+        bool isSpeedEnough = (std::abs(GetForwardSpeed()) > 5.0f);
+        bool isSteering = (std::abs(m_currentInput.turn) > 0.05f);
+
+        // ドリフト中か
+        bool isDrifting = isSpeedEnough && isSteering && m_currentInput.handbrake;
+
+        // ドリフト中だけカーブ音
+        if (isDrifting)
+        {
+            m_curveVolume += dt * 10.0f;
+        }
+        else
+        {
+            m_curveVolume -= dt * 6.0f;
+        }
+    }
+    else
+    {
+        m_accelVolume -= dt * 5.0f;
+        m_curveVolume -= dt * 5.0f;
+    }
+
+    // ボリュームを 0.0f ～ 1.0f に制限
+    m_accelVolume = std::clamp(m_accelVolume, 0.0f, 1.0f);
+    m_curveVolume = std::clamp(m_curveVolume, 0.0f, 1.0f);
+
+    // 実際の音量に適用 (全体的に音が大きすぎないように最大音量を調整)
+    Sound::Instance().SetVolume(SOUND_LABEL::AcceleratorSE, m_accelVolume * 0.6f);
+    Sound::Instance().SetVolume(SOUND_LABEL::CurveSE, m_curveVolume * 1.0f);
 }
 
 DirectX::XMFLOAT3 CarController::GetFrontBumperPos() const

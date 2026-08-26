@@ -14,12 +14,12 @@
 #include "RaceManager.h"
 #include "Texture2D.h"
 #include "GameSceneUI.h"
+#include "SceneTransitionData.h" // TitleToLobbyData のために追加
 
 #include <vector>
 #include <map>
 #include <memory>
 #include <string>
-#include <PxPhysicsAPI.h>
 
 // 前方宣言
 class CarController;
@@ -29,27 +29,27 @@ class CarController;
  * @brief ゲーム本編（レース）の進行、物理演算、通信同期、描画を統括するシーンクラス
  * @details
  * 単一責任の原則（SRP）に基づき、肥大化しがちなシーンの初期化と更新処理を
- * 「物理」「ステージ」「プレイヤー」「カメラ」「ネットワーク・当たり判定」の役割ごとに分割しています。
+ * 「物理」「ステージ」「プレイヤー」「カメラ」「ネットワーク・当たり判定」の役割ごとに分割
  */
 class GameScene : public Scene
 {
 private:
-    std::shared_ptr<CarController> m_carController; // プレイヤーが操作する自車のコントローラー
+    std::shared_ptr<CarController> m_carController; ///< プレイヤーが操作する自車のコントローラー
+
+    // カメラが追いかけるための車体オブジェクトのポインタ
+    GameObject* m_playerCarObject = nullptr;
 
     // カメラ関連
     std::unique_ptr<GameObject> m_cameraObject;
     std::shared_ptr<CameraComponent> m_cameraComp;
     DirectX::XMFLOAT3 m_cameraEye = { 0.0f, 10.0f, -500.0f };
     DirectX::XMFLOAT3 m_cameraTarget = { 0.0f, 0.0f, 0.0f };
-    float m_cameraDistance = 400.0f; // JSONから読み込んだカメラ距離を一時保存する変数
-    float m_cameraHeight = 120.0f;   // JSONから読み込んだカメラ高さを一時保存する変数
+    float m_cameraDistance = 400.0f; ///< JSONから読み込んだカメラ距離
+    float m_cameraHeight = 120.0f;   ///< JSONから読み込んだカメラ高さ
 
     // ゲームバランス用定数
     static constexpr float MAX_SPEED_KMH = 220.0f;
     static constexpr float ACCELERATION_CURVE = 0.04f;
-
-    // スカイドーム用変数
-    std::unique_ptr<SkyBox> m_pSkyBox;
 
     // 設定・保存関連
     const std::string m_savePath = "Asset/Config/transform.json";
@@ -68,8 +68,6 @@ private:
     // デバイス保持（エディタでの生成用）
     ID3D11Device* m_pDevice = nullptr;
 
-    physx::PxRigidDynamic* m_carActor = nullptr; // PhysXの物理アクター
-
     DebugUIManager m_debugUIManager;
     RaceManager m_raceManager;
 
@@ -77,15 +75,17 @@ private:
     std::unique_ptr<Texture2D> m_uiRank;
     std::unique_ptr<GameSceneUI> m_gameUI;
 
-    // 再プレイ時のバグを防ぐための初回起動フラグ
-    bool m_isFirstFrame = true;
+    // 進行制御用フラグ・タイマー
+    bool m_isFirstFrame = true;     ///< 再プレイ時のバグを防ぐための初回起動フラグ
+    float m_localGoalTimer = -1.0f; ///< 自分の画面のGOALアニメーション用タイマー
 
+    // リザルト後の選択UI用
+    int m_resultCursorIndex = 0;
+    bool m_stickMoved = false;
+
+    // --------------------------------------------------------
     // 役割ごとに分割した初期化関数群
-    /**
-     * @brief 物理エンジン（PhysX）の初期化と地面の生成を行う
-     */
-    void InitPhysics();
-
+    // --------------------------------------------------------
     /**
      * @brief スカイドームとマップ（ステージマネージャー）のロードと初期化を行う
      */
@@ -106,21 +106,51 @@ private:
      */
     void InitUI();
 
-    // 役割ごとに分割した更新関数群
-    /**
-     * @brief 物理エンジンのシミュレーションを進める
-     * @param dt 前フレームからの経過時間（デルタタイム）
-     */
-    void UpdatePhysics(float dt);
-
+    // --------------------------------------------------------
+    // 役割と状態ごとに分割した更新関数群
+    // --------------------------------------------------------
     /**
      * @brief プレイヤー入力の適用、車の挙動更新、およびレース状況の判定を行う
+     * @param dt デルタタイム
      */
     void UpdatePlayer(float dt);
 
     /**
+     * @brief 同期待ち状態（WaitSync）のロジックを処理する
+     * @param dt デルタタイム
+     */
+    void ProcessWaitSyncState(float dt);
+
+    /**
+     * @brief カウントダウン状態（Countdown）のロジックを処理する
+     * @param dt デルタタイム
+     */
+    void ProcessCountdownState(float dt);
+
+    /**
+     * @brief GO表示状態（Go）のロジックを処理する
+     * @param dt デルタタイム
+     */
+    void ProcessGoState(float dt);
+
+    /**
+     * @brief ランキング表示状態（Ranking）のスキップロジックを処理する
+     */
+    void ProcessRankingState();
+
+    /**
+     * @brief リザルト画面の選択（ResultSelect）とシーン遷移のロジックを処理する
+     */
+    void ProcessResultSelectState();
+
+    /**
+     * @brief レース中の完走判定やAIへの切り替えなどの共通ロジックを処理する
+     * @param currentState 現在のレースステート
+     */
+    void ProcessRaceTransitionLogic(RaceState currentState);
+
+    /**
      * @brief ネットワークを介した他車との同期と、自車との当たり判定・ノックバック処理を行う
-     * @details 通信マネージャーに自車の状態を渡し、他車の状態を取得した上で物理的な衝突を計算します。
      */
     void UpdateNetworkAndCollision();
 

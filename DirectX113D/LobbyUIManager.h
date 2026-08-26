@@ -2,6 +2,7 @@
 #include <d3d11.h>
 #include <memory>
 #include <string>
+#include <array>
 #include <DirectXMath.h>
 #include "Sprite2D.h"
 
@@ -21,28 +22,58 @@ private:
     // 2D UIスプライト
     std::unique_ptr<Sprite2D> m_soloLogo;
     std::unique_ptr<Sprite2D> m_multiLogo;
-    std::unique_ptr<Sprite2D> m_lobbyBar;
+    // プレイヤーごとのバーとテキスト画像
+    std::unique_ptr<Sprite2D> m_lobbyBarBg;
+    std::unique_ptr<Sprite2D> m_readyText;
+    std::unique_ptr<Sprite2D> m_waitText;
 
     // UIの現在位置（アニメーション用）
     DirectX::XMFLOAT2 m_soloCurrentPos;
     DirectX::XMFLOAT2 m_multiCurrentPos;
-    DirectX::XMFLOAT2 m_lobbyBarCurrentPos;
 
-    // ImGui操作＆JSON保存用の目標位置とスケール
+    // 1P〜4Pのバーのアニメーション用現在座標
+    std::array<DirectX::XMFLOAT2, 4> m_playerBarCurrentPos;
+
     DirectX::XMFLOAT2 m_soloTargetPos = { 640.0f, 300.0f };
     DirectX::XMFLOAT2 m_soloScale = { 0.5f, 0.5f };
 
     DirectX::XMFLOAT2 m_multiTargetPos = { 640.0f, 450.0f };
     DirectX::XMFLOAT2 m_multiScale = { 0.5f, 0.5f };
 
-    DirectX::XMFLOAT2 m_lobbyBarTargetPos = { 640.0f, 600.0f };
-    DirectX::XMFLOAT2 m_lobbyBarScale = { 0.6f, 0.6f };
+    // 1P〜4PのバーのImGui調整用目標座標
+    std::array<DirectX::XMFLOAT2, 4> m_playerBarTargetPos = { {
+        {640.0f, 150.0f},
+        {640.0f, 300.0f},
+        {640.0f, 450.0f},
+        {640.0f, 600.0f}
+    } };
+    DirectX::XMFLOAT2 m_playerBarScale = { 0.8f, 0.8f };
+
+    // 準備中のオフセットとスケール (1P〜4P)
+    std::array<DirectX::XMFLOAT2, 4> m_waitTextOffset = { {
+        {250.0f, 0.0f}, {250.0f, 0.0f}, {250.0f, 0.0f}, {250.0f, 0.0f}
+    } };
+    std::array<float, 4> m_waitTextScale = { 0.8f, 0.8f, 0.8f, 0.8f };
+
+    // 準備完了のオフセットとスケール (1P〜4P)
+    std::array<DirectX::XMFLOAT2, 4> m_readyTextOffset = { {
+        {250.0f, 0.0f}, {250.0f, 0.0f}, {250.0f, 0.0f}, {250.0f, 0.0f}
+    } };
+    std::array<float, 4> m_readyTextScale = { 0.8f, 0.8f, 0.8f, 0.8f };
+
+    // ゲームスタート案内UI
+    std::unique_ptr<Sprite2D> m_startPromptUI; // LTRT.png
+    DirectX::XMFLOAT2 m_startPromptPos = { 640.0f, 600.0f };
+    DirectX::XMFLOAT2 m_startPromptScale = { 1.0f, 1.0f };
 
     float m_uiLerpSpeed = 0.05f; ///< アニメーションの補間速度
 
     // 選択状態のアニメーション用倍率（1.0が基準）
     float m_soloAnimScale = 1.0f;
     float m_multiAnimScale = 1.0f;
+
+    //前フレームの部屋の人数を記録しておく変数
+    size_t m_previousPlayerCount = 0;
 
     const std::string m_lobbyConfigPath = "Asset/Config/lobby_config.json"; ///< 設定ファイルの保存先
 
@@ -91,8 +122,10 @@ public:
     void DrawImGui(bool isModeSelected, bool isHost, bool isMeReady, int currentPlayers, int readyPlayers, int maxPlayers);
 
     /**
-     * @brief ロゴが画面外へ退場するアニメーションが完了したかどうかを判定する
-     * @return true 退場完了 / false アニメーション中
-     */
+       * @brief ロゴが画面外へ退場するアニメーションが完了したかどうかを判定する
+       * @return true 退場完了 / false アニメーション中
+       */
     bool IsTransitionComplete() const;
+
+    void SetupRematchAnimation();
 };

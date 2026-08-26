@@ -3,6 +3,12 @@
 #include "CarController.h"
 #include <cmath>
 
+namespace {
+    constexpr float RESTITUTION_COEF = 1.2f;    // 衝突時の反発係数
+    constexpr int   INVINCIBLE_FRAMES = 15;     // 多段ヒット防止の無敵時間（フレーム数）
+    constexpr float SEPARATION_SPEED = 6.0f;    // めり込み強制解消の速度
+}
+
 void NetworkCollisionManager::ResolveCollisions(CarController* localCar, const TransformData& localOffset, MultiplayerManager& networkManager)
 {
     if (!localCar || !networkManager.IsOnlineMode()) return;
@@ -49,29 +55,31 @@ void NetworkCollisionManager::ResolveCollisions(CarController* localCar, const T
         float relVelZ = localCar->GetVelocityZ() - car->GetVelZ();
         float impactSpeed = -(relVelX * normalX + relVelZ * normalZ);
 
-        // 自車が無敵時間中でなく、かつお互いが近づく方向に衝撃がある場合にノックバックを発生
+        // 有効な衝突時のみ処理
         if (!localCar->IsInvincible() && impactSpeed > 0.0f)
         {
-            // 反発係数（1.2f）を掛けてノックバック量を決定
-            float impulse = impactSpeed * 1.2f;
+            float impulse = impactSpeed * RESTITUTION_COEF;
             float knockbackX = normalX * impulse;
             float knockbackZ = normalZ * impulse;
 
-            // 作用・反作用の法則に基づき、自車と相手の車に逆方向のノックバックを適用
+            // お互いを逆方向へ弾き飛ばす
             localCar->AddKnockback(knockbackX, knockbackZ);
             car->AddKnockback(-knockbackX, -knockbackZ);
 
-            // 攻撃を与えたことを通信マネージャー経由で相手に通知
-            networkManager.SendHitEvent(car->GetClientId(), -knockbackX, -knockbackZ);
+            // 同時送信による二重ノックバックを防ぐため、速度が大きい側からのみ通知
+            float mySpeedSq = localCar->GetVelocityX() * localCar->GetVelocityX() + localCar->GetVelocityZ() * localCar->GetVelocityZ();
+            float otherSpeedSq = car->GetVelX() * car->GetVelX() + car->GetVelZ() * car->GetVelZ();
 
-            // 多段ヒットを防ぐため自車にクールダウンを設定
-            localCar->SetInvincibleTimer(15);
+            if (mySpeedSq >= otherSpeedSq)
+            {
+                networkManager.SendHitEvent(car->GetClientId(), -knockbackX, -knockbackZ);
+            }
+
+            localCar->SetInvincibleTimer(INVINCIBLE_FRAMES); // 多段ヒット防止
         }
 
-        // めり込みの強制解消 
-        // 通信ラグで車同士が深く食い込んでしまうのを防ぐため、速度とは別に座標自体をズラして引き離す
-        float separationSpeed = 6.0f;
-        localCar->ShiftPosition(normalX * separationSpeed, normalZ * separationSpeed);
-        car->ShiftPosition(-normalX * separationSpeed, -normalZ * separationSpeed);
+        // めり込みの解消 
+        localCar->ShiftPosition(normalX * SEPARATION_SPEED, normalZ * SEPARATION_SPEED);
+        car->ShiftPosition(-normalX * SEPARATION_SPEED, -normalZ * SEPARATION_SPEED);
     }
 }

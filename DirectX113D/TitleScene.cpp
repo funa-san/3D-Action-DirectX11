@@ -1,11 +1,14 @@
 #include "TitleScene.h"
 #include "Input.h"
 #include "SceneManager.h"
+#include "SkyBoxComponent.h"
 #include "LobbyScene.h"
 #include "ModelFactory.h"
 #include "SpriteManager.h"
 #include "GameConfig.h"
 #include "SceneTransitionData.h"
+#include "ShowcaseCarComponent.h"
+#include "Sound.h"
 
 #include <imgui.h>
 #include <fstream>
@@ -19,10 +22,10 @@ void TitleScene::Init(ID3D11Device* device)
     m_pDevice = device;
 
     // 背景(SkyBox)とマップ(StageManager)の初期化
-    m_pSkyBox = std::make_unique<SkyBox>();
-    m_pSkyBox->Init(device);
-    m_pSkyBox->LoadTexture(device, L"Asset/Texture/Sky.dds");
-
+    auto skyBox = std::make_unique<GameObject>();
+    skyBox->AddComponent<SkyBoxComponent>()->InitSkyBox(device, L"Asset/Texture/Sky.dds");
+    m_skyBoxObject = skyBox.get(); // ポインタを保存
+    m_gameObjects.push_back(std::move(skyBox)); // 実家へ登録
     m_stageManager = std::make_unique<StageManager>();
     m_stageManager->Init(device, "Asset/Config/map.json");
     ModelFactory::Instance().GetType(m_pDevice, "#Plane");
@@ -43,16 +46,40 @@ void TitleScene::Init(ID3D11Device* device)
     ModelType* carModel = ModelFactory::Instance().GetType(device, "Asset/Model/Carbody.mymesh");
     ModelType* wheelModel = ModelFactory::Instance().GetType(device, "Asset/Model/wheel.mymesh");
 
-    m_titleCar = std::make_unique<GameObject>(carModel);
-    m_wheelFL = std::make_unique<GameObject>(wheelModel);
-    m_wheelFR = std::make_unique<GameObject>(wheelModel);
-    m_wheelRL = std::make_unique<GameObject>(wheelModel);
-    m_wheelRR = std::make_unique<GameObject>(wheelModel);
+    auto titleCar = std::make_unique<GameObject>(carModel);
+    m_titleCar = titleCar.get();
 
-    // カメラの初期化
-    m_cameraObject = std::make_unique<GameObject>();
-    m_cameraComp = m_cameraObject->AddComponent<CameraComponent>();
+    auto showcaseComp = m_titleCar->AddComponent<ShowcaseCarComponent>();
+    showcaseComp->Setup(m_allOffset);
+    showcaseComp->AddPart(m_titleCar, *m_pTransCar);
+
+    m_gameObjects.push_back(std::move(titleCar));
+
+    auto wheelFL = std::make_unique<GameObject>(wheelModel);
+    m_wheelFL = wheelFL.get();
+    showcaseComp->AddPart(m_wheelFL, *m_pTransFL); // タイヤを登録
+    m_gameObjects.push_back(std::move(wheelFL));
+
+    auto wheelFR = std::make_unique<GameObject>(wheelModel);
+    m_wheelFR = wheelFR.get();
+    showcaseComp->AddPart(m_wheelFR, *m_pTransFR); // タイヤを登録
+    m_gameObjects.push_back(std::move(wheelFR));
+
+    auto wheelRL = std::make_unique<GameObject>(wheelModel);
+    m_wheelRL = wheelRL.get();
+    showcaseComp->AddPart(m_wheelRL, *m_pTransRL); // タイヤを登録
+    m_gameObjects.push_back(std::move(wheelRL));
+
+    auto wheelRR = std::make_unique<GameObject>(wheelModel);
+    m_wheelRR = wheelRR.get();
+    showcaseComp->AddPart(m_wheelRR, *m_pTransRR); // タイヤを登録
+    m_gameObjects.push_back(std::move(wheelRR));
+
+    auto cameraObj = std::make_unique<GameObject>();
+    m_cameraComp = cameraObj->AddComponent<CameraComponent>();
     m_cameraComp->InitCamera(1280.0f, 720.0f);
+    m_cameraObject = cameraObj.get();
+    m_gameObjects.push_back(std::move(cameraObj));
 
     // カメラを固定配置
     m_cameraComp->GetEye() = { 57.0f, 200.0f, -600.0f };
@@ -75,6 +102,12 @@ void TitleScene::Init(ID3D11Device* device)
 
     // JSONを読み込み
     LoadConfig();
+
+    // タイトルBGMが鳴っていなければ再生
+    if (!Sound::Instance().IsPlaying(SOUND_LABEL::TitleBGM))
+    {
+        Sound::Instance().Play(SOUND_LABEL::TitleBGM);
+    }
 }
 
 void TitleScene::Update()
@@ -97,6 +130,8 @@ void TitleScene::Update()
         if (m_isEnterPressed && (Input::GetKeyRelease(VK_RETURN) || Input::GetButtonRelease(XINPUT_A)))
         {
             m_isTransitioning = true;
+            // 決定音を鳴らす
+            Sound::Instance().Play(SOUND_LABEL::DecisionSE);
         }
     }
     m_stageManager->Update();
@@ -110,9 +145,13 @@ void TitleScene::Update()
         m_buttonPos.x -= m_transitionUiSpeed; // 左へ動かす
 
         // 車を回転させる
-        m_transitionSpinSpeed += 0.3f; // 加速度
-        if (m_transitionSpinSpeed > 12.0f) m_transitionSpinSpeed = 6.0f; // 最高速度
-        m_carRotation += m_transitionSpinSpeed;
+        auto showcaseComp = m_titleCar->GetComponent<ShowcaseCarComponent>();
+        if (showcaseComp)
+        {
+            float currentSpeed = showcaseComp->GetSpinSpeed() + 0.3f;
+            if (currentSpeed > 12.0f) currentSpeed = 6.0f;
+            showcaseComp->SetSpinSpeed(currentSpeed);
+        }
 
         // UIが画面左端へ完全に消えたらシーン遷移！
         if (m_logoPos.x < -1000.0f) // マイナスの彼方へ消えたら遷移
@@ -120,20 +159,21 @@ void TitleScene::Update()
             // 引き継ぎ用のデータ箱（構造体）を作り、全部詰める
             TitleToLobbyData data;
 
-            data.cameraObject = std::move(m_cameraObject);
+            data.gameObjects = std::move(m_gameObjects);
+
+            data.cameraObject = m_cameraObject;
             data.cameraComp = m_cameraComp;
-            data.skyBox = std::move(m_pSkyBox);
+            data.skyBoxObject = m_skyBoxObject;
             data.stageManager = std::move(m_stageManager);
 
-            data.titleCar = std::move(m_titleCar);
-            data.wheelFL = std::move(m_wheelFL);
-            data.wheelFR = std::move(m_wheelFR);
-            data.wheelRL = std::move(m_wheelRL);
-            data.wheelRR = std::move(m_wheelRR);
+            data.titleCar = m_titleCar;
+            data.wheelFL = m_wheelFL;
+            data.wheelFR = m_wheelFR;
+            data.wheelRL = m_wheelRL;
+            data.wheelRR = m_wheelRR;
 
             data.objectTransforms = m_objectTransforms;
             data.allOffset = m_allOffset;
-            data.carRotation = m_carRotation;
 
             // 箱を丸ごとムーブしてシーン遷移！
             SceneManager::Instance().ChangeScene(new LobbyScene(std::move(data)), m_pDevice);
@@ -141,21 +181,6 @@ void TitleScene::Update()
             return;
         }
     }
-    else
-    {
-        // 通常時（待機中）はゆっくり回転
-        m_carRotation += 0.3f;
-    }
-
-    // 高速回転に対応するため、whileを使って360度の範囲に安全に収める
-    while (m_carRotation >= 360.0f) m_carRotation -= 360.0f;
-
-    // 各パーツに適用
-    if (m_pTransCar) ApplyTransform(m_titleCar.get(), *m_pTransCar, m_carRotation);
-    if (m_pTransFL)  ApplyTransform(m_wheelFL.get(), *m_pTransFL, m_carRotation);
-    if (m_pTransFR)  ApplyTransform(m_wheelFR.get(), *m_pTransFR, m_carRotation);
-    if (m_pTransRL)  ApplyTransform(m_wheelRL.get(), *m_pTransRL, m_carRotation);
-    if (m_pTransRR)  ApplyTransform(m_wheelRR.get(), *m_pTransRR, m_carRotation);
 
     // PRESS A BUTTON を点滅させるアニメーション
     m_alphaTimer += 0.05f;
@@ -214,28 +239,26 @@ void TitleScene::Update()
     }
 
     m_cameraComp->UpdateForEditor(m_cameraComp->GetEye(), m_cameraComp->GetTarget());
-    m_titleCar->Update();
-    if (m_wheelFL) m_wheelFL->Update();
-    if (m_wheelFR) m_wheelFR->Update();
-    if (m_wheelRL) m_wheelRL->Update();
-    if (m_wheelRR) m_wheelRR->Update();
+    for (auto& obj : m_gameObjects)
+    {
+        obj->Update();
+    }
 
     // 行列の取得
     m_view = m_cameraComp->GetView();
     m_proj = m_cameraComp->GetProj();
+
+    if (m_skyBoxObject) m_skyBoxObject->Update();
 }
 
 void TitleScene::Draw(ID3D11DeviceContext* context)
 {
     // 3D描画
-    if (m_pSkyBox) m_pSkyBox->Draw(context, m_view, m_proj);
+    for (auto& obj : m_gameObjects)
+    {
+        obj->Draw(context, m_view, m_proj);
+    }
     m_stageManager->Draw(context, m_view, m_proj);
-
-    if (m_titleCar) m_titleCar->Draw(context, m_view, m_proj);
-    if (m_wheelFL)  m_wheelFL->Draw(context, m_view, m_proj);
-    if (m_wheelFR)  m_wheelFR->Draw(context, m_view, m_proj);
-    if (m_wheelRL)  m_wheelRL->Draw(context, m_view, m_proj);
-    if (m_wheelRR)  m_wheelRR->Draw(context, m_view, m_proj);
 
     // 2D描画（UI・ロゴ）
     SpriteManager::Instance().Begin(); // 2D描画モード開始
@@ -244,50 +267,6 @@ void TitleScene::Draw(ID3D11DeviceContext* context)
     if (m_pressButton) m_pressButton->Draw();
 
     SpriteManager::Instance().End();
-}
-
-// パーツのローカル行列と全体回転を合成する関数
-void TitleScene::ApplyTransform(GameObject* obj, const TransformData& local, float rotY)
-{
-    if (!obj) return;
-
-    // パーツのスケール・回転・位置（JSONの値そのまま）
-    DirectX::XMMATRIX mLocal =
-        DirectX::XMMatrixScaling(local.scale, local.scale, local.scale) *
-        DirectX::XMMatrixRotationRollPitchYaw(
-            DirectX::XMConvertToRadians(local.rotX),
-            DirectX::XMConvertToRadians(local.rotY),
-            DirectX::XMConvertToRadians(local.rotZ)
-        ) *
-        DirectX::XMMatrixTranslation(local.posX, local.posY, local.posZ);
-
-    // マップの遠くに飛ばすのをやめ、原点で回転させるだけにする
-    DirectX::XMMATRIX mAll =
-        DirectX::XMMatrixScaling(m_allOffset.scale, m_allOffset.scale, m_allOffset.scale) *
-        DirectX::XMMatrixRotationRollPitchYaw(
-            DirectX::XMConvertToRadians(m_allOffset.rotX),
-            DirectX::XMConvertToRadians(m_allOffset.rotY + rotY),
-            DirectX::XMConvertToRadians(m_allOffset.rotZ)
-        );
-
-    // 合成
-    DirectX::XMMATRIX finalWorld = mLocal * mAll;
-
-    // 分解して GameObject にセット
-    DirectX::XMVECTOR s, r, t;
-    DirectX::XMMatrixDecompose(&s, &r, &t, finalWorld);
-
-    DirectX::XMFLOAT3 fPos, fScale;
-    DirectX::XMStoreFloat3(&fPos, t);
-    DirectX::XMStoreFloat3(&fScale, s);
-
-    obj->SetPos(fPos.x, fPos.y, fPos.z);
-    obj->SetScale(fScale.x, fScale.y, fScale.z);
-
-    // 回転は簡易加算
-    obj->SetRot(DirectX::XMConvertToRadians(local.rotX + m_allOffset.rotX),
-        DirectX::XMConvertToRadians(local.rotY + m_allOffset.rotY + rotY),
-        DirectX::XMConvertToRadians(local.rotZ + m_allOffset.rotZ));
 }
 
 // JSONへのセーブ処理 ▼

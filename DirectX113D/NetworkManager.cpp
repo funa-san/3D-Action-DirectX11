@@ -87,7 +87,7 @@ bool NetworkManager::ProcessReceivedPacket(const PacketCarUpdate& packet)
     return false;
 }
 
-void NetworkManager::ReceivePackets(std::vector<PacketCarUpdate>& outPackets, std::vector<PacketHitEvent>& outHitEvents)
+void NetworkManager::ReceivePackets(std::vector<PacketCarUpdate>& outPackets, std::vector<PacketHitEvent>& outHitEvents, bool* outPingReceived)
 {
     if (!m_isInitialized || m_socket == INVALID_SOCKET) return;
 
@@ -117,13 +117,43 @@ void NetworkManager::ReceivePackets(std::vector<PacketCarUpdate>& outPackets, st
             if (header->type == PacketType::CarUpdate && bytesReceived == sizeof(PacketCarUpdate))
             {
                 PacketCarUpdate* pkt = reinterpret_cast<PacketCarUpdate*>(buffer);
-                // シーケンス順序の検証に合格したものだけを採用する
-                if (ProcessReceivedPacket(*pkt)) outPackets.push_back(*pkt);
+                if (m_simOutOfOrder)
+                {
+                    if (m_hasHeldPkt)
+                    {
+                        // 新しいパケットを先に処理する
+                        if (ProcessReceivedPacket(*pkt)) outPackets.push_back(*pkt);
+                        else m_discardedOldPackets++;
+
+                        // 保留していた古いパケットを後から処理する
+                        if (ProcessReceivedPacket(m_heldPkt)) outPackets.push_back(m_heldPkt);
+                        else m_discardedOldPackets++;
+
+                        m_hasHeldPkt = false;
+                    }
+                    else
+                    {
+                        // 最初のパケットは保留して次を待つ
+                        m_heldPkt = *pkt;
+                        m_hasHeldPkt = true;
+                    }
+                }
+                else
+                {
+                    // 通常の処理
+                    if (ProcessReceivedPacket(*pkt)) outPackets.push_back(*pkt);
+                    else m_discardedOldPackets++; // 遅延による自然な逆転があった場合のカウント
+                }
             }
             // 攻撃（ヒットイベント）データ
             else if (header->type == PacketType::HitEvent && bytesReceived == sizeof(PacketHitEvent))
             {
                 outHitEvents.push_back(*reinterpret_cast<PacketHitEvent*>(buffer));
+            }
+            // Pingパケットを受信した場合
+            else if (header->type == PacketType::Ping)
+            {
+                if (outPingReceived) *outPingReceived = true;
             }
         }
     }

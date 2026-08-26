@@ -20,6 +20,11 @@ private:
     std::unique_ptr<Sprite2D> m_rankSprite;      // 順位表示用の統合スプライト
 	std::unique_ptr<Sprite2D> m_countdownSprite; // カウントダウン用の統合スプライト
     std::unique_ptr<Sprite2D> m_goalSprite;      // GOAL画像用スプライト
+    std::unique_ptr<Sprite2D> m_selectUISprite;  //
+    // ランキング用のスプライト
+    std::unique_ptr<Sprite2D> m_playerUISprite;
+    std::unique_ptr<Sprite2D> m_rankingBarSprite;
+    std::unique_ptr<Sprite2D> m_timeUISprite;
 
     // 描画用の状態を保持する変数
     int m_currentSpeedKmH = 0;
@@ -55,6 +60,40 @@ private:
     float m_testGoalTimer = -1.0f;
     bool m_isTestGoalPlaying = false;
 
+    // ランキングUIのテスト表示用フラグ
+    bool m_isTestRankingPlaying = false;
+
+    // ランキングアニメーション用のタイマー
+    float m_rankingAnimTimer = 0.0f;
+    bool m_wasRanking = false;
+
+    // バーの設定
+    DirectX::XMFLOAT2 m_resultRankPos[4] = {
+          { 640.0f, 220.0f },
+          { 640.0f, 340.0f },
+          { 640.0f, 460.0f },
+          { 640.0f, 580.0f }
+    };
+    float m_resultBarScale = 1.0f;
+
+    // プレイヤーアイコンの設定
+    DirectX::XMFLOAT2 m_resultPlayerOffset[4] = {
+        { -170.0f, 0.0f }, { -170.0f, 0.0f }, { -170.0f, 0.0f }, { -170.0f, 0.0f }
+    };
+    float m_resultPlayerScale[4] = { 0.7f, 0.7f, 0.7f, 0.7f };
+
+    // タイム数字の設定
+    DirectX::XMFLOAT2 m_resultTimeOffset[4] = {
+        { 30.0f, 0.0f }, { 30.0f, 0.0f }, { 30.0f, 0.0f }, { 30.0f, 0.0f }
+    };
+    float m_resultTimeScale[4] = { 0.5f, 0.5f, 0.5f, 0.5f };
+    float m_resultTimeSpacing[4] = { 35.0f, 35.0f, 35.0f, 35.0f };
+
+    // UI選択画面の設定
+    DirectX::XMFLOAT2 m_selectBasePos = { 640.0f, 360.0f };
+    float m_selectSpacing = 150.0f;
+    float m_selectScale = 1.0f;
+
     const std::string m_uiConfigPath = "Asset/Config/gamescene_ui.json"; // 保存先
 
     /**
@@ -66,6 +105,21 @@ private:
      * @brief 
      */
     void SetSpeedUV(Sprite2D* sprite, int number);
+
+    /**
+     * @brief プレイヤー(1P〜4P)のUV座標を設定する
+     */
+    void SetPlayerUV(Sprite2D* sprite, int playerIndex);
+
+    /**
+     * @brief ランキングバー(1位〜4位)のUV座標を設定する
+     */
+    void SetRankingBarUV(Sprite2D* sprite, int rankIndex);
+
+    /**
+     * @brief タイムの数字(0〜9, コロン)のUV座標を設定する
+     */
+    void SetTimeUV(Sprite2D* sprite, char character);
 
     void SaveConfig();
     void LoadConfig();
@@ -103,11 +157,14 @@ public:
      */
     void UpdateRank(int rank);
 
+    // ランキング専用のタイマー更新関数
+    void UpdateRankingTimer(float dt, bool isRanking);
+
     /**
      * @brief すべてのUI要素を描画する
      * @note SpriteManager::Instance().Begin() と End() の間で呼んでください。
      */
-    void Draw();
+    void Draw(int state);
 
     /**
      * @brief カウントダウンのUI状態を更新して描画する
@@ -126,4 +183,13 @@ public:
      * @brief UI調整用のImGuiウィンドウを描画する
      */
     void DrawImGui();
+
+    void DrawResultSelect(int cursorIndex);
+
+    /**
+     * @brief 画像を使ったランキング結果を描画する
+     * @param finalRanking 1位〜4位のプレイヤーインデックス(0〜3)の配列
+     * @param finalTimes   1位〜4位のゴールタイムの配列
+     */
+    void DrawRanking(const std::array<int, 4>& finalRanking, const std::array<float, 4>& finalTimes);
 };

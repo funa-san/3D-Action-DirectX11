@@ -3,7 +3,6 @@
 #include "SceneTransitionData.h"
 #include "GameObject.h"
 #include "CameraComponent.h"
-#include "SkyBox.h"
 #include "StageManager.h"
 #include "TransformData.h"
 #include "Sprite2D.h"
@@ -44,17 +43,20 @@ private:
 
     std::unique_ptr<LobbyUIManager> m_uiManager; // UIの描画と設定を管理するマネージャー
 
+    // 3D空間・モデル用
+    std::vector<std::unique_ptr<GameObject>> m_gameObjects;
+
     // TitleSceneから引き継いだ3Dデータ群
-    std::unique_ptr<GameObject> m_cameraObject;
+    GameObject* m_cameraObject = nullptr;
     std::shared_ptr<CameraComponent> m_cameraComp;
-    std::unique_ptr<SkyBox> m_pSkyBox;
+    GameObject* m_skyBoxObject = nullptr;
     std::unique_ptr<StageManager> m_stageManager;
 
-    std::unique_ptr<GameObject> m_titleCar;
-    std::unique_ptr<GameObject> m_wheelFL;
-    std::unique_ptr<GameObject> m_wheelFR;
-    std::unique_ptr<GameObject> m_wheelRL;
-    std::unique_ptr<GameObject> m_wheelRR;
+    GameObject* m_titleCar = nullptr;
+    GameObject* m_wheelFL = nullptr;
+    GameObject* m_wheelFR = nullptr;
+    GameObject* m_wheelRL = nullptr;
+    GameObject* m_wheelRR = nullptr;
 
     DirectX::XMMATRIX m_view;           // ビュー行列
     DirectX::XMMATRIX m_proj;           // プロジェクション行列
@@ -65,7 +67,6 @@ private:
     TransformData* m_pTransRL = nullptr;
     TransformData* m_pTransRR = nullptr;
     TransformData m_allOffset;
-    float m_carRotation = 0.0f;         // 現在の車の回転角度
 
     /**
      * @brief 3Dモデル（背景、車体、タイヤ）の更新処理を行う
@@ -88,13 +89,8 @@ private:
      */
     void ProcessWaitingLogic();
 
-    /**
-     * @brief JSONのローカル座標と全体の回転を加味してオブジェクトの姿勢を更新する
-     * @param obj 姿勢を適用する対象のGameObjectポインタ
-     * @param local 対象オブジェクトのローカルTransformデータ
-     * @param rotY 全体に適用するY軸の回転角度（度数法）
-     */
-    void ApplyTransform(GameObject* obj, const TransformData& local, float rotY);
+    // 背景や車をセットアップする関数
+    void SetupShowroom(ID3D11Device* device);
 
 public:
     /**

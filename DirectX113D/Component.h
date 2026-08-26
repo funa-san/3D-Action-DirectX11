@@ -29,6 +29,9 @@ public:
      */
     virtual void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj) {}
 
+    // 2D UI描画用の仮想関数
+    virtual void DrawUI() {}
+
     void SetOwner(GameObject* owner) { m_owner = owner; }
     GameObject* GetOwner() const { return m_owner; }
 };

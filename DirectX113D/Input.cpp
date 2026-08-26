@@ -27,11 +27,22 @@ void Input::Update()
 	//キー入力を更新
 	BOOL hr = GetKeyboardState(m_Instance->keyState);
 
-	//コントローラー入力を更新(XInput)
-	XInputGetState(0, &(m_Instance->controllerState));
+	HWND foregroundWindow = GetForegroundWindow(); // 現在一番手前にあるウィンドウを取得
+	DWORD foregroundPID = 0;
+	GetWindowThreadProcessId(foregroundWindow, &foregroundPID); // そのウィンドウのプロセスIDを取得
 
-	if (XInputGetState(0, &(m_Instance->controllerState)) != ERROR_SUCCESS)
+	// 一番手前にあるウィンドウのプロセスIDが、自分自身のプロセスIDと一致するか確認
+	if (foregroundPID == GetCurrentProcessId())
 	{
+		// アクティブな時だけコントローラーの入力を受け付ける
+		if (XInputGetState(0, &(m_Instance->controllerState)) != ERROR_SUCCESS)
+		{
+			ZeroMemory(&(m_Instance->controllerState), sizeof(XINPUT_STATE));
+		}
+	}
+	else
+	{
+		// 非アクティブな時は、入力を強制的にゼロクリアする
 		ZeroMemory(&(m_Instance->controllerState), sizeof(XINPUT_STATE));
 	}
 

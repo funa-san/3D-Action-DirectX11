@@ -5,7 +5,6 @@
 #include "GameConfig.h"
 #include "SceneManager.h"
 #include "StageEditorScene.h"
-#include "PhysicsManager.h"
 #include <imgui.h>
 
 void DebugUIManager::Init(
@@ -26,125 +25,225 @@ void DebugUIManager::Init(
     m_multiplayerManager = multiplayerManager;
 }
 
+// ==========================================
+// ここから下は先ほどと同じです
+// ==========================================
+
+// Unity風のプロパティ入力ヘルパー（ラベルと入力欄の均等配置）
+static void DrawInspectorVec3(const char* label, float* values, float resetValue = 0.0f, float speed = 0.1f)
+{
+    ImGui::PushID(label);
+    ImGui::Columns(2, nullptr, false);
+    ImGui::SetColumnWidth(0, 110.0f);
+    ImGui::TextUnformatted(label);
+    ImGui::NextColumn();
+
+    ImGui::PushItemWidth(-1);
+    ImGui::DragFloat3("##v", values, speed);
+    ImGui::PopItemWidth();
+
+    ImGui::Columns(1);
+    ImGui::PopID();
+}
+
+static void DrawInspectorFloat(const char* label, float* value, float min = 0.0f, float max = 0.0f, float speed = 0.1f)
+{
+    ImGui::PushID(label);
+    ImGui::Columns(2, nullptr, false);
+    ImGui::SetColumnWidth(0, 110.0f);
+    ImGui::TextUnformatted(label);
+    ImGui::NextColumn();
+
+    ImGui::PushItemWidth(-1);
+    if (min < max) {
+        ImGui::SliderFloat("##f", value, min, max, "%.2f");
+    }
+    else {
+        ImGui::DragFloat("##f", value, speed, 0.0f, 0.0f, "%.2f");
+    }
+    ImGui::PopItemWidth();
+
+    ImGui::Columns(1);
+    ImGui::PopID();
+}
+
 bool DebugUIManager::Draw()
 {
+    // --- 1. 左上: レース情報（HUDオーバーレイ） ---
     if (m_carController)
     {
-        ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_FirstUseEver); // 左上に配置
-        ImGui::SetNextWindowSize(ImVec2(250, 120), ImGuiCond_FirstUseEver);
-        ImGui::Begin("RACE INFO", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize);
+        ImGui::SetNextWindowPos(ImVec2(16, 16), ImGuiCond_Always);
+        ImGui::SetNextWindowBgAlpha(0.4f);
+        ImGui::Begin("HUD_Overlay", nullptr,
+            ImGuiWindowFlags_NoDecoration |
+            ImGuiWindowFlags_AlwaysAutoResize |
+            ImGuiWindowFlags_NoFocusOnAppearing |
+            ImGuiWindowFlags_NoNav);
 
-        ImGui::SetWindowFontScale(1.5f);
-        ImGui::TextColored(ImVec4(1, 1, 0, 1), "LAP: %d", m_carController->GetRaceData().GetCurrentLap());
-        ImGui::Text("TIME: %.2f", m_carController->GetRaceData().GetCurrentLapTime());
+        //　一番上にFPSを表示
+        ImGui::TextColored(ImVec4(1.0f, 1.0f, 1.0f, 1.0f), "FPS: %.0f", ImGui::GetIO().Framerate);
+        ImGui::Separator();
 
-        if (m_carController->GetRaceData().GetBestLapTime() < 9000.0f) 
-        {
-            ImGui::TextColored(ImVec4(0, 1, 1, 1), "BEST: %.2f", m_carController->GetRaceData().GetBestLapTime());
+        ImGui::TextColored(ImVec4(0.2f, 0.8f, 1.0f, 1.0f), "RACE MONITOR");
+        ImGui::Separator();
+        ImGui::Text("LAP : %d / 3", m_carController->GetRaceData().GetCurrentLap());
+        ImGui::Text("TIME: %.2f s", m_carController->GetRaceData().GetCurrentLapTime());
+
+        float bestTime = m_carController->GetRaceData().GetBestLapTime();
+        if (bestTime < 9000.0f) {
+            ImGui::TextColored(ImVec4(1.0f, 0.84f, 0.0f, 1.0f), "BEST: %.2f s", bestTime);
         }
-        else
-        {
-            ImGui::TextColored(ImVec4(0.5f, 0.5f, 0.5f, 1), "BEST: --.--");
+        else {
+            ImGui::TextDisabled("BEST: --.--");
         }
-
-        ImGui::SetWindowFontScale(1.0f); // 戻す
         ImGui::End();
     }
 
-    ImGui::Begin("Object Control");
+    // 右側固定
+    ImGuiIO& io = ImGui::GetIO();
+    float panelWidth = 360.0f;
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - panelWidth, 0), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(panelWidth, io.DisplaySize.y), ImGuiCond_Always);
+
+    ImGuiWindowFlags inspectorFlags =
+        ImGuiWindowFlags_NoMove |
+        ImGuiWindowFlags_NoResize |
+        ImGuiWindowFlags_NoCollapse;
+
+    ImGui::Begin("Inspector", nullptr, inspectorFlags);
 
     // ==========================================
-    // PhysX レイキャスト（当たり判定）テスト
+    // セクション1: Network & Multiplayer (最上部に配置)
     // ==========================================
-    if (ImGui::CollapsingHeader("PhysX Raycast Test", ImGuiTreeNodeFlags_DefaultOpen))
+    if (ImGui::CollapsingHeader("Multiplayer & Network", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        physx::PxScene* scene = PhysicsManager::Instance().GetScene();
-        if (scene && m_pAllOffset)
+        if (m_multiplayerManager)
         {
-            physx::PxVec3 origin(m_pAllOffset->posX, m_pAllOffset->posY + 100.0f, m_pAllOffset->posZ);
-            physx::PxVec3 unitDir(0.0f, -1.0f, 0.0f);
-            physx::PxReal maxDistance = 200.0f;
+            bool isOnline = m_multiplayerManager->IsOnlineMode();
+            ImGui::Text("Status: %s", isOnline ? "ONLINE (Connected)" : "OFFLINE (Solo)");
+            ImGui::Text("My Client ID: %d", (int)m_multiplayerManager->GetMyClientId());
+            ImGui::Text("Room Members: %d / %d",
+                m_multiplayerManager->GetReadyPlayerCount(),
+                m_multiplayerManager->GetTargetPlayerCount());
 
-            physx::PxRaycastBuffer hit;
-            bool isHit = scene->raycast(origin, unitDir, maxDistance, hit);
+            ImGui::Spacing();
+            ImGui::SeparatorText("Network Simulator");
 
-            if (isHit)
+            // パケットロス率シミュレーション
+            m_multiplayerManager->DrawDebugGUI();
+
+            ImGui::Spacing();
+            float currentPing = m_multiplayerManager->GetCurrentPing();
+
+            // Ping値に応じて色を変える（50ms以下なら緑、それ以上なら黄〜赤）
+            ImVec4 pingColor = (currentPing < 50.0f) ? ImVec4(0.2f, 1.0f, 0.2f, 1.0f) : ImVec4(1.0f, 0.6f, 0.0f, 1.0f);
+            ImGui::TextColored(pingColor, "Latency (Ping): %.1f ms", currentPing);
+
+            ImGui::PushItemWidth(-1);
+            // 波形グラフ（縦軸は0〜100msで固定。超えるとグラフの上に突き抜けます）
+            ImGui::PlotLines("##PingGraph",
+                m_multiplayerManager->GetPingHistory(), 90,
+                m_multiplayerManager->GetPingHistoryOffset(),
+                nullptr, 0.0f, 100.0f, ImVec2(0, 50));
+            ImGui::PopItemWidth();
+
+            ImGui::Spacing();
+            ImGui::SeparatorText("Sync & Dead Reckoning");
+
+            // 補間追従速度や予測の設定
+            static float lerpSharpness = 15.0f;
+            DrawInspectorFloat("Lerp Sharpness", &lerpSharpness, 1.0f, 40.0f);
+
+            static float timeoutThreshold = 2.0f;
+            DrawInspectorFloat("Timeout (sec)", &timeoutThreshold, 0.5f, 5.0f);
+
+            // 接続中の他車一覧
+            const auto& networkCars = m_multiplayerManager->GetNetworkCars();
+            if (ImGui::TreeNode("Remote Vehicles", "Connected Cars (%zu)", networkCars.size()))
             {
-                physx::PxVec3 hitPos = hit.block.position;
-                ImGui::TextColored(ImVec4(0, 1, 0, 1), "HIT! Ground Pos: (%.1f, %.1f, %.1f)", hitPos.x, hitPos.y, hitPos.z);
-                ImGui::Text("Distance to Ground: %.2f", hit.block.distance);
+                for (const auto& [id, carPtr] : networkCars)
+                {
+                    if (ImGui::TreeNode((void*)(intptr_t)id, "Client [%d]", id))
+                    {
+                        ImGui::Text("Pos: (%.1f, %.1f, %.1f)", carPtr->GetPosX(), 0.0f, carPtr->GetPosZ());
+                        ImGui::Text("Vel: (%.2f, %.2f)", carPtr->GetVelX(), carPtr->GetVelZ());
+                        ImGui::Text("Virtual Lap: %d", carPtr->GetVirtualLap());
+                        ImGui::Text("Is Finished: %s", carPtr->IsFinished() ? "YES" : "NO");
+                        ImGui::TreePop();
+                    }
+                }
+                ImGui::TreePop();
             }
-            else
-            {
-                ImGui::TextColored(ImVec4(1, 0, 0, 1), "NO HIT (In the air...)");
-            }
+        }
+        else
+        {
+            ImGui::TextDisabled("MultiplayerManager is not attached.");
         }
     }
 
-    // カメラ操作セクション
-    if (m_cameraComp && ImGui::CollapsingHeader("Camera Control", ImGuiTreeNodeFlags_DefaultOpen))
+    // ==========================================
+    // セクション2: Transform (All Objects)
+    // ==========================================
+    if (m_pAllOffset && ImGui::CollapsingHeader("Transform (Car Root)", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        ImGui::DragFloat3("Camera Pos", &m_cameraComp->GetEye().x, 1.0f);
-        ImGui::DragFloat3("Camera Target", &m_cameraComp->GetTarget().x, 1.0f);
-        ImGui::DragFloat("Camera Distance", &m_cameraComp->GetDistance(), 5.0f);
-        ImGui::DragFloat("Camera Height", &m_cameraComp->GetHeight(), 5.0f);
+        DrawInspectorVec3("Position", &m_pAllOffset->posX, 0.0f, 0.5f);
+        DrawInspectorVec3("Rotation", &m_pAllOffset->rotX, 0.0f, 1.0f);
+        DrawInspectorFloat("Scale", &m_pAllOffset->scale, 0.01f, 10.0f, 0.01f);
+    }
 
-        if (m_pAllOffset) {
-            float carYawRad = DirectX::XMConvertToRadians(m_pAllOffset->rotY);
-            float carYawDeg = DirectX::XMConvertToDegrees(carYawRad);
-            ImGui::Text("Camera Yaw (Deg): %.2f", carYawDeg);
+    // ==========================================
+    // セクション3: Camera Component
+    // ==========================================
+    if (m_cameraComp && ImGui::CollapsingHeader("Camera Component"))
+    {
+        DrawInspectorVec3("Eye", &m_cameraComp->GetEye().x, 0.0f, 1.0f);
+        DrawInspectorVec3("Target", &m_cameraComp->GetTarget().x, 0.0f, 1.0f);
+        DrawInspectorFloat("Distance", &m_cameraComp->GetDistance(), 50.0f, 1000.0f, 5.0f);
+        DrawInspectorFloat("Height", &m_cameraComp->GetHeight(), 10.0f, 500.0f, 5.0f);
+
+        if (ImGui::Button("Reset to Default", ImVec2(-1, 24)))
+        {
+            m_cameraComp->GetEye() = { 0.0f, 200.0f, -600.0f };
+            m_cameraComp->GetTarget() = { 0.0f, 0.0f, 0.0f };
         }
     }
 
-    if (m_cameraComp && ImGui::Button("Reset Camera"))
-    {
-        m_cameraComp->GetEye() = { 0.0f, 200.0f, -600.0f };
-        m_cameraComp->GetTarget() = { 0.0f,   0.0f,    0.0f };
-    }
-
-    // 全体操作セクション
-    if (m_pAllOffset && ImGui::CollapsingHeader("All Objects", ImGuiTreeNodeFlags_DefaultOpen))
-    {
-        ImGui::DragFloat3("All Pos", &m_pAllOffset->posX, 0.1f);
-        ImGui::DragFloat3("All Rot", &m_pAllOffset->rotX, 0.5f);
-        ImGui::DragFloat("All Scale", &m_pAllOffset->scale, 0.01f);
-    }
-    ImGui::Separator();
-
-    //車のパラメーター調整UIを呼び出す
-    if (m_carController)
+    // ==========================================
+    // セクション4: Vehicle Physics & Controls
+    // ==========================================
+    if (m_carController && ImGui::CollapsingHeader("Vehicle Physics"))
     {
         m_carController->DrawDebugGUI();
     }
 
-    if (ImGui::Button("Save Config"))
+    // ==========================================
+    // 下部固定: グローバルアクション（Save & Scene Switch）
+    // ==========================================
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+
+    if (ImGui::Button("Save Transform Config", ImVec2(-1, 30)))
     {
-        // 座標の保存（ポインタ経由で渡す）
         if (m_cameraComp && m_pAllOffset && m_pObjectTransforms)
         {
             GameConfig::SaveTransformConfig(m_savePath, m_cameraComp, *m_pAllOffset, *m_pObjectTransforms);
         }
-        if (m_carController) m_carController->SaveConfig(); // 車パラメーターの保存
+        if (m_carController) m_carController->SaveConfig();
     }
 
-    ImGui::End();
-
-    ImGui::Begin("Scene Selector");
     bool changeToStageEditor = false;
-    if (ImGui::Button("Go to Stage Editor Scene"))
+    if (ImGui::Button("Open Stage Editor", ImVec2(-1, 26)))
     {
         changeToStageEditor = true;
     }
+
     ImGui::End();
 
     if (changeToStageEditor && m_pDevice)
     {
         SceneManager::Instance().ChangeScene(new StageEditorScene(), m_pDevice);
         return true;
-    }
-
-    if (m_multiplayerManager) {
-        m_multiplayerManager->DrawDebugGUI();
     }
 
     return false;

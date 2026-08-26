@@ -11,11 +11,14 @@
 #include "TcpNetworkManager.h"
 #include "NetworkCar.h"
 #include "TransformData.h"
+
 #include <d3d11.h>
 #include <unordered_map>
 #include <memory>
 #include <string>
 #include <vector>
+#include <queue>
+#include <chrono>
 
 class CarController;
 
@@ -32,6 +35,18 @@ struct CarPartsTransforms
     TransformData wheelRR;
 };
 
+/**
+ * @struct DelayedPacket
+ * @brief ネットワーク遅延シミュレータ用の汎用パケットラッパー
+ * @tparam T パケットの型
+ */
+template <typename T>
+struct DelayedPacket
+{
+    T packet;                                          ///< 実際のパケットデータ
+    std::chrono::steady_clock::time_point releaseTime; ///< ゲームに反映されるべき実時間
+};
+
 class MultiplayerManager
 {
 private:
@@ -46,10 +61,10 @@ private:
 
     uint8_t m_myClientId = 0;
     const uint16_t SERVER_PORT = 50000;
-    const std::string SERVER_IP = "127.0.0.1";
+    const std::string SERVER_IP = "26.242.225.6";
 
     int m_hitCooldown = 0;
-    bool m_isOnlineMode = true;
+    bool m_isOnlineMode = false;
 
     // ロビーにいるプレイヤーのリスト（動的確保を防ぐための連続メモリ）
     std::vector<uint8_t> m_readyPlayers;
@@ -57,7 +72,35 @@ private:
 
     bool m_isGameStarted = false;
 
+    // 入室直後、サーバーから自分より先に入った人の情報を受け取るまで待つフラグ
+    bool m_isJustJoined = false;
+
     std::vector<PacketHitEvent> m_recentHitEvents;
+
+    // ネットワークメトリクス・シミュレータ用
+    int m_simulatedDropRate = 0;      ///< パケットロス率
+    int m_simulatedLatencyMs = 0;     ///< 人工レイテンシ
+    bool m_showGhost = false;         ///< ゴーストカーの可視化フラグ
+
+    float m_pingTimer = 0.0f;
+    float m_currentPing = 0.0f;
+    float m_pingHistory[90] = {};
+    int m_pingHistoryOffset = 0;
+    std::chrono::steady_clock::time_point m_lastPingTime;
+
+    // 遅延シミュレータ用のキュー
+    std::queue<DelayedPacket<PacketCarUpdate>> m_delayedCarUpdates;
+    std::queue<DelayedPacket<PacketHitEvent>> m_delayedHitEvents;
+
+    // 帯域モニター用
+    float m_txBytesAcc = 0.0f;
+    float m_rxBytesAcc = 0.0f;
+    float m_txKbps = 0.0f;
+    float m_rxKbps = 0.0f;
+    float m_txHistory[90] = { 0 };
+    float m_rxHistory[90] = { 0 };
+    int m_bandwidthOffset = 0;
+    float m_bandwidthTimer = 0.0f;
 
     MultiplayerManager() = default;
     ~MultiplayerManager();
@@ -67,6 +110,8 @@ private:
     MultiplayerManager& operator=(const MultiplayerManager&) = delete;
 
 public:
+    bool m_simulateDisconnect = false; // 回線切断シミュレーション
+
     static MultiplayerManager& Instance()
     {
         static MultiplayerManager instance;
@@ -88,8 +133,9 @@ public:
      * @param isFinished 完走フラグ
      * @param currentLap 現在の周回数
      * @param baseTransforms モデル描画用のローカルオフセット群
+	 * @param finishTime ゴールタイム（ゴール後のランキング表示用）
      */
-    void SyncGameState(ID3D11Device* device, const TransformData& localOffset, float velX, float velZ, float steerAngle, bool isOnRoad, bool isFinished, uint8_t currentLap, const CarPartsTransforms& baseTransforms);
+    void SyncGameState(ID3D11Device* device, const TransformData& localOffset, float velX, float velZ, float steerAngle, bool isOnRoad, bool isFinished, uint8_t currentLap, const CarPartsTransforms& baseTransforms, float finishTime);
 
     /**
      * @brief 相手に攻撃（体当たり）を当てたイベントをUDPで送信する
@@ -114,6 +160,7 @@ public:
     void UpdateLobby();
     bool IsAllReady() const;
     void ResetLobbyState();
+    void ResetForRematch();
     void SendGameStartSignal();
     bool IsGameStarted() const { return m_isGameStarted; }
 
@@ -121,11 +168,18 @@ public:
     int GetTargetPlayerCount() const { return m_targetPlayerCount; }
     uint8_t GetMyClientId() const { return m_myClientId; }
 
+    float GetCurrentPing() const { return m_currentPing; }
+    const float* GetPingHistory() const { return m_pingHistory; }
+    int GetPingHistoryOffset() const { return m_pingHistoryOffset; }
+
     /**
      * @brief ロビー内の参加者リストにおける自身の順位（スタートグリッド）を取得する
      * @return int グリッドインデックス（0〜3）
      */
     int GetMyGridIndex() const;
+
+    //  ロビーに入室している全プレイヤーのIDリストを取得する
+    const std::vector<uint8_t>& GetPlayersInRoom() const { return m_readyPlayers; }
 
     // 準備完了状態になっているプレイヤーの人数を取得する
     int GetReadyMemberCount() const 

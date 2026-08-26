@@ -159,17 +159,11 @@
     <ClCompile Include="CollisionDetector.cpp">
       <Filter>ソース ファイル\Physics</Filter>
     </ClCompile>
-    <ClCompile Include="PhysicsManager.cpp">
-      <Filter>ソース ファイル\Physics</Filter>
-    </ClCompile>
     <ClCompile Include="NetworkCar.cpp">
       <Filter>ソース ファイル\Network</Filter>
     </ClCompile>
     <ClCompile Include="NetworkManager.cpp">
       <Filter>ソース ファイル\Network</Filter>
-    </ClCompile>
-    <ClCompile Include="DebugDraw.cpp">
-      <Filter>ソース ファイル\Utility</Filter>
     </ClCompile>
     <ClCompile Include="MathUtility.cpp">
       <Filter>ソース ファイル\Utility</Filter>
@@ -235,6 +229,15 @@
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="CarPhysics.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="SkyBoxComponent.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="ShowcaseCarComponent.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Sound.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
   </ItemGroup>
@@ -335,17 +338,11 @@
     <ClInclude Include="CollisionDetector.h">
       <Filter>ヘッダー ファイル\Physics</Filter>
     </ClInclude>
-    <ClInclude Include="PhysicsManager.h">
-      <Filter>ヘッダー ファイル\Physics</Filter>
-    </ClInclude>
     <ClInclude Include="NetworkCar.h">
       <Filter>ヘッダー ファイル\Network</Filter>
     </ClInclude>
     <ClInclude Include="NetworkPacket.h">
       <Filter>ヘッダー ファイル\Network</Filter>
-    </ClInclude>
-    <ClInclude Include="DebugDraw.h">
-      <Filter>ヘッダー ファイル\Utility</Filter>
     </ClInclude>
     <ClInclude Include="MathUtility.h">
       <Filter>ヘッダー ファイル\Utility</Filter>
@@ -419,6 +416,18 @@
     <ClInclude Include="LobbyScene.h">
       <Filter>ヘッダー ファイル\Scene</Filter>
     </ClInclude>
+    <ClInclude Include="SkyBoxComponent.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="ShowcaseCarComponent.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Sound.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="SoundData.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Shader\VertexShader.hlsl">
@@ -446,6 +455,12 @@
       <Filter>リソース ファイル</Filter>
     </FxCompile>
     <FxCompile Include="PS_DebugLine.hlsl">
+      <Filter>リソース ファイル</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\PS_ProceduralDissolve.hlsl">
+      <Filter>リソース ファイル</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\VS_Screen.hlsl">
       <Filter>リソース ファイル</Filter>
     </FxCompile>
   </ItemGroup>

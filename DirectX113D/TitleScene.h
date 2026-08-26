@@ -3,10 +3,10 @@
 #include "GameObject.h"
 #include "CameraComponent.h"
 #include "TransformData.h"
-#include "SkyBox.h"         
-#include "StageManager.h"   
+#include "StageManager.h"
 #include "Sprite2D.h"
 
+#include <vector>
 #include <memory>
 #include <DirectXMath.h>
 #include <map>
@@ -21,20 +21,21 @@ private:
     bool m_isEnterPressed = false;
 
     // 3D空間・モデル用
-    std::unique_ptr<GameObject> m_cameraObject;
+    std::vector<std::unique_ptr<GameObject>> m_gameObjects;
+    GameObject* m_skyBoxObject = nullptr;
+    GameObject* m_cameraObject = nullptr;
     std::shared_ptr<CameraComponent> m_cameraComp;
+    std::unique_ptr<StageManager> m_stageManager;
     DirectX::XMMATRIX m_view;
     DirectX::XMMATRIX m_proj;
 
-    std::unique_ptr<SkyBox> m_pSkyBox;
-    std::unique_ptr<StageManager> m_stageManager;
 
     // 車体と4つのタイヤのモデル
-    std::unique_ptr<GameObject> m_titleCar;
-    std::unique_ptr<GameObject> m_wheelFL;
-    std::unique_ptr<GameObject> m_wheelFR;
-    std::unique_ptr<GameObject> m_wheelRL;
-    std::unique_ptr<GameObject> m_wheelRR;
+    GameObject* m_titleCar = nullptr;
+    GameObject* m_wheelFL = nullptr;
+    GameObject* m_wheelFR = nullptr;
+    GameObject* m_wheelRL = nullptr;
+    GameObject* m_wheelRR = nullptr;
 
     // 2D UI
     std::unique_ptr<Sprite2D> m_titleLogo;
@@ -49,7 +50,6 @@ private:
     TransformData* m_pTransRR = nullptr;
     TransformData m_allOffset;
 
-    float m_carRotation = 0.0f;
 
     // UIの設定値（ImGui操作＆JSON保存用）
     DirectX::XMFLOAT2 m_logoPos = { 640.0f, 180.0f };
@@ -61,11 +61,8 @@ private:
     // 演出用の変数
     bool m_isTransitioning = false;  // 演出中かどうか
     float m_transitionUiSpeed = 0.0f; // UIが右へ飛んでいくスピード
-    float m_transitionSpinSpeed = 0.3f; // 車が回転するスピード
 
     const std::string m_titleConfigPath = "Asset/Config/title_config.json"; // 保存先
-
-    void ApplyTransform(GameObject* obj, const TransformData& local, float rotY);
 
     // 設定の保存と読み込み関数
     void SaveConfig();

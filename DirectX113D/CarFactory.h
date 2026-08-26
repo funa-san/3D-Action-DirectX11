@@ -11,11 +11,9 @@
 #include <map>
 #include <memory>
 #include <string>
-#include <PxPhysicsAPI.h>
 
 #include "GameObject.h"
 #include "CarController.h"
-#include "GameScene.h" 
 
 class CarFactory
 {
@@ -34,7 +32,6 @@ public:
         ID3D11Device* device,
         std::vector<std::unique_ptr<GameObject>>& outGameObjects,
         std::map<std::string, TransformData>& outTransforms,
-        TransformData* allOffset,
-        physx::PxRigidDynamic** outCarActor
+        TransformData* allOffset
     );
 };

@@ -146,7 +146,7 @@ std::vector<std::vector<char>> TcpNetworkManager::ReceivePackets()
         readOffset += requiredSize;
     }
 
-    // パケットを切り出し終わった後、処理済みの部分を1回だけ削除する\
+    // パケットを切り出し終わった後、処理済みの部分を1回だけ削除する
     if (readOffset > 0)
     {
         m_recvBuffer.erase(m_recvBuffer.begin(), m_recvBuffer.begin() + readOffset);

@@ -7,7 +7,6 @@
 #include "IRaceVehicle.h"
 #include "CarPhysics.h"
 
-#include <PxPhysicsAPI.h>
 #include <memory>
 #include <array>
 
@@ -29,12 +28,19 @@ private:
     std::unique_ptr<ICarInput> m_inputStrategy;
     std::unique_ptr<CarPhysics> m_physics;
 
-    physx::PxRigidDynamic* m_carActor = nullptr;
     TransformData* m_pAllOffset = nullptr;
 
     CarInputState m_currentInput;
 
     bool m_isControlEnabled = false; ///< プレイヤーの操作を受け付けるかどうかのフラグ
+
+    // サウンドの音量を滑らかに変化させるための変数
+    float m_accelVolume = 0.0f;
+    float m_curveVolume = 0.0f;
+    // 音がスタートしたかどうかを記録するフラグ
+    bool m_isEngineSoundStarted = false;
+
+    void UpdateSound(float dt);
 
 public:
     static constexpr float CAR_HALF_LENGTH = 70.0f;
@@ -43,10 +49,9 @@ public:
 
     /**
      * @brief コントローラーの初期化とコンポーネントの生成を行う
-     * @param actor PhysXの剛体アクター
      * @param allOffset 車両のルートとなるトランスフォームデータ
      */
-    void Init(physx::PxRigidDynamic* actor, TransformData* allOffset);
+    void Init(TransformData* allOffset);
 
     /**
      * @brief 操作戦略（プレイヤー操作/AI操作）を動的に切り替える
