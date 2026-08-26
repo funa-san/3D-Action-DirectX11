@@ -14,6 +14,22 @@ void RaceManager::Init(StageManager* stageManager, std::shared_ptr<CarController
     m_pAllOffset = allOffset;
 }
 
+
+float RaceManager::GetRelativeProgress(const DirectX::XMFLOAT3& bumperPos, int hintIdx) const
+{
+    if (!m_pStageManager) return 0.0f;
+    int maxIdx = m_pStageManager->GetTotalPointsCount();
+    float goalIdxFloat = static_cast<float>(m_pStageManager->GetGoalLineIndex());
+
+    float rawProg = m_pStageManager->GetRaceProgress(bumperPos, hintIdx);
+    float relProg = rawProg - goalIdxFloat;
+
+    if (relProg < 0.0f) relProg += static_cast<float>(maxIdx);
+    if (relProg >= static_cast<float>(maxIdx)) relProg -= static_cast<float>(maxIdx);
+    return relProg;
+}
+
+
 void RaceManager::Update()
 {
     if (!m_pStageManager || !m_carController || !m_pAllOffset) return;
@@ -29,17 +45,6 @@ void RaceManager::Update()
     int maxIdx = m_pStageManager->GetTotalPointsCount();
     float goalIdxFloat = static_cast<float>(goalIdx);
 
-    // 進行度をゴールラインを 0.0 とした相対距離に変換するラムダ関数
-    auto GetRelativeProgress = [&](DirectX::XMFLOAT3 bumperPos, int hintIdx) -> float
-        {
-            float rawProg = m_pStageManager->GetRaceProgress(bumperPos, hintIdx);
-            float relProg = rawProg - goalIdxFloat;
-
-            if (relProg < 0.0f) relProg += static_cast<float>(maxIdx);
-            if (relProg >= static_cast<float>(maxIdx)) relProg -= static_cast<float>(maxIdx);
-            return relProg;
-        };
-
     int currentIdx = m_carController->GetRaceData().GetCurrentPointIndex();
 
     float oldProg = GetRelativeProgress(oldBumperPos, currentIdx);
@@ -53,12 +58,107 @@ void RaceManager::Update()
     m_carController->GetRaceData().SetCurrentPointIndex(closestIdx);
 
     float dt = TimeManager::Instance().GetDeltaTime();
+    // レース中およびゴール待ち中はタイマーを進める
+    if (m_currentState == RaceState::Racing || m_currentState == RaceState::Finished)
+    {
+        m_raceTimer += dt;
+    }
     m_carController->GetRaceData().UpdateLap(isCrossingForward, isCrossingBackward, newProg, closestIdx, goalIdx, maxIdx, dt);
 
     m_carController->SetOldPos(carPos);
     m_carController->SetOldBumperPos(frontBumperPos);
 
-    CalculateRankings();
+    // レース中のリアルタイム順位計算
+    if (m_currentState != RaceState::WaitSync && m_currentState != RaceState::Ranking)
+    {
+        CalculateRankings();
+    }
+
+    // 完走判定とランキングへの状態遷移ロジック
+    if (m_currentState == RaceState::Racing || m_currentState == RaceState::Finished)
+    {
+        bool isAnyoneFinished = false;
+        bool isEveryoneFinished = true;
+        int activePlayerCount = 1; // 自分は必ずいる
+
+        // 自車のチェック
+        if (m_carController->GetRaceData().IsFinished())
+        {
+            isAnyoneFinished = true;
+            // 初めてゴール判定された瞬間のタイムを記録する
+            if (m_finishTimes.find(m_carController->GetId()) == m_finishTimes.end())
+            {
+                m_finishTimes[m_carController->GetId()] = m_raceTimer;
+            }
+        }
+        else
+        {
+            isEveryoneFinished = false;
+        }
+
+        // 他車のチェック
+        if (MultiplayerManager::Instance().IsOnlineMode())
+        {
+            for (const auto& [id, carPtr] : MultiplayerManager::Instance().GetNetworkCars())
+            {
+                activePlayerCount++;
+                if (carPtr->IsFinished())
+                {
+                    isAnyoneFinished = true;
+                    // 他車がゴールした瞬間のタイムを記録する
+                    float networkTime = carPtr->GetFinishTime();
+                    if (networkTime > 0.0f)
+                    {
+                        m_finishTimes[id] = networkTime;
+                    }
+                }
+                else
+                {
+                    isEveryoneFinished = false;
+                }
+            }
+        }
+
+        // 1位がゴールしたらタイマー起動
+        // Racing状態で誰かがゴールしたら Finished に遷移し、タイマーを30秒にセット
+        if (isAnyoneFinished && m_currentState == RaceState::Racing)
+        {
+            // ※もし自分がゴールしていなくても、誰かがゴールすればタイマーは進む
+            // m_countdownTimer をここでは30秒のタイムリミットとして流用する
+            m_countdownTimer = 30.0f;
+            m_currentState = RaceState::Finished;
+        }
+
+        // ランキング画面への移行判定
+        if (m_currentState == RaceState::Finished)
+        {
+            m_countdownTimer -= dt;
+
+            // 全員ゴールした場合は、余韻の演出時間(3.0秒)に合わせてタイマーを短縮する
+            if (isEveryoneFinished && m_countdownTimer > 3.0f)
+            {
+                m_countdownTimer = 3.0f;
+            }
+
+            // タイマーが0.0f以下になったらランキングを確定させる
+            if (m_countdownTimer <= 0.0f)
+            {
+                FinalizeRankings();
+                m_currentState = RaceState::Ranking;
+                m_countdownTimer = 10.0f; // ランキングを10秒間表示するためのタイマーをセット
+            }
+
+            // ランキング画面を10秒経過で選択画面へ移行させる
+            if (m_currentState == RaceState::Ranking)
+            {
+                m_countdownTimer -= dt;
+                if (m_countdownTimer <= 0.0f)
+                {
+                    m_currentState = RaceState::ResultSelect;
+                }
+            }
+        }
+    }
 
     // 完走した場合はAI操作に切り替えるためのターゲット座標を流し込む
     if (m_carController->GetRaceData().IsFinished())
@@ -146,4 +246,84 @@ void RaceManager::CalculateRankings()
     }
 
     m_carController->GetRaceData().SetCurrentRank(myRank);
+}
+
+// ランキング確定処理
+void RaceManager::FinalizeRankings()
+{
+    // 初期化
+    m_finalRanking.fill(-1);
+    m_finalTimes.fill(-1.0f);
+
+    if (!m_pStageManager || !m_carController) return;
+
+    int maxIdx = m_pStageManager->GetTotalPointsCount();
+    float goalIdxFloat = static_cast<float>(m_pStageManager->GetGoalLineIndex());
+
+    auto GetRelativeProgress = [&](DirectX::XMFLOAT3 bumperPos, int hintIdx) -> float
+        {
+            float rawProg = m_pStageManager->GetRaceProgress(bumperPos, hintIdx);
+            float relProg = rawProg - goalIdxFloat;
+            if (relProg < 0.0f) relProg += static_cast<float>(maxIdx);
+            if (relProg >= static_cast<float>(maxIdx)) relProg -= static_cast<float>(maxIdx);
+            return relProg;
+        };
+
+    // 順位付けするためのテンポラリ構造体
+    struct VehicleData {
+        uint8_t id;
+        float totalProgress;
+    };
+    std::vector<VehicleData> vdList;
+
+    // 自車のデータを追加
+    {
+        int currentIdx = m_carController->GetRaceData().GetCurrentPointIndex();
+        DirectX::XMFLOAT3 bumperPos = m_carController->GetFrontBumperPos();
+        float prog = GetRelativeProgress(bumperPos, currentIdx);
+        float total = (m_carController->GetVirtualLap() * maxIdx) + prog;
+        vdList.push_back({ m_carController->GetId(), total });
+    }
+
+    // 他車のデータを追加
+    if (MultiplayerManager::Instance().IsOnlineMode())
+    {
+        for (const auto& [id, carPtr] : MultiplayerManager::Instance().GetNetworkCars())
+        {
+            DirectX::XMFLOAT3 bumperPos = carPtr->GetFrontBumperPos();
+            float prog = GetRelativeProgress(bumperPos, -1);
+            float total = (carPtr->GetVirtualLap() * maxIdx) + prog;
+            vdList.push_back({ carPtr->GetId(), total });
+        }
+    }
+
+    // 進捗が大きい順にソート（同値の場合はIDが若い方が優先）
+    std::sort(vdList.begin(), vdList.end(), [](const VehicleData& a, const VehicleData& b) {
+        if (a.totalProgress == b.totalProgress) return a.id < b.id;
+        return a.totalProgress > b.totalProgress;
+        });
+
+    // 確定した順番を m_finalRanking に登録
+    for (size_t i = 0; i < vdList.size() && i < 4; ++i)
+    {
+        // プレイヤーID
+        int playerIndex = 0; // デフォルトは1P(オフライン時)
+
+        if (MultiplayerManager::Instance().IsOnlineMode())
+        {
+            const auto& roomPlayers = MultiplayerManager::Instance().GetPlayersInRoom();
+            auto it = std::find(roomPlayers.begin(), roomPlayers.end(), vdList[i].id);
+            if (it != roomPlayers.end())
+            {
+                playerIndex = static_cast<int>(std::distance(roomPlayers.begin(), it));
+            }
+        }
+
+        m_finalRanking[i] = playerIndex;
+        // ゴールしていればタイムを記録、未完走は-1.0fのまま
+        if (m_finishTimes.find(vdList[i].id) != m_finishTimes.end())
+        {
+            m_finalTimes[i] = m_finishTimes[vdList[i].id];
+        }
+    }
 }

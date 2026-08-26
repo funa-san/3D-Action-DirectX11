@@ -70,3 +70,21 @@ bool GameConfig::LoadTransformConfig(const std::string& savePath, DirectX::XMFLO
     }
     return true;
 }
+
+bool GameConfig::LoadTitleConfig(const std::string& savePath, DirectX::XMFLOAT3& outCamEye, DirectX::XMFLOAT3& outCamTarget)
+{
+    std::ifstream file(savePath);
+    if (!file.is_open()) return false;
+
+    json j;
+    try { file >> j; }
+    catch (...) { return false; }
+
+    if (j.contains("camera")) {
+        auto& c = j["camera"];
+        outCamEye = { c["eye"][0].get<float>(), c["eye"][1].get<float>(), c["eye"][2].get<float>() };
+        outCamTarget = { c["target"][0].get<float>(), c["target"][1].get<float>(), c["target"][2].get<float>() };
+        return true;
+    }
+    return false;
+}

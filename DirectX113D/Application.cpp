@@ -2,7 +2,9 @@
 #include "SceneManager.h"
 #include "TitleScene.h"
 #include "GameScene.h"
+#include "Sound.h"
 #include "SpriteManager.h"
+
 #include <imgui.h>
 #include <imgui_impl_win32.h> 
 #include <imgui_impl_dx11.h>
@@ -120,6 +122,9 @@ void Application::Init(HINSTANCE hInst)
 
     SpriteManager::Instance().Init(m_pDevice.Get(), m_pDeviceContext.Get());
 
+    // サウンドシステム初期化
+    Sound::Instance().Init();
+
     // 初期シーンのロード開始
     SceneManager::Instance().ChangeScene(new TitleScene(), m_pDevice.Get());
 }
@@ -155,6 +160,8 @@ void Application::Terminate()
         }
         ImGui::DestroyContext();
     }
+    // サウンドシステム解放
+    Sound::Instance().Uninit();
 
     m_window.Terminate();
 }

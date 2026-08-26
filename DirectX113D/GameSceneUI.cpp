@@ -1,4 +1,6 @@
 #include "GameSceneUI.h"
+#include "Sound.h"
+
 #include <algorithm> 
 #include <imgui.h>
 #include <fstream>
@@ -31,6 +33,20 @@ void GameSceneUI::Init(ID3D11Device* device)
 	// ゴールUIの初期化
     m_goalSprite = std::make_unique<Sprite2D>();
     m_goalSprite->Load(device, "Asset/Texture/Goal.png");
+
+    // ランキングUIの初期化
+    m_playerUISprite = std::make_unique<Sprite2D>();
+    m_playerUISprite->Load(device, "Asset/Texture/PlayerUI.png");
+
+    m_rankingBarSprite = std::make_unique<Sprite2D>();
+    m_rankingBarSprite->Load(device, "Asset/Texture/RankingberUI.png");
+
+    m_timeUISprite = std::make_unique<Sprite2D>();
+    m_timeUISprite->Load(device, "Asset/Texture/TimeUI.png");
+
+    m_selectUISprite = std::make_unique<Sprite2D>();
+    m_selectUISprite->Load(device, "Asset/Texture/SelectUI.png");
+    m_selectUISprite->SetOriginCenter();
 
     // 初期状態の表示設定
     UpdateLap(1);
@@ -97,6 +113,30 @@ void GameSceneUI::UpdateRank(int rank)
     m_rankSprite->SetUVRect(uLeft, vTop, FRAME_WIDTH, FRAME_HEIGHT);
 }
 
+void GameSceneUI::UpdateRankingTimer(float dt, bool isRanking)
+{
+    // ImGuiのテスト再生中の場合はそちらを優先
+    if (m_isTestRankingPlaying)
+    {
+        m_rankingAnimTimer += dt;
+        return;
+    }
+
+    // ランキング画面に入った瞬間にタイマーを0にリセットする
+    if (isRanking && !m_wasRanking)
+    {
+        m_rankingAnimTimer = 0.0f;
+    }
+
+    // ランキング画面中はずっとタイマーを進める
+    if (isRanking)
+    {
+        m_rankingAnimTimer += dt;
+    }
+
+    m_wasRanking = isRanking;
+}
+
 void GameSceneUI::SetLapUV(Sprite2D* sprite, int index)
 {
     if (!sprite) return;
@@ -127,10 +167,72 @@ void GameSceneUI::SetSpeedUV(Sprite2D* sprite, int number)
     sprite->SetUVRect(uvIndex * 0.1f, 0.0f, 0.1f, 1.0f);
 }
 
-void GameSceneUI::Draw()
+void GameSceneUI::SetPlayerUV(Sprite2D* sprite, int playerIndex)
 {
+    if (!sprite) return;
+    // 縦に4分割 (1枠の高さは 0.25f)
+    playerIndex = std::clamp(playerIndex, 0, 3);
+    sprite->SetUVRect(0.0f, playerIndex * 0.25f, 1.0f, 0.25f);
+}
+
+void GameSceneUI::SetRankingBarUV(Sprite2D* sprite, int rankIndex)
+{
+    if (!sprite) return;
+    // 縦に4分割 (1枠の高さは 0.25f)
+    rankIndex = std::clamp(rankIndex, 0, 3);
+    sprite->SetUVRect(0.0f, rankIndex * 0.25f, 1.0f, 0.25f);
+}
+
+void GameSceneUI::SetTimeUV(Sprite2D* sprite, char character)
+{
+    if (!sprite) return;
+
+    // 横6列、縦2行 (1枠の幅1/6、高さ1/2)
+    const float w = 1.0f / 6.0f;
+    const float h = 1.0f / 2.0f;
+
+    int col = 0;
+    int row = 0;
+
+    if (character >= '1' && character <= '6')
+    {
+        col = character - '1';
+        row = 0;
+    }
+    else if (character >= '7' && character <= '9')
+    {
+        col = character - '7';
+        row = 1;
+    }
+    else if (character == '0') 
+    {
+        col = 3; 
+        row = 1;
+    }
+    else if (character == ':') 
+    {
+        col = 4;
+        row = 1;
+    }
+    else if (character == '-') 
+    {
+        col = 5;
+        row = 1;
+    }
+
+    sprite->SetUVRect(col * w, row * h, w, h);
+}
+
+void GameSceneUI::Draw(int state)
+{
+    // スピードメーターはカウントダウン(1)～レース中(3)のみ表示
+    bool showSpeed = (state >= 1 && state <= 3);
+
+    // ラップと順位はカウントダウン(1)～ゴール直後(4)まで表示
+    bool showRankAndLap = (state >= 1 && state <= 4);
+
     // --- スピードメーターの描画 ---
-    if (m_speedSprite)
+    if (m_speedSprite && showSpeed)
     {
         m_speedSprite->SetScale(m_speedScale, m_speedScale);
         m_speedSprite->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
@@ -150,14 +252,14 @@ void GameSceneUI::Draw()
     }
 
     // --- ラップカウンターの描画 ---
-    if (m_lapSprite)
+    if (m_lapSprite && showRankAndLap)
     {
         m_lapSprite->SetScale(m_lapScale, m_lapScale);
         m_lapSprite->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
 
         // 現在のラップの描画
         m_lapSprite->SetPos(m_lapPos.x, m_lapPos.y);
-        SetLapUV(m_lapSprite.get(), m_currentLap - 1); // 1なら0, 2なら1, 3なら2
+        SetLapUV(m_lapSprite.get(), m_currentLap - 1);
         m_lapSprite->Draw();
 
         // スラッシュ 「/」 の描画
@@ -165,7 +267,7 @@ void GameSceneUI::Draw()
             m_lapPos.x + (m_lapSlashOffset.x * m_lapScale),
             m_lapPos.y + (m_lapSlashOffset.y * m_lapScale)
         );
-        SetLapUV(m_lapSprite.get(), 3); // インデックス3が「/」
+        SetLapUV(m_lapSprite.get(), 3);
         m_lapSprite->Draw();
 
         // 最大ラップ 「3」 の描画
@@ -173,12 +275,12 @@ void GameSceneUI::Draw()
             m_lapPos.x + (m_lapMaxOffset.x * m_lapScale),
             m_lapPos.y + (m_lapMaxOffset.y * m_lapScale)
         );
-        SetLapUV(m_lapSprite.get(), 2); // インデックス2が「3」
+        SetLapUV(m_lapSprite.get(), 2);
         m_lapSprite->Draw();
     }
 
     // 順位の描画
-    if (m_rankSprite)
+    if (m_rankSprite && showRankAndLap)
     {
         m_rankSprite->SetScale(m_rankScale, m_rankScale);
         m_rankSprite->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
@@ -198,12 +300,20 @@ void GameSceneUI::Draw()
     {
         DrawGoal(m_testGoalTimer);
     }
+    // ランキングUIのテスト表示
+    if (m_isTestRankingPlaying)
+    {
+        // ダミーのランキングデータとタイムを作成
+        std::array<int, 4> dummyRank = { 0, 1, 2, 3 }; // 1P, 2P, 3P, 4P
+        std::array<float, 4> dummyTime = { 65.21f, 72.45f, 85.99f, -1.0f };
+        DrawRanking(dummyRank, dummyTime);
+    }
 }
 
 void GameSceneUI::DrawCountdown(int state, float timer)
 {
-    // WaitSync(0), Racing(3), Finished(4) の時は描画しない
-    if (!m_countdownSprite || state == 0 || state == 3 || state == 4) return;
+    // 状態が 1(Countdown) か 2(Go!!) の時以外は確実に描画をスキップする
+    if (!m_countdownSprite || (state != 1 && state != 2)) return;
 
     // 画面中央に配置
     m_countdownSprite->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
@@ -257,6 +367,131 @@ void GameSceneUI::DrawGoal(float timer)
     m_goalSprite->SetUVRect(0.0f, 0.0f, 1.0f, 1.0f);
 
     m_goalSprite->Draw();
+}
+
+void GameSceneUI::DrawRanking(const std::array<int, 4>& finalRanking, const std::array<float, 4>& finalTimes)
+{
+    if (!m_rankingBarSprite || !m_playerUISprite || !m_timeUISprite) return;
+
+    // ↓各順位のSEが鳴ったかどうかを記録する配列
+    static bool hasPlayedSE[4] = { false, false, false, false };
+
+    // ランキングアニメーションタイマーがリセットされたら、SE再生フラグもリセット
+    if (m_rankingAnimTimer == 0.0f)
+    {
+        for (int i = 0; i < 4; ++i) hasPlayedSE[i] = false;
+    }
+
+    for (int i = 0; i < 4; ++i)
+    {
+        int playerIndex = finalRanking[i];
+
+        // 誰もゴールしていない/存在しない順位の場合はスキップ
+        if (playerIndex < 0) continue;
+
+        // 1位は遅延0秒、2位は0.3秒というように遅らせる
+        float delay = i * 0.3f;
+        float duration = 0.6f; // 各バーの移動にかかる時間
+
+        // スライドし始めた瞬間にSEを鳴らす
+        if (m_rankingAnimTimer >= delay && !hasPlayedSE[i])
+        {
+            Sound::Instance().Play(SOUND_LABEL::RankingSE);
+            hasPlayedSE[i] = true;
+        }
+
+        // アニメーションの進行割合を算出
+        float t = std::clamp((m_rankingAnimTimer - delay) / duration, 0.0f, 1.0f);
+
+        // イージング 
+        float invT = 1.0f - t;
+        t = 1.0f - (invT * invT * invT);
+
+        // 画面右外 から m_resultRankPosへ移動
+        float startX = 3000.0f;
+        float targetX = m_resultRankPos[i].x;
+
+        float baseX = startX + (targetX - startX) * t;
+        float baseY = m_resultRankPos[i].y;
+
+        // バーの描画
+        m_rankingBarSprite->SetPos(baseX, baseY);
+        m_rankingBarSprite->SetScale(m_resultBarScale, m_resultBarScale);
+        m_rankingBarSprite->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+        SetRankingBarUV(m_rankingBarSprite.get(), i);
+        m_rankingBarSprite->Draw();
+
+        // 〇Pの描画
+        float playerX = baseX + m_resultPlayerOffset[i].x;
+        float playerY = baseY + m_resultPlayerOffset[i].y;
+        m_playerUISprite->SetPos(playerX, playerY);
+        m_playerUISprite->SetScale(m_resultPlayerScale[i], m_resultPlayerScale[i]);
+        m_playerUISprite->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+        SetPlayerUV(m_playerUISprite.get(), playerIndex);
+        m_playerUISprite->Draw();
+
+        // タイムの描画
+        float time = finalTimes[i];
+        char timeStr[16];
+
+        if (time > 0.0f)
+        {
+            int minutes = static_cast<int>(time) / 60;
+            float seconds = std::fmod(time, 60.0f);
+            int ms = static_cast<int>(std::fmod(time, 1.0f) * 100.0f);
+
+            std::snprintf(timeStr, sizeof(timeStr), "%02d:%02d:%02d", minutes, static_cast<int>(seconds), ms);
+        }
+        else
+        {
+            // タイムが決まらなかった場合はハイフンにする
+            std::snprintf(timeStr, sizeof(timeStr), "--:--:--");
+        }
+
+        // タイム描画のスタート座標 (ベース座標 ＋ オフセット)
+        float timeStartX = baseX + m_resultTimeOffset[i].x;
+        float timeStartY = baseY + m_resultTimeOffset[i].y;
+
+        // 完走/未完走描画ループを回す
+        for (int c = 0; timeStr[c] != '\0'; ++c)
+        {
+            // X座標を1文字ずつズラしながら描画
+            m_timeUISprite->SetPos(timeStartX + (c * m_resultTimeSpacing[i]), timeStartY);
+            m_timeUISprite->SetScale(m_resultTimeScale[i], m_resultTimeScale[i]);
+            m_timeUISprite->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+            SetTimeUV(m_timeUISprite.get(), timeStr[c]);
+            m_timeUISprite->Draw();
+        }
+    }
+}
+
+void GameSceneUI::DrawResultSelect(int cursorIndex)
+{
+    if (!m_selectUISprite) return;
+
+    // 画像は縦に3分割されているため、ループで回してUVをずらす
+    for (int i = 0; i < 3; ++i)
+    {
+        // 基準座標から上下にずらして配置する
+        float posY = m_selectBasePos.y + (i - 1) * m_selectSpacing;
+
+        m_selectUISprite->SetPos(m_selectBasePos.x, posY);
+        m_selectUISprite->SetScale(m_selectScale, m_selectScale);
+
+        // UV設定 (高さを 1/3 ずつ切り取る)
+        float vTop = i * (1.0f / 3.0f);
+        m_selectUISprite->SetUVRect(0.0f, vTop, 1.0f, (1.0f / 3.0f));
+
+        // 選択されているインデックスだけ不透明、それ以外は半透明にする
+        if (i == cursorIndex) {
+            m_selectUISprite->SetColor(1.0f, 1.0f, 1.0f, 1.0f); // 選択中
+        }
+        else {
+            m_selectUISprite->SetColor(0.5f, 0.5f, 0.5f, 0.5f); // 選択外(半透明)
+        }
+
+        m_selectUISprite->Draw();
+    }
 }
 
 // ========================================================
@@ -319,6 +554,52 @@ void GameSceneUI::DrawImGui()
         }
     }
 
+    if (ImGui::CollapsingHeader("Result Ranking UI", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        // テスト表示の切り替えボタン
+        if (ImGui::Button(m_isTestRankingPlaying ? "Stop Ranking Preview" : "Start Ranking Preview", ImVec2(200, 30)))
+        {
+            m_isTestRankingPlaying = !m_isTestRankingPlaying;
+            if (m_isTestRankingPlaying) {
+                m_rankingAnimTimer = 0.0f;
+            }
+        }
+        ImGui::Spacing();
+
+        ImGui::Text("1. Background Bar");
+        ImGui::DragFloat2("1st Place Pos", &m_resultRankPos[0].x, 1.0f);
+        ImGui::DragFloat2("2nd Place Pos", &m_resultRankPos[1].x, 1.0f);
+        ImGui::DragFloat2("3rd Place Pos", &m_resultRankPos[2].x, 1.0f);
+        ImGui::DragFloat2("4th Place Pos", &m_resultRankPos[3].x, 1.0f);
+        ImGui::DragFloat("Bar Scale", &m_resultBarScale, 0.01f);
+
+        ImGui::Separator();
+        for (int i = 0; i < 4; ++i)
+        {
+            std::string label = "Rank " + std::to_string(i + 1) + " Settings";
+            if (ImGui::TreeNode(label.c_str()))
+            {
+                ImGui::Text("Player Icon");
+                ImGui::DragFloat2("Icon Offset", &m_resultPlayerOffset[i].x, 1.0f);
+                ImGui::DragFloat("Icon Scale", &m_resultPlayerScale[i], 0.01f);
+
+                ImGui::Text("Time Text");
+                ImGui::DragFloat2("Time Offset", &m_resultTimeOffset[i].x, 1.0f);
+                ImGui::DragFloat("Time Scale", &m_resultTimeScale[i], 0.01f);
+                ImGui::DragFloat("Time Spacing", &m_resultTimeSpacing[i], 0.5f);
+
+                ImGui::TreePop();
+            }
+        }
+    }
+
+    if (ImGui::CollapsingHeader("Result Select UI", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        ImGui::DragFloat2("Base Pos", &m_selectBasePos.x, 1.0f);
+        ImGui::DragFloat("Spacing", &m_selectSpacing, 1.0f);
+        ImGui::DragFloat("Scale", &m_selectScale, 0.01f);
+    }
+
     ImGui::Separator();
     if (ImGui::Button("Save Config to JSON", ImVec2(200, 30)))
     {
@@ -360,6 +641,28 @@ void GameSceneUI::SaveConfig()
     j["goal"]["scale"] = m_goalScale;
     j["goal"]["offsetX"] = m_goalOffset.x;
     j["goal"]["offsetY"] = m_goalOffset.y;
+
+    for (int i = 0; i < 4; ++i) {
+        std::string suffix = std::to_string(i + 1); // 1, 2, 3, 4
+
+        j["result"]["posX" + suffix] = m_resultRankPos[i].x;
+        j["result"]["posY" + suffix] = m_resultRankPos[i].y;
+
+        j["result"]["playerOffsetX" + suffix] = m_resultPlayerOffset[i].x;
+        j["result"]["playerOffsetY" + suffix] = m_resultPlayerOffset[i].y;
+        j["result"]["playerScale" + suffix] = m_resultPlayerScale[i];
+
+        j["result"]["timeOffsetX" + suffix] = m_resultTimeOffset[i].x;
+        j["result"]["timeOffsetY" + suffix] = m_resultTimeOffset[i].y;
+        j["result"]["timeScale" + suffix] = m_resultTimeScale[i];
+        j["result"]["timeSpacing" + suffix] = m_resultTimeSpacing[i];
+    }
+    j["result"]["barScale"] = m_resultBarScale;
+
+    j["resultSelect"]["posX"] = m_selectBasePos.x;
+    j["resultSelect"]["posY"] = m_selectBasePos.y;
+    j["resultSelect"]["spacing"] = m_selectSpacing;
+    j["resultSelect"]["scale"] = m_selectScale;
 
     std::ofstream file(m_uiConfigPath);
     if (file.is_open()) file << std::setw(4) << j << std::endl;
@@ -415,5 +718,33 @@ void GameSceneUI::LoadConfig()
         m_goalScale = j["goal"].value("scale", m_goalScale);
         m_goalOffset.x = j["goal"].value("offsetX", m_goalOffset.x);
         m_goalOffset.y = j["goal"].value("offsetY", m_goalOffset.y);
+    }
+
+    if (j.contains("result"))
+    {
+        for (int i = 0; i < 4; ++i) {
+            std::string suffix = std::to_string(i + 1);
+
+            m_resultRankPos[i].x = j["result"].value("posX" + suffix, m_resultRankPos[i].x);
+            m_resultRankPos[i].y = j["result"].value("posY" + suffix, m_resultRankPos[i].y);
+
+            m_resultPlayerOffset[i].x = j["result"].value("playerOffsetX" + suffix, m_resultPlayerOffset[i].x);
+            m_resultPlayerOffset[i].y = j["result"].value("playerOffsetY" + suffix, m_resultPlayerOffset[i].y);
+            m_resultPlayerScale[i] = j["result"].value("playerScale" + suffix, m_resultPlayerScale[i]);
+
+            m_resultTimeOffset[i].x = j["result"].value("timeOffsetX" + suffix, m_resultTimeOffset[i].x);
+            m_resultTimeOffset[i].y = j["result"].value("timeOffsetY" + suffix, m_resultTimeOffset[i].y);
+            m_resultTimeScale[i] = j["result"].value("timeScale" + suffix, m_resultTimeScale[i]);
+            m_resultTimeSpacing[i] = j["result"].value("timeSpacing" + suffix, m_resultTimeSpacing[i]);
+        }
+        m_resultBarScale = j["result"].value("barScale", m_resultBarScale);
+    }
+
+    if (j.contains("resultSelect"))
+    {
+        m_selectBasePos.x = j["resultSelect"].value("posX", m_selectBasePos.x);
+        m_selectBasePos.y = j["resultSelect"].value("posY", m_selectBasePos.y);
+        m_selectSpacing = j["resultSelect"].value("spacing", m_selectSpacing);
+        m_selectScale = j["resultSelect"].value("scale", m_selectScale);
     }
 }

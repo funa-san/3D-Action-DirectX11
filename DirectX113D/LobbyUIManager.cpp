@@ -1,6 +1,9 @@
 #include "LobbyUIManager.h"
-#include "LobbyScene.h"     // LobbyStateの定義用
+#include "LobbyScene.h"
+#include "MultiplayerManager.h"
 #include "SpriteManager.h"
+#include "Sound.h"
+
 #include <imgui.h>
 #include <fstream>
 #include <iomanip>
@@ -19,10 +22,21 @@ void LobbyUIManager::Init(ID3D11Device* device)
     m_multiLogo->Load(device, "Asset/Texture/MultimodeUI.png");
     m_multiLogo->SetOriginCenter();
 
-    m_lobbyBar = std::make_unique<Sprite2D>();
-    m_lobbyBar->Load(device, "Asset/Texture/Lobbyber.png");
-    m_lobbyBar->SetOriginCenter();
-    m_lobbyBar->SetUV(0.0f, 0.0f, 1.0f, 0.25f);
+    m_lobbyBarBg = std::make_unique<Sprite2D>();
+    m_lobbyBarBg->Load(device, "Asset/Texture/LobbyberUI.png");
+    m_lobbyBarBg->SetOriginCenter();
+
+    m_readyText = std::make_unique<Sprite2D>();
+    m_readyText->Load(device, "Asset/Texture/JunbikanryouUI.png");
+    m_readyText->SetOriginCenter();
+
+    m_waitText = std::make_unique<Sprite2D>();
+    m_waitText->Load(device, "Asset/Texture/junbityuUI.png");
+    m_waitText->SetOriginCenter();
+
+    m_startPromptUI = std::make_unique<Sprite2D>();
+    m_startPromptUI->Load(device, "Asset/Texture/LTRT.png");
+    m_startPromptUI->SetOriginCenter();
 
     // JSONから座標をロード
     LoadConfig();
@@ -30,13 +44,20 @@ void LobbyUIManager::Init(ID3D11Device* device)
     // 初期位置を画面の右外に設定
     m_soloCurrentPos = { 4000.0f, m_soloTargetPos.y };
     m_multiCurrentPos = { 4000.0f, m_multiTargetPos.y };
-    m_lobbyBarCurrentPos = { 4000.0f, m_lobbyBarTargetPos.y };
+
+    // バーの初期位置は画面の左外にしておく
+    for (int i = 0; i < 4; ++i) {
+        m_playerBarCurrentPos[i] = { -5000.0f, m_playerBarTargetPos[i].y };
+    }
 }
 
 void LobbyUIManager::Update(LobbyState state, int readyCount, int cursorIndex)
 {
-    const float UI_HIDE_POS_X = -1000.0f; // 画面左外
-    const float UI_START_POS_X = 4000.0f; // 画面右外
+    const float UI_HIDE_POS_X = -2000.0f;  // モードロゴが退場する左外
+    const float BAR_HIDE_POS_X = -3000.0f; // バーが待機する左外
+
+    auto& net = MultiplayerManager::Instance();
+    const auto& players = net.GetPlayersInRoom(); // 現在部屋にいる人のリスト
 
     // アニメーション座標の計算
     switch (state)
@@ -48,7 +69,11 @@ void LobbyUIManager::Update(LobbyState state, int readyCount, int cursorIndex)
         m_multiCurrentPos.x += (m_multiTargetPos.x - m_multiCurrentPos.x) * m_uiLerpSpeed;
         m_multiCurrentPos.y += (m_multiTargetPos.y - m_multiCurrentPos.y) * m_uiLerpSpeed;
 
-        m_lobbyBarCurrentPos.x = UI_START_POS_X;
+        // モード選択中はすべてのバーを左外に隠しておく
+        for (int i = 0; i < 4; ++i)
+        {
+            m_playerBarCurrentPos[i].x = BAR_HIDE_POS_X;
+        }
 
         float targetSolo = (cursorIndex == 0) ? 1.2f : 0.8f;
         float targetMulti = (cursorIndex == 1) ? 1.2f : 0.8f;
@@ -59,22 +84,38 @@ void LobbyUIManager::Update(LobbyState state, int readyCount, int cursorIndex)
 
     case LobbyState::TransitionToMulti:
     case LobbyState::WaitingForMatch:
+    {
         m_soloCurrentPos.x += (UI_HIDE_POS_X - m_soloCurrentPos.x) * m_uiLerpSpeed;
         m_multiCurrentPos.x += (UI_HIDE_POS_X - m_multiCurrentPos.x) * m_uiLerpSpeed;
 
-        m_lobbyBarCurrentPos.x += (m_lobbyBarTargetPos.x - m_lobbyBarCurrentPos.x) * m_uiLerpSpeed;
-        m_lobbyBarCurrentPos.y += (m_lobbyBarTargetPos.y - m_lobbyBarCurrentPos.y) * m_uiLerpSpeed;
+        // 人が増えた瞬間にSEを鳴らす
+        if (players.size() > m_previousPlayerCount)
+        {
+            Sound::Instance().Play(SOUND_LABEL::RankingSE);
+        }
+        m_previousPlayerCount = players.size(); // 人数を更新しておく
+
+        // 現在の部屋の人数分だけ目標を画面内に設定し、スライドインさせる
+        // もし人が抜けたら空いた枠のUIは左外(BAR_HIDE_POS_X)に戻っていく
+        for (int i = 0; i < 4; ++i)
+        {
+            float targetX = BAR_HIDE_POS_X;
+            if (i < players.size()) {
+                targetX = m_playerBarTargetPos[i].x;
+            }
+
+            m_playerBarCurrentPos[i].x += (targetX - m_playerBarCurrentPos[i].x) * m_uiLerpSpeed;
+            m_playerBarCurrentPos[i].y += (m_playerBarTargetPos[i].y - m_playerBarCurrentPos[i].y) * m_uiLerpSpeed;
+        }
         break;
+    }
     }
 
     // スプライトに座標とスケールを適用
     if (m_soloLogo)
     {
         m_soloLogo->SetPos(m_soloCurrentPos.x, m_soloCurrentPos.y);
-        // JSONで読み込んだベーススケールに アニメーション倍率を掛ける
         m_soloLogo->SetScale(m_soloScale.x * m_soloAnimScale, m_soloScale.y * m_soloAnimScale);
-
-        // 選ばれていない時は暗く(0.5f)、選ばれている時は本来の明るさ(1.0f)にする
         float color = (cursorIndex == 0 || state != LobbyState::ModeSelect) ? 1.0f : 0.5f;
         m_soloLogo->SetColor(color, color, color, 1.0f);
     }
@@ -83,37 +124,8 @@ void LobbyUIManager::Update(LobbyState state, int readyCount, int cursorIndex)
     {
         m_multiLogo->SetPos(m_multiCurrentPos.x, m_multiCurrentPos.y);
         m_multiLogo->SetScale(m_multiScale.x * m_multiAnimScale, m_multiScale.y * m_multiAnimScale);
-
         float color = (cursorIndex == 1 || state != LobbyState::ModeSelect) ? 1.0f : 0.5f;
         m_multiLogo->SetColor(color, color, color, 1.0f);
-    }
-
-    if (m_lobbyBar)
-    {
-        m_lobbyBar->SetPos(m_lobbyBarCurrentPos.x, m_lobbyBarCurrentPos.y);
-        m_lobbyBar->SetScale(m_lobbyBarScale.x, m_lobbyBarScale.y);
-    }
-
-    // 人数に応じてプログレスバーのUVを切り替える
-    if (m_lobbyBar)
-    {
-        int current = readyCount;
-        if (current <= 0) current = 1;
-        if (current > 4)  current = 4;
-
-        const float FRAME_WIDTH = 0.5f;
-        const float FRAME_HEIGHT = 0.5f;
-
-        int index = current - 1;
-        int col = index % 2;
-        int row = index / 2;
-
-        float uLeft = col * FRAME_WIDTH;
-        float vTop = row * FRAME_HEIGHT;
-        float uRight = uLeft + FRAME_WIDTH;
-        float vBottom = vTop + FRAME_HEIGHT;
-
-        m_lobbyBar->SetUV(uLeft, vTop, uRight, vBottom);
     }
 }
 
@@ -129,7 +141,69 @@ void LobbyUIManager::Draw(LobbyState state)
 
     if (state == LobbyState::TransitionToMulti || state == LobbyState::WaitingForMatch)
     {
-        if (m_lobbyBar) m_lobbyBar->Draw();
+        auto& net = MultiplayerManager::Instance();
+        const auto& players = net.GetPlayersInRoom();
+
+        // 4人分のバーを描画
+        for (int i = 0; i < 4; ++i)
+        {
+            // 完全に画面外(-1500以下)にある場合は描画処理をスキップ
+            if (m_playerBarCurrentPos[i].x <= -1500.0f) continue;
+
+            // 背景バーの描画
+            if (m_lobbyBarBg)
+            {
+                m_lobbyBarBg->SetPos(m_playerBarCurrentPos[i].x, m_playerBarCurrentPos[i].y);
+                m_lobbyBarBg->SetScale(m_playerBarScale.x, m_playerBarScale.y);
+                float vTop = i * 0.25f;
+                m_lobbyBarBg->SetUVRect(0.0f, vTop, 1.0f, 0.25f);
+                m_lobbyBarBg->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+                m_lobbyBarBg->Draw();
+            }
+
+            //テキストの描画
+            if (i < players.size())
+            {
+                // 実際のネットワークから準備完了状態を取得
+                uint8_t id = players[i];
+                bool isReady = net.IsPlayerReady(id);
+
+                if (isReady && m_readyText)
+                {
+                    float textX = m_playerBarCurrentPos[i].x + m_readyTextOffset[i].x;
+                    float textY = m_playerBarCurrentPos[i].y + m_readyTextOffset[i].y;
+
+                    m_readyText->SetPos(textX, textY);
+                    m_readyText->SetScale(m_readyTextScale[i], m_readyTextScale[i]);
+                    float vTop = i * 0.25f;
+                    m_readyText->SetUVRect(0.0f, vTop, 1.0f, 0.25f);
+                    m_readyText->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+                    m_readyText->Draw();
+                }
+                else if (!isReady && m_waitText)
+                {
+                    float textX = m_playerBarCurrentPos[i].x + m_waitTextOffset[i].x;
+                    float textY = m_playerBarCurrentPos[i].y + m_waitTextOffset[i].y;
+
+                    m_waitText->SetPos(textX, textY);
+                    m_waitText->SetScale(m_waitTextScale[i], m_waitTextScale[i]);
+                    m_waitText->SetUVRect(0.0f, 0.0f, 1.0f, 1.0f);
+                    m_waitText->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+                    m_waitText->Draw();
+                }
+            }
+        }
+        // ホスト＆全員準備完了時にスタートプロンプトを表示
+        bool isHost = net.IsHost();
+        bool isEveryoneReady = (players.size() > 0) && (net.GetReadyMemberCount() == players.size());
+
+        if (isHost && isEveryoneReady && m_startPromptUI)
+        {
+            m_startPromptUI->SetPos(m_startPromptPos.x, m_startPromptPos.y);
+            m_startPromptUI->SetScale(m_startPromptScale.x, m_startPromptScale.y);
+            m_startPromptUI->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+            m_startPromptUI->Draw();
+        }
     }
 
     SpriteManager::Instance().End();
@@ -165,22 +239,26 @@ void LobbyUIManager::DrawImGui(bool isModeSelected, bool isHost, bool isMeReady,
         ImGui::ProgressBar(progress, ImVec2(-1, 0), "Ready Progress");
         ImGui::Spacing();
 
-        // 【UI演出】自分の現在の状態を色付きで表示
-        if (isMeReady) {
+        // 自分の現在の状態を色付きで表示
+        if (isMeReady) 
+        {
             ImGui::TextColored(ImVec4(0.0f, 1.0f, 0.0f, 1.0f), ">>> YOU ARE READY <<<");
         }
-        else {
+        else 
+        {
             ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.0f, 1.0f), ">>> WAITING... <<<");
         }
         ImGui::Spacing();
 
-        // 【UI演出】権限に応じた操作案内
+        // 権限に応じた操作案内
         if (isHost)
         {
-            if (isMeReady && readyPlayers == currentPlayers) {
-                ImGui::TextColored(ImVec4(0.0f, 1.0f, 1.0f, 1.0f), "[Host] ALL READY!\nPress [Enter] to START GAME!");
+            if (isMeReady && readyPlayers == currentPlayers) 
+            {
+                ImGui::TextColored(ImVec4(0.0f, 1.0f, 1.0f, 1.0f), "[Host] ALL READY!\nPress [Space] or [LT]+[RT] to START!");
             }
-            else {
+            else
+            {
                 ImGui::Text("[Host] Press [Enter] to Ready/Cancel");
             }
         }
@@ -195,6 +273,12 @@ void LobbyUIManager::DrawImGui(bool isModeSelected, bool isHost, bool isMeReady,
     // ----------------------------------------
     ImGui::Begin("Lobby UI Setup");
 
+    if (ImGui::CollapsingHeader("Start Prompt UI (Host)", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        ImGui::DragFloat2("Prompt Pos", &m_startPromptPos.x, 1.0f);
+        ImGui::DragFloat2("Prompt Scale", &m_startPromptScale.x, 0.01f);
+    }
+
     if (ImGui::CollapsingHeader("Solo Mode UI", ImGuiTreeNodeFlags_DefaultOpen))
     {
         ImGui::DragFloat2("Solo Target Pos", &m_soloTargetPos.x, 1.0f);
@@ -205,23 +289,40 @@ void LobbyUIManager::DrawImGui(bool isModeSelected, bool isHost, bool isMeReady,
         ImGui::DragFloat2("Multi Target Pos", &m_multiTargetPos.x, 1.0f);
         ImGui::DragFloat2("Multi Scale", &m_multiScale.x, 0.01f);
     }
-    if (ImGui::CollapsingHeader("Lobby Bar UI", ImGuiTreeNodeFlags_DefaultOpen))
+    if (ImGui::CollapsingHeader("Player Bars UI", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        ImGui::DragFloat2("Bar Target Pos", &m_lobbyBarTargetPos.x, 1.0f);
-        ImGui::DragFloat2("Bar Scale", &m_lobbyBarScale.x, 0.01f);
+        ImGui::DragFloat2("Bar Scale (All)", &m_playerBarScale.x, 0.01f);
+        ImGui::Spacing(); ImGui::Separator();
+
+        for (int i = 0; i < 4; ++i)
+        {
+            ImGui::PushID(i);
+            std::string prefix = "Player " + std::to_string(i + 1);
+
+            ImGui::TextColored(ImVec4(1, 1, 0, 1), "%s", prefix.c_str());
+            ImGui::DragFloat2(" Bar Pos", &m_playerBarTargetPos[i].x, 1.0f);
+
+            ImGui::Spacing();
+            ImGui::DragFloat2(" Wait Text Offset", &m_waitTextOffset[i].x, 1.0f);
+            ImGui::DragFloat(" Wait Text Scale", &m_waitTextScale[i], 0.01f);
+
+            ImGui::Spacing();
+            ImGui::DragFloat2(" Ready Text Offset", &m_readyTextOffset[i].x, 1.0f);
+            ImGui::DragFloat(" Ready Text Scale", &m_readyTextScale[i], 0.01f);
+
+            ImGui::Separator();
+            ImGui::PopID();
+        }
     }
 
     ImGui::DragFloat("Animation Speed", &m_uiLerpSpeed, 0.01f, 0.01f, 1.0f);
     ImGui::Separator();
 
-    if (ImGui::Button("Save Config to JSON", ImVec2(200, 30)))
-    {
-        SaveConfig();
-    }
-    if (ImGui::Button("Replay Animation", ImVec2(200, 30)))
-    {
+    if (ImGui::Button("Save Config to JSON", ImVec2(200, 30))) { SaveConfig(); }
+    if (ImGui::Button("Replay Animation", ImVec2(200, 30))) {
         m_soloCurrentPos = { 4000.0f, m_soloTargetPos.y };
         m_multiCurrentPos = { 4000.0f, m_multiTargetPos.y };
+        for (int i = 0; i < 4; ++i) m_playerBarCurrentPos[i] = { -2000.0f, m_playerBarTargetPos[i].y };
     }
     ImGui::End();
 #endif
@@ -233,21 +334,42 @@ bool LobbyUIManager::IsTransitionComplete() const
     return m_soloCurrentPos.x < -800.0f;
 }
 
+void LobbyUIManager::SetupRematchAnimation()
+{
+    // モード選択のロゴはすでに選んだ後なので、左外に隠しておく
+    m_soloCurrentPos.x = -1000.0f;
+    m_multiCurrentPos.x = -1000.0f;
+
+    // バーをアニメーションの開始位置（左外）にセットする
+    for (int i = 0; i < 4; ++i)
+    {
+        m_playerBarCurrentPos[i].x = -2000.0f;
+        // y座標は初期化時のまま（m_playerBarTargetPos[i].y）にしておく
+    }
+}
+
 void LobbyUIManager::SaveConfig()
 {
     json j;
+    j["startPrompt"]["pos"] = { m_startPromptPos.x, m_startPromptPos.y };
+    j["startPrompt"]["scale"] = { m_startPromptScale.x, m_startPromptScale.y };
+
     j["solo"]["targetPos"] = { m_soloTargetPos.x, m_soloTargetPos.y };
     j["solo"]["scale"] = { m_soloScale.x, m_soloScale.y };
     j["multi"]["targetPos"] = { m_multiTargetPos.x, m_multiTargetPos.y };
     j["multi"]["scale"] = { m_multiScale.x, m_multiScale.y };
-    j["lobbyBar"]["targetPos"] = { m_lobbyBarTargetPos.x, m_lobbyBarTargetPos.y };
-    j["lobbyBar"]["scale"] = { m_lobbyBarScale.x, m_lobbyBarScale.y };
+
+    for (int i = 0; i < 4; ++i) {
+        j["bars"]["pos"][i] = { m_playerBarTargetPos[i].x, m_playerBarTargetPos[i].y };
+        j["bars"]["waitTextOffset"][i] = { m_waitTextOffset[i].x, m_waitTextOffset[i].y };
+        j["bars"]["waitTextScale"][i] = m_waitTextScale[i];
+        j["bars"]["readyTextOffset"][i] = { m_readyTextOffset[i].x, m_readyTextOffset[i].y };
+        j["bars"]["readyTextScale"][i] = m_readyTextScale[i];
+    }
+    j["bars"]["scale"] = { m_playerBarScale.x, m_playerBarScale.y };
 
     std::ofstream file(m_lobbyConfigPath);
-    if (file.is_open())
-    {
-        file << std::setw(4) << j << std::endl;
-    }
+    if (file.is_open()) file << std::setw(4) << j << std::endl;
 }
 
 void LobbyUIManager::LoadConfig()
@@ -259,6 +381,10 @@ void LobbyUIManager::LoadConfig()
     try { file >> j; }
     catch (...) { return; }
 
+    if (j.contains("startPrompt")) {
+        m_startPromptPos = { j["startPrompt"]["pos"][0], j["startPrompt"]["pos"][1] };
+        m_startPromptScale = { j["startPrompt"]["scale"][0], j["startPrompt"]["scale"][1] };
+    }
     if (j.contains("solo")) {
         m_soloTargetPos = { j["solo"]["targetPos"][0], j["solo"]["targetPos"][1] };
         m_soloScale = { j["solo"]["scale"][0], j["solo"]["scale"][1] };
@@ -267,8 +393,31 @@ void LobbyUIManager::LoadConfig()
         m_multiTargetPos = { j["multi"]["targetPos"][0], j["multi"]["targetPos"][1] };
         m_multiScale = { j["multi"]["scale"][0], j["multi"]["scale"][1] };
     }
-    if (j.contains("lobbyBar")) {
-        m_lobbyBarTargetPos = { j["lobbyBar"]["targetPos"][0], j["lobbyBar"]["targetPos"][1] };
-        m_lobbyBarScale = { j["lobbyBar"]["scale"][0], j["lobbyBar"]["scale"][1] };
+    if (j.contains("bars")) {
+        for (int i = 0; i < 4; ++i)
+        {
+            if (j["bars"].contains("pos") && j["bars"]["pos"].size() > i) {
+                m_playerBarTargetPos[i].x = j["bars"]["pos"][i][0];
+                m_playerBarTargetPos[i].y = j["bars"]["pos"][i][1];
+                if (m_playerBarTargetPos[i].x < 0.0f) m_playerBarTargetPos[i].x = 640.0f;
+            }
+
+            if (j["bars"].contains("waitTextOffset") && j["bars"]["waitTextOffset"].size() > i) {
+                m_waitTextOffset[i] = { j["bars"]["waitTextOffset"][i][0], j["bars"]["waitTextOffset"][i][1] };
+            }
+            if (j["bars"].contains("waitTextScale") && j["bars"]["waitTextScale"].size() > i) {
+                m_waitTextScale[i] = j["bars"]["waitTextScale"][i];
+            }
+
+            if (j["bars"].contains("readyTextOffset") && j["bars"]["readyTextOffset"].size() > i) {
+                m_readyTextOffset[i] = { j["bars"]["readyTextOffset"][i][0], j["bars"]["readyTextOffset"][i][1] };
+            }
+            if (j["bars"].contains("readyTextScale") && j["bars"]["readyTextScale"].size() > i) {
+                m_readyTextScale[i] = j["bars"]["readyTextScale"][i];
+            }
+        }
+        if (j["bars"].contains("scale")) {
+            m_playerBarScale = { j["bars"]["scale"][0], j["bars"]["scale"][1] };
+        }
     }
 }

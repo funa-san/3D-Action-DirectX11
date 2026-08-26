@@ -17,7 +17,8 @@ enum class PacketType : uint8_t
     Leave = 1,      ///< 接続切断通知 (TCP)
     Ready = 4,      ///< 準備完了・ゲーム開始通知 (TCP)
     CarUpdate = 2,  ///< 車両の座標・状態更新データ (UDP)
-    HitEvent = 3    ///< 衝突イベント通知 (UDP)
+    HitEvent = 3,   ///< 衝突イベント通知 (UDP)
+    Ping = 5        ///< レイテンシ計測用のエコーパケット (UDP)
 };
 
 /**
@@ -41,9 +42,9 @@ struct CarStateFlags
  */
 struct PacketHeader
 {
-    PacketType type;      ///< パケットの種類 (1 byte)
-    uint8_t clientId;     ///< 送信者のクライアントID (1 byte)
-    uint16_t packetSize;  ///< このパケットの総サイズ (2 bytes)
+    PacketType type;      ///< パケットの種類
+    uint8_t clientId;     ///< 送信者のクライアントID 
+    uint16_t packetSize;  ///< このパケットの総サイズ 
 };
 
 /**
@@ -61,6 +62,8 @@ struct PacketCarUpdate
 
     float steerAngle;
     CarStateFlags flags;
+
+	float finishTime; ///< ゴールタイム（完走時のみ有効、未完走は -1.0f)
 };
 
 /**

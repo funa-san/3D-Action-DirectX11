@@ -1,4 +1,4 @@
-﻿#include "Window.h"
+#include "Window.h"
 #include "imgui.h"
 #include <tchar.h>
 

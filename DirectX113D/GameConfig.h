@@ -28,4 +28,10 @@ public:
         float& outCamHeight,
         TransformData& outAllOffset,
         std::map<std::string, TransformData>& outObjTransforms);
+
+    // タイトル/ロビーのカメラ座標だけを読み込む専用関数
+    static bool LoadTitleConfig(
+        const std::string& savePath,
+        DirectX::XMFLOAT3& outCamEye,
+        DirectX::XMFLOAT3& outCamTarget);
 };

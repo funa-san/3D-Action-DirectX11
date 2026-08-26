@@ -28,7 +28,14 @@ private:
     // メモリの断片化を防ぎ、O(1)で高速アクセスするための固定長配列
     std::array<uint32_t, 256> m_clientSequences;
 
+    bool m_hasHeldPkt = false;          // パケット保留フラグ
+    PacketCarUpdate m_heldPkt;          // 保留中の古いパケット
+
 public:
+
+    bool m_simOutOfOrder = false;       // 順序逆転シミュレーションのON/OFF
+    int m_discardedOldPackets = 0;      // 破棄した過去パケットのカウント
+
     NetworkManager();
     ~NetworkManager();
 
@@ -73,6 +80,7 @@ public:
      * @brief ソケットのOSバッファに届いているすべてのUDPパケットを一括受信する
      * @param outPackets 受信して順序検証に合格した座標更新パケットのリスト
      * @param outHitEvents 受信した衝突イベントパケットのリスト
+     * @param Pingを受信したかどうか
      */
-    void ReceivePackets(std::vector<PacketCarUpdate>& outPackets, std::vector<PacketHitEvent>& outHitEvents);
+    void ReceivePackets(std::vector<PacketCarUpdate>& outPackets, std::vector<PacketHitEvent>& outHitEvents, bool* outPingReceived = nullptr);
 };

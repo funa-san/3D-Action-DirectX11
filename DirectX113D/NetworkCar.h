@@ -58,6 +58,11 @@ private:
     bool m_isFinished = false;
     uint8_t m_rawLapData = 2;
 
+    // 回線落ち対策：最後にパケットを受け取ってからの経過時間
+    float m_timeSinceLastPacket = 0.0f;
+
+    float m_finishTime = 0.0f;
+
     /**
      * @brief 親の行列と子の行列を合成し、GameObjectに適用する
      * @details 階層構造（タイヤが車体と一緒に回る挙動）を再現するための行列計算です。
@@ -91,6 +96,18 @@ public:
     void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj);
 
     /**
+     * @brief デバッグ用：補間（Lerp）される前の、サーバーから届いた生のターゲット座標を可視化する
+     * @details
+     * 人工レイテンシ環境下において、「実際にはこの位置の判定になっている」ことを証明するために、
+     * 一時的に座標をターゲット座標に退避し、半透明のゴーストとして描画を行います。
+     * カプセル化を維持するため、外部から座標をハックせずクラス内部で完結させています。
+     * @param context デバイスコンテキスト
+     * @param view ビュー行列
+     * @param proj プロジェクション行列
+     */
+    void DrawGhost(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj);
+
+    /**
      * @brief 他車から衝突された際のノックバック速度を加算する
      */
     void AddKnockback(float pushX, float pushZ) {
@@ -115,6 +132,11 @@ public:
     float GetVelZ() const { return m_targetVelZ; }
     uint8_t GetClientId() const { return m_clientId; }
     bool IsFinished() const { return m_isFinished; }
+
+    float GetFinishTime() const { return m_finishTime; }
+
+    // 一定時間パケットが届いていない完全な回線落ちかどうかの判定
+    bool IsTimeout() const { return m_timeSinceLastPacket > 2.0f; }
 
     // --- IRaceVehicle の実装 ---
     DirectX::XMFLOAT3 GetFrontBumperPos() const override;
