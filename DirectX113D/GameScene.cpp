@@ -48,8 +48,6 @@ void GameScene::Update()
 {
     Input::Update();
 
-    // 毎フレーム時計を進める
-    TimeManager::Instance().Update();
     float dt = TimeManager::Instance().GetDeltaTime();
 
     // 役割ごとに更新処理を呼び出す

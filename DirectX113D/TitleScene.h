@@ -16,7 +16,7 @@ class TitleScene : public Scene
 {
 private:
     ID3D11Device* m_pDevice = nullptr;
-    int m_waitTime = 30;
+    float m_waitTime = 0.5f;   // シーン開始直後の入力受付待機時間（秒）
 
     bool m_isEnterPressed = false;
 
@@ -60,7 +60,7 @@ private:
 
     // 演出用の変数
     bool m_isTransitioning = false;  // 演出中かどうか
-    float m_transitionUiSpeed = 0.0f; // UIが右へ飛んでいくスピード
+    float m_transitionUiSpeed = 0.0f; // UIが左へ飛んでいくスピード（px/秒）
 
     const std::string m_titleConfigPath = "Asset/Config/title_config.json"; // 保存先
 

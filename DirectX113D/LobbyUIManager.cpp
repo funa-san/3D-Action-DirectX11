@@ -3,7 +3,9 @@
 #include "MultiplayerManager.h"
 #include "SpriteManager.h"
 #include "Sound.h"
+#include "TimeManager.h"
 
+#include <cmath>
 #include <imgui.h>
 #include <fstream>
 #include <iomanip>
@@ -56,6 +58,11 @@ void LobbyUIManager::Update(LobbyState state, int readyCount, int cursorIndex)
     const float UI_HIDE_POS_X = -2000.0f;  // モードロゴが退場する左外
     const float BAR_HIDE_POS_X = -3000.0f; // バーが待機する左外
 
+    // フレームレートに依存しない補間係数に変換する（60FPS時と同じ曲線になる）
+    const float dt = TimeManager::Instance().GetDeltaTime();
+    const float lerpT = 1.0f - std::pow(1.0f - m_uiLerpSpeed, dt * 60.0f);
+    const float scaleLerpT = 1.0f - std::pow(1.0f - 0.15f, dt * 60.0f);
+
     auto& net = MultiplayerManager::Instance();
     const auto& players = net.GetPlayersInRoom(); // 現在部屋にいる人のリスト
 
@@ -64,10 +71,10 @@ void LobbyUIManager::Update(LobbyState state, int readyCount, int cursorIndex)
     {
     case LobbyState::ModeSelect:
     {
-        m_soloCurrentPos.x += (m_soloTargetPos.x - m_soloCurrentPos.x) * m_uiLerpSpeed;
-        m_soloCurrentPos.y += (m_soloTargetPos.y - m_soloCurrentPos.y) * m_uiLerpSpeed;
-        m_multiCurrentPos.x += (m_multiTargetPos.x - m_multiCurrentPos.x) * m_uiLerpSpeed;
-        m_multiCurrentPos.y += (m_multiTargetPos.y - m_multiCurrentPos.y) * m_uiLerpSpeed;
+        m_soloCurrentPos.x += (m_soloTargetPos.x - m_soloCurrentPos.x) * lerpT;
+        m_soloCurrentPos.y += (m_soloTargetPos.y - m_soloCurrentPos.y) * lerpT;
+        m_multiCurrentPos.x += (m_multiTargetPos.x - m_multiCurrentPos.x) * lerpT;
+        m_multiCurrentPos.y += (m_multiTargetPos.y - m_multiCurrentPos.y) * lerpT;
 
         // モード選択中はすべてのバーを左外に隠しておく
         for (int i = 0; i < 4; ++i)
@@ -77,16 +84,16 @@ void LobbyUIManager::Update(LobbyState state, int readyCount, int cursorIndex)
 
         float targetSolo = (cursorIndex == 0) ? 1.2f : 0.8f;
         float targetMulti = (cursorIndex == 1) ? 1.2f : 0.8f;
-        m_soloAnimScale += (targetSolo - m_soloAnimScale) * 0.15f;
-        m_multiAnimScale += (targetMulti - m_multiAnimScale) * 0.15f;
+        m_soloAnimScale += (targetSolo - m_soloAnimScale) * scaleLerpT;
+        m_multiAnimScale += (targetMulti - m_multiAnimScale) * scaleLerpT;
         break;
     }
 
     case LobbyState::TransitionToMulti:
     case LobbyState::WaitingForMatch:
     {
-        m_soloCurrentPos.x += (UI_HIDE_POS_X - m_soloCurrentPos.x) * m_uiLerpSpeed;
-        m_multiCurrentPos.x += (UI_HIDE_POS_X - m_multiCurrentPos.x) * m_uiLerpSpeed;
+        m_soloCurrentPos.x += (UI_HIDE_POS_X - m_soloCurrentPos.x) * lerpT;
+        m_multiCurrentPos.x += (UI_HIDE_POS_X - m_multiCurrentPos.x) * lerpT;
 
         // 人が増えた瞬間にSEを鳴らす
         if (players.size() > m_previousPlayerCount)
@@ -104,8 +111,8 @@ void LobbyUIManager::Update(LobbyState state, int readyCount, int cursorIndex)
                 targetX = m_playerBarTargetPos[i].x;
             }
 
-            m_playerBarCurrentPos[i].x += (targetX - m_playerBarCurrentPos[i].x) * m_uiLerpSpeed;
-            m_playerBarCurrentPos[i].y += (m_playerBarTargetPos[i].y - m_playerBarCurrentPos[i].y) * m_uiLerpSpeed;
+            m_playerBarCurrentPos[i].x += (targetX - m_playerBarCurrentPos[i].x) * lerpT;
+            m_playerBarCurrentPos[i].y += (m_playerBarTargetPos[i].y - m_playerBarCurrentPos[i].y) * lerpT;
         }
         break;
     }

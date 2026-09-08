@@ -4,6 +4,10 @@
 #include "GameScene.h"
 #include "Sound.h"
 #include "SpriteManager.h"
+#include "TimeManager.h"
+
+#include <timeapi.h>
+#pragma comment(lib, "winmm.lib")
 
 #include <imgui.h>
 #include <imgui_impl_win32.h> 
@@ -11,14 +15,15 @@
 
 bool Application::GameLoop()
 {
-	// 静的な変数
-	static constexpr float CLEAR_COLOR[4] = { 0.0f, 0.0f, 1.0f, 1.0f };
+    // 静的な変数
+    static constexpr float CLEAR_COLOR[4] = { 0.0f, 0.0f, 1.0f, 1.0f };
 
     // ImGuiの新しいフレームを開始
     ImGui_ImplDX11_NewFrame();
     ImGui_ImplWin32_NewFrame();
     ImGui::NewFrame();
-
+    // 毎フレーム時計を進める
+    TimeManager::Instance().Update();
     // ゲームロジックの更新
     SceneManager::Instance().Update();
 
@@ -47,13 +52,16 @@ bool Application::GameLoop()
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
 
     // 画面のフリップ
-    m_pSwapChain->Present(1, 0);
+    m_pSwapChain->Present(0, 0);
 
     return true;
 }
 
 void Application::Init(HINSTANCE hInst)
 {
+    // Sleepの精度を1msまで上げる（フレームリミッターの精度確保）
+    timeBeginPeriod(1);
+
     m_window.Init(hInst);
 
     UINT msaaQuality = 0;
@@ -127,6 +135,9 @@ void Application::Init(HINSTANCE hInst)
 
     // 初期シーンのロード開始
     SceneManager::Instance().ChangeScene(new TitleScene(), m_pDevice.Get());
+
+    // フレームリミッターの基準時間を初期化
+    TimeManager::Instance().Init();
 }
 
 void Application::Loop()
@@ -140,6 +151,9 @@ void Application::Loop()
         // アプリケーション固有のループ処理
         result = GameLoop();
         if (result == false) break;
+
+        // 60FPSになるまで待機
+        TimeManager::Instance().WaitForNextFrame();
     }
 }
 
@@ -164,4 +178,7 @@ void Application::Terminate()
     Sound::Instance().Uninit();
 
     m_window.Terminate();
+
+    // タイマー精度を元に戻す
+    timeEndPeriod(1);
 }

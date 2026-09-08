@@ -71,13 +71,18 @@ bool Window::Terminate()
 
 bool Window::MessageLoop()
 {
-	// Windowsメッセージループ処理
-	if (PeekMessage(&m_msg, nullptr, 0, 0, PM_REMOVE)) {
-		TranslateMessage(&m_msg); DispatchMessage(&m_msg);
-	}
-	// アプリケーションが終わるときにmessageがWM_QUITになる 
-	if (m_msg.message == WM_QUIT) {
-		return false;
+	// キューに溜まったメッセージを毎フレームすべて処理する
+	// （1件ずつしか処理しないと入力の遅延がどんどん蓄積するため）
+	while (PeekMessage(&m_msg, nullptr, 0, 0, PM_REMOVE))
+	{
+		// アプリケーションが終わるときにmessageがWM_QUITになる
+		if (m_msg.message == WM_QUIT)
+		{
+			return false;
+		}
+
+		TranslateMessage(&m_msg);
+		DispatchMessage(&m_msg);
 	}
 	return true;
 }

@@ -9,6 +9,7 @@
 #include "SkyBoxComponent.h"
 #include "ShowcaseCarComponent.h"
 #include "Sound.h"
+#include "TimeManager.h"
 
 LobbyScene::LobbyScene(TitleToLobbyData&& data)
 {
@@ -85,7 +86,7 @@ void LobbyScene::Init(ID3D11Device* device)
         if (showcaseComp)
         {
             // 元の速度に戻す
-            showcaseComp->SetSpinSpeed(0.3f);
+            showcaseComp->SetSpinSpeed(18.0f);
         }
     }
 
@@ -100,9 +101,11 @@ void LobbyScene::Update()
 {
     Input::Update();
 
-    if (m_waitTime > 0)
+    const float dt = TimeManager::Instance().GetDeltaTime();
+
+    if (m_waitTime > 0.0f)
     {
-        m_waitTime--;
+        m_waitTime -= dt;
     }
 
     // 3Dモデルの更新
@@ -115,7 +118,7 @@ void LobbyScene::Update()
     }
 
     // 待機中なら以降のロジックは処理しない
-    if (m_waitTime > 0) return;
+    if (m_waitTime > 0.0f) return;
 
     // 状態に応じた入力判定やネットワークのロジック処理
     ProcessStateLogic();

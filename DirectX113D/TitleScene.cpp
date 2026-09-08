@@ -9,6 +9,7 @@
 #include "SceneTransitionData.h"
 #include "ShowcaseCarComponent.h"
 #include "Sound.h"
+#include "TimeManager.h"
 
 #include <imgui.h>
 #include <fstream>
@@ -114,9 +115,11 @@ void TitleScene::Update()
 {
     Input::Update();
 
-    if (m_waitTime > 0)
+    const float dt = TimeManager::Instance().GetDeltaTime();
+
+    if (m_waitTime > 0.0f)
     {
-        m_waitTime--;
+        m_waitTime -= dt;
     }
     // 演出中でなければ入力を受け付ける
     else if (!m_isTransitioning)
@@ -140,16 +143,16 @@ void TitleScene::Update()
     if (m_isTransitioning)
     {
         // UIを左へ加速させながら移動する
-        m_transitionUiSpeed += 1.5f; // 加速度
-        m_logoPos.x -= m_transitionUiSpeed;   // 左へ動かす
-        m_buttonPos.x -= m_transitionUiSpeed; // 左へ動かす
+        m_transitionUiSpeed += 5400.0f * dt; // 加速度（px/秒^2）
+        m_logoPos.x -= m_transitionUiSpeed * dt;   // 左へ動かす
+        m_buttonPos.x -= m_transitionUiSpeed * dt; // 左へ動かす
 
         // 車を回転させる
         auto showcaseComp = m_titleCar->GetComponent<ShowcaseCarComponent>();
         if (showcaseComp)
         {
-            float currentSpeed = showcaseComp->GetSpinSpeed() + 0.3f;
-            if (currentSpeed > 12.0f) currentSpeed = 6.0f;
+            float currentSpeed = showcaseComp->GetSpinSpeed() + 1080.0f * dt;
+            if (currentSpeed > 720.0f) currentSpeed = 360.0f;
             showcaseComp->SetSpinSpeed(currentSpeed);
         }
 
@@ -183,7 +186,7 @@ void TitleScene::Update()
     }
 
     // PRESS A BUTTON を点滅させるアニメーション
-    m_alphaTimer += 0.05f;
+    m_alphaTimer += 3.0f * dt;
     float alpha = (std::sin(m_alphaTimer) + 1.0f) * 0.5f; // 0.0 ~ 1.0
     if (m_pressButton)
     {

@@ -32,7 +32,7 @@ class LobbyScene : public Scene
 private:
     bool m_isReady = false;             // プレイヤー自身の準備が完了したかどうか
     ID3D11Device* m_pDevice = nullptr;  // 描画用DirectX11デバイスのポインタ
-    int m_waitTime = 30;                // シーン遷移直後のキー誤爆を防ぐための待機フレーム数
+    float m_waitTime = 0.5f;            // シーン遷移直後のキー誤爆を防ぐための待機時間（秒）
 
     // カーソルの状態（0 = ソロモード、1 = マルチモード）
     int m_cursorIndex = 0;
