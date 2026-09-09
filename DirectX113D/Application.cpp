@@ -5,6 +5,7 @@
 #include "Sound.h"
 #include "SpriteManager.h"
 #include "TimeManager.h"
+#include "LightingManager.h"
 
 #include <timeapi.h>
 #pragma comment(lib, "winmm.lib")
@@ -45,6 +46,8 @@ bool Application::GameLoop()
     m_pDeviceContext->ClearDepthStencilView(m_pDepthStencilView.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
 
     // シーン内の全オブジェクトを描画
+    // 描画の前に光源情報をピクセルシェーダーへ供給しておく
+    LightingManager::Instance().Apply(m_pDeviceContext.Get());
     SceneManager::Instance().Draw(m_pDeviceContext.Get());
 
     // ImGuiのレンダリング
@@ -129,6 +132,9 @@ void Application::Init(HINSTANCE hInst)
     ImGui_ImplDX11_Init(m_pDevice.Get(), m_pDeviceContext.Get());
 
     SpriteManager::Instance().Init(m_pDevice.Get(), m_pDeviceContext.Get());
+
+    // シーン共通の光源バッファを生成する
+    LightingManager::Instance().Init(m_pDevice.Get());
 
     // サウンドシステム初期化
     Sound::Instance().Init();

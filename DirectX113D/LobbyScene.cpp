@@ -10,6 +10,7 @@
 #include "ShowcaseCarComponent.h"
 #include "Sound.h"
 #include "TimeManager.h"
+#include "LightingManager.h"
 
 LobbyScene::LobbyScene(TitleToLobbyData&& data)
 {
@@ -137,7 +138,9 @@ void LobbyScene::Update3DModels()
         obj->Update();
     }
 
-    if (m_cameraComp) {
+    if (m_cameraComp) 
+    {
+        LightingManager::Instance().SetCameraPos(m_cameraComp->GetEye());
         m_view = m_cameraComp->GetView();
         m_proj = m_cameraComp->GetProj();
     }

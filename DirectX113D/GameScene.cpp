@@ -16,6 +16,7 @@
 #include "TitleScene.h"
 #include "LobbyScene.h"
 #include "Sound.h"
+#include "LightingManager.h"
 
 #include <imgui.h>
 #include <fstream>
@@ -486,6 +487,11 @@ void GameScene::UpdateCameraAndUI()
     m_cameraObject->Update();
     m_view = m_cameraComp->GetView();
     m_proj = m_cameraComp->GetProj();
+
+    if (m_cameraComp)
+    {
+        LightingManager::Instance().SetCameraPos(m_cameraComp->GetEye());
+    }
 
 #ifdef _DEBUG
     m_debugUIManager.Draw();

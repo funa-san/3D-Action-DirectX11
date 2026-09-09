@@ -1,6 +1,7 @@
 #pragma once
 #include "Component.h"
 #include "SkyBox.h"
+#include "LightingManager.h"
 #include <memory>
 #include <string>
 
@@ -37,8 +38,8 @@ public:
      */
     void Update() override
     {
-        // 昼夜の概念などがあればここで time を進めて m_skyBox->Update() に渡す
-        m_skyBox->Update(0.0f);
+        // 空と3Dモデルのライティングで時間帯がズレないよう、光源管理から取得する
+        m_skyBox->Update(LightingManager::Instance().GetTimeOfDay());
     }
 
     /**

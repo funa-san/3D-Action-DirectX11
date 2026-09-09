@@ -5,6 +5,8 @@
 #include "GameConfig.h"
 #include "SceneManager.h"
 #include "StageEditorScene.h"
+#include "LightingManager.h"
+
 #include <imgui.h>
 
 void DebugUIManager::Init(
@@ -179,6 +181,11 @@ bool DebugUIManager::Draw()
         {
             ImGui::TextDisabled("MultiplayerManager is not attached.");
         }
+    }
+
+    if (ImGui::CollapsingHeader("Lighting"))
+    {
+        LightingManager::Instance().DrawDebugGUI();
     }
 
     // ==========================================

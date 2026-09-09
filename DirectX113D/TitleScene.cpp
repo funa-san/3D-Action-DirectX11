@@ -10,6 +10,7 @@
 #include "ShowcaseCarComponent.h"
 #include "Sound.h"
 #include "TimeManager.h"
+#include "LightingManager.h"
 
 #include <imgui.h>
 #include <fstream>
@@ -103,6 +104,9 @@ void TitleScene::Init(ID3D11Device* device)
 
     // JSONを読み込み
     LoadConfig();
+
+    // タイトルの光
+    LightingManager::Instance().SetTimeOfDay(0.0f);
 
     // タイトルBGMが鳴っていなければ再生
     if (!Sound::Instance().IsPlaying(SOUND_LABEL::TitleBGM))
@@ -198,6 +202,11 @@ void TitleScene::Update()
 #ifdef _DEBUG
     ImGui::Begin("Title Scene Setup");
 
+    if (ImGui::CollapsingHeader("Lighting", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        LightingManager::Instance().DrawDebugGUI();
+    }
+
     if (ImGui::CollapsingHeader("Camera Setup", ImGuiTreeNodeFlags_DefaultOpen))
     {
         DirectX::XMFLOAT3& eye = m_cameraComp->GetEye();
@@ -242,6 +251,8 @@ void TitleScene::Update()
     }
 
     m_cameraComp->UpdateForEditor(m_cameraComp->GetEye(), m_cameraComp->GetTarget());
+    // スペキュラの計算に視点座標が必要なので毎フレーム渡す
+    LightingManager::Instance().SetCameraPos(m_cameraComp->GetEye());
     for (auto& obj : m_gameObjects)
     {
         obj->Update();
@@ -272,7 +283,7 @@ void TitleScene::Draw(ID3D11DeviceContext* context)
     SpriteManager::Instance().End();
 }
 
-// JSONへのセーブ処理 ▼
+// JSONへのセーブ処理
 void TitleScene::SaveConfig()
 {
     json j;
