@@ -1,5 +1,4 @@
 /**
- * @file TcpNetworkManager.h
  * @brief ロビー画面などのTCPを管理するクラス
  * @details
  * マッチングや準備完了など、絶対にパケットの欠落や順序逆転が許されない通信を担当します。
@@ -9,20 +8,53 @@
 #pragma once
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#include <cstdint>
 #include <string>
 #include <iostream>
 #include <vector>
+
+
+#include "WinsockScope.h"
 
 #pragma comment(lib, "ws2_32.lib")
 
 class TcpNetworkManager
 {
 private:
+    // 1回のrecvで読み込むチャンクサイズ
+    static constexpr int RECV_CHUNK_SIZE = 2048;
+
+    // 1パケットとして許容する最大サイズ（これを超えるものは不正データとみなす）
+    static constexpr uint16_t MAX_PACKET_SIZE = 4096;
+
+    // 内部バッファの上限。ここまで溜まるのは異常事態なので接続を切る
+    static constexpr size_t MAX_BUFFER_SIZE = 64 * 1024;
+
+    // Winsockの初期化・解放をRAIIで管理する
+    // 他のメンバより先に宣言することで、破棄が最後（ソケットを閉じた後）になるようにしている
+    WinsockScope m_winsock;
+
     SOCKET m_socket;
     bool m_isConnected;
 
     // TCPストリームで中途半端に届いたデータを貯めておくための内部バッファ
     std::vector<char> m_recvBuffer;
+
+    /**
+    * @brief OSの受信バッファが空になるまで読み切り、内部バッファへ連結する
+    * @details
+    * recvを1回しか呼ばないと、1フレームにRECV_CHUNK_SIZE分しか回収できず
+    * 大量のパケットが届いた際に処理が次フレームへ後回しになります。
+    * @return 接続が維持されていれば true / 切断された場合は false
+    */
+    bool ReceiveIntoBuffer();
+
+    /**
+     * @brief 内部バッファから「サイズ分が完全に揃ったパケット」だけを切り出す
+     * @details 途中までしか届いていないパケットはバッファに残し、次フレームへ持ち越します。
+     * @param outPackets 切り出したパケットの追加先
+     */
+    void ExtractCompletePackets(std::vector<std::vector<char>>& outPackets);
 
 public:
     TcpNetworkManager();

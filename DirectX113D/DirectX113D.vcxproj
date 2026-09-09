@@ -53,6 +53,8 @@
     <ClCompile Include="MultiplayerManager.cpp" />
     <ClCompile Include="NetworkCar.cpp" />
     <ClCompile Include="NetworkCollisionManager.cpp" />
+    <ClCompile Include="NetworkConfig.cpp" />
+    <ClCompile Include="NetworkDiagnostics.cpp" />
     <ClCompile Include="NetworkManager.cpp" />
     <ClCompile Include="RaceData.cpp" />
     <ClCompile Include="RaceManager.cpp" />
@@ -75,6 +77,7 @@
     <ClCompile Include="TimeManager.cpp" />
     <ClCompile Include="TitleScene.cpp" />
     <ClCompile Include="Window.cpp" />
+    <ClCompile Include="WinsockScope.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\imgui\backends\imgui_impl_dx11.h" />
@@ -111,6 +114,8 @@
     <ClInclude Include="MultiplayerManager.h" />
     <ClInclude Include="NetworkCar.h" />
     <ClInclude Include="NetworkCollisionManager.h" />
+    <ClInclude Include="NetworkConfig.h" />
+    <ClInclude Include="NetworkDiagnostics.h" />
     <ClInclude Include="NetworkManager.h" />
     <ClInclude Include="NetworkPacket.h" />
     <ClInclude Include="RaceData.h" />
@@ -139,6 +144,7 @@
     <ClInclude Include="TransformData.h" />
     <ClInclude Include="Vertex.h" />
     <ClInclude Include="Window.h" />
+    <ClInclude Include="WinsockScope.h" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="PS_DebugLine.hlsl">

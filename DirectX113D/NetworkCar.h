@@ -61,6 +61,9 @@ private:
     // 回線落ち対策：最後にパケットを受け取ってからの経過時間
     float m_timeSinceLastPacket = 0.0f;
 
+    // 初回パケットを受け取ったかどうか
+    bool m_hasReceivedPacket = false;
+
     float m_finishTime = 0.0f;
 
     /**

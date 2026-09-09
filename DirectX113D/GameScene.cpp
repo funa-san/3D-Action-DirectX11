@@ -225,6 +225,9 @@ void GameScene::ProcessWaitSyncState(float dt)
     float timer = m_raceManager.GetCountdownTimer() - dt;
     m_raceManager.SetCountdownTimer(timer);
 
+    // 全員が揃わない場合に待ち続ける最大時間（秒）
+    constexpr float MAX_SYNC_WAIT_SEC = 10.0f;
+
     // マルチプレイの場合の同期確認
     bool isNetworkReady = true;
     if (MultiplayerManager::Instance().IsOnlineMode())
@@ -232,6 +235,15 @@ void GameScene::ProcessWaitSyncState(float dt)
         int currentPlayers = static_cast<int>(MultiplayerManager::Instance().GetNetworkCars().size()) + 1;
         int targetPlayers = MultiplayerManager::Instance().GetReadyPlayerCount();
         if (currentPlayers < targetPlayers) isNetworkReady = false;
+
+        // 誰かが接続を落とした場合に永久に待ち続けるのを防ぐ安全弁
+        // 遅れて参加した車はレース中に合流するため、待たずに進行して問題ない
+        if (timer <= -MAX_SYNC_WAIT_SEC)
+        {
+            std::cout << "[Network] Sync wait timed out. Starting race with "
+                << currentPlayers << " / " << targetPlayers << " players." << std::endl;
+            isNetworkReady = true;
+        }
     }
 
     // 全員のロードが完了かつ演出の最低保証時間(3秒)が経過したら次へ
@@ -420,19 +432,19 @@ void GameScene::UpdateNetworkAndCollision()
     parts.wheelRL = m_objectTransforms["Wheel_RL"];
     parts.wheelRR = m_objectTransforms["Wheel_RR"];
 
+    // 自車の状態を1つの構造体にまとめてからネットワーク層へ渡す
+    LocalCarSnapshot local;
+    local.transform = m_allOffset;
+    local.velX = m_carController->GetVelocityX();
+    local.velZ = m_carController->GetVelocityZ();
+    local.steerAngle = m_carController->GetSteer();
+    local.isOnRoad = isOnRoad;
+    local.isFinished = isFinished;
+    local.lap = vLapToSend;
+    local.finishTime = myFinishTime;
+
     // 自車の最新状態を送信し、他車の状態を同期する
-    MultiplayerManager::Instance().SyncGameState(
-        m_pDevice,
-        m_allOffset,
-        m_carController->GetVelocityX(),
-        m_carController->GetVelocityZ(),
-        m_carController->GetSteer(),
-        isOnRoad,
-        isFinished,
-        vLapToSend,
-        parts,
-        myFinishTime
-    );
+    MultiplayerManager::Instance().SyncGameState(m_pDevice, local, parts);
 
     // ゲーム側で当たり判定とノックバック処理を行う
     NetworkCollisionManager::ResolveCollisions(m_carController.get(), m_allOffset, MultiplayerManager::Instance());

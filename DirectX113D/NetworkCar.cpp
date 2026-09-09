@@ -60,12 +60,15 @@ void NetworkCar::UpdateFromPacket(const PacketCarUpdate& packet)
     m_finishTime = packet.finishTime;
 
     // 接続直後に遠くから飛んでくる視覚的バグを防ぐため、初回のみワープさせる
-    if (m_posX == 0.0f && m_posZ == 0.0f)
+    if (!m_hasReceivedPacket)
     {
+        m_hasReceivedPacket = true;
+
         m_posX = m_targetPosX;
         m_posY = m_targetPosY;
         m_posZ = m_targetPosZ;
         m_rotY = m_targetRotY;
+        m_steerAngle = m_targetSteerAngle;
     }
 }
 
@@ -84,11 +87,12 @@ void NetworkCar::Update(float dt)
     }
 
     // デッドレコニング
+    // velはCarPhysicsと単位を揃えた「1フレーム(1/60秒)あたりの移動量」であり、
     m_targetPosX += m_targetVelX;
     m_targetPosY += m_targetVelY;
     m_targetPosZ += m_targetVelZ;
 
-    // ノックバックのフレームレート非依存な減衰
+    // ノックバックも同じくフレーム単位の速度として加算する
     float knockbackDecay = std::exp(-KNOCKBACK_DECAY * dt);
     m_knockbackVelX *= knockbackDecay;
     m_knockbackVelZ *= knockbackDecay;

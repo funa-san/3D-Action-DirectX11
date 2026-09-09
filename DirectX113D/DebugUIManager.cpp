@@ -142,7 +142,7 @@ bool DebugUIManager::Draw()
             ImGui::PushItemWidth(-1);
             // 波形グラフ（縦軸は0〜100msで固定。超えるとグラフの上に突き抜けます）
             ImGui::PlotLines("##PingGraph",
-                m_multiplayerManager->GetPingHistory(), 90,
+                m_multiplayerManager->GetPingHistory(), MultiplayerManager::HISTORY_SIZE,
                 m_multiplayerManager->GetPingHistoryOffset(),
                 nullptr, 0.0f, 100.0f, ImVec2(0, 50));
             ImGui::PopItemWidth();
