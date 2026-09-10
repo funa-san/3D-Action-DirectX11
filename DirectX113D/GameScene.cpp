@@ -18,6 +18,7 @@
 #include "Sound.h"
 #include "LightingManager.h"
 #include "PostProcess.h"
+#include "ParticleSystem.h"
 
 #include <imgui.h>
 #include <fstream>
@@ -44,6 +45,7 @@ void GameScene::Init(ID3D11Device* device)
     InitPlayer();
     InitCamera();
     InitUI();
+    ParticleSystem::Instance().Clear();
 }
 
 void GameScene::Update()
@@ -56,6 +58,9 @@ void GameScene::Update()
     UpdatePlayer(dt);
     UpdateNetworkAndCollision();
     UpdateCameraAndUI();
+    // ドリフト中のタイヤスモーク
+    UpdateTireSmoke(dt);
+    ParticleSystem::Instance().Update(dt);
 }
 
 // --------------------------------------------------------
@@ -509,6 +514,58 @@ void GameScene::UpdateCameraAndUI()
 #endif
 }
 
+DirectX::XMFLOAT3 GameScene::GetPartWorldPos(const TransformData& localTransform) const
+{
+    // CarVisualComponentと同じ合成順にすることで、実際のタイヤ位置と一致させる
+    const DirectX::XMMATRIX mLocal =
+        DirectX::XMMatrixTranslation(localTransform.posX, localTransform.posY, localTransform.posZ);
+
+    const DirectX::XMMATRIX mAll =
+        DirectX::XMMatrixScaling(m_allOffset.scale, m_allOffset.scale, m_allOffset.scale) *
+        DirectX::XMMatrixRotationRollPitchYaw(
+            DirectX::XMConvertToRadians(m_allOffset.rotX),
+            DirectX::XMConvertToRadians(m_allOffset.rotY),
+            DirectX::XMConvertToRadians(m_allOffset.rotZ)) *
+        DirectX::XMMatrixTranslation(m_allOffset.posX, m_allOffset.posY, m_allOffset.posZ);
+
+    DirectX::XMFLOAT3 result;
+    DirectX::XMStoreFloat3(&result, (mLocal * mAll).r[3]);
+    return result;
+}
+
+void GameScene::UpdateTireSmoke(float dt)
+{
+    if (!m_carController || !m_carController->IsDrifting()) return;
+
+    // 滑りの強さを 0.0〜1.0 に正規化する
+    // 閾値ちょうどでは薄く、大きく滑るほど濃くなる
+    const float lateral = std::abs(m_carController->GetLateralSpeed());
+    const float intensity = std::clamp((lateral - CarPhysics::SLIDE_THRESHOLD) / 15.0f, 0.15f, 1.0f);
+
+    const DirectX::XMFLOAT3 velocity = {
+        m_carController->GetVelocityX() * 60.0f, // フレーム単位の速度を秒速へ変換
+        0.0f,
+        m_carController->GetVelocityZ() * 60.0f
+    };
+
+    // 1秒あたりの発生数を滑りの強さで変える
+    constexpr float EMIT_PER_SEC = 70.0f;
+    m_smokeEmitAccumulator += EMIT_PER_SEC * intensity * dt;
+
+    while (m_smokeEmitAccumulator >= 1.0f)
+    {
+        m_smokeEmitAccumulator -= 1.0f;
+
+        // 後輪2つから交互に出す
+        const TransformData& wheel = (m_smokeEmitLeft)
+            ? m_objectTransforms.at("Wheel_RL")
+            : m_objectTransforms.at("Wheel_RR");
+        m_smokeEmitLeft = !m_smokeEmitLeft;
+
+        ParticleSystem::Instance().EmitTireSmoke(GetPartWorldPos(wheel), velocity, intensity);
+    }
+}
+
 // --------------------------------------------------------
 // 描画の実装
 // --------------------------------------------------------
@@ -523,6 +580,9 @@ void GameScene::Draw(ID3D11DeviceContext* context)
 
     // 他車の描画
     MultiplayerManager::Instance().Draw(context, m_view, m_proj);
+
+    // パーティクルは半透明なので、不透明な物体をすべて描いた後に重ねる
+    ParticleSystem::Instance().Draw(context, m_view, m_proj);
 }
 
 void GameScene::DrawUI(ID3D11DeviceContext* context)

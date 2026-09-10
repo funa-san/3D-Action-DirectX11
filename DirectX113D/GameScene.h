@@ -83,6 +83,10 @@ private:
     int m_resultCursorIndex = 0;
     bool m_stickMoved = false;
 
+    // スモークの発生量をフレームレートに依存させないための蓄積値
+    float m_smokeEmitAccumulator = 0.0f;
+    bool  m_smokeEmitLeft = true;
+
     // --------------------------------------------------------
     // 役割ごとに分割した初期化関数群
     // --------------------------------------------------------
@@ -172,6 +176,16 @@ public:
      * @brief シーンの毎フレームの更新処理
      */
     void Update() override;
+
+    /**
+     * @brief ドリフト中に後輪からスモークを発生させる
+     */
+    void UpdateTireSmoke(float dt);
+
+    /**
+     * @brief 指定したローカルオフセットのパーツのワールド座標を求める
+     */
+    DirectX::XMFLOAT3 GetPartWorldPos(const TransformData& localTransform) const;
 
     /**
      * @brief シーンの描画処理

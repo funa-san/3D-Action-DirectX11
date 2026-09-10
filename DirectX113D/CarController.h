@@ -109,6 +109,12 @@ public:
     float GetForwardSpeed() const { return m_physics ? m_physics->GetForwardSpeed() : 0.0f; }
     float GetVelocityX() const { return m_physics ? m_physics->GetVelocityX() : 0.0f; }
     float GetVelocityZ() const { return m_physics ? m_physics->GetVelocityZ() : 0.0f; }
+    /**
+     * @brief タイヤが滑っているか（スモークの発生判定用）
+     */
+    bool IsDrifting() const { return m_physics ? m_physics->IsDrifting() : false; }
+    float GetLateralSpeed() const { return m_physics ? m_physics->GetLateralSpeed() : 0.0f; }
+
     float GetSteer() const { return m_currentInput.turn * -30.0f; }
     void SetControlEnabled(bool enabled) { m_isControlEnabled = enabled; }
     bool IsControlEnabled() const { return m_isControlEnabled; }

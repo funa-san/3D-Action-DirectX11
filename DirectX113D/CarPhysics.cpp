@@ -42,6 +42,9 @@ void CarPhysics::Update(float dt, const CarInputState& inputState, TransformData
     m_forwardSpeed = (m_velocityX * forwardX) + (m_velocityZ * forwardZ);
     float lateralSpeed = (m_velocityX * rightX) + (m_velocityZ * rightZ);
 
+    // エフェクト側から滑り具合を参照できるように記録しておく
+    m_lateralSpeed = lateralSpeed;
+
     // 進行方向への空気抵抗の適用
     m_forwardSpeed *= AIR_RESISTANCE;
 

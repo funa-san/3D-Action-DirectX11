@@ -141,7 +141,7 @@ bool Model::LoadMyMesh(ID3D11Device* device, const std::string& filepath)
         mesh.vertexBuffer = sharedVB;
         mesh.indexBuffer = sharedIB;
 
-        // 【重要】ComPtrを使っているため、単に代入するだけではスコープ抜けで破棄される危険がある。
+        // ComPtrを使っているため、単に代入するだけではスコープ抜けで破棄される危険がある。
         // 明示的に参照カウント(AddRef)を増やし、GPUリソースの寿命をメッシュの寿命と同期させる。
         sharedVB->AddRef();
         sharedIB->AddRef();

@@ -7,6 +7,7 @@
 #include "TimeManager.h"
 #include "LightingManager.h"
 #include "GraphicsConfig.h"
+#include "ParticleSystem.h"
 
 #include <timeapi.h>
 #pragma comment(lib, "winmm.lib")
@@ -160,6 +161,12 @@ void Application::Init(HINSTANCE hInst)
 
     // 見た目の設定をJSONから読み込む
     GraphicsConfig::Load("Asset/Config/graphics.json");
+
+    // パーティクル基盤の初期化
+    if (!ParticleSystem::Instance().Init(m_pDevice.Get()))
+    {
+        OutputDebugStringA("[Render] Failed to initialize particle system.\n");
+    }
 }
 
 void Application::Loop()
