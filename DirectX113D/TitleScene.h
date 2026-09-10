@@ -72,4 +72,5 @@ public:
     void Init(ID3D11Device* device) override;
     void Update() override;
     void Draw(ID3D11DeviceContext* context) override;
+    void DrawUI(ID3D11DeviceContext* context) override;
 };

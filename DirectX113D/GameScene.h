@@ -178,4 +178,5 @@ public:
      * @param context DirectX11デバイスコンテキスト
      */
     void Draw(ID3D11DeviceContext* context) override;
+    void DrawUI(ID3D11DeviceContext* context) override;
 };

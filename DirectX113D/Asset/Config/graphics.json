@@ -1,0 +1,21 @@
+{
+    "lighting": {
+        "ambientScale": 0.7149999737739563,
+        "specularStrength": 0.6549999713897705,
+        "sunIntensityScale": 0.9670000076293945,
+        "timeOfDay": 0.0
+    },
+    "postProcess": {
+        "bloomIntensity": 0.550000011920929,
+        "bloomKnee": 0.367000013589859,
+        "bloomStretch": 2.0,
+        "bloomThreshold": 0.843999981880188,
+        "blurInnerRadius": 0.20000000298023224,
+        "chromaticAberration": 3.0,
+        "contrast": 1.1740000247955322,
+        "enabled": true,
+        "exposure": 0.9459999799728394,
+        "saturation": 1.3700000047683716,
+        "speedBlurScale": 1.9170000553131104
+    }
+}

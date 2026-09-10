@@ -40,9 +40,24 @@ static_assert(sizeof(LightBufferData) % 16 == 0, "LightBufferData must be 16-byt
 
 class LightingManager
 {
+public:
+    /**
+     * @struct Settings
+     * @brief JSONへ保存する調整用パラメータ
+     */
+    struct Settings
+    {
+        float timeOfDay = 0.0f;         ///< 0.0:昼 ～ 1.0:夜
+        float sunIntensityScale = 1.0f; ///< 直接光の倍率
+        float ambientScale = 1.0f;      ///< 環境光の倍率
+        float specularStrength = 0.35f; ///< スペキュラの強さ
+    };
+
 private:
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_pConstantBuffer;
     LightBufferData m_data = {};
+
+    Settings m_settings;
 
     float m_timeOfDay = 0.0f;         ///< 0.0:昼 ～ 1.0:夜
     float m_sunIntensityScale = 1.0f; ///< 直接光の倍率（調整用）
@@ -79,6 +94,12 @@ public:
      */
     void SetTimeOfDay(float t);
     float GetTimeOfDay() const { return m_timeOfDay; }
+
+    /**
+    * @brief 保存・読み込みのために調整値へアクセスする
+    */
+    Settings& GetSettings() { return m_settings; }
+    const Settings& GetSettings() const { return m_settings; }
 
     /**
      * @brief 視点座標を設定する（スペキュラの計算に必要）

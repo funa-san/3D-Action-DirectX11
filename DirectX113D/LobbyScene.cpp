@@ -355,20 +355,21 @@ void LobbyScene::Draw(ID3D11DeviceContext* context)
         obj->Draw(context, m_view, m_proj);
     }
     if (m_stageManager) m_stageManager->Draw(context, m_view, m_proj);
+}
 
-    // UIとImGuiの描画
-    if (m_uiManager)
-    {
-        auto& net = MultiplayerManager::Instance();
-        m_uiManager->Draw(m_state);
+void LobbyScene::DrawUI(ID3D11DeviceContext* context)
+{
+    if (!m_uiManager) return;
 
-        m_uiManager->DrawImGui(
-            m_isReady,                               // モード選択が終わったか
-            net.IsHost(),                            // 自分がホストか
-            net.IsPlayerReady(net.GetMyClientId()),  // 自分が準備完了しているか
-            net.GetReadyPlayerCount(),               // 部屋にいる合計人数
-            net.GetReadyMemberCount(),               // 準備完了している人数
-            net.GetTargetPlayerCount()               // 最大人数
-        );
-    }
+    auto& net = MultiplayerManager::Instance();
+    m_uiManager->Draw(m_state);
+
+    m_uiManager->DrawImGui(
+        m_isReady,                               // モード選択が終わったか
+        net.IsHost(),                            // 自分がホストか
+        net.IsPlayerReady(net.GetMyClientId()),  // 自分が準備完了しているか
+        net.GetReadyPlayerCount(),               // 部屋にいる合計人数
+        net.GetReadyMemberCount(),               // 準備完了している人数
+        net.GetTargetPlayerCount()               // 最大人数
+    );
 }

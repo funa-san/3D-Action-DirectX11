@@ -46,3 +46,11 @@ void SceneManager::Draw(ID3D11DeviceContext* context)
 		m_pCurrentScene->Draw(context);
 	}
 }
+
+void SceneManager::DrawUI(ID3D11DeviceContext* context)
+{
+    if (m_pCurrentScene)
+    {
+        m_pCurrentScene->DrawUI(context);
+    }
+}

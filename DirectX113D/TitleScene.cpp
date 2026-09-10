@@ -11,7 +11,10 @@
 #include "Sound.h"
 #include "TimeManager.h"
 #include "LightingManager.h"
+#include "PostProcess.h"
+#include "GraphicsConfig.h"
 
+#include <algorithm>
 #include <imgui.h>
 #include <fstream>
 #include <iomanip>
@@ -148,6 +151,11 @@ void TitleScene::Update()
     {
         // UIを左へ加速させながら移動する
         m_transitionUiSpeed += 5400.0f * dt; // 加速度（px/秒^2）
+        // 遷移の加速に合わせてラジアルブラーを立ち上げ、発進する感覚を作る
+        if (auto* pp = PostProcessAccess::Get())
+        {
+            pp->SetSpeed(std::min(m_transitionUiSpeed / 3000.0f, 1.0f));
+        }
         m_logoPos.x -= m_transitionUiSpeed * dt;   // 左へ動かす
         m_buttonPos.x -= m_transitionUiSpeed * dt; // 左へ動かす
 
@@ -205,6 +213,19 @@ void TitleScene::Update()
     if (ImGui::CollapsingHeader("Lighting", ImGuiTreeNodeFlags_DefaultOpen))
     {
         LightingManager::Instance().DrawDebugGUI();
+    }
+
+    if (ImGui::CollapsingHeader("Post Process", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        if (auto* pp = PostProcessAccess::Get())
+        {
+            pp->DrawDebugGUI();
+        }
+    }
+
+    if (ImGui::Button("Save Graphics to JSON", ImVec2(200, 30)))
+    {
+        GraphicsConfig::Save("Asset/Config/graphics.json");
     }
 
     if (ImGui::CollapsingHeader("Camera Setup", ImGuiTreeNodeFlags_DefaultOpen))
@@ -267,15 +288,19 @@ void TitleScene::Update()
 
 void TitleScene::Draw(ID3D11DeviceContext* context)
 {
-    // 3D描画
+    // 3D描画（ポストプロセスの対象）
     for (auto& obj : m_gameObjects)
     {
         obj->Draw(context, m_view, m_proj);
     }
     m_stageManager->Draw(context, m_view, m_proj);
+}
 
+void TitleScene::DrawUI(ID3D11DeviceContext* context)
+{
     // 2D描画（UI・ロゴ）
-    SpriteManager::Instance().Begin(); // 2D描画モード開始
+    // ポストプロセスの後に描くため、ブラーや色収差の影響を受けない
+    SpriteManager::Instance().Begin();
 
     if (m_titleLogo)   m_titleLogo->Draw();
     if (m_pressButton) m_pressButton->Draw();

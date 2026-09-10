@@ -17,6 +17,7 @@
 #include "LobbyScene.h"
 #include "Sound.h"
 #include "LightingManager.h"
+#include "PostProcess.h"
 
 #include <imgui.h>
 #include <fstream>
@@ -493,6 +494,15 @@ void GameScene::UpdateCameraAndUI()
         LightingManager::Instance().SetCameraPos(m_cameraComp->GetEye());
     }
 
+    // 速度に応じた演出量をポストプロセスへ渡す
+    if (auto* pp = PostProcessAccess::Get())
+    {
+        // car_physics.json の max_speed(57.5) を上限として正規化する
+        constexpr float MAX_SPEED = 57.5f;
+        const float speed = std::hypot(m_carController->GetVelocityX(), m_carController->GetVelocityZ());
+        pp->SetSpeed(speed / MAX_SPEED);
+    }
+
 #ifdef _DEBUG
     m_debugUIManager.Draw();
     if (m_gameUI) m_gameUI->DrawImGui();
@@ -511,11 +521,12 @@ void GameScene::Draw(ID3D11DeviceContext* context)
     // 地面を描画
     m_stageManager.Draw(context, m_view, m_proj);
 
-
-
     // 他車の描画
     MultiplayerManager::Instance().Draw(context, m_view, m_proj);
+}
 
+void GameScene::DrawUI(ID3D11DeviceContext* context)
+{
     // 2D UIの描画
     SpriteManager::Instance().Begin();
     for (int i = 0; i < 3; ++i)
@@ -524,7 +535,7 @@ void GameScene::Draw(ID3D11DeviceContext* context)
     }
 
     // カウントダウンとゴールとランキングのアニメーション描画
-    if (m_gameUI) 
+    if (m_gameUI)
     {
         // スタート時の描画
         m_gameUI->DrawCountdown(

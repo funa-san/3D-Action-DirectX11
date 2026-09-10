@@ -21,5 +21,10 @@ public:
 	void Update();
 
 	void Draw(ID3D11DeviceContext* context);
+
+	/**
+	 * @brief ポストプロセス後のUI描画を現在のシーンへ委譲する
+	 */
+	void DrawUI(ID3D11DeviceContext* context);
 };
 

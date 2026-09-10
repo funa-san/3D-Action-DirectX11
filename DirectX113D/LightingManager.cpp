@@ -74,19 +74,18 @@ void LightingManager::SetTimeOfDay(float t)
 
 void LightingManager::UpdateFromTimeOfDay()
 {
-    const float t = m_timeOfDay;
+    const float t = m_settings.timeOfDay;
 
-    // 光の方向はシェーダー側で正規化しなくて済むよう、ここで正規化しておく
     m_data.sunDir = Normalize3(Lerp3(DAY_SUN_DIR, NIGHT_SUN_DIR, t));
     m_data.timeOfDay = t;
 
     m_data.sunColor = Lerp3(DAY_SUN_COLOR, NIGHT_SUN_COLOR, t);
-    m_data.sunIntensity = std::lerp(DAY_SUN_INTENSITY, NIGHT_SUN_INTENSITY, t) * m_sunIntensityScale;
+    m_data.sunIntensity = std::lerp(DAY_SUN_INTENSITY, NIGHT_SUN_INTENSITY, t) * m_settings.sunIntensityScale;
 
-    m_data.skyColor = Scale3(Lerp3(DAY_SKY_COLOR, NIGHT_SKY_COLOR, t), m_ambientScale);
-    m_data.groundColor = Scale3(Lerp3(DAY_GROUND_COLOR, NIGHT_GROUND_COLOR, t), m_ambientScale);
+    m_data.skyColor = Scale3(Lerp3(DAY_SKY_COLOR, NIGHT_SKY_COLOR, t), m_settings.ambientScale);
+    m_data.groundColor = Scale3(Lerp3(DAY_GROUND_COLOR, NIGHT_GROUND_COLOR, t), m_settings.ambientScale);
 
-    m_data.specularStrength = m_specularStrength;
+    m_data.specularStrength = m_settings.specularStrength;
 }
 
 void LightingManager::Apply(ID3D11DeviceContext* context)
@@ -105,10 +104,10 @@ void LightingManager::Apply(ID3D11DeviceContext* context)
 
 void LightingManager::DrawDebugGUI()
 {
-    ImGui::SliderFloat("Time of Day (0:Day - 1:Night)", &m_timeOfDay, 0.0f, 1.0f);
-    ImGui::SliderFloat("Sun Intensity", &m_sunIntensityScale, 0.0f, 2.0f);
-    ImGui::SliderFloat("Ambient", &m_ambientScale, 0.0f, 2.0f);
-    ImGui::SliderFloat("Specular", &m_specularStrength, 0.0f, 1.0f);
+    ImGui::SliderFloat("Time of Day (0:Day - 1:Night)", &m_settings.timeOfDay, 0.0f, 1.0f);
+    ImGui::SliderFloat("Sun Intensity", &m_settings.sunIntensityScale, 0.0f, 2.0f);
+    ImGui::SliderFloat("Ambient", &m_settings.ambientScale, 0.0f, 2.0f);
+    ImGui::SliderFloat("Specular", &m_settings.specularStrength, 0.0f, 1.0f);
 
     ImGui::Spacing();
     ImGui::Text("Sun Dir : %.2f, %.2f, %.2f", m_data.sunDir.x, m_data.sunDir.y, m_data.sunDir.z);

@@ -1,0 +1,157 @@
+/**
+ * @file PostProcess.h
+ * @brief 全画面のポストプロセス（ブルーム・トーンマップ・色調補正）を行うクラス
+ * @details
+ * オフスクリーンに描いたHDRのシーンを受け取り、
+ * 「輝度抽出 → ぼかし → 合成」の多段パスを経て最終的な絵を作ります。
+ * ぼかしは1/4解像度で行うことで、負荷を約1/16に抑えています。
+ */
+#pragma once
+#include <d3d11.h>
+#include <DirectXMath.h>
+#include <wrl/client.h>
+
+class PostProcess
+{
+public:
+    /**
+     * @struct Settings
+     * @brief 実行中に調整するポストプロセスのパラメータ
+     */
+    struct Settings
+    {
+        bool  enabled = true;              ///< falseならシーンを素通しする（比較用）
+        float bloomThreshold = 0.80f;      ///< この明るさを超えた部分が光る
+        float bloomKnee = 0.30f;           ///< しきい値付近のなだらかさ
+        float bloomIntensity = 0.55f;      ///< ブルームの強さ
+        float bloomStretch = 2.0f;         ///< 横方向のぼかし倍率（光が横へ伸びる）
+        float exposure = 1.15f;            ///< 露出
+        float saturation = 1.12f;          ///< 彩度
+        float contrast = 1.05f;            ///< コントラスト
+        float speedBlurScale = 1.0f;       ///< 速度連動ラジアルブラーの最大量
+        float blurInnerRadius = 0.35f;     ///< この半径の内側は効果を掛けない（中央を鮮明に保つ）
+        float chromaticAberration = 0.40f; ///< 色収差の強さ（0で無効）
+        float gradeStrength = 0.20f;       ///< カラーグレードの適用量（0で無効）
+    };
+
+private:
+    /**
+     * @struct ScratchTarget
+     * @brief ブルームの中間結果を貯めるための、深度を持たない軽量な描画先
+     */
+    struct ScratchTarget
+    {
+        Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
+        Microsoft::WRL::ComPtr<ID3D11RenderTargetView> rtv;
+        Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> srv;
+
+        bool Create(ID3D11Device* device, UINT width, UINT height);
+    };
+
+    /**
+     * @struct PostProcessBufferData
+     * @brief 各シェーダーの cbuffer と一致させる構造体
+     */
+    struct PostProcessBufferData
+    {
+        DirectX::XMFLOAT2 blurDirection = { 0.0f, 0.0f };
+        float bloomThreshold = 0.0f;
+        float bloomKnee = 0.0f;
+
+        float bloomIntensity = 0.0f;
+        float exposure = 0.0f;
+        float saturation = 0.0f;
+        float contrast = 0.0f;
+
+        float speedBlur = 0.0f;
+        float chromaticAberration = 0.0f;
+        float gradeStrength = 0.0f;
+        float blurInnerRadius = 0.0f;
+    };
+
+    static_assert(sizeof(PostProcessBufferData) % 16 == 0, "PostProcessBufferData must be 16-byte aligned.");
+
+    UINT m_bloomWidth = 0;
+    UINT m_bloomHeight = 0;
+
+    Microsoft::WRL::ComPtr<ID3D11VertexShader> m_pFullScreenVS;
+    Microsoft::WRL::ComPtr<ID3D11PixelShader> m_pCopyPS;
+    Microsoft::WRL::ComPtr<ID3D11PixelShader> m_pBloomExtractPS;
+    Microsoft::WRL::ComPtr<ID3D11PixelShader> m_pBloomBlurPS;
+    Microsoft::WRL::ComPtr<ID3D11PixelShader> m_pCompositePS;
+
+    Microsoft::WRL::ComPtr<ID3D11SamplerState> m_pSampler;
+    Microsoft::WRL::ComPtr<ID3D11RasterizerState> m_pRasterizerState;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_pConstantBuffer;
+
+    // ブルームのぼかしに使うピンポン用バッファ
+    ScratchTarget m_bloomA;
+    ScratchTarget m_bloomB;
+
+    Settings m_settings;
+
+    // シーンが毎フレーム設定する速度（0.0:停止 ～ 1.0:最高速）
+    // フレーム先頭で0に戻るため、設定しないシーンでは自動的に無効になる
+    float m_speedNormalized = 0.0f;
+
+    // ImGuiのプレビュー用。こちらは毎フレームのリセット対象にしない
+    float m_debugSpeedOverride = 0.0f;
+
+    /**
+     * @brief 全画面三角形を1回描画する（1パス分）
+     */
+    void DrawPass(ID3D11DeviceContext* context, ID3D11PixelShader* ps,
+        ID3D11RenderTargetView* dest, UINT width, UINT height);
+
+    /**
+     * @brief 定数バッファを現在の設定で更新する
+     */
+    void UpdateConstantBuffer(ID3D11DeviceContext* context, const DirectX::XMFLOAT2& blurDirection);
+
+public:
+    /**
+     * @brief シェーダーと中間バッファを生成する
+     * @param width 画面の幅（ブルーム用バッファはこの1/4で作られる）
+     */
+    bool Init(ID3D11Device* device, UINT width, UINT height);
+
+    /**
+     * @brief シーンにポストプロセスを適用し、指定の描画先へ出力する
+     * @param source オフスクリーンで描いたシーンの解決済みSRV
+     * @param dest 最終的な出力先（バックバッファ）
+     */
+    void Apply(ID3D11DeviceContext* context, ID3D11ShaderResourceView* source,
+        ID3D11RenderTargetView* dest, UINT destWidth, UINT destHeight);
+
+    Settings& GetSettings() { return m_settings; }
+
+    /**
+     * @brief フレームの先頭で呼び、シーンが設定した速度をリセットする
+     * @details
+     * 前のシーンが設定した値が残り続けるのを防ぐため、
+     * 毎フレーム設定されなければ効果なしという扱いにしています。
+     */
+    void BeginFrame() { m_speedNormalized = 0.0f; }
+
+    /**
+     * @brief 速度に応じた演出量を設定する（毎フレーム呼ぶ）
+     */
+    void SetSpeed(float normalized);
+
+    /**
+     * @brief パラメータを実行中に調整するためのデバッグUI
+     */
+    void DrawDebugGUI();
+};
+
+/**
+  * @brief 実行中のPostProcessインスタンスへデバッグUIからアクセスするための窓口
+  * @details
+  * PostProcessはApplicationが所有しますが、調整UIは各シーンから呼びたいため、
+  * 所有権を移さずに参照だけを共有します。
+  */
+namespace PostProcessAccess
+{
+    void Register(PostProcess* instance);
+    PostProcess* Get();
+}

@@ -6,6 +6,7 @@
 #include "SpriteManager.h"
 #include "TimeManager.h"
 #include "LightingManager.h"
+#include "GraphicsConfig.h"
 
 #include <timeapi.h>
 #pragma comment(lib, "winmm.lib")
@@ -23,16 +24,30 @@ bool Application::GameLoop()
     ImGui_ImplDX11_NewFrame();
     ImGui_ImplWin32_NewFrame();
     ImGui::NewFrame();
-    // 毎フレーム時計を進める
+
+    // 毎フレーム時計を進める（全シーン共通）
     TimeManager::Instance().Update();
+
+    // 前のシーンが設定した演出量が残らないよう、毎フレーム先頭でリセットする
+    m_postProcess.BeginFrame();
+
     // ゲームロジックの更新
     SceneManager::Instance().Update();
 
-    // 描画パイプラインのセットアップ
-    ID3D11RenderTargetView* rtv = m_pRenderTargetView.Get();
-    m_pDeviceContext->OMSetRenderTargets(1, &rtv, m_pDepthStencilView.Get());
+    // シーンをオフスクリーンへ描画する
+    m_sceneRT.Begin(m_pDeviceContext.Get(), CLEAR_COLOR);
 
-    D3D11_VIEWPORT vp;
+    // 描画の前に光源情報をピクセルシェーダーへ供給しておく
+    LightingManager::Instance().Apply(m_pDeviceContext.Get());
+    SceneManager::Instance().Draw(m_pDeviceContext.Get());
+
+    // ポストプロセスを通してバックバッファへ出力する
+    ID3D11RenderTargetView* rtv = m_pRenderTargetView.Get();
+
+    // 全画面描画に深度は不要なので、深度バッファは外す
+    m_pDeviceContext->OMSetRenderTargets(1, &rtv, nullptr);
+
+    D3D11_VIEWPORT vp = {};
     vp.Width = 1280.0f;
     vp.Height = 720.0f;
     vp.MinDepth = 0.0f;
@@ -41,16 +56,17 @@ bool Application::GameLoop()
     vp.TopLeftY = 0;
     m_pDeviceContext->RSSetViewports(1, &vp);
 
-    // バックバッファと深度バッファの初期化
-    m_pDeviceContext->ClearRenderTargetView(m_pRenderTargetView.Get(), CLEAR_COLOR);
-    m_pDeviceContext->ClearDepthStencilView(m_pDepthStencilView.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
+    // MSAAを解決し、シェーダーから読める状態にする
+    m_sceneRT.Resolve(m_pDeviceContext.Get());
 
-    // シーン内の全オブジェクトを描画
-    // 描画の前に光源情報をピクセルシェーダーへ供給しておく
-    LightingManager::Instance().Apply(m_pDeviceContext.Get());
-    SceneManager::Instance().Draw(m_pDeviceContext.Get());
+    // ポストプロセスを通してバックバッファへ出力する
+    m_postProcess.Apply(m_pDeviceContext.Get(), m_sceneRT.GetSRV(),
+        m_pRenderTargetView.Get(), 1280, 720);
 
-    // ImGuiのレンダリング
+    // UIはポストプロセスの影響を受けないよう、バックバッファへ直接描く
+    SceneManager::Instance().DrawUI(m_pDeviceContext.Get());
+
+    // ImGuiは最後にバックバッファへ直接描く
     ImGui::Render();
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
 
@@ -100,22 +116,6 @@ void Application::Init(HINSTANCE hInst)
     m_pSwapChain->GetBuffer(0, IID_PPV_ARGS(&pBackBuffer));
     m_pDevice->CreateRenderTargetView(pBackBuffer.Get(), nullptr, m_pRenderTargetView.GetAddressOf());
 
-    // 深度バッファの生成
-    D3D11_TEXTURE2D_DESC depthDesc = {};
-    depthDesc.Width = 1280;
-    depthDesc.Height = 720;
-    depthDesc.MipLevels = 1;
-    depthDesc.ArraySize = 1;
-    depthDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
-    depthDesc.SampleDesc.Count = 4;
-    depthDesc.SampleDesc.Quality = 0;
-    depthDesc.Usage = D3D11_USAGE_DEFAULT;
-    depthDesc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
-
-    Microsoft::WRL::ComPtr<ID3D11Texture2D> pDepthBuffer;
-    m_pDevice->CreateTexture2D(&depthDesc, nullptr, pDepthBuffer.GetAddressOf());
-    m_pDevice->CreateDepthStencilView(pDepthBuffer.Get(), nullptr, m_pDepthStencilView.GetAddressOf());
-
     D3D11_VIEWPORT vp;
     vp.Width = 1280.0f;
     vp.Height = 720.0f;
@@ -136,6 +136,16 @@ void Application::Init(HINSTANCE hInst)
     // シーン共通の光源バッファを生成する
     LightingManager::Instance().Init(m_pDevice.Get());
 
+    // ポストプロセス用のオフスクリーン描画先を生成する（MSAAはバックバッファと揃える）
+    if (!m_sceneRT.Init(m_pDevice.Get(), 1280, 720, 4))
+    {
+        OutputDebugStringA("[Render] Failed to create the offscreen render target.\n");
+    }
+    if (!m_postProcess.Init(m_pDevice.Get(), 1280, 720))
+    {
+        OutputDebugStringA("[Render] Failed to initialize post process.\n");
+    }
+
     // サウンドシステム初期化
     Sound::Instance().Init();
 
@@ -144,6 +154,12 @@ void Application::Init(HINSTANCE hInst)
 
     // フレームリミッターの基準時間を初期化
     TimeManager::Instance().Init();
+
+    // シーン側のデバッグUIから調整できるようにする
+    PostProcessAccess::Register(&m_postProcess);
+
+    // 見た目の設定をJSONから読み込む
+    GraphicsConfig::Load("Asset/Config/graphics.json");
 }
 
 void Application::Loop()

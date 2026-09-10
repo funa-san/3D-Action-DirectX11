@@ -6,8 +6,9 @@
  * メモリリークを防ぐため、DirectXオブジェクトはすべて Microsoft::WRL::ComPtr で管理しています。
  */
 #pragma once
-#include <winsock2.h>
 #include "Window.h"
+#include "RenderTexture.h"
+#include "PostProcess.h"
 #include <d3d11.h> 
 #include <wrl/client.h>
 
@@ -23,7 +24,10 @@ private:
     Microsoft::WRL::ComPtr<ID3D11DeviceContext> m_pDeviceContext;
     Microsoft::WRL::ComPtr<IDXGISwapChain> m_pSwapChain;
     Microsoft::WRL::ComPtr<ID3D11RenderTargetView> m_pRenderTargetView;
-    Microsoft::WRL::ComPtr<ID3D11DepthStencilView> m_pDepthStencilView;
+
+    // ポストプロセス用のオフスクリーン描画先と、全画面転送処理
+    RenderTexture m_sceneRT;
+    PostProcess m_postProcess;
 
     /**
      * @brief アプリケーションのメインループ（1フレームの処理）
@@ -47,4 +51,9 @@ public:
      * @brief アプリケーション終了時のクリーンアップ処理
      */
     void Terminate();
+
+    /**
+     * @brief ポストプロセスの設定をデバッグUIから調整するためのアクセサ
+     */
+    PostProcess& GetPostProcess() { return m_postProcess; }
 };
