@@ -95,7 +95,7 @@ void StageEditorScene::Update()
 
     if (changeToGame)
     {
-        SceneManager::Instance().ChangeScene(new GameScene(), m_pDevice);
+        SceneManager::Instance().ChangeScene(std::make_unique<GameScene>(), m_pDevice);
         return;
     }
 
@@ -104,7 +104,7 @@ void StageEditorScene::Update()
     // ==========================================
     ImGui::Begin("Road Editor");
 
-    m_stageManager.DrawSpawnEditorImGui();
+    m_stageEditorUI.DrawSpawnEditor(m_stageManager);
 
     ImGui::Spacing();
     ImGui::Separator();
@@ -236,7 +236,8 @@ void StageEditorScene::Update()
     DirectX::XMFLOAT3 playerPos = { 0.0f, 0.0f, 0.0f };
     m_stageManager.Update();
 
-    m_stageManager.DrawEditorGUI(m_pDevice, playerPos, m_editingSpline.GetPoints(), m_roadGenerator.GetCenterPoints());
+    m_stageEditorUI.DrawStageEditor(m_stageManager, m_pDevice, playerPos,
+        m_editingSpline.GetPoints(), m_roadGenerator.GetCenterPoints());
  }
 
 void StageEditorScene::Draw(ID3D11DeviceContext* context)

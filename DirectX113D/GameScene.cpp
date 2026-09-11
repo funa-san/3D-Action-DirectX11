@@ -45,6 +45,9 @@ void GameScene::Init(ID3D11Device* device)
     InitPlayer();
     InitCamera();
     InitUI();
+    // レース進行の制御を初期化する（車とカメラの生成後に行う必要がある）
+    m_raceFlow.Init(&m_raceManager, m_carController, m_cameraComp, &m_allOffset, m_pDevice);
+
     ParticleSystem::Instance().Clear();
 }
 
@@ -111,32 +114,33 @@ void GameScene::InitPlayer()
     m_allOffset.posZ = startPos.z;
     m_allOffset.rotY = startRot.y;
 
-    // 車の生成直前の要素数を取得
-    size_t carIdx = m_gameObjects.size();
+    // 車の生成（各パーツへの参照をまとめて受け取る）
+    PlayerCarParts carParts = CarFactory::CreatePlayerCar(m_pDevice, m_gameObjects, m_objectTransforms, &m_allOffset);
 
-    // 車の生成
-    m_carController = CarFactory::CreatePlayerCar(m_pDevice, m_gameObjects, m_objectTransforms, &m_allOffset);
+    m_carController = carParts.controller;
+    m_playerCarObject = carParts.body;
 
-    // 生成された車体のポインタをメンバ変数に保存する
-    m_playerCarObject = m_gameObjects[carIdx].get();
+    // 毎フレームの文字列検索を避けるため、姿勢データのアドレスを控えておく
+    m_pTransCar = carParts.bodyTransform;
+    m_pTransFL = carParts.wheelFLTransform;
+    m_pTransFR = carParts.wheelFRTransform;
+    m_pTransRL = carParts.wheelRLTransform;
+    m_pTransRR = carParts.wheelRRTransform;
 
     // ゲーム開始時の位置を「過去の座標」としてセットしておく
     m_carController->SetOldPos(startPos);
     m_carController->SetOldBumperPos(m_carController->GetFrontBumperPos());
 
-    // 行列の初期化
-    m_world = DirectX::XMMatrixIdentity();
-
     // 車の見た目を管理するコンポーネント
-    auto visualComp = m_gameObjects[carIdx]->AddComponent<CarVisualComponent>();
+    auto visualComp = carParts.body->AddComponent<CarVisualComponent>();
     visualComp->SetupVisuals(&m_allOffset, m_carController);
 
-    // GameObjectsに格納されている各パーツを登録
-    visualComp->AddTarget(CarPartType::Body, m_gameObjects[carIdx].get(), &m_objectTransforms["Car"]);
-    if (m_gameObjects.size() > carIdx + 1) visualComp->AddTarget(CarPartType::WheelFL, m_gameObjects[carIdx + 1].get(), &m_objectTransforms["Wheel_FL"]);
-    if (m_gameObjects.size() > carIdx + 2) visualComp->AddTarget(CarPartType::WheelFR, m_gameObjects[carIdx + 2].get(), &m_objectTransforms["Wheel_FR"]);
-    if (m_gameObjects.size() > carIdx + 3) visualComp->AddTarget(CarPartType::WheelRL, m_gameObjects[carIdx + 3].get(), &m_objectTransforms["Wheel_RL"]);
-    if (m_gameObjects.size() > carIdx + 4) visualComp->AddTarget(CarPartType::WheelRR, m_gameObjects[carIdx + 4].get(), &m_objectTransforms["Wheel_RR"]);
+    // 生成済みのパーツを名前で登録する
+    visualComp->AddTarget(CarPartType::Body, carParts.body, carParts.bodyTransform);
+    visualComp->AddTarget(CarPartType::WheelFL, carParts.wheelFL, carParts.wheelFLTransform);
+    visualComp->AddTarget(CarPartType::WheelFR, carParts.wheelFR, carParts.wheelFRTransform);
+    visualComp->AddTarget(CarPartType::WheelRL, carParts.wheelRL, carParts.wheelRLTransform);
+    visualComp->AddTarget(CarPartType::WheelRR, carParts.wheelRR, carParts.wheelRRTransform);
 
     // レース管理マネージャーの初期化
     m_raceManager.Init(&m_stageManager, m_carController, &m_allOffset);
@@ -154,7 +158,7 @@ void GameScene::InitCamera()
     // カメラに追従ターゲットをセット（自車のモデルのポインタ、ベース回転、ローカル回転）
     if (m_playerCarObject != nullptr)
     {
-        m_cameraComp->SetFollowTarget(m_playerCarObject, &m_allOffset.rotY, &m_objectTransforms["Car"].rotY);
+        m_cameraComp->SetFollowTarget(m_playerCarObject, &m_allOffset.rotY, &m_pTransCar->rotY);
     }
 
     // JSONから読み込んだ値をCameraに反映
@@ -186,222 +190,12 @@ void GameScene::UpdatePlayer(float dt)
     m_raceManager.Update();
     m_stageManager.Update();
 
-    RaceState currentState = m_raceManager.GetState();
-
-    // ステートごとに分割
-    switch (currentState)
-    {
-    case RaceState::WaitSync:     ProcessWaitSyncState(dt);     break;
-    case RaceState::Countdown:    ProcessCountdownState(dt);    break;
-    case RaceState::Go:           ProcessGoState(dt);           break;
-    case RaceState::Ranking:      ProcessRankingState();        break;
-    case RaceState::ResultSelect: ProcessResultSelectState();   break;
-    default: break;
-    }
+    // 現在のステートに応じたレース進行の制御
+    m_raceFlow.Update(dt);
 
     // 自車の物理挙動・入力処理の更新
     m_carController->Update(dt);
     for (auto& obj : m_gameObjects) obj->Update();
-
-    // 完走判定などの共通ロジック
-    ProcessRaceTransitionLogic(currentState);
-
-    // 自分のローカルGOALタイマーを進める
-    if (m_localGoalTimer > 0.0f)
-    {
-        m_localGoalTimer -= dt;
-    }
-}
-
-void GameScene::ProcessWaitSyncState(float dt)
-{
-    // 自分の操作をロック
-    m_carController->SetControlEnabled(false);
-
-    // 車の真正面からスタートし後ろへ回り込む演出
-    if (m_isFirstFrame)
-    {
-        float carYawRad = DirectX::XMConvertToRadians(m_allOffset.rotY);
-        // 真正面だと左右のどちらに回るかブレるため、約170度からスタートする
-        m_cameraComp->SetCurrentYaw(carYawRad + 3.0f);
-        m_cameraComp->SnapToTarget();
-        m_cameraComp->SetCinematicMode(true);
-        m_isFirstFrame = false;
-    }
-
-    float timer = m_raceManager.GetCountdownTimer() - dt;
-    m_raceManager.SetCountdownTimer(timer);
-
-    // 全員が揃わない場合に待ち続ける最大時間（秒）
-    constexpr float MAX_SYNC_WAIT_SEC = 10.0f;
-
-    // マルチプレイの場合の同期確認
-    bool isNetworkReady = true;
-    if (MultiplayerManager::Instance().IsOnlineMode())
-    {
-        int currentPlayers = static_cast<int>(MultiplayerManager::Instance().GetNetworkCars().size()) + 1;
-        int targetPlayers = MultiplayerManager::Instance().GetReadyPlayerCount();
-        if (currentPlayers < targetPlayers) isNetworkReady = false;
-
-        // 誰かが接続を落とした場合に永久に待ち続けるのを防ぐ安全弁
-        // 遅れて参加した車はレース中に合流するため、待たずに進行して問題ない
-        if (timer <= -MAX_SYNC_WAIT_SEC)
-        {
-            std::cout << "[Network] Sync wait timed out. Starting race with "
-                << currentPlayers << " / " << targetPlayers << " players." << std::endl;
-            isNetworkReady = true;
-        }
-    }
-
-    // 全員のロードが完了かつ演出の最低保証時間(3秒)が経過したら次へ
-    if (isNetworkReady && timer <= 0.0f)
-    {
-        m_cameraComp->SetCinematicMode(false);
-        m_raceManager.SetCountdownTimer(2.99f);
-        m_raceManager.SetState(RaceState::Countdown);
-
-        // カウントダウン開始の３の音を鳴らす
-        Sound::Instance().Play(SOUND_LABEL::CountdownSE);
-    }
-}
-
-void GameScene::ProcessCountdownState(float dt)
-{
-    float oldTimer = m_raceManager.GetCountdownTimer();
-    float timer = oldTimer - dt;
-    m_raceManager.SetCountdownTimer(timer);
-
-    // タイマーの秒数が切り替わった瞬間に2、１の音を鳴らす
-    int oldSecond = static_cast<int>(oldTimer);
-    int newSecond = static_cast<int>(timer);
-    if (oldSecond != newSecond && newSecond >= 0)
-    {
-        Sound::Instance().Play(SOUND_LABEL::CountdownSE);
-    }
-
-    if (timer <= 0.0f)
-    {
-        // 0秒になったらGO!!へ移行し、操作を解禁する
-        m_raceManager.SetState(RaceState::Go);
-        m_carController->SetControlEnabled(true);
-
-        // GO!!の音を鳴らす
-        Sound::Instance().Play(SOUND_LABEL::GoSE);
-
-        // カウントダウンが終わった瞬間にゲームBGMスタート！
-        Sound::Instance().Play(SOUND_LABEL::GameBGM);
-    }
-}
-
-void GameScene::ProcessGoState(float dt)
-{
-    float timer = m_raceManager.GetCountdownTimer() - dt;
-    m_raceManager.SetCountdownTimer(timer);
-
-    if (timer <= -1.0f)
-    {
-        m_raceManager.SetState(RaceState::Racing);
-    }
-}
-
-void GameScene::ProcessRankingState()
-{
-    if (Input::GetKeyTrigger(VK_RETURN) || Input::GetButtonTrigger(XINPUT_A))
-    {
-        m_raceManager.SetState(RaceState::ResultSelect);
-    }
-}
-
-void GameScene::ProcessResultSelectState()
-{
-    // カーソル移動
-    float stickY = Input::GetLeftAnalogStick().y;
-    bool upInput = Input::GetKeyTrigger(VK_UP) || Input::GetButtonTrigger(XINPUT_UP) || (stickY > 0.5f && !m_stickMoved);
-    bool downInput = Input::GetKeyTrigger(VK_DOWN) || Input::GetButtonTrigger(XINPUT_DOWN) || (stickY < -0.5f && !m_stickMoved);
-
-    if (upInput)
-    {
-        // カーソル音
-        Sound::Instance().Play(SOUND_LABEL::CursorSE);
-        m_resultCursorIndex--;
-        if (m_resultCursorIndex < 0) m_resultCursorIndex = 2;
-        m_stickMoved = true;
-    }
-    else if (downInput)
-    {
-        // カーソル音
-        Sound::Instance().Play(SOUND_LABEL::CursorSE);
-        m_resultCursorIndex++;
-        if (m_resultCursorIndex > 2) m_resultCursorIndex = 0;
-        m_stickMoved = true;
-    }
-
-    if (std::abs(stickY) < 0.2f) m_stickMoved = false;
-
-    // シーン遷移処理
-    if (Input::GetKeyTrigger(VK_RETURN) || Input::GetButtonTrigger(XINPUT_A))
-    {
-        // 決定音
-        Sound::Instance().Play(SOUND_LABEL::DecisionSE);
-        Sound::Instance().Stop(SOUND_LABEL::AcceleratorSE);
-        Sound::Instance().Stop(SOUND_LABEL::CurveSE); 
-		// ゲームBGMを止める
-        Sound::Instance().Stop(SOUND_LABEL::GameBGM);
-        if (m_resultCursorIndex == 0)
-        {
-            MultiplayerManager::Instance().Release();
-            MultiplayerManager::Instance().SetOnlineMode(false);
-            MultiplayerManager::Instance().ResetLobbyState();
-            SceneManager::Instance().ChangeScene(new TitleScene(), m_pDevice);
-        }
-        else if (m_resultCursorIndex == 1)
-        {
-            MultiplayerManager::Instance().Release();
-            MultiplayerManager::Instance().SetOnlineMode(false);
-            MultiplayerManager::Instance().ResetLobbyState();
-            SceneManager::Instance().ChangeScene(new LobbyScene(), m_pDevice);
-        }
-        else if (m_resultCursorIndex == 2)
-        {
-            if (MultiplayerManager::Instance().IsOnlineMode())
-            {
-                // マルチプレイ再戦
-                SceneManager::Instance().ChangeScene(new LobbyScene(), m_pDevice);
-            }
-            else
-            {
-                // ソロモード再戦
-                SceneManager::Instance().ChangeScene(new GameScene(), m_pDevice);
-            }
-        }
-    }
-}
-
-void GameScene::ProcessRaceTransitionLogic(RaceState currentState)
-{
-    auto& raceData = m_carController->GetRaceData();
-
-    // 現在レース中で、かつ3周走り終えた瞬間
-    if ((currentState == RaceState::Racing || currentState == RaceState::Finished)
-        && raceData.GetCurrentLap() > 3 && !raceData.IsFinished())
-    {
-        raceData.SetFinished(true); // 完走フラグを立てる
-
-        // ゴールした瞬間に歓声やファンファーレを鳴らす
-        Sound::Instance().Play(SOUND_LABEL::GoalSE);
-
-        // 自分の画面のGOALアニメーションだけをスタートさせる
-        m_localGoalTimer = 3.0f;
-
-        // プレイヤー操作からAI自動運転に差し替える
-        m_carController->SetInputStrategy(std::make_unique<AIInput>());
-    }
-    // タイムアップ時にまだ完走していなかった場合
-    else if (currentState == RaceState::Ranking && !raceData.IsFinished())
-    {
-        raceData.SetFinished(true);
-        m_carController->SetInputStrategy(std::make_unique<AIInput>());
-    }
 }
 
 void GameScene::UpdateNetworkAndCollision()
@@ -433,11 +227,11 @@ void GameScene::UpdateNetworkAndCollision()
 
     // std::mapの中身を専用の構造体に詰め替える
     CarPartsTransforms parts;
-    parts.body = m_objectTransforms["Car"];
-    parts.wheelFL = m_objectTransforms["Wheel_FL"];
-    parts.wheelFR = m_objectTransforms["Wheel_FR"];
-    parts.wheelRL = m_objectTransforms["Wheel_RL"];
-    parts.wheelRR = m_objectTransforms["Wheel_RR"];
+    parts.body = *m_pTransCar;
+    parts.wheelFL = *m_pTransFL;
+    parts.wheelFR = *m_pTransFR;
+    parts.wheelRL = *m_pTransRL;
+    parts.wheelRR = *m_pTransRR;
 
     // 自車の状態を1つの構造体にまとめてからネットワーク層へ渡す
     LocalCarSnapshot local;
@@ -557,9 +351,7 @@ void GameScene::UpdateTireSmoke(float dt)
         m_smokeEmitAccumulator -= 1.0f;
 
         // 後輪2つから交互に出す
-        const TransformData& wheel = (m_smokeEmitLeft)
-            ? m_objectTransforms.at("Wheel_RL")
-            : m_objectTransforms.at("Wheel_RR");
+        const TransformData& wheel = m_smokeEmitLeft ? *m_pTransRL : *m_pTransRR;
         m_smokeEmitLeft = !m_smokeEmitLeft;
 
         ParticleSystem::Instance().EmitTireSmoke(GetPartWorldPos(wheel), velocity, intensity);
@@ -589,10 +381,8 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
 {
     // 2D UIの描画
     SpriteManager::Instance().Begin();
-    for (int i = 0; i < 3; ++i)
-    {
-        m_gameUI->Draw(static_cast<int>(m_raceManager.GetState()));
-    }
+
+    m_gameUI->Draw(static_cast<int>(m_raceManager.GetState()));
 
     // カウントダウンとゴールとランキングのアニメーション描画
     if (m_gameUI)
@@ -604,9 +394,10 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
         );
 
         // ゴール時の描画
-        if (m_localGoalTimer > 0.0f)
+        const float goalTimer = m_raceFlow.GetGoalAnimTimer();
+        if (goalTimer > 0.0f)
         {
-            m_gameUI->DrawGoal(m_localGoalTimer);
+            m_gameUI->DrawGoal(goalTimer);
         }
 
         if (m_raceManager.GetState() == RaceState::Ranking)
@@ -615,7 +406,7 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
         }
         else if (m_raceManager.GetState() == RaceState::ResultSelect)
         {
-            m_gameUI->DrawResultSelect(m_resultCursorIndex);
+            m_gameUI->DrawResultSelect(m_raceFlow.GetResultCursorIndex());
         }
     }
 

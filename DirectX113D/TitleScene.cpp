@@ -168,7 +168,7 @@ void TitleScene::Update()
             showcaseComp->SetSpinSpeed(currentSpeed);
         }
 
-        // UIが画面左端へ完全に消えたらシーン遷移！
+        // UIが画面左端へ完全に消えたらシーン遷移
         if (m_logoPos.x < -1000.0f) // マイナスの彼方へ消えたら遷移
         {
             // 引き継ぎ用のデータ箱（構造体）を作り、全部詰める
@@ -190,8 +190,8 @@ void TitleScene::Update()
             data.objectTransforms = m_objectTransforms;
             data.allOffset = m_allOffset;
 
-            // 箱を丸ごとムーブしてシーン遷移！
-            SceneManager::Instance().ChangeScene(new LobbyScene(std::move(data)), m_pDevice);
+            // 箱ごとムーブしてシーン遷移
+            SceneManager::Instance().ChangeScene(std::make_unique<LobbyScene>(std::move(data)), m_pDevice);
 
             return;
         }

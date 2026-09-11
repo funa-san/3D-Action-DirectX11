@@ -15,7 +15,13 @@ void RaceManager::Init(StageManager* stageManager, std::shared_ptr<CarController
 }
 
 
-float RaceManager::GetRelativeProgress(const DirectX::XMFLOAT3& bumperPos, int hintIdx) const
+/**
+ * @brief ゴールラインを基準としたコース上の相対的な進行度を計算する
+ * @details
+ * リアルタイムの順位計算(CalculateRankings)と最終順位の確定(FinalizeRankings)の
+ * 両方から呼ばれます。計算式がズレると順位が食い違うため、必ずここに集約すること。
+ */
+float RaceManager::GetRelativeProgress(const DirectX::XMFLOAT3& bumperPos, int hintIdx) const 
 {
     if (!m_pStageManager) return 0.0f;
     int maxIdx = m_pStageManager->GetTotalPointsCount();
@@ -43,7 +49,6 @@ void RaceManager::Update()
 
     int goalIdx = m_pStageManager->GetGoalLineIndex();
     int maxIdx = m_pStageManager->GetTotalPointsCount();
-    float goalIdxFloat = static_cast<float>(goalIdx);
 
     int currentIdx = m_carController->GetRaceData().GetCurrentPointIndex();
 
@@ -194,26 +199,19 @@ void RaceManager::CalculateRankings()
         return;
     }
 
-    float goalIdxFloat = static_cast<float>(m_pStageManager->GetGoalLineIndex());
-
-    auto GetRelativeProgress = [&](DirectX::XMFLOAT3 bumperPos, int hintIdx) -> float
-        {
-            float rawProg = m_pStageManager->GetRaceProgress(bumperPos, hintIdx);
-            float relProg = rawProg - goalIdxFloat;
-            if (relProg < 0.0f) relProg += static_cast<float>(maxIdx);
-            if (relProg >= static_cast<float>(maxIdx)) relProg -= static_cast<float>(maxIdx);
-            return relProg;
-        };
-
     // IRaceVehicle インターフェースを利用し、自車・他車を区別せずリストアップ
-    std::vector<IRaceVehicle*> allVehicles;
-    allVehicles.push_back(m_carController.get());
+    // 参加人数の上限が4と決まっているため、毎フレームのヒープ確保を避けて固定長で持つ
+    std::array<IRaceVehicle*, 4> allVehicles{};
+    int vehicleCount = 0;
+
+    allVehicles[vehicleCount++] = m_carController.get();
 
     if (MultiplayerManager::Instance().IsOnlineMode())
     {
         for (const auto& [id, carPtr] : MultiplayerManager::Instance().GetNetworkCars())
         {
-            allVehicles.push_back(carPtr.get());
+            if (vehicleCount >= static_cast<int>(allVehicles.size())) break;
+            allVehicles[vehicleCount++] = carPtr.get();
         }
     }
 
@@ -226,9 +224,9 @@ void RaceManager::CalculateRankings()
     uint8_t myId = m_carController->GetId();
     int myRank = 1;
 
-    // ポリモーフィズムを活用して全車両の総走行距離を統一ロジックで比較
-    for (auto* vehicle : allVehicles)
+    for (int i = 0; i < vehicleCount; ++i)
     {
+        IRaceVehicle* vehicle = allVehicles[i];
         if (vehicle->GetId() == myId) continue; // 自分自身との比較はスキップ
 
         DirectX::XMFLOAT3 otherBumper = vehicle->GetFrontBumperPos();
@@ -258,16 +256,6 @@ void RaceManager::FinalizeRankings()
     if (!m_pStageManager || !m_carController) return;
 
     int maxIdx = m_pStageManager->GetTotalPointsCount();
-    float goalIdxFloat = static_cast<float>(m_pStageManager->GetGoalLineIndex());
-
-    auto GetRelativeProgress = [&](DirectX::XMFLOAT3 bumperPos, int hintIdx) -> float
-        {
-            float rawProg = m_pStageManager->GetRaceProgress(bumperPos, hintIdx);
-            float relProg = rawProg - goalIdxFloat;
-            if (relProg < 0.0f) relProg += static_cast<float>(maxIdx);
-            if (relProg >= static_cast<float>(maxIdx)) relProg -= static_cast<float>(maxIdx);
-            return relProg;
-        };
 
     // 順位付けするためのテンポラリ構造体
     struct VehicleData {

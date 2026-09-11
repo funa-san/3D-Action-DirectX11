@@ -1,4 +1,4 @@
-﻿#include "SkyBox.h"
+#include "SkyBox.h"
 #include <d3dcompiler.h>
 #include <DDSTextureLoader.h>
 
@@ -13,20 +13,6 @@ struct SkyBoxBufferData {
 };
 
 SkyBox::SkyBox() {}
-
-SkyBox::~SkyBox()
-{
-    if (m_pVertexShader) m_pVertexShader->Release();
-    if (m_pPixelShader) m_pPixelShader->Release();
-    if (m_pInputLayout) m_pInputLayout->Release();
-    if (m_pVertexBuffer) m_pVertexBuffer->Release();
-    if (m_pIndexBuffer) m_pIndexBuffer->Release();
-    if (m_pConstantBuffer) m_pConstantBuffer->Release();
-    if (m_pRasterizerState) m_pRasterizerState->Release();
-    if (m_pDepthStencilState) m_pDepthStencilState->Release();
-    if (m_pTextureRV) m_pTextureRV->Release();
-    if (m_pSampler) { m_pSampler->Release(); m_pSampler = nullptr; }
-}
 
 void SkyBox::Init(ID3D11Device* device)
 {
@@ -45,7 +31,7 @@ void SkyBox::Init(ID3D11Device* device)
     vbd.ByteWidth = sizeof(vertices);
     vbd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
     D3D11_SUBRESOURCE_DATA initData = { vertices, 0, 0 };
-    device->CreateBuffer(&vbd, &initData, &m_pVertexBuffer);
+    device->CreateBuffer(&vbd, &initData, m_pVertexBuffer.ReleaseAndGetAddressOf());
 
     // カメラがキューブの内側にあるため、内側から見て時計回りになるようにインデックスを定義
     unsigned int indices[] = {
@@ -62,14 +48,14 @@ void SkyBox::Init(ID3D11Device* device)
     ibd.ByteWidth = sizeof(indices);
     ibd.BindFlags = D3D11_BIND_INDEX_BUFFER;
     D3D11_SUBRESOURCE_DATA indexData = { indices, 0, 0 };
-    device->CreateBuffer(&ibd, &indexData, &m_pIndexBuffer);
+    device->CreateBuffer(&ibd, &indexData, m_pIndexBuffer.ReleaseAndGetAddressOf());
 
     D3D11_BUFFER_DESC cbd = {};
     cbd.Usage = D3D11_USAGE_DYNAMIC;
     cbd.ByteWidth = sizeof(SkyBoxBufferData);
     cbd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
     cbd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-    device->CreateBuffer(&cbd, nullptr, &m_pConstantBuffer);
+    device->CreateBuffer(&cbd, nullptr, m_pConstantBuffer.ReleaseAndGetAddressOf());
 
     HRESULT hr;
     ID3DBlob* pVSBlob = nullptr;
@@ -82,13 +68,13 @@ void SkyBox::Init(ID3D11Device* device)
         OutputDebugStringA("Failed to load VS_SkyBox.cso\n");
         return;
     }
-    device->CreateVertexShader(pVSBlob->GetBufferPointer(), pVSBlob->GetBufferSize(), nullptr, &m_pVertexShader);
+    device->CreateVertexShader(pVSBlob->GetBufferPointer(), pVSBlob->GetBufferSize(), nullptr, m_pVertexShader.ReleaseAndGetAddressOf());
 
     // 入力レイアウトの作成
     D3D11_INPUT_ELEMENT_DESC layout[] = {
         { "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 }
     };
-    device->CreateInputLayout(layout, 1, pVSBlob->GetBufferPointer(), pVSBlob->GetBufferSize(), &m_pInputLayout);
+    device->CreateInputLayout(layout, 1, pVSBlob->GetBufferPointer(), pVSBlob->GetBufferSize(), m_pInputLayout.ReleaseAndGetAddressOf());
     pVSBlob->Release(); // 使い終わったので解放
 
     // ピクセルシェーダーの読み込み
@@ -98,7 +84,7 @@ void SkyBox::Init(ID3D11Device* device)
         OutputDebugStringA("Failed to load PS_SkyBox.cso\n");
         return;
     }
-    device->CreatePixelShader(pPSBlob->GetBufferPointer(), pPSBlob->GetBufferSize(), nullptr, &m_pPixelShader);
+    device->CreatePixelShader(pPSBlob->GetBufferPointer(), pPSBlob->GetBufferSize(), nullptr, m_pPixelShader.ReleaseAndGetAddressOf());
     pPSBlob->Release(); // 使い終わったので解放
 
     // ラスタライザステートの作成
@@ -106,14 +92,14 @@ void SkyBox::Init(ID3D11Device* device)
     rsDesc.FillMode = D3D11_FILL_SOLID;
     rsDesc.CullMode = D3D11_CULL_NONE; // キューブの内側を描画するためカリングを無効にする
     rsDesc.DepthClipEnable = TRUE;
-    device->CreateRasterizerState(&rsDesc, &m_pRasterizerState);
+    device->CreateRasterizerState(&rsDesc, m_pRasterizerState.ReleaseAndGetAddressOf());
 
     // 深度ステンシルステートの作成
     D3D11_DEPTH_STENCIL_DESC dsDesc = {};
     dsDesc.DepthEnable = TRUE;
     dsDesc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO; // 深度値の上書きを防ぐ
     dsDesc.DepthFunc = D3D11_COMPARISON_LESS_EQUAL;     // 深度値が「1.0」のときも描画するように設定
-    device->CreateDepthStencilState(&dsDesc, &m_pDepthStencilState);
+    device->CreateDepthStencilState(&dsDesc, m_pDepthStencilState.ReleaseAndGetAddressOf());
 
     // サンプラーステートの作成
     D3D11_SAMPLER_DESC samplerDesc = {};
@@ -130,7 +116,7 @@ void SkyBox::Init(ID3D11Device* device)
     samplerDesc.MinLOD = 0;
     samplerDesc.MaxLOD = D3D11_FLOAT32_MAX;
 
-    hr = device->CreateSamplerState(&samplerDesc, &m_pSampler);
+    hr = device->CreateSamplerState(&samplerDesc, m_pSampler.ReleaseAndGetAddressOf());
     if (FAILED(hr))
     {
         OutputDebugStringA("Failed to CreateSamplerState for SkyBox\n");
@@ -145,49 +131,55 @@ void SkyBox::Update(float time)
 
 void SkyBox::Draw(ID3D11DeviceContext* context, const DirectX::XMMATRIX& view, const DirectX::XMMATRIX& proj)
 {
+    context->RSSetState(m_pRasterizerState.Get());
+    context->OMSetDepthStencilState(m_pDepthStencilState.Get(), 0);
 
-    context->RSSetState(m_pRasterizerState);
-    context->OMSetDepthStencilState(m_pDepthStencilState, 0);
     // 空が常にカメラに追従するように、ビュー行列から平行移動成分を削除
     DirectX::XMMATRIX viewNoTranslation = view;
     viewNoTranslation.r[3] = DirectX::XMVectorSet(0.0f, 0.0f, 0.0f, 1.0f);
 
-    // 行列の計算 (World行列はスケーリングのみでOK)
+    // 行列の計算
     DirectX::XMMATRIX wvp = viewNoTranslation * proj;
 
     D3D11_MAPPED_SUBRESOURCE msr;
-    context->Map(m_pConstantBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &msr);
+    context->Map(m_pConstantBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &msr);
     SkyBoxBufferData* data = (SkyBoxBufferData*)msr.pData;
     data->wvp = DirectX::XMMatrixTranspose(wvp);
     data->sunDir = m_sunDir;
     data->time = m_time;
     data->screenSize = m_screenSize;
-    context->Unmap(m_pConstantBuffer, 0);
+    context->Unmap(m_pConstantBuffer.Get(), 0);
+
+    // 配列を要求するバインド関数へは、ComPtrのまま渡せないので生ポインタに取り出す
+    ID3D11ShaderResourceView* pSRV = m_pTextureRV.Get();
+    ID3D11SamplerState* pSampler = m_pSampler.Get();
+    ID3D11Buffer* pVB = m_pVertexBuffer.Get();
+    ID3D11Buffer* pCB = m_pConstantBuffer.Get();
+
     // テクスチャとサンプラーをピクセルシェーダーにバインド
-    context->PSSetShaderResources(0, 1, &m_pTextureRV);
-    context->PSSetSamplers(0, 1, &m_pSampler);
+    context->PSSetShaderResources(0, 1, &pSRV);
+    context->PSSetSamplers(0, 1, &pSampler);
 
     UINT stride = sizeof(float) * 3;
     UINT offset = 0;
-    context->IASetInputLayout(m_pInputLayout);
-    context->IASetVertexBuffers(0, 1, &m_pVertexBuffer, &stride, &offset);
-    context->IASetIndexBuffer(m_pIndexBuffer, DXGI_FORMAT_R32_UINT, 0);
+    context->IASetInputLayout(m_pInputLayout.Get());
+    context->IASetVertexBuffers(0, 1, &pVB, &stride, &offset);
+    context->IASetIndexBuffer(m_pIndexBuffer.Get(), DXGI_FORMAT_R32_UINT, 0);
     context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
-    context->VSSetShader(m_pVertexShader, nullptr, 0);
-    context->PSSetShader(m_pPixelShader, nullptr, 0);
-    context->VSSetConstantBuffers(0, 1, &m_pConstantBuffer);
-    context->PSSetConstantBuffers(0, 1, &m_pConstantBuffer);
+    context->VSSetShader(m_pVertexShader.Get(), nullptr, 0);
+    context->PSSetShader(m_pPixelShader.Get(), nullptr, 0);
+    context->VSSetConstantBuffers(0, 1, &pCB);
+    context->PSSetConstantBuffers(0, 1, &pCB);
 
     context->DrawIndexed(36, 0, 0);
 
-    // ステートの解除（z
+    // ステートを既定へ戻す
     context->RSSetState(nullptr);
     context->OMSetDepthStencilState(nullptr, 0);
 }
 
 void SkyBox::LoadTexture(ID3D11Device* device, const std::wstring& fileName)
 {
-    if (m_pTextureRV) { m_pTextureRV->Release(); m_pTextureRV = nullptr; }
-    DirectX::CreateDDSTextureFromFile(device, fileName.c_str(), nullptr, &m_pTextureRV);
+    DirectX::CreateDDSTextureFromFile(device, fileName.c_str(), nullptr, m_pTextureRV.ReleaseAndGetAddressOf());
 }

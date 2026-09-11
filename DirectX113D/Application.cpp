@@ -151,7 +151,7 @@ void Application::Init(HINSTANCE hInst)
     Sound::Instance().Init();
 
     // 初期シーンのロード開始
-    SceneManager::Instance().ChangeScene(new TitleScene(), m_pDevice.Get());
+    SceneManager::Instance().ChangeScene(std::make_unique<TitleScene>(), m_pDevice.Get());
 
     // フレームリミッターの基準時間を初期化
     TimeManager::Instance().Init();

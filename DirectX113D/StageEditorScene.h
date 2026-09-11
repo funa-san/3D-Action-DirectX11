@@ -1,6 +1,4 @@
 #pragma once
-#include <memory>
-
 #include "Scene.h"
 #include "StageManager.h"
 #include "EditorCamera.h"
@@ -8,6 +6,9 @@
 #include "Spline.h"
 #include "RoadMeshGenerator.h"
 #include "Model.h"
+#include "StageEditorUI.h"
+
+#include <memory>
 
 class ModelType; // 前方宣言
 
@@ -16,6 +17,8 @@ class StageEditorScene : public Scene
 private:
     std::unique_ptr<EditorCamera> m_camera;
     StageManager m_stageManager;
+    // エディタUIの描画を担当する
+    StageEditorUI m_stageEditorUI;
     ID3D11Device* m_pDevice = nullptr;
 
     std::unique_ptr<SkyBox> m_pSkyBox;

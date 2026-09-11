@@ -6,11 +6,12 @@ SceneManager& SceneManager::Instance()
 	return instance;
 }
 
-void SceneManager::ChangeScene(Scene* pNextScene, ID3D11Device* device)
+void SceneManager::ChangeScene(std::unique_ptr<Scene> pNextScene, ID3D11Device* device)
 {
-	// 即座に切り替えず、予約だけしておく
-	m_pNextScene = pNextScene;
-	m_pNextDevice = device;
+    // 即座に切り替えず、予約だけしておく
+    // 既に予約が入っていた場合、古い方はここで自動的に破棄される
+    m_pNextScene = std::move(pNextScene);
+    m_pNextDevice = device;
 }
 
 void SceneManager::Update()
@@ -24,8 +25,8 @@ void SceneManager::Update()
     // Update処理が完全に終わった後でシーンを切り替える
     if (m_pNextScene)
     {
-        // 古いシーンを破棄し、新しいシーンをセット
-        m_pCurrentScene.reset(m_pNextScene);
+        // 所有権を移すと同時に、古いシーンのデストラクタが走る
+        m_pCurrentScene = std::move(m_pNextScene);
 
         // 新しいシーンを初期化
         if (m_pCurrentScene)
@@ -33,8 +34,7 @@ void SceneManager::Update()
             m_pCurrentScene->Init(m_pNextDevice);
         }
 
-        // 予約をクリア
-        m_pNextScene = nullptr;
+        // m_pNextScene は move によって空になっているので、デバイスだけクリアする
         m_pNextDevice = nullptr;
     }
 }

@@ -249,7 +249,7 @@ bool DebugUIManager::Draw()
 
     if (changeToStageEditor && m_pDevice)
     {
-        SceneManager::Instance().ChangeScene(new StageEditorScene(), m_pDevice);
+        SceneManager::Instance().ChangeScene(std::make_unique<StageEditorScene>(), m_pDevice);
         return true;
     }
 

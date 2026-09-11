@@ -61,6 +61,7 @@
     <ClCompile Include="ParticleSystem.cpp" />
     <ClCompile Include="PostProcess.cpp" />
     <ClCompile Include="RaceData.cpp" />
+    <ClCompile Include="RaceFlowController.cpp" />
     <ClCompile Include="RaceManager.cpp" />
     <ClCompile Include="RenderTexture.cpp" />
     <ClCompile Include="RoadMeshGenerator.cpp" />
@@ -74,11 +75,11 @@
     <ClCompile Include="Sprite2D.cpp" />
     <ClCompile Include="SpriteManager.cpp" />
     <ClCompile Include="StageEditorScene.cpp" />
+    <ClCompile Include="StageEditorUI.cpp" />
     <ClCompile Include="StageManager.cpp" />
     <ClCompile Include="StageObject.cpp" />
     <ClCompile Include="TcpNetworkManager.cpp" />
     <ClCompile Include="TestRotateComponent.cpp" />
-    <ClCompile Include="Texture2D.cpp" />
     <ClCompile Include="TimeManager.cpp" />
     <ClCompile Include="TitleScene.cpp" />
     <ClCompile Include="Window.cpp" />
@@ -128,6 +129,7 @@
     <ClInclude Include="ParticleSystem.h" />
     <ClInclude Include="PostProcess.h" />
     <ClInclude Include="RaceData.h" />
+    <ClInclude Include="RaceFlowController.h" />
     <ClInclude Include="RaceManager.h" />
     <ClInclude Include="RenderTexture.h" />
     <ClInclude Include="RoadMeshGenerator.h" />
@@ -144,11 +146,11 @@
     <ClInclude Include="Sprite2D.h" />
     <ClInclude Include="SpriteManager.h" />
     <ClInclude Include="StageEditorScene.h" />
+    <ClInclude Include="StageEditorUI.h" />
     <ClInclude Include="StageManager.h" />
     <ClInclude Include="StageObject.h" />
     <ClInclude Include="TcpNetworkManager.h" />
     <ClInclude Include="TestRotateComponent.h" />
-    <ClInclude Include="Texture2D.h" />
     <ClInclude Include="TimeManager.h" />
     <ClInclude Include="TitleScene.h" />
     <ClInclude Include="TransformData.h" />

@@ -12,9 +12,9 @@
 #include "TransformData.h"
 #include "DebugUIManager.h"
 #include "RaceManager.h"
-#include "Texture2D.h"
+#include "RaceFlowController.h"
 #include "GameSceneUI.h"
-#include "SceneTransitionData.h" // TitleToLobbyData のために追加
+#include "SceneTransitionData.h"
 
 #include <vector>
 #include <map>
@@ -56,12 +56,19 @@ private:
     std::map<std::string, TransformData> m_objectTransforms;
     TransformData m_allOffset;
 
+    // 毎フレームの文字列検索を避けるため、Init時にアドレスを取得しておく
+    // std::map は要素追加でポインタが無効化されないため、キャッシュしても安全
+    TransformData* m_pTransCar = nullptr;
+    TransformData* m_pTransFL = nullptr;
+    TransformData* m_pTransFR = nullptr;
+    TransformData* m_pTransRL = nullptr;
+    TransformData* m_pTransRR = nullptr;
+
     // オブジェクト管理
     std::vector<std::unique_ptr<GameObject>> m_gameObjects;
     StageManager m_stageManager;
 
     // 行列
-    DirectX::XMMATRIX m_world;
     DirectX::XMMATRIX m_view;
     DirectX::XMMATRIX m_proj;
 
@@ -71,17 +78,11 @@ private:
     DebugUIManager m_debugUIManager;
     RaceManager m_raceManager;
 
+    // レースの進行（カウントダウン・ゴール演出・リザルト選択）を制御する
+    RaceFlowController m_raceFlow;
+
     // UI用のテクスチャ
-    std::unique_ptr<Texture2D> m_uiRank;
     std::unique_ptr<GameSceneUI> m_gameUI;
-
-    // 進行制御用フラグ・タイマー
-    bool m_isFirstFrame = true;     ///< 再プレイ時のバグを防ぐための初回起動フラグ
-    float m_localGoalTimer = -1.0f; ///< 自分の画面のGOALアニメーション用タイマー
-
-    // リザルト後の選択UI用
-    int m_resultCursorIndex = 0;
-    bool m_stickMoved = false;
 
     // スモークの発生量をフレームレートに依存させないための蓄積値
     float m_smokeEmitAccumulator = 0.0f;
@@ -118,40 +119,6 @@ private:
      * @param dt デルタタイム
      */
     void UpdatePlayer(float dt);
-
-    /**
-     * @brief 同期待ち状態（WaitSync）のロジックを処理する
-     * @param dt デルタタイム
-     */
-    void ProcessWaitSyncState(float dt);
-
-    /**
-     * @brief カウントダウン状態（Countdown）のロジックを処理する
-     * @param dt デルタタイム
-     */
-    void ProcessCountdownState(float dt);
-
-    /**
-     * @brief GO表示状態（Go）のロジックを処理する
-     * @param dt デルタタイム
-     */
-    void ProcessGoState(float dt);
-
-    /**
-     * @brief ランキング表示状態（Ranking）のスキップロジックを処理する
-     */
-    void ProcessRankingState();
-
-    /**
-     * @brief リザルト画面の選択（ResultSelect）とシーン遷移のロジックを処理する
-     */
-    void ProcessResultSelectState();
-
-    /**
-     * @brief レース中の完走判定やAIへの切り替えなどの共通ロジックを処理する
-     * @param currentState 現在のレースステート
-     */
-    void ProcessRaceTransitionLogic(RaceState currentState);
 
     /**
      * @brief ネットワークを介した他車との同期と、自車との当たり判定・ノックバック処理を行う

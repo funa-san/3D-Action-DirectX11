@@ -197,7 +197,7 @@ void LobbyScene::ProcessModeSelectLogic()
         if (m_cursorIndex == 0) // ソロモード選択時
         {
             MultiplayerManager::Instance().SetOnlineMode(false);
-            SceneManager::Instance().ChangeScene(new GameScene(), m_pDevice);
+            SceneManager::Instance().ChangeScene(std::make_unique<GameScene>(), m_pDevice);
         }
         else // マルチモード選択時
         {
@@ -279,7 +279,7 @@ void LobbyScene::ProcessWaitingLogic()
     // ホストから開始合図を受け取った場合
     if (MultiplayerManager::Instance().IsGameStarted())
     {
-        SceneManager::Instance().ChangeScene(new GameScene(), m_pDevice);
+        SceneManager::Instance().ChangeScene(std::make_unique<GameScene>(), m_pDevice);
     }
 }
 

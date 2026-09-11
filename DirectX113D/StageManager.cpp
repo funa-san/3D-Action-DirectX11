@@ -2,10 +2,10 @@
 #include "ModelFactory.h"
 #include "MathUtility.h"
 
-#include <imgui.h>
 #include <fstream>
 #include <iomanip>
 #include <algorithm>
+#include <nlohmann/json.hpp>
 
 using json = nlohmann::json;
 
@@ -281,140 +281,36 @@ void StageManager::Load(ID3D11Device* device, std::vector<DirectX::XMFLOAT3>* ou
     }
 }
 
-void StageManager::DrawEditorGUI(ID3D11Device* device, DirectX::XMFLOAT3 playerPos, const std::vector<DirectX::XMFLOAT3>& roadPoints, const std::vector<DirectX::XMFLOAT3>& centerPoints)
-{
-    ImGui::Begin("Stage Editor");
-
-    static char texPath[256] = "Asset/Texture/siba1.jpg";
-    ImGui::InputText("Texture Path", texPath, IM_ARRAYSIZE(texPath));
-
-    if (ImGui::Button("Add Plane with Texture"))
-    {
-        std::string fullID = "#Plane:" + std::string(texPath);
-        ModelType* type = ModelFactory::Instance().GetType(device, fullID);
-        if (type)
-        {
-            auto obj = std::make_unique<StageObject>(type, fullID);
-            obj->SetPos(playerPos.x, 0, playerPos.z);
-            m_tiles.push_back(std::move(obj));
-        }
-    }
-
-    const char* modelFiles[] = { "Asset/Model/Road.mymesh", "#Plane" };
-    static int currentModelIdx = 0;
-    ImGui::Combo("Select Model", &currentModelIdx, modelFiles, IM_ARRAYSIZE(modelFiles));
-
-    if (ImGui::Button("Add Selected Model"))
-    {
-        std::string selectedPath = modelFiles[currentModelIdx];
-        ModelType* type = ModelFactory::Instance().GetType(device, selectedPath);
-        if (type)
-        {
-            auto obj = std::make_unique<StageObject>(type, selectedPath);
-            float snapX = floor(playerPos.x / 10.0f + 0.5f) * 10.0f;
-            float snapZ = floor(playerPos.z / 10.0f + 0.5f) * 10.0f;
-            obj->SetPos(snapX, 0.0f, snapZ);
-            obj->SetScale(1.0f, 1.0f, 1.0f);
-            m_tiles.push_back(std::move(obj));
-        }
-    }
-
-    ImGui::Separator();
-
-    // 削除処理
-    int itemToDelete = -1;
-
-    for (int i = 0; i < (int)m_tiles.size(); i++) {
-
-        // ModelPathが空文字列だった場合にImGuiがクラッシュするのを防ぐ
-        std::string label = "Obj[" + std::to_string(i) + "] Unknown";
-        if (m_tiles[i] != nullptr)
-        {
-            std::string path = m_tiles[i]->GetModelPath();
-            if (!path.empty()) {
-                label = "Obj[" + std::to_string(i) + "] " + path;
-            }
-        }
-
-        if (ImGui::TreeNode(label.c_str())) {
-
-            if (m_tiles[i] != nullptr)
-            {
-                float pos[3] = { m_tiles[i]->GetPos().x, m_tiles[i]->GetPos().y, m_tiles[i]->GetPos().z };
-                if (ImGui::DragFloat3("Pos", pos, 0.1f)) m_tiles[i]->SetPos(pos[0], pos[1], pos[2]);
-
-                float rot[3] = { m_tiles[i]->GetRot().x, m_tiles[i]->GetRot().y, m_tiles[i]->GetRot().z };
-                if (ImGui::DragFloat3("Rot", rot, 0.01f)) m_tiles[i]->SetRot(rot[0], rot[1], rot[2]);
-
-                float sc[3] = { m_tiles[i]->GetScale().x, m_tiles[i]->GetScale().y, m_tiles[i]->GetScale().z };
-                if (ImGui::DragFloat3("Scale", sc, 0.1f, 0.01f, 10000.0f))
-                {
-                    m_tiles[i]->SetScale(sc[0], sc[1], sc[2]);
-                    m_tiles[i]->SetUVScale(sc[0], sc[2]);
-                }
-
-                float uvs[2] = { m_tiles[i]->GetUVScale().x, m_tiles[i]->GetUVScale().y };
-                if (ImGui::DragFloat2("Texture Repeat", uvs, 0.1f, 0.1f, 100.0f)) {
-                    m_tiles[i]->SetUVScale(uvs[0], uvs[1]);
-                }
-            }
-
-            if (ImGui::Button("Delete"))
-            {
-                itemToDelete = i; // 予約だけする
-            }
-            ImGui::TreePop();
-        }
-    }
-
-    // ループを抜けたここで安全に削除
-    if (itemToDelete >= 0 && itemToDelete < (int)m_tiles.size())
-    {
-        m_tiles.erase(m_tiles.begin() + itemToDelete);
-    }
-
-    ImGui::Spacing();
-    ImGui::Separator();
-
-    if (centerPoints.size() > 0)
-    {
-        ImGui::Text("Goal Line Settings");
-        int maxIdx = (int)centerPoints.size() - 1;
-        ImGui::SliderInt("Position", &m_goalLineIndex, 0, maxIdx);
-    }
-
-    ImGui::Spacing();
-    if (ImGui::Button("Save Map")) Save(roadPoints);
-    ImGui::End();
-}
-
-// ImGui描画関数
-void StageManager::DrawSpawnEditorImGui()
-{
-    if (ImGui::CollapsingHeader("Spawn Points (1P - 4P)", ImGuiTreeNodeFlags_DefaultOpen))
-    {
-        for (int i = 0; i < 4; ++i)
-        {
-            ImGui::PushID(i);
-            std::string labelStr = std::to_string(i + 1) + "P Spawn";
-            ImGui::Text("%s", labelStr.c_str());
-
-            // X, Y, Z の座標設定
-            ImGui::DragFloat3("Position", &m_spawnPoints[i].pos.x, 1.0f);
-            // 車の向き（Y軸回転）の設定
-            ImGui::DragFloat("Rotation Y", &m_spawnPoints[i].rotY, 1.0f);
-
-            ImGui::Separator();
-            ImGui::PopID();
-        }
-    }
-}
-
 void StageManager::GetStartPosition(int playerId, DirectX::XMFLOAT3& outPos, DirectX::XMFLOAT3& outRot) const
 {
     int safeId = std::clamp(playerId, 0, 3);
     outPos = m_spawnPoints[safeId].pos;
     outRot = { 0.0f, m_spawnPoints[safeId].rotY, 0.0f };
+}
+
+void StageManager::AddTile(std::unique_ptr<StageObject> tile)
+{
+    if (!tile) return;
+    m_tiles.push_back(std::move(tile));
+}
+
+void StageManager::RemoveTile(int index)
+{
+    if (index < 0 || index >= static_cast<int>(m_tiles.size())) return;
+    m_tiles.erase(m_tiles.begin() + index);
+}
+
+StageObject* StageManager::GetTile(int index)
+{
+    if (index < 0 || index >= static_cast<int>(m_tiles.size())) return nullptr;
+    return m_tiles[index].get();
+}
+
+SpawnPoint& StageManager::GetSpawnPointRef(int index)
+{
+    // 範囲外を渡されても必ず有効な参照を返す
+    const int safeIndex = std::clamp(index, 0, 3);
+    return m_spawnPoints[safeIndex];
 }
 
 int StageManager::GetClosestPointIndex(DirectX::XMFLOAT3 pos, int hintIndex, int searchRange) const

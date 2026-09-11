@@ -13,22 +13,13 @@ Sprite2D::Sprite2D()
     m_origin = { 0.0f, 0.0f };            // 初期状態は左上が原点
 }
 
-Sprite2D::~Sprite2D()
-{
-    if (m_pSRV)
-    {
-        m_pSRV->Release();
-        m_pSRV = nullptr;
-    }
-}
-
 bool Sprite2D::Load(ID3D11Device* device, const std::string& filepath)
 {
     // 文字列をwstringに変換
     std::wstring wpath(filepath.begin(), filepath.end());
 
     ID3D11Resource* resource = nullptr;
-    HRESULT hr = DirectX::CreateWICTextureFromFile(device, wpath.c_str(), &resource, &m_pSRV);
+    HRESULT hr = DirectX::CreateWICTextureFromFile(device, wpath.c_str(), &resource, m_pSRV.ReleaseAndGetAddressOf());
 
     if (FAILED(hr))
     {
@@ -68,7 +59,7 @@ void Sprite2D::Draw()
         // 切り取りフラグが立っていたら範囲のポインタを渡し、そうでないなら nullptr を渡す
         RECT* pSrcRect = m_useSrcRect ? &m_srcRect : nullptr;
 
-        // 描画実行！
-        batch->Draw(m_pSRV, vPos, pSrcRect, vColor, m_rotation, vOrigin, vScale);
+        // 描画
+        batch->Draw(m_pSRV.Get(), vPos, pSrcRect, vColor, m_rotation, vOrigin, vScale);
     }
 }
