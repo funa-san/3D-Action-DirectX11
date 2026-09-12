@@ -8,8 +8,7 @@
 void GameSceneUIEditor::Draw(GameSceneUI& ui)
 {
 #ifdef _DEBUG
-    ImGui::Begin("GameScene UI Setup");
-
+    // ウィンドウの生成は呼び出し側が行う
     GameSceneUILayout& layout = ui.GetLayout();
 
     if (ImGui::CollapsingHeader("Lap Counter UI", ImGuiTreeNodeFlags_DefaultOpen))
@@ -106,7 +105,5 @@ void GameSceneUIEditor::Draw(GameSceneUI& ui)
     {
         ui.SaveLayout();
     }
-
-    ImGui::End();
 #endif
 }

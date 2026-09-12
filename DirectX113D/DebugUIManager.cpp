@@ -6,6 +6,8 @@
 #include "SceneManager.h"
 #include "StageEditorScene.h"
 #include "LightingManager.h"
+#include "PostProcess.h"
+#include "GameSceneUI.h"
 
 #include <imgui.h>
 
@@ -16,7 +18,8 @@ void DebugUIManager::Init(
     TransformData* allOffset,
     std::map<std::string, TransformData>* objectTransforms,
     const std::string& savePath,
-    MultiplayerManager* multiplayerManager)
+    MultiplayerManager* multiplayerManager,
+    GameSceneUI* gameUI)
 {
     m_pDevice = device;
     m_carController = carController;
@@ -25,13 +28,9 @@ void DebugUIManager::Init(
     m_pObjectTransforms = objectTransforms;
     m_savePath = savePath;
     m_multiplayerManager = multiplayerManager;
+    m_gameUI = gameUI;
 }
 
-// ==========================================
-// ここから下は先ほどと同じです
-// ==========================================
-
-// Unity風のプロパティ入力ヘルパー（ラベルと入力欄の均等配置）
 static void DrawInspectorVec3(const char* label, float* values, float resetValue = 0.0f, float speed = 0.1f)
 {
     ImGui::PushID(label);
@@ -71,7 +70,7 @@ static void DrawInspectorFloat(const char* label, float* value, float min = 0.0f
 
 bool DebugUIManager::Draw()
 {
-    // --- 1. 左上: レース情報（HUDオーバーレイ） ---
+    // --- 1 左上: レース情報（HUDオーバーレイ） ---
     if (m_carController)
     {
         ImGui::SetNextWindowPos(ImVec2(16, 16), ImGuiCond_Always);
@@ -103,7 +102,7 @@ bool DebugUIManager::Draw()
 
     // 右側固定
     ImGuiIO& io = ImGui::GetIO();
-    float panelWidth = 360.0f;
+    float panelWidth = 380.0f;
     ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - panelWidth, 0), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(panelWidth, io.DisplaySize.y), ImGuiCond_Always);
 
@@ -114,9 +113,76 @@ bool DebugUIManager::Draw()
 
     ImGui::Begin("Inspector", nullptr, inspectorFlags);
 
-    // ==========================================
-    // セクション1: Network & Multiplayer (最上部に配置)
-    // ==========================================
+    // 下部のボタン領域を確保し、残りをタブに割り当てる
+    // （高さを負で指定すると「下から◯ピクセル空ける」意味になる）
+    const float footerHeight = ImGui::GetFrameHeightWithSpacing() * 2.0f + 24.0f;
+
+    ImGui::BeginChild("InspectorBody", ImVec2(0.0f, -footerHeight));
+
+    if (ImGui::BeginTabBar("InspectorTabs"))
+    {
+        if (ImGui::BeginTabItem("Network"))
+        {
+            DrawNetworkTab();
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("Player"))
+        {
+            DrawPlayerTab();
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("Graphics"))
+        {
+            DrawGraphicsTab();
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("Game UI"))
+        {
+            DrawGameUITab();
+            ImGui::EndTabItem();
+        }
+        ImGui::EndTabBar();
+    }
+
+    ImGui::EndChild();
+
+    // --- 下部固定: タブを切り替えても常に押せるアクション ---
+    ImGui::Separator();
+
+    if (ImGui::Button("Save Transform Config", ImVec2(-1, 30)))
+    {
+        if (m_cameraComp && m_pAllOffset && m_pObjectTransforms)
+        {
+            GameConfig::SaveTransformConfig(m_savePath, m_cameraComp, *m_pAllOffset, *m_pObjectTransforms);
+        }
+        if (m_carController) m_carController->SaveConfig();
+    }
+
+    bool changeToStageEditor = false;
+    if (ImGui::Button("Open Stage Editor", ImVec2(-1, 26)))
+    {
+        changeToStageEditor = true;
+    }
+
+    ImGui::End();
+
+    if (changeToStageEditor && m_pDevice)
+    {
+        SceneManager::Instance().ChangeScene(std::make_unique<StageEditorScene>(), m_pDevice);
+        return true;
+    }
+
+    return false;
+}
+
+void DebugUIManager::DrawNetworkTab()
+{
+    if (!m_multiplayerManager)
+    {
+        ImGui::TextDisabled("MultiplayerManager is not attached.");
+        return;
+    }
+
     if (ImGui::CollapsingHeader("Multiplayer & Network", ImGuiTreeNodeFlags_DefaultOpen))
     {
         if (m_multiplayerManager)
@@ -182,15 +248,10 @@ bool DebugUIManager::Draw()
             ImGui::TextDisabled("MultiplayerManager is not attached.");
         }
     }
+}
 
-    if (ImGui::CollapsingHeader("Lighting"))
-    {
-        LightingManager::Instance().DrawDebugGUI();
-    }
-
-    // ==========================================
-    // セクション2: Transform (All Objects)
-    // ==========================================
+void DebugUIManager::DrawPlayerTab()
+{
     if (m_pAllOffset && ImGui::CollapsingHeader("Transform (Car Root)", ImGuiTreeNodeFlags_DefaultOpen))
     {
         DrawInspectorVec3("Position", &m_pAllOffset->posX, 0.0f, 0.5f);
@@ -198,60 +259,52 @@ bool DebugUIManager::Draw()
         DrawInspectorFloat("Scale", &m_pAllOffset->scale, 0.01f, 10.0f, 0.01f);
     }
 
-    // ==========================================
-    // セクション3: Camera Component
-    // ==========================================
-    if (m_cameraComp && ImGui::CollapsingHeader("Camera Component"))
+    if (m_cameraComp && ImGui::CollapsingHeader("Camera", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        DrawInspectorVec3("Eye", &m_cameraComp->GetEye().x, 0.0f, 1.0f);
-        DrawInspectorVec3("Target", &m_cameraComp->GetTarget().x, 0.0f, 1.0f);
-        DrawInspectorFloat("Distance", &m_cameraComp->GetDistance(), 50.0f, 1000.0f, 5.0f);
-        DrawInspectorFloat("Height", &m_cameraComp->GetHeight(), 10.0f, 500.0f, 5.0f);
-
-        if (ImGui::Button("Reset to Default", ImVec2(-1, 24)))
+        if (m_cameraComp && ImGui::CollapsingHeader("Camera Component"))
         {
-            m_cameraComp->GetEye() = { 0.0f, 200.0f, -600.0f };
-            m_cameraComp->GetTarget() = { 0.0f, 0.0f, 0.0f };
+            DrawInspectorVec3("Eye", &m_cameraComp->GetEye().x, 0.0f, 1.0f);
+            DrawInspectorVec3("Target", &m_cameraComp->GetTarget().x, 0.0f, 1.0f);
+            DrawInspectorFloat("Distance", &m_cameraComp->GetDistance(), 50.0f, 1000.0f, 5.0f);
+            DrawInspectorFloat("Height", &m_cameraComp->GetHeight(), 10.0f, 500.0f, 5.0f);
+
+            if (ImGui::Button("Reset to Default", ImVec2(-1, 24)))
+            {
+                m_cameraComp->GetEye() = { 0.0f, 200.0f, -600.0f };
+                m_cameraComp->GetTarget() = { 0.0f, 0.0f, 0.0f };
+            }
         }
     }
 
-    // ==========================================
-    // セクション4: Vehicle Physics & Controls
-    // ==========================================
-    if (m_carController && ImGui::CollapsingHeader("Vehicle Physics"))
+    if (m_carController && ImGui::CollapsingHeader("Vehicle Physics", ImGuiTreeNodeFlags_DefaultOpen))
     {
         m_carController->DrawDebugGUI();
     }
+}
 
-    // ==========================================
-    // 下部固定: グローバルアクション（Save & Scene Switch）
-    // ==========================================
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
-
-    if (ImGui::Button("Save Transform Config", ImVec2(-1, 30)))
+void DebugUIManager::DrawGraphicsTab()
+{
+    if (ImGui::CollapsingHeader("Lighting", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        if (m_cameraComp && m_pAllOffset && m_pObjectTransforms)
+        LightingManager::Instance().DrawDebugGUI();
+    }
+
+    if (ImGui::CollapsingHeader("Post Process", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        if (auto* pp = PostProcessAccess::Get())
         {
-            GameConfig::SaveTransformConfig(m_savePath, m_cameraComp, *m_pAllOffset, *m_pObjectTransforms);
+            pp->DrawDebugGUI();
         }
-        if (m_carController) m_carController->SaveConfig();
     }
+}
 
-    bool changeToStageEditor = false;
-    if (ImGui::Button("Open Stage Editor", ImVec2(-1, 26)))
+void DebugUIManager::DrawGameUITab()
+{
+    if (!m_gameUI)
     {
-        changeToStageEditor = true;
+        ImGui::TextDisabled("GameSceneUI is not attached.");
+        return;
     }
 
-    ImGui::End();
-
-    if (changeToStageEditor && m_pDevice)
-    {
-        SceneManager::Instance().ChangeScene(std::make_unique<StageEditorScene>(), m_pDevice);
-        return true;
-    }
-
-    return false;
+    m_gameUIEditor.Draw(*m_gameUI);
 }

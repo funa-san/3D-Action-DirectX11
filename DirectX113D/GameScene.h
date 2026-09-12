@@ -14,7 +14,6 @@
 #include "RaceManager.h"
 #include "RaceFlowController.h"
 #include "GameSceneUI.h"
-#include "GameSceneUIEditor.h"
 #include "SceneTransitionData.h"
 
 #include <vector>

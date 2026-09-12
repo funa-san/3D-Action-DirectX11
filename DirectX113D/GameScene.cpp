@@ -175,7 +175,8 @@ void GameScene::InitUI()
     m_gameUI->Init(m_pDevice);
 
     // UIマネージャーに監視対象のポインタを渡す
-    m_debugUIManager.Init(m_pDevice, m_carController, m_cameraComp, &m_allOffset, &m_objectTransforms, m_savePath, &MultiplayerManager::Instance());
+    m_debugUIManager.Init(m_pDevice, m_carController, m_cameraComp, &m_allOffset,
+        &m_objectTransforms, m_savePath, &MultiplayerManager::Instance(), m_gameUI.get());
 
     Sound::Instance().Stop(SOUND_LABEL::TitleBGM);
 }
@@ -305,7 +306,6 @@ void GameScene::UpdateCameraAndUI()
 
 #ifdef _DEBUG
     m_debugUIManager.Draw();
-    if (m_gameUI) m_gameUIEditor.Draw(*m_gameUI);
 #endif
 }
 
