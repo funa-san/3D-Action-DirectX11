@@ -14,6 +14,7 @@
 #include "RaceManager.h"
 #include "RaceFlowController.h"
 #include "GameSceneUI.h"
+#include "GameSceneUIEditor.h"
 #include "SceneTransitionData.h"
 
 #include <vector>
@@ -83,6 +84,9 @@ private:
 
     // UI用のテクスチャ
     std::unique_ptr<GameSceneUI> m_gameUI;
+
+    // UI調整用のエディタ（製品の描画ロジックから分離）
+    GameSceneUIEditor m_gameUIEditor;
 
     // スモークの発生量をフレームレートに依存させないための蓄積値
     float m_smokeEmitAccumulator = 0.0f;

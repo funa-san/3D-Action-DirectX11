@@ -29,11 +29,21 @@ private:
     RenderTexture m_sceneRT;
     PostProcess m_postProcess;
 
+    // 現在のバックバッファのサイズと、内部解像度の配置情報
+    UINT m_backBufferWidth = 1280;
+    UINT m_backBufferHeight = 720;
+    ScreenLayout m_screenLayout;
+
     /**
      * @brief アプリケーションのメインループ（1フレームの処理）
      * @return bool 実行を継続する場合はtrue、終了要求があればfalse
      */
     bool GameLoop();
+
+    /**
+     * @brief ウィンドウサイズの変化を検知し、スワップチェーンを作り直す
+     */
+    void UpdateBackBufferSize();
 
 public:
     /**

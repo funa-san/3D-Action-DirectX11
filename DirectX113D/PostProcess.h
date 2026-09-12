@@ -11,6 +11,8 @@
 #include <DirectXMath.h>
 #include <wrl/client.h>
 
+#include "ScreenLayout.h"
+
 class PostProcess
 {
 public:
@@ -99,9 +101,10 @@ private:
 
     /**
      * @brief 全画面三角形を1回描画する（1パス分）
+     * @details ビューポートを引数で受けることで、最終出力だけ黒帯付きにできる
      */
     void DrawPass(ID3D11DeviceContext* context, ID3D11PixelShader* ps,
-        ID3D11RenderTargetView* dest, UINT width, UINT height);
+        ID3D11RenderTargetView* dest, float x, float y, float width, float height);
 
     /**
      * @brief 定数バッファを現在の設定で更新する
@@ -116,12 +119,11 @@ public:
     bool Init(ID3D11Device* device, UINT width, UINT height);
 
     /**
-     * @brief シーンにポストプロセスを適用し、指定の描画先へ出力する
-     * @param source オフスクリーンで描いたシーンの解決済みSRV
-     * @param dest 最終的な出力先（バックバッファ）
-     */
+   * @brief シーンにポストプロセスを適用し、指定の描画先へ出力する
+   * @param layout 内部解像度をどの位置・倍率で出力するか
+   */
     void Apply(ID3D11DeviceContext* context, ID3D11ShaderResourceView* source,
-        ID3D11RenderTargetView* dest, UINT destWidth, UINT destHeight);
+        ID3D11RenderTargetView* dest, const ScreenLayout& layout);
 
     Settings& GetSettings() { return m_settings; }
 

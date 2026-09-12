@@ -110,3 +110,53 @@ HWND Window::GetWindowHandle()
 {
 	return m_hWindow;
 }
+
+void Window::ToggleFullscreen()
+{
+	if (!m_hWindow) return;
+
+	if (!m_isFullscreen)
+	{
+		// 復帰用に現在のスタイルと配置を控えておく
+		m_windowedStyle = GetWindowLong(m_hWindow, GWL_STYLE);
+		GetWindowPlacement(m_hWindow, &m_windowedPlacement);
+
+		// ウィンドウが乗っているモニターの領域を取得する
+		HMONITOR monitor = MonitorFromWindow(m_hWindow, MONITOR_DEFAULTTONEAREST);
+		MONITORINFO info = { sizeof(MONITORINFO) };
+		if (!GetMonitorInfo(monitor, &info)) return;
+
+		// 枠とタイトルバーを外し、モニター全体へ広げる
+		SetWindowLong(m_hWindow, GWL_STYLE, WS_POPUP | WS_VISIBLE);
+		SetWindowPos(m_hWindow, HWND_TOP,
+			info.rcMonitor.left, info.rcMonitor.top,
+			info.rcMonitor.right - info.rcMonitor.left,
+			info.rcMonitor.bottom - info.rcMonitor.top,
+			SWP_FRAMECHANGED | SWP_NOOWNERZORDER);
+
+		m_isFullscreen = true;
+	}
+	else
+	{
+		// 元のスタイルと位置へ戻す
+		SetWindowLong(m_hWindow, GWL_STYLE, m_windowedStyle);
+		SetWindowPlacement(m_hWindow, &m_windowedPlacement);
+		SetWindowPos(m_hWindow, nullptr, 0, 0, 0, 0,
+			SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOOWNERZORDER);
+
+		m_isFullscreen = false;
+	}
+}
+
+void Window::GetClientSize(UINT& outWidth, UINT& outHeight) const
+{
+	outWidth = 0;
+	outHeight = 0;
+	if (!m_hWindow) return;
+
+	RECT rect{};
+	if (!GetClientRect(m_hWindow, &rect)) return;
+
+	outWidth = static_cast<UINT>(rect.right - rect.left);
+	outHeight = static_cast<UINT>(rect.bottom - rect.top);
+}

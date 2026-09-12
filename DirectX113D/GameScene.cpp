@@ -27,17 +27,18 @@
 #include <algorithm>
 #include <cmath>
 
-GameScene::~GameScene() 
+GameScene::~GameScene()
 {
-	Input::Release();
-	// アプリが消える直前に現在の値を保存する
-	GameConfig::SaveTransformConfig(m_savePath, m_cameraComp, m_allOffset, m_objectTransforms);
+    // シーンを抜けるときに振動を持ち越さない
+    Input::StopVibration();
+
+    // アプリが消える直前に現在の値を保存する
+    GameConfig::SaveTransformConfig(m_savePath, m_cameraComp, m_allOffset, m_objectTransforms);
 }
 
 void GameScene::Init(ID3D11Device* device)
 {
     m_pDevice = device;
-    Input::Create();
     TimeManager::Instance().Init();
 
     // 役割ごとに初期化を呼び出す
@@ -304,7 +305,7 @@ void GameScene::UpdateCameraAndUI()
 
 #ifdef _DEBUG
     m_debugUIManager.Draw();
-    if (m_gameUI) m_gameUI->DrawImGui();
+    if (m_gameUI) m_gameUIEditor.Draw(*m_gameUI);
 #endif
 }
 

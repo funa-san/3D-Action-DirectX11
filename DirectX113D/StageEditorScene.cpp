@@ -10,13 +10,14 @@
 
 StageEditorScene::~StageEditorScene()
 {
-    Input::Release();
+    // シーンを抜けるときに振動を持ち越さない
+    Input::StopVibration();
+
     m_stageManager.Save(m_editingSpline.GetPoints());
 }
 
 void StageEditorScene::Init(ID3D11Device* device)
 {
-    Input::Create();
     m_pDevice = device;
 
     // カメラの初期化

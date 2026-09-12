@@ -23,7 +23,6 @@ using json = nlohmann::json;
 
 void TitleScene::Init(ID3D11Device* device)
 {
-    Input::Create();
     m_pDevice = device;
 
     // 背景(SkyBox)とマップ(StageManager)の初期化

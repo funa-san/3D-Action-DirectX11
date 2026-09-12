@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include <d3d11.h>  // DirectX11を使うためのヘッダーファイル
 #include <DirectXMath.h> // DirextXの数学関連のヘッダーファイル
 
@@ -50,18 +50,23 @@
 #define VK_R 0x52
 #define VK_S 0x53
 #define VK_T 0x54
-#define VK_U 0x45
+#define VK_U 0x55
 #define VK_V 0x56
 #define VK_W 0x57
 #define VK_X 0x58
 #define VK_Y 0x59
 #define VK_Z 0x5A
 
+/**
+ * @class Input
+ * @brief キーボードとXInputコントローラーの入力状態を管理するシングルトン
+ * @details
+ * 実体は関数内staticとして保持されるため、初回アクセス時に自動生成され、
+ * プログラム終了時に自動で破棄されます。
+ * 生成・解放をシーン側が呼ぶ必要が無いため、呼び忘れや二重解放が起こりません。
+ */
 class Input {
 private:
-	//自身のインスタンス
-	static Input* m_Instance;
-
 	//キー入力情報を保存する変数
 	BYTE keyState[256];
 	BYTE keyState_old[256];
@@ -72,13 +77,26 @@ private:
 
 	int VibrationTime; //振動継続時間をカウントする変数
 
-public:
+	Input();
+	~Input();
 
-	//Input(); //コンストラクタ
-	//~Input(); //デストラクタ
-	static void Create(); //作成
+	// シングルトンの安全性を担保するためのコピー禁止
+	Input(const Input&) = delete;
+	Input& operator=(const Input&) = delete;
+
+	/**
+	 * @brief 唯一の実体を返す
+	 */
+	static Input& Instance();
+
+public:
 	static void Update(); //更新
-	static void Release(); //解放
+
+	/**
+	 * @brief コントローラーの振動を即座に止める
+	 * @details シーンを抜ける際など、振動を持ち越したくないタイミングで呼びます。
+	 */
+	static void StopVibration();
 
 	//キー入力
 	static bool GetKeyPress(int key);   //プレス(押している間ずっと)
@@ -99,8 +117,7 @@ public:
 	static bool GetButtonRelease(WORD btn); //リリース(押し終わった時)
 
 	//振動(コントローラー)
-	//flame：振動を継続する時間(単位：フレーム)
+	//frame：振動を継続する時間(単位：フレーム)
 	//power：振動の強さ(0～1)
-	static void SetVibration(int frame = 1, float powor = 1);
+	static void SetVibration(int frame = 1, float power = 1);
 };
-

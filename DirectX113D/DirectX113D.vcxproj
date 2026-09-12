@@ -40,6 +40,8 @@
     <ClCompile Include="GameObject.cpp" />
     <ClCompile Include="GameScene.cpp" />
     <ClCompile Include="GameSceneUI.cpp" />
+    <ClCompile Include="GameSceneUIEditor.cpp" />
+    <ClCompile Include="GameSceneUILayout.cpp" />
     <ClCompile Include="GraphicsConfig.cpp" />
     <ClCompile Include="ICarInput.cpp" />
     <ClCompile Include="Input.cpp" />
@@ -66,6 +68,7 @@
     <ClCompile Include="RenderTexture.cpp" />
     <ClCompile Include="RoadMeshGenerator.cpp" />
     <ClCompile Include="SceneManager.cpp" />
+    <ClCompile Include="ScreenLayout.cpp" />
     <ClCompile Include="ShowcaseCarComponent.cpp" />
     <ClCompile Include="SkyBox.cpp" />
     <ClCompile Include="SkyBoxComponent.cpp" />
@@ -108,6 +111,8 @@
     <ClInclude Include="GameObject.h" />
     <ClInclude Include="GameScene.h" />
     <ClInclude Include="GameSceneUI.h" />
+    <ClInclude Include="GameSceneUIEditor.h" />
+    <ClInclude Include="GameSceneUILayout.h" />
     <ClInclude Include="GraphicsConfig.h" />
     <ClInclude Include="ICarInput.h" />
     <ClInclude Include="Input.h" />
@@ -136,6 +141,7 @@
     <ClInclude Include="Scene.h" />
     <ClInclude Include="SceneManager.h" />
     <ClInclude Include="SceneTransitionData.h" />
+    <ClInclude Include="ScreenLayout.h" />
     <ClInclude Include="ShowcaseCarComponent.h" />
     <ClInclude Include="SkyBox.h" />
     <ClInclude Include="SkyBoxComponent.h" />

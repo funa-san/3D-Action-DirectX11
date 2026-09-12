@@ -222,7 +222,8 @@ void LobbyUIManager::DrawImGui(bool isModeSelected, bool isHost, bool isMeReady,
     // ----------------------------------------
     // ゲーム内案内用のImGui（プレイヤー向け）
     // ----------------------------------------
-    ImGui::SetNextWindowPos(ImVec2(1280.0f / 2.0f - 150.0f, 720.0f / 2.0f - 100.0f), ImGuiCond_Once);
+    const ImGuiIO& io = ImGui::GetIO();
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f - 150.0f, io.DisplaySize.y * 0.5f - 100.0f), ImGuiCond_Once);
     ImGui::SetNextWindowSize(ImVec2(300.0f, 220.0f), ImGuiCond_Once);
 
     ImGui::Begin("Lobby Menu", nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize);

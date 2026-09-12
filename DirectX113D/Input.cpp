@@ -1,31 +1,38 @@
 #include "Input.h"
 
-Input* Input::m_Instance = {};
-
-void Input::Create()
+Input::Input()
+	: keyState{}, keyState_old{}, controllerState{}, controllerState_old{}, VibrationTime(0)
 {
-	if (m_Instance)return;
-	m_Instance = new Input;
+}
 
-	ZeroMemory(m_Instance->keyState, sizeof(m_Instance->keyState));
-	ZeroMemory(m_Instance->keyState_old, sizeof(m_Instance->keyState_old));
-	ZeroMemory(&(m_Instance->controllerState), sizeof(XINPUT_STATE));
-	ZeroMemory(&(m_Instance->controllerState_old), sizeof(XINPUT_STATE));
+Input::~Input()
+{
+	// アプリ終了時に振動が残り続けないようにする
+	// StopVibration()は自身のInstance()を参照するため、破棄中は直接停止させる
+	XINPUT_VIBRATION vibration = {};
+	XInputSetState(0, &vibration);
+}
 
-	m_Instance->VibrationTime = 0;
+Input& Input::Instance()
+{
+	// 関数内staticなので、初回アクセス時に生成され、プログラム終了時に自動破棄される
+	static Input instance;
+	return instance;
 }
 
 void Input::Update()
 {
+	Input& self = Instance();
+
 	//1フレーム前の入力を記録しておく
 	for (int i = 0; i < 256; i++)
-	{ 
-		m_Instance->keyState_old[i] = m_Instance->keyState[i];
+	{
+		self.keyState_old[i] = self.keyState[i];
 	}
-	m_Instance->controllerState_old = m_Instance->controllerState;
+	self.controllerState_old = self.controllerState;
 
 	//キー入力を更新
-	BOOL hr = GetKeyboardState(m_Instance->keyState);
+	GetKeyboardState(self.keyState);
 
 	HWND foregroundWindow = GetForegroundWindow(); // 現在一番手前にあるウィンドウを取得
 	DWORD foregroundPID = 0;
@@ -35,68 +42,63 @@ void Input::Update()
 	if (foregroundPID == GetCurrentProcessId())
 	{
 		// アクティブな時だけコントローラーの入力を受け付ける
-		if (XInputGetState(0, &(m_Instance->controllerState)) != ERROR_SUCCESS)
+		if (XInputGetState(0, &(self.controllerState)) != ERROR_SUCCESS)
 		{
-			ZeroMemory(&(m_Instance->controllerState), sizeof(XINPUT_STATE));
+			ZeroMemory(&(self.controllerState), sizeof(XINPUT_STATE));
 		}
 	}
 	else
 	{
 		// 非アクティブな時は、入力を強制的にゼロクリアする
-		ZeroMemory(&(m_Instance->controllerState), sizeof(XINPUT_STATE));
+		ZeroMemory(&(self.controllerState), sizeof(XINPUT_STATE));
 	}
 
 	//振動継続時間をカウント
-	if (m_Instance->VibrationTime > 0)
+	if (self.VibrationTime > 0)
 	{
-		m_Instance->VibrationTime--;
-		if (m_Instance->VibrationTime == 0)
-		{ //振動継続時間が経った時に振動を止める
-			XINPUT_VIBRATION vibration;
-			ZeroMemory(&vibration, sizeof(XINPUT_VIBRATION));
-			vibration.wLeftMotorSpeed = 0;
-			vibration.wRightMotorSpeed = 0;
-			XInputSetState(0, &vibration);
+		self.VibrationTime--;
+		if (self.VibrationTime == 0)
+		{
+			//振動継続時間が経ったので振動を止める
+			StopVibration();
 		}
 	}
 }
 
-void Input::Release()
+void Input::StopVibration()
 {
-	//振動を終了させる
-	XINPUT_VIBRATION vibration;
-	ZeroMemory(&vibration, sizeof(XINPUT_VIBRATION));
-	vibration.wLeftMotorSpeed = 0;
-	vibration.wRightMotorSpeed = 0;
+	XINPUT_VIBRATION vibration = {};
 	XInputSetState(0, &vibration);
 
-	//解放
-	if (m_Instance)
-	{
-		delete m_Instance;
-		m_Instance = NULL;
-	}
+	Instance().VibrationTime = 0;
 }
 
 //キー入力
 bool Input::GetKeyPress(int key) //プレス
 {
-	return m_Instance->keyState[key] & 0x80;
+	if (key < 0 || key > 255) return false;
+	return (Instance().keyState[key] & 0x80) != 0;
 }
 bool Input::GetKeyTrigger(int key) //トリガー
 {
-	return (m_Instance->keyState[key] & 0x80) && !(m_Instance->keyState_old[key] & 0x80);
+	if (key < 0 || key > 255) return false;
+
+	const Input& self = Instance();
+	return (self.keyState[key] & 0x80) && !(self.keyState_old[key] & 0x80);
 }
 bool Input::GetKeyRelease(int key) //リリース
 {
-	return !(m_Instance->keyState[key] & 0x80) && (m_Instance->keyState_old[key] & 0x80);
+	if (key < 0 || key > 255) return false;
+
+	const Input& self = Instance();
+	return !(self.keyState[key] & 0x80) && (self.keyState_old[key] & 0x80);
 }
 
 //左アナログスティック
 DirectX::XMFLOAT2 Input::GetLeftAnalogStick(void)
 {
-	SHORT x = m_Instance->controllerState.Gamepad.sThumbLX; // -32768～32767
-	SHORT y = m_Instance->controllerState.Gamepad.sThumbLY; // -32768～32767
+	SHORT x = Instance().controllerState.Gamepad.sThumbLX; // -32768～32767
+	SHORT y = Instance().controllerState.Gamepad.sThumbLY; // -32768～32767
 
 	DirectX::XMFLOAT2 res = {};
 	res.x = x / 32767.0f; //-1～1
@@ -106,8 +108,8 @@ DirectX::XMFLOAT2 Input::GetLeftAnalogStick(void)
 //右アナログスティック
 DirectX::XMFLOAT2 Input::GetRightAnalogStick(void)
 {
-	SHORT x = m_Instance->controllerState.Gamepad.sThumbRX; // -32768～32767
-	SHORT y = m_Instance->controllerState.Gamepad.sThumbRY; // -32768～32767
+	SHORT x = Instance().controllerState.Gamepad.sThumbRX; // -32768～32767
+	SHORT y = Instance().controllerState.Gamepad.sThumbRY; // -32768～32767
 
 	DirectX::XMFLOAT2 res = {};
 	res.x = x / 32767.0f; //-1～1
@@ -118,43 +120,45 @@ DirectX::XMFLOAT2 Input::GetRightAnalogStick(void)
 //左トリガー
 float Input::GetLeftTrigger(void)
 {
-	BYTE t = m_Instance->controllerState.Gamepad.bLeftTrigger; // 0～255
+	BYTE t = Instance().controllerState.Gamepad.bLeftTrigger; // 0～255
 	return t / 255.0f;
 }
 //右トリガー
 float Input::GetRightTrigger(void)
 {
-	BYTE t = m_Instance->controllerState.Gamepad.bRightTrigger; // 0～255
+	BYTE t = Instance().controllerState.Gamepad.bRightTrigger; // 0～255
 	return t / 255.0f;
 }
 
 //ボタン入力
 bool Input::GetButtonPress(WORD btn) //プレス
 {
-	return (m_Instance->controllerState.Gamepad.wButtons & btn) != 0;
+	return (Instance().controllerState.Gamepad.wButtons & btn) != 0;
 }
 bool Input::GetButtonTrigger(WORD btn) //トリガー
 {
-	return (m_Instance->controllerState.Gamepad.wButtons & btn) != 0 && (m_Instance->controllerState_old.Gamepad.wButtons & btn) == 0;
+	const Input& self = Instance();
+	return (self.controllerState.Gamepad.wButtons & btn) != 0
+		&& (self.controllerState_old.Gamepad.wButtons & btn) == 0;
 }
 bool Input::GetButtonRelease(WORD btn) //リリース
 {
-	return (m_Instance->controllerState.Gamepad.wButtons & btn) == 0 && (m_Instance->controllerState_old.Gamepad.wButtons & btn) != 0;
+	const Input& self = Instance();
+	return (self.controllerState.Gamepad.wButtons & btn) == 0
+		&& (self.controllerState_old.Gamepad.wButtons & btn) != 0;
 }
 
 //振動
-void Input::SetVibration(int frame, float powor)
+void Input::SetVibration(int frame, float power)
 {
 	// XINPUT_VIBRATION構造体のインスタンスを作成
-	XINPUT_VIBRATION vibration;
-	ZeroMemory(&vibration, sizeof(XINPUT_VIBRATION));
+	XINPUT_VIBRATION vibration = {};
 
 	// モーターの強度を設定（0～65535）
-	vibration.wLeftMotorSpeed = (WORD)(powor * 65535.0f);
-	vibration.wRightMotorSpeed = (WORD)(powor * 65535.0f);
+	vibration.wLeftMotorSpeed = static_cast<WORD>(power * 65535.0f);
+	vibration.wRightMotorSpeed = static_cast<WORD>(power * 65535.0f);
 	XInputSetState(0, &vibration);
 
 	//振動継続時間を代入
-	m_Instance->VibrationTime = frame;
+	Instance().VibrationTime = frame;
 }
-

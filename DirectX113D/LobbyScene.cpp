@@ -47,7 +47,6 @@ LobbyScene::LobbyScene(TitleToLobbyData&& data)
 
 void LobbyScene::Init(ID3D11Device* device)
 {
-    Input::Create();
     // 初期化時に渡されたデバイスを記憶しておく
     m_pDevice = device;
 

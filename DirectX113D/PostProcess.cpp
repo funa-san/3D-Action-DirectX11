@@ -138,13 +138,15 @@ void PostProcess::UpdateConstantBuffer(ID3D11DeviceContext* context, const XMFLO
 }
 
 void PostProcess::DrawPass(ID3D11DeviceContext* context, ID3D11PixelShader* ps,
-    ID3D11RenderTargetView* dest, UINT width, UINT height)
+    ID3D11RenderTargetView* dest, float x, float y, float width, float height)
 {
     context->OMSetRenderTargets(1, &dest, nullptr);
 
     D3D11_VIEWPORT vp = {};
-    vp.Width = static_cast<float>(width);
-    vp.Height = static_cast<float>(height);
+    vp.TopLeftX = x;
+    vp.TopLeftY = y;
+    vp.Width = width;
+    vp.Height = height;
     vp.MinDepth = 0.0f;
     vp.MaxDepth = 1.0f;
     context->RSSetViewports(1, &vp);
@@ -158,7 +160,7 @@ void PostProcess::DrawPass(ID3D11DeviceContext* context, ID3D11PixelShader* ps,
 }
 
 void PostProcess::Apply(ID3D11DeviceContext* context, ID3D11ShaderResourceView* source,
-    ID3D11RenderTargetView* dest, UINT destWidth, UINT destHeight)
+    ID3D11RenderTargetView* dest, const ScreenLayout& layout) 
 {
     if (!context || !source || !dest || !m_pFullScreenVS) return;
 
@@ -186,36 +188,38 @@ void PostProcess::Apply(ID3D11DeviceContext* context, ID3D11ShaderResourceView* 
     {
         UpdateConstantBuffer(context, { 0.0f, 0.0f });
         context->PSSetShaderResources(0, 1, &source);
-        DrawPass(context, m_pCopyPS.Get(), dest, destWidth, destHeight);
+        DrawPass(context, m_pCopyPS.Get(), dest, layout.offsetX, layout.offsetY, layout.width, layout.height);
         context->RSSetState(nullptr);
         return;
     }
 
     const float texelU = 1.0f / static_cast<float>(m_bloomWidth);
     const float texelV = 1.0f / static_cast<float>(m_bloomHeight);
+    const float bloomW = static_cast<float>(m_bloomWidth);
+    const float bloomH = static_cast<float>(m_bloomHeight);
 
     // --- 明るい部分を1/4解像度へ抽出 ---
     UpdateConstantBuffer(context, { 0.0f, 0.0f });
     context->PSSetShaderResources(0, 1, &source);
-    DrawPass(context, m_pBloomExtractPS.Get(), m_bloomA.rtv.Get(), m_bloomWidth, m_bloomHeight);
+    DrawPass(context, m_pBloomExtractPS.Get(), m_bloomA.rtv.Get(), 0.0f, 0.0f, bloomW, bloomH);
 
     // --- 横方向のぼかし ---
     UpdateConstantBuffer(context, { texelU * m_settings.bloomStretch, 0.0f });
     ID3D11ShaderResourceView* srvA = m_bloomA.srv.Get();
     context->PSSetShaderResources(0, 1, &srvA);
-    DrawPass(context, m_pBloomBlurPS.Get(), m_bloomB.rtv.Get(), m_bloomWidth, m_bloomHeight);
+    DrawPass(context, m_pBloomBlurPS.Get(), m_bloomB.rtv.Get(), 0.0f, 0.0f, bloomW, bloomH);
 
     // --- 縦方向のぼかし ---
     UpdateConstantBuffer(context, { 0.0f, texelV });
     ID3D11ShaderResourceView* srvB = m_bloomB.srv.Get();
     context->PSSetShaderResources(0, 1, &srvB);
-    DrawPass(context, m_pBloomBlurPS.Get(), m_bloomA.rtv.Get(), m_bloomWidth, m_bloomHeight);
+    DrawPass(context, m_pBloomBlurPS.Get(), m_bloomA.rtv.Get(), 0.0f, 0.0f, bloomW, bloomH);
 
     // --- 合成・トーンマップ・色調補正 ---
     UpdateConstantBuffer(context, { 0.0f, 0.0f });
     ID3D11ShaderResourceView* finalSRVs[2] = { source, m_bloomA.srv.Get() };
     context->PSSetShaderResources(0, 2, finalSRVs);
-    DrawPass(context, m_pCompositePS.Get(), dest, destWidth, destHeight);
+    DrawPass(context, m_pCompositePS.Get(), dest, layout.offsetX, layout.offsetY, layout.width, layout.height);
 
     context->RSSetState(nullptr);
 }
