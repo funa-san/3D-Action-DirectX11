@@ -27,9 +27,17 @@
   */
 struct ReceivedPackets
 {
-    std::vector<PacketCarUpdate> carUpdates;  ///< 順序検証に合格した座標更新
-    std::vector<PacketHitEvent>  hitEvents;   ///< 衝突イベント
-    bool pingReceived = false;                ///< Pingのエコーが返ってきたか
+    std::vector<PacketCarUpdate> carUpdates; ///< 順序検証に合格した座標更新
+    std::vector<PacketPing>      pings;      ///< Pingの応答
+    int datagramCount = 0;                   ///< 届いたデータグラムの総数（生存確認用）
+
+    /// @brief 確保済みの領域を残したまま空にする（毎フレーム使い回すため）
+    void Clear()
+    {
+        carUpdates.clear();
+        pings.clear();
+        datagramCount = 0;
+    }
 };
 
 class NetworkManager
@@ -37,6 +45,9 @@ class NetworkManager
 private:
     // 1つのUDPデータグラムとして受け付ける最大サイズ
     static constexpr int MAX_DATAGRAM_SIZE = 1024;
+
+    // 1フレームで処理するデータグラム数の上限
+    static constexpr int MAX_DATAGRAMS_PER_FRAME = 256;
 
     // Winsockの初期化・解放をRAIIで管理する
     WinsockScope m_winsock;
@@ -58,6 +69,7 @@ private:
 
     bool m_simOutOfOrder = false;       ///< 順序逆転シミュレーションのON/OFF
     int  m_discardedOldPackets = 0;     ///< 破棄した過去パケットのカウント
+    int  m_malformedPackets = 0;        ///< サイズ不整合で破棄したパケットのカウント
 
     /**
      * @brief 受信した1つのデータグラムを、種類ごとの処理へ振り分ける
@@ -76,7 +88,10 @@ public:
     NetworkManager();
     ~NetworkManager();
 
-    bool Init(uint16_t port);
+    /**
+     * @brief UDPソケットを作り、サーバーへ connect する
+     */
+    bool Init(const std::string& serverIp, uint16_t serverPort);
     void Release();
 
     // --- 順序検証の動作確認用（デバッグUIからのみ使用する） ---
@@ -84,6 +99,7 @@ public:
     bool IsOutOfOrderSimulation() const { return m_simOutOfOrder; }
     int  GetDiscardedPacketCount() const { return m_discardedOldPackets; }
     void ResetDiscardedPacketCount() { m_discardedOldPackets = 0; }
+    int  GetMalformedPacketCount() const { return m_malformedPackets; }
 
     /**
      * @brief 受信したUDPパケットの順序（シーケンス）を検証する
@@ -103,29 +119,23 @@ public:
     void ResetClientSequence(uint8_t id);
 
     /**
-     * @brief 任意のパケット構造体をUDPで送信するテンプレート関数
-     * @details PacketCarUpdate型の場合は、内部で自動的にシーケンス番号をインクリメントして付与します。
+     * @brief パケットをサーバーへUDPで送信する
+     * @details PacketCarUpdate の場合は連番を自動で付与します。
      */
     template <typename T>
-    bool SendPacket(const std::string& targetIP, uint16_t targetPort, T packet)
+    bool SendPacket(T packet)
     {
-        if (!m_isInitialized || m_socket == INVALID_SOCKET) return false;
-
-        // ネットワーク越しに安全にバイナリ送信できるPOD型のみを許可
-        static_assert(std::is_trivially_copyable<T>::value, "Only trivially copyable types can be sent over network.");
+        static_assert(std::is_trivially_copyable_v<T>, "Only trivially copyable types can be sent over network.");
+        if (!m_isInitialized) return false;
 
         if constexpr (std::is_same_v<T, PacketCarUpdate>)
         {
             packet.sequence = ++m_outSequence;
         }
 
-        sockaddr_in destAddr = {};
-        destAddr.sin_family = AF_INET;
-        destAddr.sin_port = htons(targetPort);
-        inet_pton(AF_INET, targetIP.c_str(), &destAddr.sin_addr);
-
-        int result = sendto(m_socket, reinterpret_cast<const char*>(&packet), sizeof(T), 0, (struct sockaddr*)&destAddr, sizeof(destAddr));
-        return (result != SOCKET_ERROR);
+        // connect 済みなので宛先の指定は不要
+        const int result = send(m_socket, reinterpret_cast<const char*>(&packet), sizeof(T), 0);
+        return result != SOCKET_ERROR;
     }
 
     /**

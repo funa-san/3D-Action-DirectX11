@@ -1,85 +1,67 @@
 #include "NetworkCollisionManager.h"
 #include "CollisionDetector.h"
 #include "CarController.h"
+
 #include <cmath>
 
-namespace {
-    constexpr float RESTITUTION_COEF = 1.2f;    // 衝突時の反発係数
-    constexpr int   INVINCIBLE_FRAMES = 15;     // 多段ヒット防止の無敵時間（フレーム数）
-    constexpr float SEPARATION_SPEED = 6.0f;    // めり込み強制解消の速度
+namespace
+{
+    constexpr float RESTITUTION_COEF = 1.2f;   ///< 反発の強さ
+    constexpr float INVINCIBLE_SEC = 0.25f;    ///< 多段ヒットを防ぐ無敵時間
+    constexpr float SEPARATION_SPEED = 6.0f;   ///< めり込みを押し戻す速さ（1/60秒あたり）
+    constexpr float REMOTE_BOX_MARGIN = 10.0f; ///< 他車の判定を少し大きくする量（予測の誤差を吸収する）
 }
 
-void NetworkCollisionManager::ResolveCollisions(CarController* localCar, const TransformData& localOffset, MultiplayerManager& networkManager)
+void NetworkCollisionManager::ResolveCollisions(CarController& localCar, const TransformData& localOffset,
+    const RemoteCarMap& remoteCars, float stepSec)
 {
-    if (!localCar || !networkManager.IsOnlineMode()) return;
+    // ゴールした車はすり抜ける
+    if (localCar.GetRaceData().IsFinished()) return;
 
-    // 自車がゴール済みなら他車との当たり判定を行わず、すり抜けるようにする
-    if (localCar->GetRaceData().IsFinished()) return;
+    const float frames = stepSec * 60.0f;
+    const float halfLength = CarController::CAR_HALF_LENGTH;
+    const float halfWidth = CarController::CAR_HALF_WIDTH;
 
-    float length = CarController::CAR_HALF_LENGTH;
-    float width = CarController::CAR_HALF_WIDTH;
+    const OBB2D myBox = CollisionDetector::CreateOBB2D(
+        localOffset.posX, localOffset.posZ, localOffset.rotY, halfWidth * 2.0f, halfLength * 2.0f);
 
-    // 自車のOBBを作成
-    OBB2D myCarOBB = CollisionDetector::CreateOBB2D(
-        localOffset.posX, localOffset.posZ, localOffset.rotY, width * 2.0f, length * 2.0f);
-
-    const auto& networkCars = networkManager.GetNetworkCars();
-
-    for (const auto& [id, carPtr] : networkCars)
+    for (const auto& [id, car] : remoteCars)
     {
-        NetworkCar* car = carPtr.get();
+        // ゴール済みの車と、通信が途絶えて見えていない車とはぶつからない
+        if (car->IsFinished() || car->IsTimeout()) continue;
 
-        if (car->IsFinished()) continue;
+        const OBB2D otherBox = CollisionDetector::CreateOBB2D(
+            car->GetPosX(), car->GetPosZ(), car->GetRotY(),
+            (halfWidth + REMOTE_BOX_MARGIN) * 2.0f, (halfLength + REMOTE_BOX_MARGIN) * 2.0f);
 
-        // 相手のOBBを作成
-        OBB2D otherCarOBB = CollisionDetector::CreateOBB2D(
-            car->GetPosX(), car->GetPosZ(), car->GetRotY(), (width + 10.0f) * 2.0f, (length + 10.0f) * 2.0f);
+        if (!CollisionDetector::CheckOBBCollision(myBox, otherBox)) continue;
 
-        // 衝突していなければ次の車へ
-        if (!CollisionDetector::CheckOBBCollision(myCarOBB, otherCarOBB)) continue;
+        const float dx = myBox.center.x - otherBox.center.x;
+        const float dz = myBox.center.y - otherBox.center.y;
+        const float dist = std::sqrt(dx * dx + dz * dz);
 
-        // 衝突時の物理的な反発計算
-        float dx = myCarOBB.center.x - otherCarOBB.center.x;
-        float dz = myCarOBB.center.y - otherCarOBB.center.y;
-        float dist = std::sqrt(dx * dx + dz * dz);
-
-        // 重心が完全に一致した場合のゼロ除算（NaN発生）を防止
+        // 中心が重なった時のゼロ除算を防ぐ
         if (dist <= 0.001f) continue;
 
-        // 衝突の法線ベクトルを正規化
-        float normalX = dx / dist;
-        float normalZ = dz / dist;
+        // 相手から自車へ向かう向き
+        const float normalX = dx / dist;
+        const float normalZ = dz / dist;
 
-        // お互いの相対速度から、衝突の衝撃力を求める
-        float relVelX = localCar->GetVelocityX() - car->GetVelX();
-        float relVelZ = localCar->GetVelocityZ() - car->GetVelZ();
-        float impactSpeed = -(relVelX * normalX + relVelZ * normalZ);
+        // めり込みは自車だけを押し出して解消する（相手は相手の画面で同じことをする）
+        localCar.ShiftPosition(normalX * SEPARATION_SPEED * frames, normalZ * SEPARATION_SPEED * frames);
 
-        // 有効な衝突時のみ処理
-        if (!localCar->IsInvincible() && impactSpeed > 0.0f)
-        {
-            float impulse = impactSpeed * RESTITUTION_COEF;
-            float knockbackX = normalX * impulse;
-            float knockbackZ = normalZ * impulse;
+        // 近づく向きの速さが衝突の強さ
+        const float relVelX = localCar.GetVelocityX() - car->GetVelX();
+        const float relVelZ = localCar.GetVelocityZ() - car->GetVelZ();
+        const float impactSpeed = -(relVelX * normalX + relVelZ * normalZ);
 
-            // お互いを逆方向へ弾き飛ばす
-            localCar->AddKnockback(knockbackX, knockbackZ);
-            car->AddKnockback(-knockbackX, -knockbackZ);
+        // 離れていく接触と、無敵時間中は弾かない
+        if (impactSpeed <= 0.0f || localCar.IsInvincible()) continue;
 
-            // 同時送信による二重ノックバックを防ぐため、速度が大きい側からのみ通知
-            float mySpeedSq = localCar->GetVelocityX() * localCar->GetVelocityX() + localCar->GetVelocityZ() * localCar->GetVelocityZ();
-            float otherSpeedSq = car->GetVelX() * car->GetVelX() + car->GetVelZ() * car->GetVelZ();
-
-            if (mySpeedSq >= otherSpeedSq)
-            {
-                networkManager.SendHitEvent(car->GetClientId(), -knockbackX, -knockbackZ);
-            }
-
-            localCar->SetInvincibleTimer(INVINCIBLE_FRAMES); // 多段ヒット防止
-        }
-
-        // めり込みの解消 
-        localCar->ShiftPosition(normalX * SEPARATION_SPEED, normalZ * SEPARATION_SPEED);
-        car->ShiftPosition(-normalX * SEPARATION_SPEED, -normalZ * SEPARATION_SPEED);
+        // 自車だけを弾き、相手への通知は送らない
+        // 通知を待つ方式は、回線の遅れの分だけ弾かれるのが遅れ、ロスすると弾かれない
+        const float impulse = impactSpeed * RESTITUTION_COEF;
+        localCar.AddKnockback(normalX * impulse, normalZ * impulse);
+        localCar.SetInvincibleTimer(INVINCIBLE_SEC);
     }
 }

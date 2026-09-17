@@ -29,13 +29,15 @@
     <ClCompile Include="Application.cpp" />
     <ClCompile Include="CarPhysics.cpp" />
     <ClCompile Include="CarVisualComponent.cpp" />
+    <ClCompile Include="CarWheelAnimator.cpp" />
+    <ClCompile Include="ClockSync.cpp" />
     <ClCompile Include="DebugUIManager.cpp" />
     <ClCompile Include="EditorCamera.cpp" />
     <ClCompile Include="CameraComponent.cpp" />
     <ClCompile Include="CarController.cpp" />
     <ClCompile Include="CarFactory.cpp" />
     <ClCompile Include="CollisionDetector.cpp" />
-    <ClCompile Include="Component.cpp" />
+    <ClCompile Include="FixedStepTimer.cpp" />
     <ClCompile Include="GameConfig.cpp" />
     <ClCompile Include="GameObject.cpp" />
     <ClCompile Include="GameScene.cpp" />
@@ -45,7 +47,6 @@
     <ClCompile Include="GraphicsConfig.cpp" />
     <ClCompile Include="ICarInput.cpp" />
     <ClCompile Include="Input.cpp" />
-    <ClCompile Include="IRaceVehicle.cpp" />
     <ClCompile Include="LightingManager.cpp" />
     <ClCompile Include="LobbyScene.cpp" />
     <ClCompile Include="LobbyUIManager.cpp" />
@@ -60,6 +61,7 @@
     <ClCompile Include="NetworkConfig.cpp" />
     <ClCompile Include="NetworkDiagnostics.cpp" />
     <ClCompile Include="NetworkManager.cpp" />
+    <ClCompile Include="NetworkNoticeUI.cpp" />
     <ClCompile Include="ParticleSystem.cpp" />
     <ClCompile Include="PostProcess.cpp" />
     <ClCompile Include="RaceData.cpp" />
@@ -73,7 +75,6 @@
     <ClCompile Include="SkyBox.cpp" />
     <ClCompile Include="SkyBoxComponent.cpp" />
     <ClCompile Include="Sound.cpp" />
-    <ClCompile Include="SpeedometerUI.cpp" />
     <ClCompile Include="Spline.cpp" />
     <ClCompile Include="Sprite2D.cpp" />
     <ClCompile Include="SpriteManager.cpp" />
@@ -82,7 +83,6 @@
     <ClCompile Include="StageManager.cpp" />
     <ClCompile Include="StageObject.cpp" />
     <ClCompile Include="TcpNetworkManager.cpp" />
-    <ClCompile Include="TestRotateComponent.cpp" />
     <ClCompile Include="TimeManager.cpp" />
     <ClCompile Include="TitleScene.cpp" />
     <ClCompile Include="Window.cpp" />
@@ -100,6 +100,8 @@
     <ClInclude Include="Application.h" />
     <ClInclude Include="CarPhysics.h" />
     <ClInclude Include="CarVisualComponent.h" />
+    <ClInclude Include="CarWheelAnimator.h" />
+    <ClInclude Include="ClockSync.h" />
     <ClInclude Include="DebugUIManager.h" />
     <ClInclude Include="EditorCamera.h" />
     <ClInclude Include="CameraComponent.h" />
@@ -107,6 +109,7 @@
     <ClInclude Include="CarFactory.h" />
     <ClInclude Include="CollisionDetector.h" />
     <ClInclude Include="Component.h" />
+    <ClInclude Include="FixedStepTimer.h" />
     <ClInclude Include="GameConfig.h" />
     <ClInclude Include="GameObject.h" />
     <ClInclude Include="GameScene.h" />
@@ -126,10 +129,12 @@
     <ClInclude Include="ModelType.h" />
     <ClInclude Include="MultiplayerManager.h" />
     <ClInclude Include="NetworkCar.h" />
+    <ClInclude Include="NetworkClock.h" />
     <ClInclude Include="NetworkCollisionManager.h" />
     <ClInclude Include="NetworkConfig.h" />
     <ClInclude Include="NetworkDiagnostics.h" />
     <ClInclude Include="NetworkManager.h" />
+    <ClInclude Include="NetworkNoticeUI.h" />
     <ClInclude Include="NetworkPacket.h" />
     <ClInclude Include="ParticleSystem.h" />
     <ClInclude Include="PostProcess.h" />
@@ -147,7 +152,6 @@
     <ClInclude Include="SkyBoxComponent.h" />
     <ClInclude Include="Sound.h" />
     <ClInclude Include="SoundData.h" />
-    <ClInclude Include="SpeedometerUI.h" />
     <ClInclude Include="Spline.h" />
     <ClInclude Include="Sprite2D.h" />
     <ClInclude Include="SpriteManager.h" />
@@ -156,7 +160,6 @@
     <ClInclude Include="StageManager.h" />
     <ClInclude Include="StageObject.h" />
     <ClInclude Include="TcpNetworkManager.h" />
-    <ClInclude Include="TestRotateComponent.h" />
     <ClInclude Include="TimeManager.h" />
     <ClInclude Include="TitleScene.h" />
     <ClInclude Include="TransformData.h" />
@@ -165,12 +168,6 @@
     <ClInclude Include="WinsockScope.h" />
   </ItemGroup>
   <ItemGroup>
-    <FxCompile Include="PS_DebugLine.hlsl">
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Pixel</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Pixel</ShaderType>
-    </FxCompile>
     <FxCompile Include="Shader\PixelShader.hlsl">
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Pixel</ShaderType>
@@ -297,12 +294,6 @@
       <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">VS_main</EntryPointName>
       <ObjectFileOutput Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(ProjectDir)Asset\Shader\%(Filename).cso</ObjectFileOutput>
       <ObjectFileOutput Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(ProjectDir)Asset\Shader\%(Filename).cso</ObjectFileOutput>
-    </FxCompile>
-    <FxCompile Include="VS_DebugLine.hlsl">
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Vertex</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Vertex</ShaderType>
     </FxCompile>
   </ItemGroup>
   <ItemGroup>

@@ -48,13 +48,5 @@ PlayerCarParts CarFactory::CreatePlayerCar(
     parts.controller = std::make_shared<CarController>();
     parts.controller->Init(allOffset);
 
-    parts.controller->SetCarObjects(
-        parts.body, parts.bodyTransform,
-        parts.wheelFL, parts.wheelFLTransform,
-        parts.wheelFR, parts.wheelFRTransform,
-        parts.wheelRL, parts.wheelRLTransform,
-        parts.wheelRR, parts.wheelRRTransform
-    );
-
     return parts;
 }

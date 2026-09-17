@@ -68,6 +68,16 @@ private:
     TransformData* m_pTransRR = nullptr;
     TransformData m_allOffset;
 
+    // 通知（切断・入室拒否）の表示
+    static constexpr float NOTICE_DISPLAY_SEC = 3.0f;
+    const char* m_noticeText = nullptr;
+    float m_noticeTimer = 0.0f;
+
+    /**
+     * @brief 入室拒否・切断時に、通知を出してモード選択へ戻す
+     */
+    void ReturnToModeSelect();
+
     /**
      * @brief 3Dモデル（背景、車体、タイヤ）の更新処理を行う
      * @details ステージの更新、車の回転計算、および行列の適用をこのメソッドに集約します。

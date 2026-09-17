@@ -75,7 +75,7 @@ private:
 	XINPUT_STATE controllerState;
 	XINPUT_STATE controllerState_old;
 
-	int VibrationTime; //振動継続時間をカウントする変数
+	float VibrationTime; //振動の残り継続時間
 
 	Input();
 	~Input();
@@ -119,5 +119,5 @@ public:
 	//振動(コントローラー)
 	//frame：振動を継続する時間(単位：フレーム)
 	//power：振動の強さ(0～1)
-	static void SetVibration(int frame = 1, float power = 1);
+	static void SetVibration(float seconds = 0.1f, float power = 1);
 };

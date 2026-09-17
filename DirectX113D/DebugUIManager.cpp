@@ -70,7 +70,7 @@ static void DrawInspectorFloat(const char* label, float* value, float min = 0.0f
 
 bool DebugUIManager::Draw()
 {
-    // --- 1 左上: レース情報（HUDオーバーレイ） ---
+    // レース情報
     if (m_carController)
     {
         ImGui::SetNextWindowPos(ImVec2(16, 16), ImGuiCond_Always);
@@ -83,6 +83,40 @@ bool DebugUIManager::Draw()
 
         //　一番上にFPSを表示
         ImGui::TextColored(ImVec4(1.0f, 1.0f, 1.0f, 1.0f), "FPS: %.0f", ImGui::GetIO().Framerate);
+
+        // フレームレート非依存の検証用コントロール
+        // ここを動かしても車の速度・他車の同期・ドリフトの挙動が
+        // 一切変わらないことを実演できるようにしている
+        {
+            TimeManager& time = TimeManager::Instance();
+
+            bool unlimited = (time.GetTargetFps() <= 0.0f);
+            if (ImGui::Checkbox("Unlimited", &unlimited))
+            {
+                time.SetTargetFps(unlimited ? 0.0f : TimeManager::DEFAULT_TARGET_FPS);
+            }
+
+            if (!unlimited)
+            {
+                float targetFps = time.GetTargetFps();
+
+                ImGui::PushItemWidth(120.0f);
+                if (ImGui::SliderFloat("Target", &targetFps,
+                    TimeManager::MIN_TARGET_FPS, TimeManager::MAX_TARGET_FPS, "%.0f fps"))
+                {
+                    time.SetTargetFps(targetFps);
+                }
+                ImGui::PopItemWidth();
+
+                // 検証でよく使う値へのショートカット
+                if (ImGui::SmallButton("30"))  time.SetTargetFps(30.0f);
+                ImGui::SameLine();
+                if (ImGui::SmallButton("60"))  time.SetTargetFps(60.0f);
+                ImGui::SameLine();
+                if (ImGui::SmallButton("120")) time.SetTargetFps(120.0f);
+            }
+        }
+
         ImGui::Separator();
 
         ImGui::TextColored(ImVec4(0.2f, 0.8f, 1.0f, 1.0f), "RACE MONITOR");
@@ -191,11 +225,10 @@ void DebugUIManager::DrawNetworkTab()
             ImGui::Text("Status: %s", isOnline ? "ONLINE (Connected)" : "OFFLINE (Solo)");
             ImGui::Text("My Client ID: %d", (int)m_multiplayerManager->GetMyClientId());
             ImGui::Text("Room Members: %d / %d",
-                m_multiplayerManager->GetReadyPlayerCount(),
+                m_multiplayerManager->GetRoomMemberCount(),
                 m_multiplayerManager->GetTargetPlayerCount());
 
             ImGui::Spacing();
-            ImGui::SeparatorText("Network Simulator");
 
             // パケットロス率シミュレーション
             m_multiplayerManager->DrawDebugGUI();
@@ -216,14 +249,7 @@ void DebugUIManager::DrawNetworkTab()
             ImGui::PopItemWidth();
 
             ImGui::Spacing();
-            ImGui::SeparatorText("Sync & Dead Reckoning");
-
-            // 補間追従速度や予測の設定
-            static float lerpSharpness = 15.0f;
-            DrawInspectorFloat("Lerp Sharpness", &lerpSharpness, 1.0f, 40.0f);
-
-            static float timeoutThreshold = 2.0f;
-            DrawInspectorFloat("Timeout (sec)", &timeoutThreshold, 0.5f, 5.0f);
+            ImGui::SeparatorText("Remote Cars");
 
             // 接続中の他車一覧
             const auto& networkCars = m_multiplayerManager->GetNetworkCars();
@@ -233,9 +259,10 @@ void DebugUIManager::DrawNetworkTab()
                 {
                     if (ImGui::TreeNode((void*)(intptr_t)id, "Client [%d]", id))
                     {
-                        ImGui::Text("Pos: (%.1f, %.1f, %.1f)", carPtr->GetPosX(), 0.0f, carPtr->GetPosZ());
+                        ImGui::Text("Pos: (%.1f, %.1f)", carPtr->GetPosX(), carPtr->GetPosZ());
                         ImGui::Text("Vel: (%.2f, %.2f)", carPtr->GetVelX(), carPtr->GetVelZ());
-                        ImGui::Text("Virtual Lap: %d", carPtr->GetVirtualLap());
+                        ImGui::Text("Packet Age: %u ms", carPtr->GetLastPacketAgeMs());
+                        ImGui::Text("Progress: %.2f", carPtr->GetRaceProgress());
                         ImGui::Text("Is Finished: %s", carPtr->IsFinished() ? "YES" : "NO");
                         ImGui::TreePop();
                     }

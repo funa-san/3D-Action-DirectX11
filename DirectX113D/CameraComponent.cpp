@@ -1,5 +1,31 @@
 #include "CameraComponent.h"
 #include "GameObject.h"
+#include "TimeManager.h"
+#include "MathUtility.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace {
+    // 回り込みの補間係数
+    constexpr float YAW_LERP_NORMAL = 0.05f;
+    constexpr float YAW_LERP_CINEMATIC = 0.02f; // 開始演出ではゆっくり回り込む
+
+    // 速さに応じてカメラを後ろへ引く最大量
+    constexpr float MAX_SPEED_PULLBACK = 300.0f;
+
+    // 引き始める速さ
+    constexpr float PULLBACK_START_RATIO = 0.3f;
+
+    // 速さで引き量が最大になる
+    constexpr float PULLBACK_FULL_SPEED = 57.5f;
+
+    // 距離の補間係数
+    constexpr float DISTANCE_LERP = 0.05f;
+
+    // 注視点を車体の上へずらす量
+    constexpr float TARGET_HEIGHT_RATIO = 0.3f;
+}
 
 void CameraComponent::InitCamera(float width, float height)
 {
@@ -15,80 +41,93 @@ void CameraComponent::SetFollowTarget(GameObject* target, const float* baseRotY,
     m_followTarget = target;
     m_pBaseRotY = baseRotY;
     m_pLocalRotY = localRotY;
+
+    // 追従対象が変わったので、前の対象との位置の差を速さとして扱わないようにする
+    m_hasPrevFollowPos = false;
 }
 
 void CameraComponent::Update()
 {
     if (!m_followTarget || !m_pBaseRotY || !m_pLocalRotY) return;
 
-    DirectX::XMVECTOR desiredEye = DirectX::XMVectorZero();
-    DirectX::XMVECTOR desiredTarget = DirectX::XMVectorZero();
+    const float dt = TimeManager::Instance().GetDeltaTime();
+    const DirectX::XMFLOAT3 pos = m_followTarget->GetPos();
 
-    // 車の現在の座標と角度を取得
-    DirectX::XMFLOAT3 pos = m_followTarget->GetPos();
-    DirectX::XMVECTOR targetPos = DirectX::XMLoadFloat3(&pos);
+    // --- 回り込み（ヨー）の補間 ---
+    const float carYawRad = DirectX::XMConvertToRadians((*m_pBaseRotY) + (*m_pLocalRotY));
 
-    float totalRotY = (*m_pBaseRotY) + (*m_pLocalRotY);
-    float carYawRad = DirectX::XMConvertToRadians(totalRotY);
-
-    // 車とカメラの角度差分を計算
     float diff = carYawRad - m_currentYaw;
-    while (diff > DirectX::XM_PI) diff -= DirectX::XM_2PI;
+    while (diff > DirectX::XM_PI)  diff -= DirectX::XM_2PI;
     while (diff < -DirectX::XM_PI) diff += DirectX::XM_2PI;
 
-    // カメラの回り込み（円軌道)
-    float turnSpeed = m_isCinematicMode ? 0.02f : 0.05f; // 演出中はゆっくり回る
-    m_currentYaw += diff * turnSpeed;
+    const float yawLerp = m_isCinematicMode ? YAW_LERP_CINEMATIC : YAW_LERP_NORMAL;
+    m_currentYaw += diff * MathUtility::FrameRateIndependentLerp(yawLerp, dt);
 
-    // 角度から目標座標を算出
-    DirectX::XMMATRIX yawRot = DirectX::XMMatrixRotationY(m_currentYaw);
-    DirectX::XMVECTOR backDir = DirectX::XMVector3TransformNormal(DirectX::XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), yawRot);
-    backDir = DirectX::XMVector3Normalize(backDir);
+    // 速さに応じた距離
+    float speed = 0.0f;
+    const float frames = dt * 60.0f;
 
-    desiredEye = DirectX::XMVectorAdd(
-        DirectX::XMVectorAdd(targetPos, DirectX::XMVectorScale(backDir, m_distance)),
-        DirectX::XMVectorSet(0.0f, m_height, 0.0f, 0.0f)
-    );
-    desiredTarget = DirectX::XMVectorAdd(targetPos, DirectX::XMVectorSet(0.0f, m_height * 0.3f, 0.0f, 0.0f));
+    if (!m_hasPrevFollowPos)
+    {
+        // 初回は補間せず、基準距離から始める
+        m_currentDistance = m_distance;
+    }
+    else if (frames > 0.0f)
+    {
+        const float dx = pos.x - m_prevFollowPos.x;
+        const float dz = pos.z - m_prevFollowPos.z;
 
-    // Lerp（線形補間）を用いたカメラ位置のスムージング
-    DirectX::XMVECTOR currentEye = DirectX::XMLoadFloat3(&m_eye);
-    DirectX::XMFLOAT3 cur, dst;
-    DirectX::XMStoreFloat3(&cur, currentEye);
-    DirectX::XMStoreFloat3(&dst, desiredEye);
+        // カメラから遠ざかる向きの速さだけを使う
+        speed = -(dx * std::sin(m_currentYaw) + dz * std::cos(m_currentYaw)) / frames;
+    }
 
-    // 演出モードのときは少しゆっくりめ(0.05f)に回る
-    float currentSmooth = m_isCinematicMode ? 0.05f : m_smooth;
+    m_prevFollowPos = pos;
+    m_hasPrevFollowPos = true;
 
-    cur.x += (dst.x - cur.x) * currentSmooth;
-    cur.y += (dst.y - cur.y) * currentSmooth;
-    cur.z += (dst.z - cur.z) * currentSmooth;
+    // 最高速に対する割合
+    const float speedRatio = std::clamp(speed / PULLBACK_FULL_SPEED, 0.0f, 1.0f);
 
-    DirectX::XMVECTOR nextEye = DirectX::XMLoadFloat3(&cur);
-    DirectX::XMStoreFloat3(&m_eye, nextEye);
+    // 引き始めの速さから最高速までを 0〜1 に正規化する
+    const float t = std::clamp(
+        (speedRatio - PULLBACK_START_RATIO) / (1.0f - PULLBACK_START_RATIO), 0.0f, 1.0f);
 
-    // 目標の注視点の計算とスムージング
-    DirectX::XMVECTOR currentTarget = DirectX::XMLoadFloat3(&m_target);
-    DirectX::XMFLOAT3 curTar, dstTar;
-    DirectX::XMStoreFloat3(&curTar, currentTarget);
-    DirectX::XMStoreFloat3(&dstTar, desiredTarget);
+    // smoothstep で立ち上がりと頭打ちを滑らかにする
+    const float pullbackRatio = t * t * (3.0f - 2.0f * t);
 
-    // 注視点は視点よりも速く追従させることで、ターゲットを画面中心に捉えやすくする
-    float targetSmooth = m_isCinematicMode ? 0.1f : (m_smooth * 2.0f);
-    curTar.x += (dstTar.x - curTar.x) * targetSmooth;
-    curTar.y += (dstTar.y - curTar.y) * targetSmooth;
-    curTar.z += (dstTar.z - curTar.z) * targetSmooth;
+    const float desiredDistance = m_distance + MAX_SPEED_PULLBACK * pullbackRatio;
 
-    DirectX::XMVECTOR nextTarget = DirectX::XMLoadFloat3(&curTar);
-    DirectX::XMStoreFloat3(&m_target, nextTarget);
+    m_currentDistance += (desiredDistance - m_currentDistance)
+        * MathUtility::FrameRateIndependentLerp(DISTANCE_LERP, dt);
 
-    // 最終的なビュー行列の適用
-    m_view = DirectX::XMMatrixLookAtLH(nextEye, nextTarget, DirectX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f));
+    ApplyView(pos);
+}
+
+void CameraComponent::ApplyView(const DirectX::XMFLOAT3& followPos)
+{
+    using namespace DirectX;
+
+    const XMVECTOR targetPos = XMLoadFloat3(&followPos);
+
+    // 現在のヨーから、車の後方へ向かうベクトルを求める
+    const XMVECTOR backDir = XMVector3Normalize(
+        XMVector3TransformNormal(XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), XMMatrixRotationY(m_currentYaw)));
+
+    // 位置は補間せず、ターゲットに対して常にこの相対位置に置く
+    const XMVECTOR eye = XMVectorAdd(
+        XMVectorAdd(targetPos, XMVectorScale(backDir, m_currentDistance)),
+        XMVectorSet(0.0f, m_height, 0.0f, 0.0f));
+
+    const XMVECTOR target = XMVectorAdd(
+        targetPos, XMVectorSet(0.0f, m_height * TARGET_HEIGHT_RATIO, 0.0f, 0.0f));
+
+    XMStoreFloat3(&m_eye, eye);
+    XMStoreFloat3(&m_target, target);
+    m_view = XMMatrixLookAtLH(eye, target, XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f));
 }
 
 void CameraComponent::UpdateForEditor(const DirectX::XMFLOAT3& eye, const DirectX::XMFLOAT3& target)
 {
-    // エディタ操作時はLerp補間を無視し、即座に座標と行列を上書きする
+    // エディタ操作時は補間を無視し、即座に座標と行列を上書きする
     m_eye = eye;
     m_target = target;
     DirectX::XMVECTOR vEye = DirectX::XMLoadFloat3(&m_eye);
@@ -101,21 +140,12 @@ void CameraComponent::SnapToTarget()
 {
     if (!m_followTarget || !m_pBaseRotY || !m_pLocalRotY) return;
 
-    DirectX::XMFLOAT3 pos = m_followTarget->GetPos();
-    DirectX::XMVECTOR targetPos = DirectX::XMLoadFloat3(&pos);
+    const DirectX::XMFLOAT3 pos = m_followTarget->GetPos();
 
-    DirectX::XMMATRIX yawRot = DirectX::XMMatrixRotationY(m_currentYaw);
-    DirectX::XMVECTOR backDir = DirectX::XMVector3TransformNormal(DirectX::XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), yawRot);
-    backDir = DirectX::XMVector3Normalize(backDir);
+    // 距離と速さの基準もリセットし、ワープ直後に引き量が跳ねないようにする
+    m_currentDistance = m_distance;
+    m_prevFollowPos = pos;
+    m_hasPrevFollowPos = true;
 
-    DirectX::XMVECTOR desiredEye = DirectX::XMVectorAdd(
-        DirectX::XMVectorAdd(targetPos, DirectX::XMVectorScale(backDir, m_distance)),
-        DirectX::XMVectorSet(0.0f, m_height, 0.0f, 0.0f)
-    );
-
-    DirectX::XMVECTOR desiredTarget = DirectX::XMVectorAdd(targetPos, DirectX::XMVectorSet(0.0f, m_height * 0.3f, 0.0f, 0.0f));
-
-    DirectX::XMStoreFloat3(&m_eye, desiredEye);
-    DirectX::XMStoreFloat3(&m_target, desiredTarget);
-    m_view = DirectX::XMMatrixLookAtLH(desiredEye, desiredTarget, DirectX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f));
+    ApplyView(pos);
 }

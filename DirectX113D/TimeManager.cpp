@@ -3,8 +3,7 @@
 
 void TimeManager::Init()
 {
-    // 現在の時間を記録
-    m_prevTime = std::chrono::system_clock::now();
+    m_prevTime = std::chrono::steady_clock::now();
     m_deltaTime = 1.0f / 60.0f; // 最初のフレームは仮で60FPSの時間を設定
 
     // フレームリミッターの基準時間も初期化
@@ -13,23 +12,38 @@ void TimeManager::Init()
 
 void TimeManager::Update()
 {
-    auto currentTime = std::chrono::system_clock::now();
+    auto currentTime = std::chrono::steady_clock::now();
     std::chrono::duration<float> elapsed = currentTime - m_prevTime;
 
     m_deltaTime = elapsed.count();
     m_prevTime = currentTime;
 
-    // クランプ処理（ブレークポイント等での亜空間吹っ飛び防止）
+    // 上限クランプ
     if (m_deltaTime > 0.1f)
     {
         m_deltaTime = 0.1f;
+    }
+
+    // 下限クランプ
+    if (m_deltaTime < 0.0f)
+    {
+        m_deltaTime = 0.0f;
     }
 }
 
 void TimeManager::WaitForNextFrame()
 {
+    // リミッター無効時は待たずに基準時間だけ更新する
+    if (m_targetFps <= 0.0f)
+    {
+        m_frameStartTime = std::chrono::steady_clock::now();
+        return;
+    }
+
+    const std::chrono::duration<double> targetFrameTime{ 1.0 / static_cast<double>(m_targetFps) };
+
     const auto targetTime = m_frameStartTime
-        + std::chrono::duration_cast<std::chrono::steady_clock::duration>(TARGET_FRAME_TIME);
+        + std::chrono::duration_cast<std::chrono::steady_clock::duration>(targetFrameTime);
 
     while (true)
     {

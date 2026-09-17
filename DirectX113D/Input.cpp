@@ -1,4 +1,5 @@
 #include "Input.h"
+#include "TimeManager.h"
 
 Input::Input()
 	: keyState{}, keyState_old{}, controllerState{}, controllerState_old{}, VibrationTime(0)
@@ -54,10 +55,10 @@ void Input::Update()
 	}
 
 	//振動継続時間をカウント
-	if (self.VibrationTime > 0)
+	if (self.VibrationTime > 0.0f)
 	{
-		self.VibrationTime--;
-		if (self.VibrationTime == 0)
+		self.VibrationTime -= TimeManager::Instance().GetDeltaTime();
+		if (self.VibrationTime <= 0.0f)
 		{
 			//振動継続時間が経ったので振動を止める
 			StopVibration();
@@ -70,7 +71,7 @@ void Input::StopVibration()
 	XINPUT_VIBRATION vibration = {};
 	XInputSetState(0, &vibration);
 
-	Instance().VibrationTime = 0;
+	Instance().VibrationTime = 0.0f;
 }
 
 //キー入力
@@ -149,7 +150,7 @@ bool Input::GetButtonRelease(WORD btn) //リリース
 }
 
 //振動
-void Input::SetVibration(int frame, float power)
+void Input::SetVibration(float seconds, float power)
 {
 	// XINPUT_VIBRATION構造体のインスタンスを作成
 	XINPUT_VIBRATION vibration = {};
@@ -160,5 +161,5 @@ void Input::SetVibration(int frame, float power)
 	XInputSetState(0, &vibration);
 
 	//振動継続時間を代入
-	Instance().VibrationTime = frame;
+	Instance().VibrationTime = seconds;
 }

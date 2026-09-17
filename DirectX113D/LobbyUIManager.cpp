@@ -4,6 +4,7 @@
 #include "SpriteManager.h"
 #include "Sound.h"
 #include "TimeManager.h"
+#include "MathUtility.h"
 
 #include <cmath>
 #include <imgui.h>
@@ -60,8 +61,8 @@ void LobbyUIManager::Update(LobbyState state, int readyCount, int cursorIndex)
 
     // フレームレートに依存しない補間係数に変換する（60FPS時と同じ曲線になる）
     const float dt = TimeManager::Instance().GetDeltaTime();
-    const float lerpT = 1.0f - std::pow(1.0f - m_uiLerpSpeed, dt * 60.0f);
-    const float scaleLerpT = 1.0f - std::pow(1.0f - 0.15f, dt * 60.0f);
+    const float lerpT = MathUtility::FrameRateIndependentLerp(m_uiLerpSpeed, dt);
+    const float scaleLerpT = MathUtility::FrameRateIndependentLerp(0.15f, dt);
 
     auto& net = MultiplayerManager::Instance();
     const auto& players = net.GetPlayersInRoom(); // 現在部屋にいる人のリスト

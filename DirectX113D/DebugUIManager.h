@@ -7,6 +7,8 @@
 #pragma once
 #include "TransformData.h"
 #include "GameSceneUIEditor.h"
+#include "TimeManager.h"
+
 #include <d3d11.h>
 #include <string>
 #include <map>

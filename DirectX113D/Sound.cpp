@@ -61,31 +61,47 @@ HRESULT Sound::Init()
 		// SoundData.h の設定テーブルからファイルパスを取得
 		hFile = CreateFileA(g_SoundParamList[i].filename, GENERIC_READ, FILE_SHARE_READ, NULL,
 			OPEN_EXISTING, 0, NULL);
-		if (hFile == INVALID_HANDLE_VALUE) {
-			return HRESULT_FROM_WIN32(GetLastError());
+
+		// 1つ読めなくても他の音は鳴らせるようにする。
+		// ここでreturnすると、ファイルが1つ欠けただけで全ての音が無音になる
+		if (hFile == INVALID_HANDLE_VALUE)
+		{
+			OutputDebugStringA("[Sound] Failed to open file: ");
+			OutputDebugStringA(g_SoundParamList[i].filename);
+			OutputDebugStringA("\n");
+			continue;
 		}
-		if (SetFilePointer(hFile, 0, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER) {
-			return HRESULT_FROM_WIN32(GetLastError());
+
+		if (SetFilePointer(hFile, 0, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER)
+		{
+			CloseHandle(hFile); // 早期離脱でもハンドルは必ず閉じる
+			continue;
 		}
 
 		// check the file type, should be fourccWAVE or 'XWMA'
 		FindChunk(hFile, fourccRIFF, dwChunkSize, dwChunkPosition);
 		ReadChunkData(hFile, &filetype, sizeof(DWORD), dwChunkPosition);
-		if (filetype != fourccWAVE)		return S_FALSE;
+		if (filetype != fourccWAVE)
+		{
+			CloseHandle(hFile);
+			continue;
+		}
 
 		FindChunk(hFile, fourccFMT, dwChunkSize, dwChunkPosition);
 		ReadChunkData(hFile, &m_wfx[i], dwChunkSize, dwChunkPosition);
 
 		// fill out the audio data buffer with the contents of the fourccDATA chunk
 		FindChunk(hFile, fourccDATA, dwChunkSize, dwChunkPosition);
-		m_DataBuffer[i] = new BYTE[dwChunkSize];
-		ReadChunkData(hFile, m_DataBuffer[i], dwChunkSize, dwChunkPosition);
+		m_DataBuffer[i].resize(dwChunkSize);
+		ReadChunkData(hFile, m_DataBuffer[i].data(), dwChunkSize, dwChunkPosition);
 
 		CloseHandle(hFile);
 
 		// サブミットボイスで利用するサブミットバッファの設定
+		// pAudioDataはvectorの内部バッファを指すため、
+		// 以降このvectorをresizeするとポインタが無効になる点に注意
 		m_buffer[i].AudioBytes = dwChunkSize;
-		m_buffer[i].pAudioData = m_DataBuffer[i];
+		m_buffer[i].pAudioData = m_DataBuffer[i].data();
 		m_buffer[i].Flags = XAUDIO2_END_OF_STREAM;
 
 		if (g_SoundParamList[i].bLoop)
@@ -112,7 +128,6 @@ void Sound::Uninit(void)
 			m_pSourceVoice[i]->Stop(0);
 			m_pSourceVoice[i]->FlushSourceBuffers();
 			m_pSourceVoice[i]->DestroyVoice();
-			delete[]  m_DataBuffer[i];
 			m_pSourceVoice[i] = nullptr;
 		}
 	}

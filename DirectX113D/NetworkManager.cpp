@@ -12,14 +12,11 @@ NetworkManager::~NetworkManager()
     Release();
 }
 
-bool NetworkManager::Init(uint16_t port)
+bool NetworkManager::Init(const std::string& serverIp, uint16_t serverPort)
 {
-    // ロビーへ入り直すたびにInitが呼ばれるため、
-    // 前回のソケットを閉じずに作り直すとハンドルがリークする
+    // 前回のソケットが残っていれば閉じてから作り直す
     Release();
 
-    // Winsockの初期化はRAIIオブジェクトに任せる
-    // これ以降どの経路でreturnしても、解放漏れは発生しない
     if (!m_winsock.Startup()) return false;
 
     m_socket = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
@@ -29,18 +26,26 @@ bool NetworkManager::Init(uint16_t port)
         return false;
     }
 
-    sockaddr_in addr = {};
-    addr.sin_family = AF_INET;
-    addr.sin_port = htons(port);
-    addr.sin_addr.s_addr = htonl(INADDR_ANY);
+    sockaddr_in serverAddr = {};
+    serverAddr.sin_family = AF_INET;
+    serverAddr.sin_port = htons(serverPort);
+    if (inet_pton(AF_INET, serverIp.c_str(), &serverAddr.sin_addr) != 1)
+    {
+        std::cout << "[UDP Error] Invalid server IP address: " << serverIp << std::endl;
+        Release();
+        return false;
+    }
 
-    if (bind(m_socket, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == SOCKET_ERROR)
+    // UDPでも connect しておく
+    // ・サーバー以外から届いたデータをOSが捨ててくれる（なりすまし対策）
+    // ・送信のたびに宛先を変換しなくて済む
+    if (connect(m_socket, reinterpret_cast<sockaddr*>(&serverAddr), sizeof(serverAddr)) == SOCKET_ERROR)
     {
         Release();
         return false;
     }
 
-    // ゲームループを停止させないため、ソケットをノンブロッキングモードに設定
+    // ゲームループを止めないよう非ブロッキングにする
     u_long nonBlockingMode = 1;
     if (ioctlsocket(m_socket, FIONBIO, &nonBlockingMode) != 0)
     {
@@ -106,48 +111,50 @@ void NetworkManager::ResetClientSequence(uint8_t id)
 
 void NetworkManager::ReceivePackets(ReceivedPackets& out)
 {
-    if (!m_isInitialized || m_socket == INVALID_SOCKET) return;
+    if (!m_isInitialized) return;
 
     char buffer[MAX_DATAGRAM_SIZE];
-    sockaddr_in senderAddr;
-    int senderAddrSize = sizeof(senderAddr);
 
-    // ノンブロッキング設定のため、OSのバッファに溜まっているパケットをすべて回収するまでループする
-    while (true)
+    // 1フレームで処理する数に上限を設け、大量に届いてもゲームループを止めない
+    for (int i = 0; i < MAX_DATAGRAMS_PER_FRAME; ++i)
     {
-        int bytesReceived = recvfrom(m_socket, buffer, sizeof(buffer), 0,
-            reinterpret_cast<sockaddr*>(&senderAddr), &senderAddrSize);
+        // connect 済みなので、サーバーからのデータしか届かない
+        const int bytesReceived = recv(m_socket, buffer, sizeof(buffer), 0);
 
         if (bytesReceived == SOCKET_ERROR)
         {
             const int error = WSAGetLastError();
 
-            // データが無いだけなので正常終了
+            // データが無いだけ
             if (error == WSAEWOULDBLOCK) break;
 
-            // 送信先が起動していない場合、UDPでもICMP経由でこのエラーが返る
-            // 1件分の通知に過ぎないので受信ループは継続する
-            // （ここで抜けると、後ろに並んでいる正常なパケットまで次フレーム送りになる）
-            if (error == WSAECONNRESET) continue;
+            // 1件分の通知なので読み続ける
+            if (error == WSAECONNRESET || error == WSAEMSGSIZE) continue;
 
-            std::cout << "[UDP Error] recvfrom failed. Error: " << error << std::endl;
+            std::cout << "[UDP Error] recv failed. Error: " << error << std::endl;
             break;
         }
 
+        out.datagramCount++;
         DispatchDatagram(buffer, static_cast<size_t>(bytesReceived), out);
     }
 }
 
 void NetworkManager::DispatchDatagram(const char* data, size_t size, ReceivedPackets& out)
 {
-    // UDPは誰でも任意のバイト列を送れるため、
-    // まずヘッダー分の長さがあるかを検証してから型として解釈する
+    // UDPは誰でも任意のバイト列を送れるため、まずヘッダー分の長さを確かめてから読む
     PacketHeader header;
     if (!TryParsePacket(data, size, header)) return;
 
+    // 宣言サイズと実際に届いたバイト数が違うものは、壊れているか偽装なので捨てる
+    if (header.packetSize != static_cast<size_t>(size))
+    {
+        m_malformedPackets++;
+        return;
+    }
+
     switch (header.type)
     {
-        // 車両アップデートデータ（インゲーム用）
     case PacketType::CarUpdate:
     {
         PacketCarUpdate packet;
@@ -157,24 +164,19 @@ void NetworkManager::DispatchDatagram(const char* data, size_t size, ReceivedPac
         }
         break;
     }
-    // 攻撃（ヒットイベント）データ
-    case PacketType::HitEvent:
+
+    case PacketType::Ping:
     {
-        PacketHitEvent hitEvent;
-        if (TryParsePacket(data, size, hitEvent))
+        PacketPing ping;
+        if (TryParsePacket(data, size, ping))
         {
-            out.hitEvents.push_back(hitEvent);
+            out.pings.push_back(ping);
         }
         break;
     }
-    // Pingのエコーが返ってきた場合
-    case PacketType::Ping:
-        out.pingReceived = true;
-        break;
 
     default:
-        // 未知の種別は無視する
-        // 将来サーバーがパケットを追加しても、古いクライアントが壊れないようにするため
+        // 未知の種別は無視する（新しいパケットが増えても古いクライアントが壊れないように）
         break;
     }
 }

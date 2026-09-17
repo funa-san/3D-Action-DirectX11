@@ -1,19 +1,15 @@
 #include "NetworkDiagnostics.h"
 #include "NetworkManager.h"
+#include "NetworkClock.h"
+#include "ClockSync.h"
 
 #include <imgui.h>
-
-void NetworkDiagnostics::Init()
-{
-    m_lastPingTime = std::chrono::steady_clock::now();
-}
 
 void NetworkDiagnostics::UpdateBandwidth(float dt)
 {
     m_bandwidthTimer += dt;
     if (m_bandwidthTimer < BANDWIDTH_SAMPLE_SEC) return;
 
-    // 1秒間あたりのKBに変換する
     m_txKbps = (m_txBytesAcc / 1024.0f) / m_bandwidthTimer;
     m_rxKbps = (m_rxBytesAcc / 1024.0f) / m_bandwidthTimer;
 
@@ -26,24 +22,13 @@ void NetworkDiagnostics::UpdateBandwidth(float dt)
     m_bandwidthTimer = 0.0f;
 }
 
-bool NetworkDiagnostics::ShouldSendPing(float dt)
+void NetworkDiagnostics::OnPingReceived(uint32_t sentTimeMs)
 {
-    m_pingTimer += dt;
-    if (m_pingTimer < PING_INTERVAL_SEC) return false;
+    // 送信時刻を往復させているので、応答が入れ違っても正しいRTTになる
+    const uint32_t rttMs = NetworkClock::NowMs() - sentTimeMs;
+    if (rttMs > MAX_VALID_RTT_MS) return;
 
-    m_pingTimer = 0.0f;
-
-    // 応答が返ってきたときにRTTを計算できるよう、送信時刻をここで記録する
-    // これを更新しないと「アプリ起動からの経過時間」を表示してしまう
-    m_lastPingTime = std::chrono::steady_clock::now();
-    return true;
-}
-
-void NetworkDiagnostics::OnPingReceived()
-{
-    const auto now = std::chrono::steady_clock::now();
-
-    m_currentPing = std::chrono::duration<float, std::milli>(now - m_lastPingTime).count();
+    m_currentPing = static_cast<float>(rttMs);
     m_pingHistory[m_pingHistoryOffset] = m_currentPing;
     m_pingHistoryOffset = (m_pingHistoryOffset + 1) % HISTORY_SIZE;
 }
@@ -55,15 +40,62 @@ bool NetworkDiagnostics::ShouldDropPacket()
     return m_dropDist(m_simRandomEngine) < m_simulatedDropRate;
 }
 
-void NetworkDiagnostics::DrawDebugGUI(NetworkManager& udpManager)
+void NetworkDiagnostics::DrawDebugGUI(NetworkManager& udpManager, float& sendRateHz, const ClockSync& clockSync)
 {
-    // 障害シミュレータ
+    // ---- 送信レート ----
+    ImGui::SeparatorText("Send Rate");
+    ImGui::SliderFloat("Position Send Rate", &sendRateHz, MIN_SEND_RATE_HZ, MAX_SEND_RATE_HZ, "%.0f Hz");
+
+    const float theoreticalKbps = (sendRateHz * static_cast<float>(sizeof(PacketCarUpdate))) / 1024.0f;
+    ImGui::Text("Theoretical: %.2f KB/s (%d bytes x %.0f Hz)",
+        theoreticalKbps, static_cast<int>(sizeof(PacketCarUpdate)), sendRateHz);
+
+    if (ImGui::SmallButton("60Hz")) sendRateHz = 60.0f;
+    ImGui::SameLine();
+    if (ImGui::SmallButton("30Hz")) sendRateHz = 30.0f;
+    ImGui::SameLine();
+    if (ImGui::SmallButton("20Hz")) sendRateHz = 20.0f;
+    ImGui::SameLine();
+    if (ImGui::SmallButton("10Hz")) sendRateHz = 10.0f;
+    ImGui::SameLine();
+    if (ImGui::SmallButton("5Hz"))  sendRateHz = 5.0f;
+
+    // ---- 時計合わせ ----
+    ImGui::Spacing();
+    ImGui::SeparatorText("Clock Sync");
+    if (clockSync.IsSynced())
+    {
+        ImGui::Text("Offset: %d ms", clockSync.GetOffsetMs());
+        ImGui::Text("Best RTT: %u ms (%d samples)", clockSync.GetBestRttMs(), clockSync.GetSampleCount());
+    }
+    else
+    {
+        ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.0f, 1.0f), "Not synced");
+    }
+
+    // ---- 障害シミュレータ ----
+   // ---- 障害シミュレータ ----
+    ImGui::Spacing();
+    ImGui::SeparatorText("Network Simulator");
     ImGui::SliderInt("Packet Drop Rate (%)", &m_simulatedDropRate, 0, 100);
-    ImGui::SliderInt("Artificial Latency (ms)", &m_simulatedLatencyMs, 0, 500); // 最大500msの遅延
-    ImGui::Checkbox("Simulate Disconnect", &m_simulateDisconnect);
+    ImGui::SliderInt("Artificial Latency (ms)", &m_simulatedLatencyMs, 0, 500);
+
+    if (ImGui::Checkbox("Simulate Disconnect", &m_simulateDisconnect) && m_simulateDisconnect)
+    {
+        m_disconnectStartMs = NetworkClock::NowMs();
+    }
+
+    // 送受信を止めているので、続けるとサーバーのタイムアウトで切断される
+    if (m_simulateDisconnect)
+    {
+        const float elapsedSec = static_cast<float>(NetworkClock::NowMs() - m_disconnectStartMs) / 1000.0f;
+        ImGui::TextColored(ImVec4(1.0f, 0.2f, 0.2f, 1.0f), "Disconnect test running: %.1f s", elapsedSec);
+        ImGui::TextDisabled("Keep it on and the server will drop you.");
+    }
+
     ImGui::Checkbox("Show Raw Server Ghost", &m_showGhost);
 
-    // パケット順序逆転シミュレーター
+    // ---- 順序検証 ----
     ImGui::Spacing();
     ImGui::SeparatorText("Sequence Validation Test");
 
@@ -73,32 +105,29 @@ void NetworkDiagnostics::DrawDebugGUI(NetworkManager& udpManager)
         udpManager.SetOutOfOrderSimulation(simOutOfOrder);
     }
 
-    // シーケンスチェックで安全に破棄されたパケット数を表示（これがカウントされれば防御成功）
     ImGui::Text("Discarded Old Packets: %d", udpManager.GetDiscardedPacketCount());
+    ImGui::Text("Malformed Packets: %d", udpManager.GetMalformedPacketCount());
     if (ImGui::Button("Reset Counter"))
     {
         udpManager.ResetDiscardedPacketCount();
     }
 
-    // 帯域モニター
+    // ---- 帯域 ----
     ImGui::Spacing();
     ImGui::SeparatorText("Bandwidth Monitor");
     ImGui::Text("TX (Send): %.2f KB/s", m_txKbps);
     ImGui::Text("RX (Recv): %.2f KB/s", m_rxKbps);
 
     ImGui::PushItemWidth(-1);
-    // 送信帯域グラフ
     ImGui::PushStyleColor(ImGuiCol_PlotLines, ImVec4(1.0f, 0.8f, 0.0f, 1.0f));
     ImGui::PlotLines("##TXGraph", m_txHistory, HISTORY_SIZE, m_bandwidthOffset, nullptr, 0.0f, 5.0f, ImVec2(0, 40));
     ImGui::PopStyleColor();
 
-    // 受信帯域グラフ
     ImGui::PushStyleColor(ImGuiCol_PlotLines, ImVec4(0.0f, 0.8f, 1.0f, 1.0f));
     ImGui::PlotLines("##RXGraph", m_rxHistory, HISTORY_SIZE, m_bandwidthOffset, nullptr, 0.0f, 10.0f, ImVec2(0, 40));
     ImGui::PopStyleColor();
     ImGui::PopItemWidth();
 
-    // ロスが有効な時は、目立つように警告色(赤)で文字を出す
     if (m_simulatedDropRate > 0)
     {
         ImGui::TextColored(ImVec4(1.0f, 0.2f, 0.2f, 1.0f), "WARNING: Packet Loss Active!");

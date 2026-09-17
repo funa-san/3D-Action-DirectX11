@@ -1,6 +1,7 @@
 #include "CarController.h"
 #include "MultiplayerManager.h"
 #include "Sound.h"
+#include "NetworkClock.h"
 
 #include <imgui.h>
 #include <cmath>
@@ -23,30 +24,30 @@ void CarController::Init(TransformData* allOffset)
     LoadConfig();
 }
 
-void CarController::Update(float dt)
+void CarController::FixedUpdate(float stepSec, uint32_t stepTimeMs)
 {
-    UpdateInvincibleTimer();
+    UpdateInvincibleTimer(stepSec);
 
-    // 作可能フラグがtrueの時だけ入力を受け付ける
-    // 入力の取得とキャッシュ
+    // 操作できる時だけ入力を受け付ける
     if (m_inputStrategy && m_isControlEnabled)
     {
         m_currentInput = m_inputStrategy->GetInput(m_pAllOffset);
     }
     else
     {
-        // カウントダウン中などは強制的に入力をゼロにする
+        // カウントダウン中などは入力をゼロにする
         m_currentInput = CarInputState();
     }
 
-    // 自作の物理演算の更新
     if (m_physics)
     {
-        m_physics->Update(dt, m_currentInput, m_pAllOffset, m_isOnRoad);
+        m_physics->Update(stepSec, m_currentInput, m_pAllOffset, m_isOnRoad);
+
+        // この位置が表す時刻を残す（ゴールの瞬間の補間と、送信時刻に使う）
+        m_physicsTimeMs = stepTimeMs;
     }
 
-    // 毎フレームサウンドのボリュームを更新する
-    UpdateSound(dt);
+    UpdateSound(stepSec);
 }
 
 void CarController::UpdateSound(float dt)

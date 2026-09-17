@@ -1,7 +1,6 @@
 #include "StageEditorScene.h"
 #include "SceneManager.h"
 #include "GameScene.h"
-#include "TestRotateComponent.h"
 #include "ModelFactory.h"
 
 #include "Input.h"

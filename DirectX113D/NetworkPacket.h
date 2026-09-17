@@ -1,129 +1,188 @@
 /**
  * @file NetworkPacket.h
- * @brief ネットワーク通信で使用されるパケットの構造体定義
- * @details
- * 通信帯域を節約するため、ビットフィールドを活用し、
- * #pragma pack(push, 1) によってパディング（コンパイラによる隙間）を無効化しています。
+ * @brief クライアントとサーバーで共有するパケット定義
+ * @details サーバーの Packet.h と一致させる（サーバーだけ MAX_PACKET_SIZE と MAX_PLAYERS を持つ）
  */
 #pragma once
 #include <cstdint>
 #include <cstring>
 #include <type_traits>
 
-/**
- * @brief パケットの種類を定義する列挙型
- */
+ /// @brief 通信仕様のバージョン（パケット定義を変えたら上げる）
+constexpr uint8_t PROTOCOL_VERSION = 6;
+
+/// @brief リザルトに載せる最大人数（部屋の定員と同じ）
+constexpr int MAX_RESULT_ENTRIES = 4;
+
+/// @brief 未完走を表すゴールタイム
+constexpr uint32_t DNF_TIME_MS = 0xFFFFFFFF;
+
+/// @brief パケットの種類
 enum class PacketType : uint8_t
 {
-    Join = 0,         ///< 新規接続要求 (TCP)
-    Leave = 1,        ///< 接続切断通知 (TCP)
-    CarUpdate = 2,    ///< 車両の座標・状態更新データ (UDP)
-    HitEvent = 3,     ///< 衝突イベント通知 (UDP)
-    Ready = 4,        ///< 準備完了・ゲーム開始通知 (TCP)
-    Ping = 5,         ///< レイテンシ計測用のエコーパケット (UDP)
-    JoinAccepted = 6  ///< サーバーが確定させた自分のIDの通知（本人にのみ送る）
+    Join = 0,          ///< 入室要求 (TCP)
+    Leave = 1,         ///< 退出・切断の通知 (TCP)
+    CarUpdate = 2,     ///< 車の状態 (UDP)
+    // 3 は廃止した HitEvent。古いビルドと混ざっても誤読しないよう番号は再利用しない
+    Ready = 4,         ///< 準備完了・開始 (TCP)
+    Ping = 5,          ///< RTT計測・時計合わせ (UDP)
+    JoinAccepted = 6,  ///< 入室許可 (TCP)
+    JoinRejected = 7,  ///< 入室拒否 (TCP)
+    Heartbeat = 8,     ///< 生存確認 (TCP)
+    LobbyReturn = 9,   ///< ロビーに戻った (TCP)
+    LoadComplete = 10, ///< レース画面の読み込み完了 (TCP)
+    Countdown = 11,    ///< GOのサーバー時刻の通知 (TCP)
+    FinishReport = 12, ///< ゴールタイムの報告 (TCP)
+    RaceResult = 13,   ///< 確定した着順 (TCP)
 };
 
-// 構造体のパディングを無効化し、メモリサイズを厳密に保つ
-#pragma pack(push, 1) 
-
-/**
- * @brief 車両の状態フラグを1バイトに圧縮管理する構造体
- */
-struct CarStateFlags
+/// @brief 入室を断った理由
+enum class JoinRejectReason : uint8_t
 {
-    uint8_t isBraking : 1;  ///< ブレーキ状態（1:ON / 0:OFF）
-    uint8_t isDrifting : 1; ///< ドリフト状態
-    uint8_t isOnRoad : 1;   ///< ダート判定用
-    uint8_t isFinished : 1; ///< 完走状態
-    uint8_t lap : 3;        ///< 現在の周回数
-    uint8_t reserved : 1;   ///< 将来の拡張用予約領域
+    RoomFull = 0,        ///< 満員
+    RaceInProgress = 1,  ///< レース中
+    VersionMismatch = 2, ///< バージョン違い
 };
 
-/**
- * @brief すべての通信パケットの先頭に付与される共通ヘッダー
- */
+/// @brief Readyパケットの状態
+enum class ReadyState : uint8_t
+{
+    NotReady = 0,  ///< 準備中
+    Ready = 1,     ///< 準備完了
+    StartGame = 2, ///< 開始要求 / 開始通知
+};
+
+#pragma pack(push, 1)
+
+/// @brief 全パケット共通のヘッダー
 struct PacketHeader
 {
-    PacketType type;      ///< パケットの種類
-    uint8_t clientId;     ///< 送信者のクライアントID 
-    uint16_t packetSize;  ///< このパケットの総サイズ 
+    PacketType type;     ///< 種類
+    uint8_t clientId;    ///< 送信者のID
+    uint16_t packetSize; ///< パケット全体のサイズ
 };
 
-/**
- * @brief ゲーム中の車両情報を送受信するためのメインパケット構造体（UDP）
- */
+/// @brief 車の状態フラグ（1バイト）
+struct CarStateFlags
+{
+    uint8_t isBraking : 1;
+    uint8_t isDrifting : 1;
+    uint8_t isOnRoad : 1;
+    uint8_t isFinished : 1;
+    uint8_t reserved : 4;
+};
+
+/// @brief 入室要求
+struct PacketJoin
+{
+    PacketHeader header;
+    uint8_t protocolVersion; ///< 通信仕様のバージョン
+};
+
+/// @brief 入室拒否
+struct PacketJoinRejected
+{
+    PacketHeader header;
+    JoinRejectReason reason; ///< 理由
+};
+
+/// @brief 準備状態・開始
+struct PacketReady
+{
+    PacketHeader header;
+    ReadyState state; ///< 状態
+};
+
+/// @brief RTT計測と時計合わせ
+struct PacketPing
+{
+    PacketHeader header;
+    uint32_t clientTimeMs; ///< クライアントの送信時刻（そのまま返ってくる）
+    uint32_t serverTimeMs; ///< サーバーの受信時刻（サーバーが書き込む）
+};
+
+/// @brief GOの時刻の通知
+struct PacketCountdown
+{
+    PacketHeader header;
+    uint32_t serverTimeMs;   ///< 送信時のサーバー時刻
+    uint32_t goServerTimeMs; ///< GOになるサーバー時刻
+};
+
+/// @brief ゴールタイムの報告
+struct PacketFinishReport
+{
+    PacketHeader header;
+    uint32_t raceTimeMs; ///< GOからゴールラインを越えるまでの時間
+};
+
+/// @brief リザルトの1人分
+struct RaceResultEntry
+{
+    uint8_t clientId;      ///< プレイヤーのID
+    uint32_t finishTimeMs; ///< ゴールタイム（未完走は DNF_TIME_MS）
+};
+
+/// @brief 確定した着順（1位から順に並ぶ）
+struct PacketRaceResult
+{
+    PacketHeader header;
+    uint8_t entryCount;                          ///< 載っている人数
+    RaceResultEntry entries[MAX_RESULT_ENTRIES]; ///< 着順
+};
+
+/// @brief 車の状態
 struct PacketCarUpdate
 {
     PacketHeader header;
-    uint32_t sequence;      ///< パケットの連番（順序逆転・ロス検出用）
+    uint32_t sequence;    ///< 連番（順序逆転の検出用）
+    uint32_t sendTimeMs;  ///< この状態を計算した時刻（サーバー時計）
 
     float posX, posY, posZ;
     float rotX, rotY, rotZ;
-
-    float velX, velY, velZ; ///< デッドレコニング(予測移動)用の速度ベクトル
+    float velX, velZ;     ///< 速度（1/60秒あたり）
 
     float steerAngle;
     CarStateFlags flags;
 
-	float finishTime; ///< ゴールタイム（完走時のみ有効、未完走は -1.0f)
-};
-
-/**
- * @brief 衝突（ヒット）イベントとノックバック量を通知するパケット（UDP）
- */
-struct PacketHitEvent
-{
-    PacketHeader header;
-    uint8_t targetId;     ///< ノックバックを受ける対象のクライアントID 
-    float knockbackX;
-    float knockbackZ;
-};
-
-/**
- * @brief マッチング時の準備完了・ゲーム開始を通知するパケット（TCP）
- * @details
- * 帯域節約のため、1つのパケットで「待機」「準備完了」「ゲーム開始」の3状態を表現します。
- */
-struct PacketReady
-{
-    PacketHeader header;
-    uint8_t isStart;      ///< 0: 準備未完了(Not Ready), 1: 準備完了(Ready), 2: ゲーム開始(Start)
+    float raceProgress;   ///< スタートからの進行度（周回数×コース長＋今の周の進み）
 };
 
 #pragma pack(pop)
 
-// サーバー側の Packet.h と同じサイズであることをコンパイル時に保証する
-static_assert(sizeof(PacketHeader) == 4, "PacketHeader must be 4 bytes.");
-static_assert(sizeof(CarStateFlags) == 1, "CarStateFlags must be packed into 1 byte.");
-static_assert(sizeof(PacketCarUpdate) == 53, "PacketCarUpdate must match the server definition.");
-static_assert(sizeof(PacketHitEvent) == 13, "PacketHitEvent must match the server definition.");
-static_assert(sizeof(PacketReady) == 5, "PacketReady must match the server definition.");
+static_assert(sizeof(PacketHeader) == 4, "PacketHeader size mismatch.");
+static_assert(sizeof(CarStateFlags) == 1, "CarStateFlags size mismatch.");
+static_assert(sizeof(PacketJoin) == 5, "PacketJoin size mismatch.");
+static_assert(sizeof(PacketJoinRejected) == 5, "PacketJoinRejected size mismatch.");
+static_assert(sizeof(PacketReady) == 5, "PacketReady size mismatch.");
+static_assert(sizeof(PacketPing) == 12, "PacketPing size mismatch.");
+static_assert(sizeof(PacketCountdown) == 12, "PacketCountdown size mismatch.");
+static_assert(sizeof(PacketFinishReport) == 8, "PacketFinishReport size mismatch.");
+static_assert(sizeof(RaceResultEntry) == 5, "RaceResultEntry size mismatch.");
+static_assert(sizeof(PacketRaceResult) == 25, "PacketRaceResult size mismatch.");
+static_assert(sizeof(PacketCarUpdate) == 53, "PacketCarUpdate size mismatch.");
 
 /**
- * @brief 受信バイト列を安全にパケット構造体へ変換する
- * @details
- * UDP/TCPで届くバイト列は外部からの信頼できない入力です。
- * 長さを検証せずにreinterpret_castすると未初期化領域を読むことになるため、
- * 必ずサイズ確認 → memcpyの順で変換します。
- * memcpyを経由することで、char配列を構造体として直接解釈する際の
- * アライメント違反も同時に回避できます。
- * @tparam T   変換先のパケット構造体
- * @param data 受信バッファの先頭
- * @param size 実際に受信したバイト数
- * @param out  変換結果の格納先
- * @return     変換に成功したら true / 長さが足りなければ false
+ * @brief 種類とIDからヘッダーを作る
+ * @tparam T パケットの型（サイズに使う）
+ */
+template <typename T>
+constexpr PacketHeader MakeHeader(PacketType type, uint8_t clientId)
+{
+    return { type, clientId, static_cast<uint16_t>(sizeof(T)) };
+}
+
+/**
+ * @brief 長さを確かめてから受信データをパケットとして読む
+ * @return サイズが足りて読めたら true
  */
 template <typename T>
 bool TryParsePacket(const char* data, size_t size, T& out)
 {
-    static_assert(std::is_trivially_copyable<T>::value,
-        "Only trivially copyable types can be parsed from a network buffer.");
+    static_assert(std::is_trivially_copyable_v<T>, "Only trivially copyable types can be parsed.");
 
     if (data == nullptr || size < sizeof(T)) return false;
 
     std::memcpy(&out, data, sizeof(T));
     return true;
 }
-
-
