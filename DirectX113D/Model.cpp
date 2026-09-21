@@ -70,15 +70,16 @@ bool Model::Init(ID3D11Device* device, const std::string& filepath)
 
 bool Model::LoadMyMesh(ID3D11Device* device, const std::string& filepath)
 {
-    // バイナリモードで一括読み込み（テキストパースより圧倒的に高速）
+    // バイナリモードで一括読み込み
     std::ifstream file(filepath, std::ios::in | std::ios::binary);
     if (!file.is_open()) return false;
 
-    uint32_t vertexCount, indexCount, materialCount, subsetCount;
+    uint32_t vertexCount = 0, indexCount = 0, materialCount = 0, subsetCount = 0;
     file.read(reinterpret_cast<char*>(&vertexCount), sizeof(uint32_t));
     file.read(reinterpret_cast<char*>(&indexCount), sizeof(uint32_t));
     file.read(reinterpret_cast<char*>(&materialCount), sizeof(uint32_t));
     file.read(reinterpret_cast<char*>(&subsetCount), sizeof(uint32_t));
+    if (!file) return false;
 
     // マテリアル（テクスチャパス）のデシリアライズ
     std::vector<std::string> texturePaths(materialCount);
@@ -101,33 +102,34 @@ bool Model::LoadMyMesh(ID3D11Device* device, const std::string& filepath)
 
     std::vector<uint32_t> indices(indexCount);
     file.read(reinterpret_cast<char*>(indices.data()), indexCount * sizeof(uint32_t));
+
+    // 途中でファイルが終わっていたら、壊れたデータをGPUへ送らない
+    if (!file) return false;
     file.close();
 
-    // --- GPUバッファの共有化によるメモリ最適化 ---
-    // サブセットごとにバッファを作るとVRAMを無駄に消費するため、
-    // モデル全体の頂点・インデックスバッファを1つだけ作成し、全サブセットで使い回す。
+    // モデル全体の頂点・インデックスバッファを1つだけ作成し、全サブセットで使い回す
     Microsoft::WRL::ComPtr<ID3D11Buffer> sharedVB;
     Microsoft::WRL::ComPtr<ID3D11Buffer> sharedIB;
 
     D3D11_BUFFER_DESC vbd = { (UINT)(sizeof(MyEngine::Vertex) * vertexCount), D3D11_USAGE_DEFAULT, D3D11_BIND_VERTEX_BUFFER, 0, 0, 0 };
     D3D11_SUBRESOURCE_DATA vd = { vertices.data(), 0, 0 };
-    device->CreateBuffer(&vbd, &vd, &sharedVB);
+    if (FAILED(device->CreateBuffer(&vbd, &vd, &sharedVB))) return false;
 
     D3D11_BUFFER_DESC ibd = { (UINT)(sizeof(uint32_t) * indexCount), D3D11_USAGE_DEFAULT, D3D11_BIND_INDEX_BUFFER, 0, 0, 0 };
     D3D11_SUBRESOURCE_DATA id = { indices.data(), 0, 0 };
-    device->CreateBuffer(&ibd, &id, &sharedIB);
+    if (FAILED(device->CreateBuffer(&ibd, &id, &sharedIB))) return false;
 
-    // テクスチャの非同期風事前ロード（実際は同期だがリスト化して一括処理）
+    // テクスチャの非同期風事前ロード
     std::vector<Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>> loadedSRVs(materialCount);
     for (uint32_t i = 0; i < materialCount; i++)
     {
-        if (!texturePaths[i].empty()) 
+        if (!texturePaths[i].empty())
         {
             std::string texPathStr = "Asset/Model/Texture/" + texturePaths[i];
             std::wstring wTexPath(texPathStr.begin(), texPathStr.end());
 
             HRESULT hr = DirectX::CreateWICTextureFromFile(device, wTexPath.c_str(), nullptr, &loadedSRVs[i]);
-            if (FAILED(hr)) 
+            if (FAILED(hr))
             {
                 OutputDebugStringA(("Texture Load Failed: " + texPathStr + "\n").c_str());
             }
@@ -138,13 +140,10 @@ bool Model::LoadMyMesh(ID3D11Device* device, const std::string& filepath)
     for (uint32_t i = 0; i < subsetCount; i++)
     {
         Mesh mesh;
+
+        // ComPtr同士の代入で参照カウントは自動で1増える
         mesh.vertexBuffer = sharedVB;
         mesh.indexBuffer = sharedIB;
-
-        // ComPtrを使っているため、単に代入するだけではスコープ抜けで破棄される危険がある。
-        // 明示的に参照カウント(AddRef)を増やし、GPUリソースの寿命をメッシュの寿命と同期させる。
-        sharedVB->AddRef();
-        sharedIB->AddRef();
 
         mesh.startIndex = subsets[i].indexStart;
         mesh.indexCount = subsets[i].indexCount;
@@ -196,6 +195,9 @@ Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> Model::LoadSRV(ID3D11Device* de
 
 bool Model::CreatePlane(ID3D11Device* device, const std::string& texturePath)
 {
+    // 作り直した時に前回のメッシュが残って重ね描きされないよう、先に捨てる
+    ClearMeshes();
+
     if (!SetupCommonResources(device)) return false;
     CreateWhiteTexture(device);
 
@@ -216,11 +218,11 @@ bool Model::CreatePlane(ID3D11Device* device, const std::string& texturePath)
 
     D3D11_BUFFER_DESC vbd = { (UINT)(sizeof(MyEngine::Vertex) * vertices.size()), D3D11_USAGE_DEFAULT, D3D11_BIND_VERTEX_BUFFER, 0, 0, 0 };
     D3D11_SUBRESOURCE_DATA vd = { vertices.data(), 0, 0 };
-    device->CreateBuffer(&vbd, &vd, mesh.vertexBuffer.GetAddressOf());
+    if (FAILED(device->CreateBuffer(&vbd, &vd, mesh.vertexBuffer.GetAddressOf()))) return false;
 
     D3D11_BUFFER_DESC ibd = { (UINT)(sizeof(unsigned int) * indices.size()), D3D11_USAGE_DEFAULT, D3D11_BIND_INDEX_BUFFER, 0, 0, 0 };
     D3D11_SUBRESOURCE_DATA id = { indices.data(), 0, 0 };
-    device->CreateBuffer(&ibd, &id, mesh.indexBuffer.GetAddressOf());
+    if (FAILED(device->CreateBuffer(&ibd, &id, mesh.indexBuffer.GetAddressOf()))) return false;
 
     if (!texturePath.empty()) {
         mesh.textureSRV = LoadSRV(device, texturePath);

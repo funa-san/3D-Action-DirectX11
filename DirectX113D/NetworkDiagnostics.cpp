@@ -42,6 +42,9 @@ bool NetworkDiagnostics::ShouldDropPacket()
 
 void NetworkDiagnostics::DrawDebugGUI(NetworkManager& udpManager, float& sendRateHz, const ClockSync& clockSync)
 {
+    const float labelWidth = ImGui::CalcTextSize("Artificial Latency (ms)").x + ImGui::GetStyle().ItemInnerSpacing.x;
+    ImGui::PushItemWidth(-labelWidth);
+
     // ---- 送信レート ----
     ImGui::SeparatorText("Send Rate");
     ImGui::SliderFloat("Position Send Rate", &sendRateHz, MIN_SEND_RATE_HZ, MAX_SEND_RATE_HZ, "%.0f Hz");
@@ -74,7 +77,6 @@ void NetworkDiagnostics::DrawDebugGUI(NetworkManager& udpManager, float& sendRat
     }
 
     // ---- 障害シミュレータ ----
-   // ---- 障害シミュレータ ----
     ImGui::Spacing();
     ImGui::SeparatorText("Network Simulator");
     ImGui::SliderInt("Packet Drop Rate (%)", &m_simulatedDropRate, 0, 100);

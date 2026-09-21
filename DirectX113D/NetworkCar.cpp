@@ -145,46 +145,46 @@ NetworkCar::Motion NetworkCar::PredictLatest(uint32_t nowLocalMs) const
     const float ageSec = GetAgeSec(nowLocalMs);
     const float predictSec = ToPredictSec(ageSec);
     const float speedScale = ToSpeedScale(ageSec);
-    const Motion& last = m_latest.motion;
+    const Motion& lastMotion = m_latest.motion;
 
-    Motion m;
-    m.posX = last.posX + last.velX * predictSec;
-    m.posY = last.posY;
-    m.posZ = last.posZ + last.velZ * predictSec;
-    m.velX = last.velX * speedScale;
-    m.velZ = last.velZ * speedScale;
-    m.yawDeg = MathUtility::WrapDegrees(last.yawDeg + last.yawRateDeg * predictSec);
-    m.yawRateDeg = last.yawRateDeg * speedScale;
-    return m;
+    Motion predicted;
+    predicted.posX = lastMotion.posX + lastMotion.velX * predictSec;
+    predicted.posY = lastMotion.posY;
+    predicted.posZ = lastMotion.posZ + lastMotion.velZ * predictSec;
+    predicted.velX = lastMotion.velX * speedScale;
+    predicted.velZ = lastMotion.velZ * speedScale;
+    predicted.yawDeg = MathUtility::WrapDegrees(lastMotion.yawDeg + lastMotion.yawRateDeg * predictSec);
+    predicted.yawRateDeg = lastMotion.yawRateDeg * speedScale;
+    return predicted;
 }
 
 NetworkCar::Motion NetworkCar::ComputeRenderMotion(uint32_t nowLocalMs) const
 {
     const Motion target = PredictLatest(nowLocalMs);
 
-    // 補正を始めてからの時間と、寄せる割合（0→1）
-    const float elapsedSec = static_cast<float>(nowLocalMs - m_blendStartLocalMs) / 1000.0f;
-    const float blendSec = std::min(elapsedSec, BLEND_SEC);
-    const float t = blendSec / BLEND_SEC;
+    // 補正を始めてからの経過時間と、寄せ終わりまでの進み具合（0→1）
+    const float rawElapsedSec = static_cast<float>(nowLocalMs - m_blendStartLocalMs) / 1000.0f;
+    const float blendElapsedSec = std::min(rawElapsedSec, BLEND_SEC);
+    const float blendRatio = blendElapsedSec / BLEND_SEC;
 
-    Motion m;
+    Motion render;
 
     // 速度は古い動きから新しい動きへ徐々に切り替える
-    m.velX = std::lerp(m_blendStart.velX, target.velX, t);
-    m.velZ = std::lerp(m_blendStart.velZ, target.velZ, t);
-    m.yawRateDeg = std::lerp(m_blendStart.yawRateDeg, target.yawRateDeg, t);
+    render.velX = std::lerp(m_blendStart.velX, target.velX, blendRatio);
+    render.velZ = std::lerp(m_blendStart.velZ, target.velZ, blendRatio);
+    render.yawRateDeg = std::lerp(m_blendStart.yawRateDeg, target.yawRateDeg, blendRatio);
 
     // 古い動きをそのまま延ばした位置から、予測した位置へ寄せる
-    // 位置だけを寄せると補正のたびに速度が急変し、引っ張られるように見える
-    const float fromX = m_blendStart.posX + m.velX * blendSec;
-    const float fromZ = m_blendStart.posZ + m.velZ * blendSec;
-    const float fromYaw = m_blendStart.yawDeg + m.yawRateDeg * blendSec;
+    const float extendedPosX = m_blendStart.posX + render.velX * blendElapsedSec;
+    const float extendedPosZ = m_blendStart.posZ + render.velZ * blendElapsedSec;
+    const float extendedYawDeg = m_blendStart.yawDeg + render.yawRateDeg * blendElapsedSec;
 
-    m.posX = std::lerp(fromX, target.posX, t);
-    m.posY = std::lerp(m_blendStart.posY, target.posY, t);
-    m.posZ = std::lerp(fromZ, target.posZ, t);
-    m.yawDeg = MathUtility::WrapDegrees(fromYaw + MathUtility::ShortestAngleDeltaDeg(fromYaw, target.yawDeg) * t);
-    return m;
+    render.posX = std::lerp(extendedPosX, target.posX, blendRatio);
+    render.posY = std::lerp(m_blendStart.posY, target.posY, blendRatio);
+    render.posZ = std::lerp(extendedPosZ, target.posZ, blendRatio);
+    render.yawDeg = MathUtility::WrapDegrees(
+        extendedYawDeg + MathUtility::ShortestAngleDeltaDeg(extendedYawDeg, target.yawDeg) * blendRatio);
+    return render;
 }
 
 float NetworkCar::ToPredictSec(float ageSec)

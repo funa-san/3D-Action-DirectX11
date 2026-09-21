@@ -116,7 +116,8 @@ void StageManager::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, Di
 
 bool StageManager::IsOnRoad(DirectX::XMFLOAT3 pos)
 {
-    auto points = m_roadGenerator.GetCenterPoints();
+    // 毎フレーム呼ばれるので、コピーせず参照で受ける
+    const auto& points = m_roadGenerator.GetCenterPoints();
     if (points.size() < 2) return false;
 
     float roadHalfWidth = 2000.0f;
@@ -275,9 +276,6 @@ void StageManager::Load(ID3D11Device* device, std::vector<DirectX::XMFLOAT3>* ou
             m_roadGenerator.GetKerbIndices(),
             "Asset/Texture/kerbtop.jpg"
         );
-
-        if (!m_goalLineModel) m_goalLineModel = std::make_unique<Model>();
-        m_goalLineModel->CreatePlane(device, "Asset/Texture/goalline.jpg");
     }
 }
 

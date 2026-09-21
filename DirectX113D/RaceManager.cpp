@@ -111,17 +111,20 @@ void RaceManager::DetectLocalFinish(bool isCrossingForward, float oldProg, float
     if (m_currentState != RaceState::Racing && m_currentState != RaceState::Finished) return;
     if (raceData.GetCurrentLap() <= TOTAL_LAPS) return;
 
-    // ラインを越えた瞬間を、前回と今回の位置の間で補間する
+    // ラインを越えた瞬間を前回と今回の位置の間で補間する
     // フレームの区切りでタイムを決めると、フレームレートの違いで最大1フレーム分の差が出る
     const float distBefore = static_cast<float>(maxIdx) - oldProg; // 前回の位置からラインまで
     const float distAfter = newProg;                               // ラインから今回の位置まで
     const float total = distBefore + distAfter;
     const float fraction = (total > 0.0f) ? std::clamp(distBefore / total, 0.0f, 1.0f) : 1.0f;
 
+    // 時刻は32bitで一周するので、大小ではなく差分で前後を判定する
+    const int32_t stepMs = static_cast<int32_t>(posTimeMs - m_oldPosTimeMs);
+
     uint32_t crossMs = posTimeMs;
-    if (m_oldPosTimeMs != 0 && posTimeMs > m_oldPosTimeMs)
+    if (m_oldPosTimeMs != 0 && stepMs > 0)
     {
-        crossMs = m_oldPosTimeMs + static_cast<uint32_t>(static_cast<float>(posTimeMs - m_oldPosTimeMs) * fraction);
+        crossMs = m_oldPosTimeMs + static_cast<uint32_t>(static_cast<float>(stepMs) * fraction);
     }
 
     raceData.SetFinished(true);

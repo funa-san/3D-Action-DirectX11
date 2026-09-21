@@ -32,11 +32,10 @@ void GameObject::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, Dire
         Model* model = m_ptype->GetModelData();
         if (model)
         {
-            model->UpdateConstantBuffer(context, world, view, proj);
             model->Draw(context, world, view, proj, m_uvScale, m_alpha);
         }
     }
-    // 前コンポーネントの描画
+    // 全コンポーネントの描画
     for (auto& comp : m_components)
     {
         comp->Draw(context, view, proj);

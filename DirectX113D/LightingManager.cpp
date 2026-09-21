@@ -67,11 +67,6 @@ bool LightingManager::Init(ID3D11Device* device)
     return true;
 }
 
-void LightingManager::SetTimeOfDay(float t)
-{
-    m_timeOfDay = std::clamp(t, 0.0f, 1.0f);
-}
-
 void LightingManager::UpdateFromTimeOfDay()
 {
     const float t = m_settings.timeOfDay;

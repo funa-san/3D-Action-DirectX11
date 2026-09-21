@@ -57,12 +57,7 @@ private:
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_pConstantBuffer;
     LightBufferData m_data = {};
 
-    Settings m_settings;
-
-    float m_timeOfDay = 0.0f;         ///< 0.0:昼 ～ 1.0:夜
-    float m_sunIntensityScale = 1.0f; ///< 直接光の倍率（調整用）
-    float m_ambientScale = 1.0f;      ///< 環境光の倍率（調整用）
-    float m_specularStrength = 0.35f; ///< スペキュラの強さ
+    Settings m_settings; ///< 調整値（時間帯もここだけで持つ。別メンバーに持つと片方だけ更新されてずれる）
 
     LightingManager() = default;
     ~LightingManager() = default;
@@ -89,11 +84,10 @@ public:
     bool Init(ID3D11Device* device);
 
     /**
-     * @brief 時間帯を設定する
-     * @param t 0.0:昼 ～ 1.0:夜
+     * @brief 現在の時間帯を取得する
+     * @return 0.0:昼 ～ 1.0:夜
      */
-    void SetTimeOfDay(float t);
-    float GetTimeOfDay() const { return m_timeOfDay; }
+    float GetTimeOfDay() const { return m_settings.timeOfDay; }
 
     /**
     * @brief 保存・読み込みのために調整値へアクセスする

@@ -107,9 +107,6 @@ void TitleScene::Init(ID3D11Device* device)
     // JSONを読み込み
     LoadConfig();
 
-    // タイトルの光
-    LightingManager::Instance().SetTimeOfDay(0.0f);
-
     // タイトルBGMが鳴っていなければ再生
     if (!Sound::Instance().IsPlaying(SOUND_LABEL::TitleBGM))
     {

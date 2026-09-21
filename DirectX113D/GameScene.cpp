@@ -34,9 +34,6 @@ GameScene::~GameScene()
 {
     // シーンを抜けるときに振動を持ち越さない
     Input::StopVibration();
-
-    // アプリが消える直前に現在の値を保存する
-    GameConfig::SaveTransformConfig(m_savePath, m_cameraComp, m_allOffset, m_objectTransforms);
 }
 
 void GameScene::Init(ID3D11Device* device)
