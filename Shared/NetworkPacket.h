@@ -1,7 +1,7 @@
 /**
  * @file NetworkPacket.h
- * @brief クライアントとサーバーで共有するパケット定義
- * @details サーバーの Packet.h と一致させる（サーバーだけ MAX_PACKET_SIZE と MAX_PLAYERS を持つ）
+ * @brief クライアントとサーバーで共有するパケット定義（この1ファイルだけが正）
+ * @details 両方のプロジェクトが Shared フォルダのこのファイルを読む。サーバー専用の値はサーバーの Packet.h に置く
  */
 #pragma once
 #include <cstdint>

@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="DriftGameServer.vcxproj" Id="0972e438-b858-4475-9811-2a17930e2d29" />
+</Solution>

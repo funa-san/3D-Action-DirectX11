@@ -521,9 +521,6 @@
     <ClInclude Include="NetworkNoticeUI.h">
       <Filter>ヘッダー ファイル\UI</Filter>
     </ClInclude>
-    <ClInclude Include="NetworkPacket.h">
-      <Filter>ヘッダー ファイル\Network\Protocol</Filter>
-    </ClInclude>
     <ClInclude Include="NetworkManager.h">
       <Filter>ヘッダー ファイル\Network\Transport</Filter>
     </ClInclude>
@@ -571,6 +568,9 @@
     </ClInclude>
     <ClInclude Include="FixedStepTimer.h">
       <Filter>ヘッダー ファイル\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Shared\NetworkPacket.h">
+      <Filter>ヘッダー ファイル\Network</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
