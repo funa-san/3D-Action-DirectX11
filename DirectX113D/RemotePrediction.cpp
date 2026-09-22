@@ -2,6 +2,7 @@
 #include "NetworkPacket.h"
 #include "MathUtility.h"
 
+#include <DirectXMath.h>
 #include <algorithm>
 #include <cmath>
 
@@ -34,6 +35,23 @@ namespace RemotePrediction
         return std::clamp(deltaDeg / intervalSec, -MAX_YAW_RATE_DEG, MAX_YAW_RATE_DEG);
     }
 
+    float EstimateCourseRateDeg(const RemoteMotion& prev, const RemoteMotion& next, uint32_t intervalMs)
+    {
+        if (!IsRateIntervalValid(intervalMs)) return 0.0f;
+
+        // 止まりかけだと、小さな揺れで速度の向きが大きく回ったことになってしまう
+        if (std::hypot(prev.velX, prev.velZ) < MIN_COURSE_SPEED) return 0.0f;
+        if (std::hypot(next.velX, next.velZ) < MIN_COURSE_SPEED) return 0.0f;
+
+        // 速度の向きを、車の向きと同じ測り方の角度にする
+        const float prevCourseDeg = DirectX::XMConvertToDegrees(std::atan2(prev.velX, prev.velZ));
+        const float nextCourseDeg = DirectX::XMConvertToDegrees(std::atan2(next.velX, next.velZ));
+
+        const float intervalSec = static_cast<float>(intervalMs) / 1000.0f;
+        const float deltaDeg = MathUtility::ShortestAngleDeltaDeg(prevCourseDeg, nextCourseDeg);
+        return std::clamp(deltaDeg / intervalSec, -MAX_YAW_RATE_DEG, MAX_YAW_RATE_DEG);
+    }
+
     float ToPredictSec(float ageSec)
     {
         if (ageSec <= MAX_PREDICT_SEC) return ageSec;
@@ -63,6 +81,46 @@ namespace RemotePrediction
         predicted.velZ = last.velZ * speedScale;
         predicted.yawDeg = MathUtility::WrapDegrees(last.yawDeg + last.yawRateDeg * predictSec);
         predicted.yawRateDeg = last.yawRateDeg * speedScale;
+        predicted.courseRateDeg = last.courseRateDeg * speedScale;
+        return predicted;
+    }
+
+    RemoteMotion PredictArc(const RemoteMotion& last, float ageSec, float turnRateDeg)
+    {
+        const float predictSec = ToPredictSec(ageSec);
+        const float speedScale = ToSpeedScale(ageSec);
+
+        // 先読みする時間のあいだに、速度の向きを回す角度
+        const float turnRateRad = DirectX::XMConvertToRadians(turnRateDeg);
+        const float angle = turnRateRad * predictSec;
+        const float sinAngle = std::sin(angle);
+        const float cosAngle = std::cos(angle);
+
+        // 一定の速さ ω で回る速度を時間 t まで足し合わせると、進む量は次の2つの係数で表せる
+        //   straightPart = sin(ωt) / ω        （最初の速度の向きに進む量）
+        //   sidePart     = (1 - cos(ωt)) / ω  （曲がる側へずれる量）
+        // ω がほぼ 0 のときは割り算が不安定なので、直線と同じ値を使う
+        float straightPart = predictSec;
+        float sidePart = 0.0f;
+        if (std::abs(turnRateRad) > 1.0e-4f)
+        {
+            straightPart = sinAngle / turnRateRad;
+            sidePart = (1.0f - cosAngle) / turnRateRad;
+        }
+
+        // 向きが増える方向（+Z から +X へ）に回したときの、横方向は (vz, -vx)
+        RemoteMotion predicted;
+        predicted.posX = last.posX + last.velX * straightPart + last.velZ * sidePart;
+        predicted.posY = last.posY;
+        predicted.posZ = last.posZ + last.velZ * straightPart - last.velX * sidePart;
+
+        // 速度も同じ角度だけ回す
+        predicted.velX = (last.velX * cosAngle + last.velZ * sinAngle) * speedScale;
+        predicted.velZ = (last.velZ * cosAngle - last.velX * sinAngle) * speedScale;
+
+        predicted.yawDeg = MathUtility::WrapDegrees(last.yawDeg + last.yawRateDeg * predictSec);
+        predicted.yawRateDeg = last.yawRateDeg * speedScale;
+        predicted.courseRateDeg = last.courseRateDeg * speedScale;
         return predicted;
     }
 }

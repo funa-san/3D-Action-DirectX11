@@ -70,15 +70,16 @@ void PredictionErrorMeter::OnPacket(uint8_t clientId, const RemoteMotion& actual
 {
     History& history = m_histories[clientId];
 
-    // 旋回速度は、直前に届いたものとの差から求める（NetworkCar と同じ計算）
+    // 向きが変わる速さは、直前に届いたものとの差から求める（NetworkCar と同じ計算）
     Entry current;
     current.motion = actual;
     current.sendServerMs = sendServerMs;
     current.receivedServerMs = receivedServerMs;
     if (const Entry* previous = history.Newest())
     {
-        current.motion.yawRateDeg = RemotePrediction::EstimateYawRateDeg(
-            previous->motion.yawDeg, actual.yawDeg, sendServerMs - previous->sendServerMs);
+        const uint32_t intervalMs = sendServerMs - previous->sendServerMs;
+        current.motion.yawRateDeg = RemotePrediction::EstimateYawRateDeg(previous->motion.yawDeg, actual.yawDeg, intervalMs);
+        current.motion.courseRateDeg = RemotePrediction::EstimateCourseRateDeg(previous->motion, actual, intervalMs);
     }
 
     // 本当にこの状態だった瞬間（送信時刻）に、画面の先読みの元になっていた状態を探す
@@ -90,13 +91,9 @@ void PredictionErrorMeter::OnPacket(uint8_t clientId, const RemoteMotion& actual
 
         if (horizonMs <= MAX_HORIZON_MS && speed >= MIN_SPEED)
         {
-            // 画面と同じ関数で、その瞬間の位置を先読みする
-            const RemoteMotion predicted = RemotePrediction::PredictLinear(
-                basis->motion, static_cast<float>(horizonMs) / 1000.0f);
+            const float ageSec = static_cast<float>(horizonMs) / 1000.0f;
 
-            // ずれを、本当の車の向きに対して前後と横に分ける
-            const float dx = predicted.posX - actual.posX;
-            const float dz = predicted.posZ - actual.posZ;
+            // ずれを前後と横に分けるための、本当の車の向き
             const float yawRad = DirectX::XMConvertToRadians(actual.yawDeg);
             const float forwardX = std::sin(yawRad);
             const float forwardZ = std::cos(yawRad);
@@ -107,14 +104,33 @@ void PredictionErrorMeter::OnPacket(uint8_t clientId, const RemoteMotion& actual
             sample.horizonMs = horizonMs;
             sample.speed = speed;
             sample.yawRateDeg = current.motion.yawRateDeg;
-            sample.longitudinal = std::abs(dx * forwardX + dz * forwardZ);
-            sample.lateral = std::abs(dx * forwardZ - dz * forwardX);
+            sample.courseRateDeg = current.motion.courseRateDeg;
             sample.conditions = conditions;
+
+            // 同じ元の状態から、方式ごとにその瞬間の位置を先読みして比べる
+            for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
+            {
+                const RemoteMotion predicted = Predict(predictor, basis->motion, ageSec);
+                const float dx = predicted.posX - actual.posX;
+                const float dz = predicted.posZ - actual.posZ;
+                sample.longitudinal[predictor] = std::abs(dx * forwardX + dz * forwardZ);
+                sample.lateral[predictor] = std::abs(dx * forwardZ - dz * forwardX);
+            }
             AddSample(sample);
         }
     }
 
     history.Push(current);
+}
+
+RemoteMotion PredictionErrorMeter::Predict(int predictor, const RemoteMotion& basis, float ageSec)
+{
+    switch (predictor)
+    {
+    case PREDICTOR_ARC_YAW:    return RemotePrediction::PredictArc(basis, ageSec, basis.yawRateDeg);
+    case PREDICTOR_ARC_COURSE: return RemotePrediction::PredictArc(basis, ageSec, basis.courseRateDeg);
+    default:                   return RemotePrediction::PredictLinear(basis, ageSec);
+    }
 }
 
 int PredictionErrorMeter::ClassifyMotion(float yawRateDeg)
@@ -132,13 +148,17 @@ void PredictionErrorMeter::AddSample(const Sample& sample)
 
     Bucket& bucket = m_buckets[ageIndex][motionIndex];
     bucket.count++;
-    bucket.sumLongitudinal += sample.longitudinal;
-    bucket.sumLateral += sample.lateral;
-    bucket.maxLongitudinal = (std::max)(bucket.maxLongitudinal, sample.longitudinal);
-    bucket.maxLateral = (std::max)(bucket.maxLateral, sample.lateral);
 
-    // グラフには前後と横をまとめた距離を、車長で何台分かにして出す
-    m_plot[m_plotOffset] = std::hypot(sample.longitudinal, sample.lateral) / CAR_LENGTH;
+    for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
+    {
+        bucket.sumLongitudinal[predictor] += sample.longitudinal[predictor];
+        bucket.sumLateral[predictor] += sample.lateral[predictor];
+        bucket.maxLongitudinal[predictor] = (std::max)(bucket.maxLongitudinal[predictor], sample.longitudinal[predictor]);
+        bucket.maxLateral[predictor] = (std::max)(bucket.maxLateral[predictor], sample.lateral[predictor]);
+
+        // グラフには前後と横をまとめた距離を、車長で何台分かにして出す
+        m_plots[predictor][m_plotOffset] = std::hypot(sample.longitudinal[predictor], sample.lateral[predictor]) / CAR_LENGTH;
+    }
     m_plotOffset = (m_plotOffset + 1) % PLOT_SIZE;
 
     if (m_samples.size() < MAX_SAMPLES) m_samples.push_back(sample);
@@ -148,7 +168,7 @@ void PredictionErrorMeter::ResetStats()
 {
     m_buckets = {};
     m_samples.clear();
-    m_plot.fill(0.0f);
+    m_plots = {};
     m_plotOffset = 0;
     m_saveMessage.clear();
 }
@@ -162,25 +182,33 @@ bool PredictionErrorMeter::SaveCsv(const std::string& path) const
     if (!file.is_open()) return false;
 
     // 列名は英語にする（日本語はExcelで文字化けしやすいため）
-    file << "predictor,client_id,send_time_ms,horizon_ms,speed,yaw_rate_deg,motion,"
-        << "error_longitudinal,error_lateral,error_longitudinal_car_lengths,error_lateral_car_widths,"
-        << "sim_latency_ms,sim_drop_rate\n";
+    // 1行に全方式のずれを並べて、同じ瞬間どうしで比べられるようにする
+    file << "client_id,send_time_ms,horizon_ms,speed,yaw_rate_deg,course_rate_deg,motion,sim_latency_ms,sim_drop_rate";
+    for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
+    {
+        file << ",long_" << PREDICTOR_CSV_NAMES[predictor] << "_car_lengths"
+            << ",lat_" << PREDICTOR_CSV_NAMES[predictor] << "_car_widths";
+    }
+    file << '\n';
 
     for (const Sample& sample : m_samples)
     {
-        file << "linear,"
-            << static_cast<int>(sample.clientId) << ','
+        file << static_cast<int>(sample.clientId) << ','
             << sample.sendServerMs << ','
             << sample.horizonMs << ','
             << sample.speed << ','
             << sample.yawRateDeg << ','
+            << sample.courseRateDeg << ','
             << MOTION_NAMES[ClassifyMotion(sample.yawRateDeg)] << ','
-            << sample.longitudinal << ','
-            << sample.lateral << ','
-            << sample.longitudinal / CAR_LENGTH << ','
-            << sample.lateral / CAR_WIDTH << ','
             << sample.conditions.simulatedLatencyMs << ','
-            << sample.conditions.simulatedDropRate << '\n';
+            << sample.conditions.simulatedDropRate;
+
+        for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
+        {
+            file << ',' << sample.longitudinal[predictor] / CAR_LENGTH
+                << ',' << sample.lateral[predictor] / CAR_WIDTH;
+        }
+        file << '\n';
     }
     return static_cast<bool>(file);
 }
@@ -188,22 +216,31 @@ bool PredictionErrorMeter::SaveCsv(const std::string& path) const
 void PredictionErrorMeter::DrawDebugGUI()
 {
     ImGui::Spacing();
-    ImGui::SeparatorText("Prediction Error (Linear)");
-    ImGui::TextDisabled("avg / max   Longitudinal: car lengths   Lateral: car widths");
+    ImGui::SeparatorText("Prediction Error");
+
+    // 表に出すずれの種類を切り替える
+    if (ImGui::RadioButton("Lateral (car widths)", m_showLateral)) m_showLateral = true;
+    ImGui::SameLine();
+    if (ImGui::RadioButton("Longitudinal (car lengths)", !m_showLateral)) m_showLateral = false;
+    ImGui::TextDisabled("avg (max)");
 
     const char* AGE_LABELS[AGE_BUCKET_COUNT] = { "0-100ms", "100-200ms", "200-300ms", "300ms+" };
 
     constexpr ImGuiTableFlags TABLE_FLAGS =
         ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit;
 
-    if (ImGui::BeginTable("PredictionErrorTable", 5, TABLE_FLAGS))
+    if (ImGui::BeginTable("PredictionErrorTable", 3 + PREDICTOR_COUNT, TABLE_FLAGS))
     {
         ImGui::TableSetupColumn("Age");
         ImGui::TableSetupColumn("Motion");
         ImGui::TableSetupColumn("Count");
-        ImGui::TableSetupColumn("Longitudinal");
-        ImGui::TableSetupColumn("Lateral");
+        for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
+        {
+            ImGui::TableSetupColumn(PREDICTOR_NAMES[predictor]);
+        }
         ImGui::TableHeadersRow();
+
+        const float unit = m_showLateral ? CAR_WIDTH : CAR_LENGTH;
 
         for (int age = 0; age < AGE_BUCKET_COUNT; ++age)
         {
@@ -216,24 +253,32 @@ void PredictionErrorMeter::DrawDebugGUI()
                 ImGui::TableNextColumn(); ImGui::TextUnformatted(MOTION_NAMES[motion]);
                 ImGui::TableNextColumn(); ImGui::Text("%d", bucket.count);
 
-                if (bucket.count == 0)
+                for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
                 {
-                    ImGui::TableNextColumn(); ImGui::TextDisabled("-");
-                    ImGui::TableNextColumn(); ImGui::TextDisabled("-");
-                    continue;
-                }
+                    ImGui::TableNextColumn();
+                    if (bucket.count == 0)
+                    {
+                        ImGui::TextDisabled("-");
+                        continue;
+                    }
 
-                const double avgLongitudinal = bucket.sumLongitudinal / bucket.count / CAR_LENGTH;
-                const double avgLateral = bucket.sumLateral / bucket.count / CAR_WIDTH;
-                ImGui::TableNextColumn(); ImGui::Text("%.2f / %.2f", avgLongitudinal, bucket.maxLongitudinal / CAR_LENGTH);
-                ImGui::TableNextColumn(); ImGui::Text("%.2f / %.2f", avgLateral, bucket.maxLateral / CAR_WIDTH);
+                    const double sum = m_showLateral ? bucket.sumLateral[predictor] : bucket.sumLongitudinal[predictor];
+                    const float maxValue = m_showLateral ? bucket.maxLateral[predictor] : bucket.maxLongitudinal[predictor];
+                    ImGui::Text("%.2f (%.2f)", sum / bucket.count / unit, maxValue / unit);
+                }
             }
         }
         ImGui::EndTable();
     }
 
-    ImGui::PlotLines("##PredictionErrorPlot", m_plot.data(), PLOT_SIZE, m_plotOffset,
-        "recent error (car lengths)", 0.0f, 2.0f, ImVec2(-1.0f, 50.0f));
+    // 方式ごとの最近の誤差（車長で何台分か）
+    for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
+    {
+        ImGui::PushID(predictor);
+        ImGui::PlotLines("##PredictionErrorPlot", m_plots[predictor].data(), PLOT_SIZE, m_plotOffset,
+            PREDICTOR_NAMES[predictor], 0.0f, 2.0f, ImVec2(-1.0f, 35.0f));
+        ImGui::PopID();
+    }
 
     ImGui::Text("Recorded: %d / %d", static_cast<int>(m_samples.size()), static_cast<int>(MAX_SAMPLES));
 

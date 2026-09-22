@@ -1,10 +1,11 @@
 /**
  * @file PredictionErrorMeter.h
- * @brief 他車の先読みがどれだけ外れたかを計測する
+ * @brief 他車の先読みがどれだけ外れたかを、先読みの方式ごとに計測する
  * @details
  * 送信時刻 t の本当の状態が届いたら、「t の時点で自分が受け取っていた最新の状態」から
  * t まで先読みした位置と比べる。これが、その瞬間に画面が先読みしていた位置のずれになる
  * （表示ではこのずれを 0.1 秒かけて寄せるので、見た目の飛びはこれより小さい）。
+ * 同じ受信データに複数の方式を当てはめるので、回線の条件をそろえたまま比べられる。
  */
 #pragma once
 #include <array>
@@ -26,9 +27,9 @@ public:
     };
 
     /**
-     * @brief 届いた状態を記録し、先読みの誤差を1件求める
+     * @brief 届いた状態を記録し、先読みの誤差を方式ごとに1件ずつ求める
      * @param clientId 車の持ち主
-     * @param actual 届いた本当の状態（旋回速度はここで求める）
+     * @param actual 届いた本当の状態（向きが変わる速さはここで求める）
      * @param sendServerMs その状態が計算された時刻（サーバー時計）
      * @param receivedServerMs 受け取って先読みに使い始めた時刻（サーバー時計）
      * @param conditions 計測したときの条件
@@ -72,6 +73,17 @@ private:
     static constexpr float DRIFT_YAW_RATE_DEG = 30.0f; ///< これ以上で「ドリフト」
     static constexpr const char* MOTION_NAMES[MOTION_KIND_COUNT] = { "Straight", "Corner", "Drift" };
 
+    /// @brief 比べる先読みの方式
+    enum PredictorKind : int
+    {
+        PREDICTOR_LINEAR,     ///< 速度のまま直線に進める（今の表示）
+        PREDICTOR_ARC_YAW,    ///< 車の向きが変わる速さで、速度の向きを回す
+        PREDICTOR_ARC_COURSE, ///< 進む向きが変わる速さで、速度の向きを回す
+        PREDICTOR_COUNT
+    };
+    static constexpr const char* PREDICTOR_NAMES[PREDICTOR_COUNT] = { "Linear", "Arc(yaw)", "Arc(course)" };
+    static constexpr const char* PREDICTOR_CSV_NAMES[PREDICTOR_COUNT] = { "linear", "arc_yaw", "arc_course" };
+
     /// @brief 届いた状態1件
     struct Entry
     {
@@ -97,29 +109,31 @@ private:
     {
         uint8_t clientId = 0;
         uint32_t sendServerMs = 0;
-        uint32_t horizonMs = 0;    ///< 先読みした時間（＝その瞬間の情報の古さ）
-        float speed = 0.0f;        ///< 本当の速さ（秒速）
-        float yawRateDeg = 0.0f;   ///< 本当の旋回速度（度/秒）
-        float longitudinal = 0.0f; ///< 前後のずれ
-        float lateral = 0.0f;      ///< 横のずれ
+        uint32_t horizonMs = 0;                            ///< 先読みした時間（＝その瞬間の情報の古さ）
+        float speed = 0.0f;                                ///< 本当の速さ（秒速）
+        float yawRateDeg = 0.0f;                           ///< 本当の、車の向きが変わる速さ（度/秒）
+        float courseRateDeg = 0.0f;                        ///< 本当の、進む向きが変わる速さ（度/秒）
+        std::array<float, PREDICTOR_COUNT> longitudinal{}; ///< 方式ごとの前後のずれ
+        std::array<float, PREDICTOR_COUNT> lateral{};      ///< 方式ごとの横のずれ
         Conditions conditions;
     };
 
-    /// @brief 区分ごとの集計
+    /// @brief 区分ごとの集計（方式ごとに持つ）
     struct Bucket
     {
         int count = 0;
-        double sumLongitudinal = 0.0;
-        double sumLateral = 0.0;
-        float maxLongitudinal = 0.0f;
-        float maxLateral = 0.0f;
+        std::array<double, PREDICTOR_COUNT> sumLongitudinal{};
+        std::array<double, PREDICTOR_COUNT> sumLateral{};
+        std::array<float, PREDICTOR_COUNT> maxLongitudinal{};
+        std::array<float, PREDICTOR_COUNT> maxLateral{};
     };
 
     std::unordered_map<uint8_t, History> m_histories;
     std::array<std::array<Bucket, MOTION_KIND_COUNT>, AGE_BUCKET_COUNT> m_buckets{}; ///< [情報の古さ][走り方]
     std::vector<Sample> m_samples;                                                   ///< CSV用の記録
-    std::array<float, PLOT_SIZE> m_plot{};                                           ///< 最近の誤差（車長で何台分か）
+    std::array<std::array<float, PLOT_SIZE>, PREDICTOR_COUNT> m_plots{};             ///< 方式ごとの最近の誤差（車長で何台分か）
     int m_plotOffset = 0;
+    bool m_showLateral = true;                                                       ///< 表に横のずれを出すか（false なら前後）
     std::string m_saveMessage;                                                       ///< 保存結果の表示
 
     /// @brief 誤差1件を集計と記録に加える
@@ -130,4 +144,12 @@ private:
      * @return 0:直進 1:コーナー 2:ドリフト
      */
     static int ClassifyMotion(float yawRateDeg);
+
+    /**
+     * @brief 指定した方式で先読みする
+     * @param predictor 方式
+     * @param basis 先読みの元になる状態
+     * @param ageSec 先読みする時間
+     */
+    static RemoteMotion Predict(int predictor, const RemoteMotion& basis, float ageSec);
 };
