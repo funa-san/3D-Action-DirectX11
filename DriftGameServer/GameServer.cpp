@@ -579,13 +579,42 @@ void GameServer::UpdateRaceResult(uint64_t nowMs)
 
     result.header = MakeHeader<PacketRaceResult>(PacketType::RaceResult, 0);
 
-    std::cout << "[Match] Race result:";
+    // 報告されたタイムと確定したタイムを並べて出す（進行度で補正したかがログで分かる）
+    std::cout << "[Match] Race result:\n";
     for (int i = 0; i < result.entryCount; ++i)
     {
         const RaceResultEntry entry = result.entries[i];
-        std::cout << " " << (i + 1) << ".client" << static_cast<int>(entry.clientId);
+        std::cout << "  " << (i + 1) << ". client " << static_cast<int>(entry.clientId);
+
+        const MatchRoom::Member* member = nullptr;
+        for (const MatchRoom::Member& m : m_room.GetMembers())
+        {
+            if (m.id == entry.clientId)
+            {
+                member = &m;
+                break;
+            }
+        }
+
+        if (entry.finishTimeMs == DNF_TIME_MS)
+        {
+            std::cout << "  DNF";
+            if (member != nullptr && member->hasReported)
+            {
+                std::cout << " (report " << member->reportedTimeMs << " ms was not confirmed by progress)";
+            }
+        }
+        else
+        {
+            const uint32_t finishTimeMs = entry.finishTimeMs;
+            std::cout << "  " << finishTimeMs << " ms";
+            if (member != nullptr && member->reportedTimeMs != finishTimeMs)
+            {
+                std::cout << " (reported " << member->reportedTimeMs << " ms, corrected by progress)";
+            }
+        }
+        std::cout << "\n";
     }
-    std::cout << "\n";
 
     // 全員に同じ結果を配る（端末ごとに順位が食い違わない）
     BroadcastTcp(result);

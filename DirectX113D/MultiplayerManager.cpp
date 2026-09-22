@@ -8,6 +8,7 @@
 #include <ctime>
 #include <cmath>
 #include <Windows.h>
+#include <imgui.h>
 
 MultiplayerManager::~MultiplayerManager()
 {
@@ -607,4 +608,32 @@ void MultiplayerManager::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX vi
 void MultiplayerManager::DrawDebugGUI()
 {
     m_diagnostics.DrawDebugGUI(m_udpManager, m_sendRateHz, m_clockSync);
+
+#ifdef _DEBUG
+    // ---- 不正対策の確認 ----
+    // 走っている途中で押すと、実際より速いゴールタイムを報告する（改造クライアントの再現）
+    // サーバーは進行度がゴールに届くまで完走にしないので、1位にならないことを確かめられる
+    constexpr uint32_t FAKE_FINISH_TIME_MS = 5000;
+
+    ImGui::Spacing();
+    ImGui::SeparatorText("Anti-Cheat Test");
+    ImGui::TextDisabled("Reports a finish time of %u ms right now.", static_cast<unsigned>(FAKE_FINISH_TIME_MS));
+    if (ImGui::Button("Send Fake Finish Report"))
+    {
+        DebugSendFakeFinishReport(FAKE_FINISH_TIME_MS);
+    }
+#endif
 }
+
+#ifdef _DEBUG
+void MultiplayerManager::DebugSendFakeFinishReport(uint32_t raceTimeMs)
+{
+    if (!IsOnlineMode()) return;
+
+    // 本物の報告（ReportFinish）と違い、送信済みかどうかを見ずに送る
+    m_tcpManager.SendPacket(PacketFinishReport{
+        MakeHeader<PacketFinishReport>(PacketType::FinishReport, m_myClientId), raceTimeMs });
+
+    std::cout << "[Debug] Sent a fake finish report: " << raceTimeMs << " ms" << std::endl;
+}
+#endif

@@ -244,6 +244,14 @@ private:
     void ApplyDelayedPackets(ID3D11Device* device, float allScale, const CarPartsTransforms& baseTransforms); ///< 反映時刻が来たパケットを他車へ適用する
     void UpdateNetworkCars(float dt);                                                                        ///< 他車の予測移動と補間を進める
 
+#ifdef _DEBUG
+    /**
+     * @brief 不正対策の確認用に、偽のゴール報告を送る（デバッグビルドのみ）
+     * @param raceTimeMs 報告するゴールタイム
+     */
+    void DebugSendFakeFinishReport(uint32_t raceTimeMs);
+#endif
+
     MultiplayerManager() = default;
     ~MultiplayerManager();
     MultiplayerManager(const MultiplayerManager&) = delete;

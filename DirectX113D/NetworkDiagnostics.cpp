@@ -134,4 +134,7 @@ void NetworkDiagnostics::DrawDebugGUI(NetworkManager& udpManager, float& sendRat
     {
         ImGui::TextColored(ImVec4(1.0f, 0.2f, 0.2f, 1.0f), "WARNING: Packet Loss Active!");
     }
+
+    // 先頭の PushItemWidth と対にする（戻さないと、この後に描くUIの幅まで変わる）
+    ImGui::PopItemWidth();
 }
