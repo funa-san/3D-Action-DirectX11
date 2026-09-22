@@ -11,7 +11,7 @@ class IRaceVehicle
 public:
     virtual ~IRaceVehicle() = default;
 
-    /// @brief スタートからの進行度（周回数×コース長＋今の周の進み）
+    /// @brief スタートからの進行度（周回数単位。RACE_LAP_COUNT に届いたらゴール）
     virtual float GetRaceProgress() const = 0;
 
     /// @brief 車の持ち主のID

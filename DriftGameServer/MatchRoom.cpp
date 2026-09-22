@@ -111,14 +111,23 @@ bool MatchRoom::IsEveryoneLoaded() const
     return true;
 }
 
-void MatchRoom::UpdateProgress(uint8_t id, float raceProgress)
+void MatchRoom::UpdateProgress(uint8_t id, float raceProgress, uint64_t nowMs)
 {
     if (m_phase != MatchPhase::InRace || !std::isfinite(raceProgress)) return;
 
-    if (Member* member = FindMember(id))
+    Member* member = FindMember(id);
+    if (member == nullptr) return;
+
+    member->raceProgress = raceProgress;
+
+    // まだゴール前だと分かっている最後の時刻を控える（これより前のゴールタイムはありえない）
+    if (raceProgress < FINISH_PROGRESS)
     {
-        member->raceProgress = raceProgress;
+        member->lastBeforeFinishMs = nowMs;
     }
+
+    // 報告が先にTCPで届いていた場合は、進行度が追いついたここで確定する
+    TryConfirmFinish(*member, nowMs);
 }
 
 bool MatchRoom::ReportFinish(uint8_t id, uint32_t reportedMs, uint64_t nowMs)
@@ -127,17 +136,39 @@ bool MatchRoom::ReportFinish(uint8_t id, uint32_t reportedMs, uint64_t nowMs)
     if (nowMs < m_goTimeMs) return false;
 
     Member* member = FindMember(id);
-    if (member == nullptr || member->hasFinished) return false;
+    if (member == nullptr || member->hasReported) return false;
 
     // 受け取った時刻と矛盾しない範囲に丸める
     // ・GOから今までより長いタイムはありえない
     // ・届くまでに時間がかかりすぎた報告は、その分だけ遅いタイムとして扱う
     const uint64_t elapsedMs = nowMs - m_goTimeMs;
     const uint64_t earliestMs = (elapsedMs > MAX_REPORT_DELAY_MS) ? elapsedMs - MAX_REPORT_DELAY_MS : 0;
-    const uint64_t finishMs = std::clamp<uint64_t>(reportedMs, earliestMs, elapsedMs);
 
-    member->hasFinished = true;
-    member->finishTimeMs = static_cast<uint32_t>(finishMs);
+    member->hasReported = true;
+    member->reportedTimeMs = static_cast<uint32_t>(std::clamp<uint64_t>(reportedMs, earliestMs, elapsedMs));
+
+    // 進行度がすでにゴールに届いていればここで確定し、まだならUDPが追いつくのを待つ
+    TryConfirmFinish(*member, nowMs);
+    return true;
+}
+
+void MatchRoom::TryConfirmFinish(Member& member, uint64_t nowMs)
+{
+    if (member.hasFinished || !member.hasReported) return;
+
+    // 報告だけでは完走にしない。車の進行度がゴールに届いているのを確かめる
+    if (member.raceProgress < FINISH_PROGRESS) return;
+
+    // 「まだゴール前」の進行度を受け取った時刻より前には、ゴールできていない
+    // （その座標は受信より少し前に計算されたものなので、届くまでの遅れの上限だけ余裕を見る）
+    uint64_t earliestMs = 0;
+    if (member.lastBeforeFinishMs > m_goTimeMs + MAX_UPDATE_DELAY_MS)
+    {
+        earliestMs = member.lastBeforeFinishMs - m_goTimeMs - MAX_UPDATE_DELAY_MS;
+    }
+
+    member.hasFinished = true;
+    member.finishTimeMs = static_cast<uint32_t>(std::max<uint64_t>(member.reportedTimeMs, earliestMs));
 
     // 1位のゴールから、結果を出すまでの期限を決める
     if (!m_hasFinisher)
@@ -145,7 +176,6 @@ bool MatchRoom::ReportFinish(uint8_t id, uint32_t reportedMs, uint64_t nowMs)
         m_hasFinisher = true;
         m_finishWindowEndMs = nowMs + FINISH_WINDOW_MS;
     }
-    return true;
 }
 
 bool MatchRoom::TryBuildResult(uint64_t nowMs, PacketRaceResult& outResult)

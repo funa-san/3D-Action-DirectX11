@@ -410,7 +410,9 @@ void GameServer::HandleFinishReport(TcpSession& session, const std::vector<char>
         return;
     }
 
-    std::cout << "[Match] Client " << static_cast<int>(id) << " finished. Reported: " << report.raceTimeMs << " ms\n";
+    // 完走の確定は、進行度がゴールに届いたのを確かめてから MatchRoom が行う
+    std::cout << "[Match] Finish report from client " << static_cast<int>(id)
+        << " received: " << report.raceTimeMs << " ms\n";
 }
 
 void GameServer::RejectJoin(TcpSession& session, JoinRejectReason reason)
@@ -508,8 +510,8 @@ void GameServer::HandleDatagram(const char* data, int size, const sockaddr_in& f
             return;
         }
 
-        // 未完走の人の順位付けに使うので、最新の進行度を控える
-        m_room.UpdateProgress(header.clientId, update.raceProgress);
+        // 進行度は未完走の順位付けと、ゴール報告の確認に使う（受信時刻も一緒に渡す）
+        m_room.UpdateProgress(header.clientId, update.raceProgress, nowMs);
 
         BroadcastUdp(data, size, header.clientId);
         break;

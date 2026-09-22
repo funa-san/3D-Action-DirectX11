@@ -40,7 +40,7 @@ void NetworkCar::UpdateFromPacket(const PacketCarUpdate& packet, uint32_t packet
 
     if (m_hasReceivedPacket)
     {
-        // 送信時刻の差から、旋回と進行度が変わる速さを求める（受信の揺らぎに影響されない）
+        // 送信時刻の差から、旋回と進行度が変わる速さを求める
         const uint32_t intervalMs = packet.sendTimeMs - m_latest.sendTimeMs;
         if (intervalMs >= MIN_RATE_SAMPLE_MS && intervalMs <= MAX_RATE_SAMPLE_MS)
         {
@@ -57,7 +57,7 @@ void NetworkCar::UpdateFromPacket(const PacketCarUpdate& packet, uint32_t packet
     m_blendStart = m_render;
     m_blendStartLocalMs = nowLocalMs;
 
-    // 最新の状態を記録する（速度は秒あたりに直す）
+    // 最新の状態を記録する
     Motion& latest = m_latest.motion;
     latest.posX = packet.posX;
     latest.posY = packet.posY;
@@ -76,7 +76,7 @@ void NetworkCar::UpdateFromPacket(const PacketCarUpdate& packet, uint32_t packet
     m_rotX = packet.rotX;
     m_rotZ = packet.rotZ;
     m_steerAngle = packet.steerAngle;
-    m_isHandbrake = (packet.flags.isDrifting == 1);
+    m_isHandbrake = (packet.flags.isHandbrake == 1);
     m_isFinished = (packet.flags.isFinished == 1);
     m_secondsSinceReceive = 0.0f;
 

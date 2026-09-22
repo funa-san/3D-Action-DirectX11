@@ -59,7 +59,10 @@ void RaceManager::Update()
     raceData.UpdateLap(isCrossingForward, isCrossingBackward, newProg, closestIdx, goalIdx, maxIdx, dt);
 
     // 進行度はここで1回だけ求め、順位計算と送信で使い回す
-    raceData.SetTotalProgress(static_cast<float>(raceData.GetVirtualLap() * maxIdx) + newProg);
+    if (maxIdx > 0)
+    {
+        raceData.SetTotalProgress(static_cast<float>(raceData.GetVirtualLap()) + newProg / static_cast<float>(maxIdx));
+    }
 
     DetectLocalFinish(isCrossingForward, oldProg, newProg, maxIdx, posTimeMs);
 

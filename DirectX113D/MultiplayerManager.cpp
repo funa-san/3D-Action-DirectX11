@@ -482,7 +482,7 @@ void MultiplayerManager::SendLocalCarState(const LocalCarSnapshot& local)
 
     myCarData.steerAngle = local.steerAngle;
     myCarData.flags.isOnRoad = local.isOnRoad ? 1 : 0;
-    myCarData.flags.isDrifting = local.isHandbrake ? 1 : 0;
+    myCarData.flags.isHandbrake = local.isHandbrake ? 1 : 0;
     myCarData.flags.isFinished = local.isFinished ? 1 : 0;
     myCarData.raceProgress = local.raceProgress;
 

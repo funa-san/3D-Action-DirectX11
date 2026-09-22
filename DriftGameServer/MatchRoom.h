@@ -25,17 +25,22 @@ public:
     static constexpr uint64_t FINISH_WINDOW_MS = 30000;     ///< 1位のゴールから結果を出すまでの上限
     static constexpr uint64_t ALL_FINISHED_DELAY_MS = 3000; ///< 全員ゴールしてから結果を出すまで（ゴール演出の時間）
     static constexpr uint64_t MAX_REPORT_DELAY_MS = 15000;  ///< ゴールから報告が届くまでに許す遅れ
+    static constexpr uint64_t MAX_UPDATE_DELAY_MS = 1000;   ///< 座標が計算されてから届くまでに許す遅れ（クライアントの先読みの上限と同じ）
+    static constexpr float FINISH_PROGRESS = static_cast<float>(RACE_LAP_COUNT); ///< この進行度に届いたらゴール
 
     /// @brief 参加者1人分の状態
     struct Member
     {
         uint8_t id = 0;
-        bool isReady = false;      ///< 準備完了
-        bool isInLobby = true;     ///< ロビー画面にいる
-        bool isLoaded = false;     ///< レース画面の読み込み完了
-        bool hasFinished = false;  ///< ゴールした
-        uint32_t finishTimeMs = 0; ///< ゴールタイム
-        float raceProgress = 0.0f; ///< 最後に届いた進行度（未完走の順位付けに使う）
+        bool isReady = false;            ///< 準備完了
+        bool isInLobby = true;           ///< ロビー画面にいる
+        bool isLoaded = false;           ///< レース画面の読み込み完了
+        bool hasReported = false;        ///< ゴールの報告が届いた（進行度で確かめるまでは完走扱いにしない）
+        uint32_t reportedTimeMs = 0;     ///< 報告されたタイム（受信時刻と矛盾しない範囲に丸めたもの）
+        bool hasFinished = false;        ///< ゴールを確認した（報告と進行度の両方がそろった）
+        uint32_t finishTimeMs = 0;       ///< 確定したゴールタイム
+        float raceProgress = 0.0f;       ///< 最後に届いた進行度（周回数単位。未完走の順位付けにも使う）
+        uint64_t lastBeforeFinishMs = 0; ///< 「まだゴール前」の進行度を最後に受け取ったサーバー時刻（0は未受信）
     };
 
     /**
@@ -81,18 +86,20 @@ public:
     uint64_t GetGoTimeMs() const { return m_goTimeMs; }
 
     /**
-     * @brief 最新の進行度を記録する
+     * @brief 最新の進行度を記録する（報告が先に届いていれば、ここで完走を確定する）
      * @param id プレイヤーのID
-     * @param raceProgress スタートからの進行度
+     * @param raceProgress スタートからの進行度（周回数単位）
+     * @param nowMs 受信したサーバー時刻
      */
-    void UpdateProgress(uint8_t id, float raceProgress);
+    void UpdateProgress(uint8_t id, float raceProgress, uint64_t nowMs);
 
     /**
      * @brief ゴールの報告を受け付ける
+     * @details 報告だけでは完走にせず、進行度がゴールに届いた時点で確定する
      * @param id 報告した人のID
      * @param reportedMs 報告されたゴールタイム
      * @param nowMs 現在時刻
-     * @return 受け付けたら true
+     * @return 受け付けたら true（確定待ちを含む）
      */
     bool ReportFinish(uint8_t id, uint32_t reportedMs, uint64_t nowMs);
 
@@ -124,6 +131,13 @@ private:
     Member* FindMember(uint8_t id);   ///< IDから参加者を探す
     bool IsEveryoneFinished() const;  ///< 全員ゴールしたか
     void UpdatePhase();               ///< 全員がロビーにいればロビー段階へ戻す
+
+    /**
+     * @brief 報告と進行度がそろっていれば完走を確定する
+     * @param member 対象の参加者
+     * @param nowMs 現在時刻
+     */
+    void TryConfirmFinish(Member& member, uint64_t nowMs);
 };
 
 static_assert(MatchRoom::MAX_MEMBERS == static_cast<size_t>(MAX_RESULT_ENTRIES), "Result must fit the room size.");

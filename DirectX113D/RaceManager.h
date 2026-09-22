@@ -8,6 +8,7 @@
 #include <array>
 #include <cstdint>
 #include <DirectXMath.h>
+#include "NetworkPacket.h"
 
 class CarController;
 class StageManager;
@@ -29,8 +30,7 @@ enum class RaceState
 class RaceManager
 {
 public:
-    static constexpr int TOTAL_LAPS = 3; ///< 周回数
-
+    static constexpr int TOTAL_LAPS = RACE_LAP_COUNT; ///< 周回数（サーバーと同じ値を使う）
     /**
      * @brief 初期化する
      * @param stageManager コース

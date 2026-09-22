@@ -8,14 +8,17 @@
 #include <cstring>
 #include <type_traits>
 
- /// @brief 通信仕様のバージョン（パケット定義を変えたら上げる）
-constexpr uint8_t PROTOCOL_VERSION = 6;
+/// @brief 通信仕様のバージョン（パケット定義を変えたら上げる）
+constexpr uint8_t PROTOCOL_VERSION = 7;
 
 /// @brief リザルトに載せる最大人数（部屋の定員と同じ）
 constexpr int MAX_RESULT_ENTRIES = 4;
 
 /// @brief 未完走を表すゴールタイム
 constexpr uint32_t DNF_TIME_MS = 0xFFFFFFFF;
+
+/// @brief レースの周回数（進行度がこの値に届いたらゴール。サーバーも同じ値で確かめる）
+constexpr int RACE_LAP_COUNT = 3;
 
 /// @brief パケットの種類
 enum class PacketType : uint8_t
@@ -66,7 +69,7 @@ struct PacketHeader
 struct CarStateFlags
 {
     uint8_t isBraking : 1;
-    uint8_t isDrifting : 1;
+    uint8_t isHandbrake : 1;
     uint8_t isOnRoad : 1;
     uint8_t isFinished : 1;
     uint8_t reserved : 4;
@@ -145,7 +148,7 @@ struct PacketCarUpdate
     float steerAngle;
     CarStateFlags flags;
 
-    float raceProgress;   ///< スタートからの進行度（周回数×コース長＋今の周の進み）
+    float raceProgress;   ///< スタートからの進行度（周回数単位。RACE_LAP_COUNT に届いたらゴール）
 };
 
 #pragma pack(pop)
