@@ -42,11 +42,10 @@ void NetworkCar::UpdateFromPacket(const PacketCarUpdate& packet, uint32_t packet
     {
         // 送信時刻の差から、旋回と進行度が変わる速さを求める
         const uint32_t intervalMs = packet.sendTimeMs - m_latest.sendTimeMs;
-        if (intervalMs >= MIN_RATE_SAMPLE_MS && intervalMs <= MAX_RATE_SAMPLE_MS)
+        yawRateDeg = RemotePrediction::EstimateYawRateDeg(m_latest.motion.yawDeg, packet.rotY, intervalMs);
+        if (RemotePrediction::IsRateIntervalValid(intervalMs))
         {
             const float intervalSec = static_cast<float>(intervalMs) / 1000.0f;
-            const float deltaDeg = MathUtility::ShortestAngleDeltaDeg(m_latest.motion.yawDeg, packet.rotY);
-            yawRateDeg = std::clamp(deltaDeg / intervalSec, -MAX_YAW_RATE_DEG, MAX_YAW_RATE_DEG);
             progressRate = (packet.raceProgress - m_latest.raceProgress) / intervalSec;
         }
 
@@ -58,14 +57,8 @@ void NetworkCar::UpdateFromPacket(const PacketCarUpdate& packet, uint32_t packet
     m_blendStartLocalMs = nowLocalMs;
 
     // 最新の状態を記録する
-    Motion& latest = m_latest.motion;
-    latest.posX = packet.posX;
-    latest.posY = packet.posY;
-    latest.posZ = packet.posZ;
-    latest.velX = packet.velX * FRAMES_PER_SEC;
-    latest.velZ = packet.velZ * FRAMES_PER_SEC;
-    latest.yawDeg = packet.rotY;
-    latest.yawRateDeg = yawRateDeg;
+    m_latest.motion = RemotePrediction::FromPacket(packet);
+    m_latest.motion.yawRateDeg = yawRateDeg;
 
     m_latest.raceProgress = packet.raceProgress;
     m_latest.progressRate = progressRate;
@@ -102,10 +95,13 @@ void NetworkCar::Update(float dt, uint32_t nowLocalMs)
     m_render = ComputeRenderMotion(nowLocalMs);
 
     // 順位計算に使う進行度も、位置と同じだけ先読みする
-    m_renderProgress = m_latest.raceProgress + m_latest.progressRate * ToPredictSec(GetAgeSec(nowLocalMs));
+    m_renderProgress = m_latest.raceProgress
+        + m_latest.progressRate * RemotePrediction::ToPredictSec(GetAgeSec(nowLocalMs));
 
     // 車輪は 1/60秒あたりの速度で動かす
-    m_animator.Update(dt, m_render.velX / FRAMES_PER_SEC, m_render.velZ / FRAMES_PER_SEC,
+    m_animator.Update(dt,
+        m_render.velX / RemotePrediction::FRAMES_PER_SEC,
+        m_render.velZ / RemotePrediction::FRAMES_PER_SEC,
         m_render.yawDeg, m_steerAngle, m_isHandbrake);
 
     ApplyAllParts(MakeWorldTransform(m_render));
@@ -142,20 +138,8 @@ float NetworkCar::GetAgeSec(uint32_t nowLocalMs) const
 
 NetworkCar::Motion NetworkCar::PredictLatest(uint32_t nowLocalMs) const
 {
-    const float ageSec = GetAgeSec(nowLocalMs);
-    const float predictSec = ToPredictSec(ageSec);
-    const float speedScale = ToSpeedScale(ageSec);
-    const Motion& lastMotion = m_latest.motion;
-
-    Motion predicted;
-    predicted.posX = lastMotion.posX + lastMotion.velX * predictSec;
-    predicted.posY = lastMotion.posY;
-    predicted.posZ = lastMotion.posZ + lastMotion.velZ * predictSec;
-    predicted.velX = lastMotion.velX * speedScale;
-    predicted.velZ = lastMotion.velZ * speedScale;
-    predicted.yawDeg = MathUtility::WrapDegrees(lastMotion.yawDeg + lastMotion.yawRateDeg * predictSec);
-    predicted.yawRateDeg = lastMotion.yawRateDeg * speedScale;
-    return predicted;
+    // 計算は RemotePrediction に任せる（誤差の計測でも同じ関数を使い、表示と計測がずれないようにする）
+    return RemotePrediction::PredictLinear(m_latest.motion, GetAgeSec(nowLocalMs));
 }
 
 NetworkCar::Motion NetworkCar::ComputeRenderMotion(uint32_t nowLocalMs) const
@@ -185,22 +169,6 @@ NetworkCar::Motion NetworkCar::ComputeRenderMotion(uint32_t nowLocalMs) const
     render.yawDeg = MathUtility::WrapDegrees(
         extendedYawDeg + MathUtility::ShortestAngleDeltaDeg(extendedYawDeg, target.yawDeg) * blendRatio);
     return render;
-}
-
-float NetworkCar::ToPredictSec(float ageSec)
-{
-    if (ageSec <= MAX_PREDICT_SEC) return ageSec;
-
-    // 上限を超えたら、減速しながら少しだけ進めて止める（壁の向こうまで飛ばさない）
-    const float overSec = ageSec - MAX_PREDICT_SEC;
-    return MAX_PREDICT_SEC + GLIDE_SEC * (1.0f - std::exp(-overSec / GLIDE_SEC));
-}
-
-float NetworkCar::ToSpeedScale(float ageSec)
-{
-    if (ageSec <= MAX_PREDICT_SEC) return 1.0f;
-
-    return std::exp(-(ageSec - MAX_PREDICT_SEC) / GLIDE_SEC);
 }
 
 TransformData NetworkCar::MakeWorldTransform(const Motion& motion) const

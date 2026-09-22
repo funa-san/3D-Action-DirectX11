@@ -4,6 +4,7 @@
  * @details
  * 届いた状態を「送信から今までの時間」ぶん先読みし、Ping に関係なく「今」の位置に表示する。
  * 新しい状態が届いたら Projective Velocity Blending で位置と速度を滑らかに寄せる。
+ * 先読みの計算そのものは RemotePrediction にあり、誤差の計測でも同じ計算を使う。
  */
 #pragma once
 #include <memory>
@@ -15,6 +16,7 @@
 #include "TransformData.h"
 #include "IRaceVehicle.h"
 #include "CarWheelAnimator.h"
+#include "RemotePrediction.h"
 
 class GameObject;
 
@@ -61,39 +63,26 @@ public:
     /// @brief 届いたままの位置を半透明で描画する（遅延補正の確認用）
     void DrawGhost(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj);
 
-    float GetPosX() const { return m_render.posX; }                         ///< 表示中の位置X
-    float GetPosZ() const { return m_render.posZ; }                         ///< 表示中の位置Z
-    float GetRotY() const { return m_render.yawDeg; }                       ///< 表示中の向き（度）
-    float GetVelX() const { return m_render.velX / FRAMES_PER_SEC; }        ///< 速度X（1/60秒あたり）
-    float GetVelZ() const { return m_render.velZ / FRAMES_PER_SEC; }        ///< 速度Z（1/60秒あたり）
-    uint32_t GetLastPacketAgeMs() const { return m_latest.ageAtReceiveMs; } ///< 最後のパケットが届いた時点の遅れ
-    uint8_t GetClientId() const { return m_clientId; }                      ///< 持ち主のID
-    bool IsFinished() const { return m_isFinished; }                        ///< 完走したか
-    bool IsTimeout() const { return m_secondsSinceReceive > TIMEOUT_SEC; }  ///< 通信が途絶えているか
+    float GetPosX() const { return m_render.posX; }                                     ///< 表示中の位置X
+    float GetPosZ() const { return m_render.posZ; }                                     ///< 表示中の位置Z
+    float GetRotY() const { return m_render.yawDeg; }                                   ///< 表示中の向き（度）
+    float GetVelX() const { return m_render.velX / RemotePrediction::FRAMES_PER_SEC; }  ///< 速度X（1/60秒あたり）
+    float GetVelZ() const { return m_render.velZ / RemotePrediction::FRAMES_PER_SEC; }  ///< 速度Z（1/60秒あたり）
+    uint32_t GetLastPacketAgeMs() const { return m_latest.ageAtReceiveMs; }             ///< 最後のパケットが届いた時点の遅れ
+    uint8_t GetClientId() const { return m_clientId; }                                  ///< 持ち主のID
+    bool IsFinished() const { return m_isFinished; }                                    ///< 完走したか
+    bool IsTimeout() const { return m_secondsSinceReceive > TIMEOUT_SEC; }              ///< 通信が途絶えているか
 
     // ---- IRaceVehicle ----
     float GetRaceProgress() const override { return m_renderProgress; } ///< 表示中の進行度（先読み済み）
     uint8_t GetId() const override { return m_clientId; }               ///< 持ち主のID
 
 private:
-    static constexpr float FRAMES_PER_SEC = 60.0f;      ///< 1/60秒あたりの速度を秒あたりに直す係数
-    static constexpr float BLEND_SEC = 0.1f;            ///< 新しい状態へ寄せきるまでの時間
-    static constexpr float MAX_PREDICT_SEC = 0.3f;      ///< 先読みする上限
-    static constexpr float GLIDE_SEC = 0.2f;            ///< 上限を超えた後に惰性で進む時間の目安
-    static constexpr float SNAP_DISTANCE = 1000.0f;     ///< これ以上ずれたら滑らせずに瞬間移動する
-    static constexpr float MAX_YAW_RATE_DEG = 540.0f;   ///< 旋回速度の上限（度/秒）
-    static constexpr uint32_t MIN_RATE_SAMPLE_MS = 10;  ///< 変化の速さを求めるのに必要な送信間隔
-    static constexpr uint32_t MAX_RATE_SAMPLE_MS = 500; ///< これより空いたら変化の速さは求めない
-    static constexpr float TIMEOUT_SEC = 2.0f;          ///< 通信が途絶えたとみなす時間
+    static constexpr float BLEND_SEC = 0.1f;        ///< 新しい状態へ寄せきるまでの時間
+    static constexpr float SNAP_DISTANCE = 1000.0f; ///< これ以上ずれたら滑らせずに瞬間移動する
+    static constexpr float TIMEOUT_SEC = 2.0f;      ///< 通信が途絶えたとみなす時間
 
-    /// @brief 位置・速度・向きをまとめた動き
-    struct Motion
-    {
-        float posX = 0.0f, posY = 0.0f, posZ = 0.0f;
-        float velX = 0.0f, velZ = 0.0f; ///< 秒速
-        float yawDeg = 0.0f;            ///< 向き（度）
-        float yawRateDeg = 0.0f;        ///< 旋回速度（度/秒）
-    };
+    using Motion = RemoteMotion; ///< 位置・速度・向きをまとめた動き
 
     /// @brief 最後に届いた状態
     struct Snapshot
@@ -140,8 +129,6 @@ private:
     float GetAgeSec(uint32_t nowLocalMs) const;                   ///< 送信されてから今までの時間
     Motion PredictLatest(uint32_t nowLocalMs) const;              ///< 最後に届いた状態から「今」を予測する
     Motion ComputeRenderMotion(uint32_t nowLocalMs) const;        ///< 補正を反映した表示用の動きを求める
-    static float ToPredictSec(float ageSec);                      ///< 先読みに使う時間（上限を超えたら惰性で止まる）
-    static float ToSpeedScale(float ageSec);                      ///< 先読みの上限を超えた後の減速率
     TransformData MakeWorldTransform(const Motion& motion) const; ///< 車体のワールド姿勢を作る
     void ApplyAllParts(const TransformData& world);               ///< 全パーツの行列を更新する
     void DrawAllParts(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj, float alpha); ///< 全パーツを描画する

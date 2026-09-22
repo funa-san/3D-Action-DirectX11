@@ -339,6 +339,9 @@
     <ClCompile Include="FixedStepTimer.cpp">
       <Filter>ソース ファイル\Core</Filter>
     </ClCompile>
+    <ClCompile Include="RemotePrediction.cpp">
+      <Filter>ソース ファイル\Network</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\imgui\imconfig.h">
@@ -570,6 +573,9 @@
       <Filter>ヘッダー ファイル\Core</Filter>
     </ClInclude>
     <ClInclude Include="..\Shared\NetworkPacket.h">
+      <Filter>ヘッダー ファイル\Network</Filter>
+    </ClInclude>
+    <ClInclude Include="RemotePrediction.h">
       <Filter>ヘッダー ファイル\Network</Filter>
     </ClInclude>
   </ItemGroup>
