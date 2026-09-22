@@ -9,6 +9,11 @@
 #include "SkyBoxComponent.h"
 #include "ShowcaseCarComponent.h"
 #include "Sound.h"
+#include "TimeManager.h"
+#include "LightingManager.h"
+#include "NetworkNoticeUI.h"
+
+#include <iostream>
 
 LobbyScene::LobbyScene(TitleToLobbyData&& data)
 {
@@ -45,7 +50,6 @@ LobbyScene::LobbyScene(TitleToLobbyData&& data)
 
 void LobbyScene::Init(ID3D11Device* device)
 {
-    Input::Create();
     // 初期化時に渡されたデバイスを記憶しておく
     m_pDevice = device;
 
@@ -72,9 +76,9 @@ void LobbyScene::Init(ID3D11Device* device)
     }
     else
     {
-        // 初回 または ソロプレイからの戻り
+        // 初回、またはソロ・切断からの戻り
+        MultiplayerManager::Instance().LeaveOnline();
         MultiplayerManager::Instance().Init();
-        MultiplayerManager::Instance().ResetLobbyState();
         m_state = LobbyState::ModeSelect;
     }
 
@@ -85,7 +89,7 @@ void LobbyScene::Init(ID3D11Device* device)
         if (showcaseComp)
         {
             // 元の速度に戻す
-            showcaseComp->SetSpinSpeed(0.3f);
+            showcaseComp->SetSpinSpeed(18.0f);
         }
     }
 
@@ -100,9 +104,17 @@ void LobbyScene::Update()
 {
     Input::Update();
 
-    if (m_waitTime > 0)
+    const float dt = TimeManager::Instance().GetDeltaTime();
+
+    if (m_waitTime > 0.0f)
     {
-        m_waitTime--;
+        m_waitTime -= dt;
+    }
+
+    // 通知の表示時間を進める
+    if (m_noticeTimer > 0.0f)
+    {
+        m_noticeTimer -= dt;
     }
 
     // 3Dモデルの更新
@@ -115,7 +127,7 @@ void LobbyScene::Update()
     }
 
     // 待機中なら以降のロジックは処理しない
-    if (m_waitTime > 0) return;
+    if (m_waitTime > 0.0f) return;
 
     // 状態に応じた入力判定やネットワークのロジック処理
     ProcessStateLogic();
@@ -134,7 +146,9 @@ void LobbyScene::Update3DModels()
         obj->Update();
     }
 
-    if (m_cameraComp) {
+    if (m_cameraComp) 
+    {
+        LightingManager::Instance().SetCameraPos(m_cameraComp->GetEye());
         m_view = m_cameraComp->GetView();
         m_proj = m_cameraComp->GetProj();
     }
@@ -188,23 +202,24 @@ void LobbyScene::ProcessModeSelectLogic()
         // 決定のSE
         Sound::Instance().Play(SOUND_LABEL::DecisionSE);
 
-        if (m_cursorIndex == 0) // ソロモード選択時
+        if (m_cursorIndex == 0) // ソロモード
         {
-            MultiplayerManager::Instance().SetOnlineMode(false);
-            SceneManager::Instance().ChangeScene(new GameScene(), m_pDevice);
+            MultiplayerManager::Instance().LeaveOnline();
+            SceneManager::Instance().ChangeScene(std::make_unique<GameScene>(), m_pDevice);
         }
-        else // マルチモード選択時
+        else // マルチモード
         {
-            // サーバー接続に成功した場合のみマルチ待機画面へ移行する
-            if (MultiplayerManager::Instance().SetOnlineMode(true))
+            // 接続できた場合のみ待機画面へ進む（入室の可否はこの後サーバーから届く）
+            if (MultiplayerManager::Instance().StartOnline())
             {
                 m_isReady = true;
                 m_state = LobbyState::TransitionToMulti;
             }
             else
             {
-                // 接続失敗時は画面を進めずコンソールにエラーを出す
-                std::cout << "[Lobby Error] Failed to connect to server. Please start GameServer.exe first!" << std::endl;
+                m_noticeText = NetworkNoticeUI::CONNECT_FAILED_TEXT;
+                m_noticeTimer = NOTICE_DISPLAY_SEC;
+                std::cout << "[Lobby Error] Failed to connect to server." << std::endl;
             }
         }
     }
@@ -213,55 +228,43 @@ void LobbyScene::ProcessModeSelectLogic()
 // マルチプレイ待機中のネットワークロジック
 void LobbyScene::ProcessWaitingLogic()
 {
+    auto& netManager = MultiplayerManager::Instance();
+
     // アニメーション完了判定
     if (m_state == LobbyState::TransitionToMulti && m_uiManager->IsTransitionComplete())
     {
         m_state = LobbyState::WaitingForMatch;
     }
 
-    // TCPでのパケット受信処理
-    MultiplayerManager::Instance().UpdateLobby();
+    // TCPの受信と接続の確認
+    netManager.UpdateLobby();
+
+    // 入室を断られた・通信が切れた場合はモード選択へ戻す
+    if (!netManager.IsOnlineMode())
+    {
+        ReturnToModeSelect();
+        return;
+    }
 
     if (m_state == LobbyState::WaitingForMatch)
     {
-        auto& netManager = MultiplayerManager::Instance();
-        bool isHost = netManager.IsHost();
-        const auto& players = netManager.GetPlayersInRoom();
-        bool isEveryoneReady = (players.size() > 0) && (netManager.GetReadyMemberCount() == players.size());
+        const int roomCount = netManager.GetRoomMemberCount();
+        const bool isEveryoneReady = (roomCount > 0) && (netManager.GetReadyMemberCount() == roomCount);
 
-        // 準備 / キャンセルの切り替え（Enter / Aボタン）
+        // 準備 / キャンセルの切り替え
         if (Input::GetKeyRelease(VK_RETURN) || Input::GetButtonRelease(XINPUT_A))
         {
-            // 自分の現在の状態を取得して、音を切り替える
-            bool isReadyNow = netManager.IsPlayerReady(netManager.GetMyClientId());
-
-            if (!isReadyNow) 
-            {
-                // これからReadyになる場合
-                Sound::Instance().Play(SOUND_LABEL::ReadySE);
-            }
-            else 
-            {
-                // キャンセルして準備中に戻る場合
-                Sound::Instance().Play(SOUND_LABEL::CancelSE);
-            }
+            const bool isReadyNow = netManager.IsPlayerReady(netManager.GetMyClientId());
+            Sound::Instance().Play(isReadyNow ? SOUND_LABEL::CancelSE : SOUND_LABEL::ReadySE);
 
             netManager.SendReadySignal();
         }
 
-        // ゲームスタートの判定（ホスト専用）
-        // ホスト権限を持ち、かつ部屋の全員が準備完了状態の時だけ入力を受け付ける
-        if (isHost && isEveryoneReady)
+        // 開始要求（ホストのみ）。実際に開始するかはサーバーが判定する
+        if (netManager.IsHost() && isEveryoneReady)
         {
-            // アナログ値（0.0f ～ 1.0f）で取得し、半分（0.5f）以上押し込まれたらONとする
-            bool isLTPressed = Input::GetLeftTrigger() > 0.5f;
-            bool isRTPressed = Input::GetRightTrigger() > 0.5f;
-
-            // LTとRTが両方押し込まれていたらスタート
-            bool startPadPressed = (isLTPressed && isRTPressed);
-
-            // キーボードのスペースキーでもスタートできるように
-            bool startKeyPressed = Input::GetKeyTrigger(VK_SPACE);
+            const bool startPadPressed = (Input::GetLeftTrigger() > 0.5f) && (Input::GetRightTrigger() > 0.5f);
+            const bool startKeyPressed = Input::GetKeyTrigger(VK_SPACE);
 
             if (startKeyPressed || startPadPressed)
             {
@@ -270,11 +273,30 @@ void LobbyScene::ProcessWaitingLogic()
         }
     }
 
-    // ホストから開始合図を受け取った場合
-    if (MultiplayerManager::Instance().IsGameStarted())
+    // サーバーから開始通知が届いた
+    if (netManager.IsGameStarted())
     {
-        SceneManager::Instance().ChangeScene(new GameScene(), m_pDevice);
+        SceneManager::Instance().ChangeScene(std::make_unique<GameScene>(), m_pDevice);
     }
+}
+
+void LobbyScene::ReturnToModeSelect()
+{
+    auto& netManager = MultiplayerManager::Instance();
+
+    // 状態を捨てる前に理由を控えておく
+    m_noticeText = NetworkNoticeUI::ToMessageText(netManager.GetConnectionState(), netManager.GetRejectReason());
+    m_noticeTimer = NOTICE_DISPLAY_SEC;
+
+    netManager.LeaveOnline();
+
+    m_isReady = false;
+    m_state = LobbyState::ModeSelect;
+
+    // 直後の決定ボタンの誤入力を防ぐ
+    m_waitTime = 0.5f;
+
+    Sound::Instance().Play(SOUND_LABEL::CancelSE);
 }
 
 void LobbyScene::SetupShowroom(ID3D11Device* device)
@@ -349,20 +371,26 @@ void LobbyScene::Draw(ID3D11DeviceContext* context)
         obj->Draw(context, m_view, m_proj);
     }
     if (m_stageManager) m_stageManager->Draw(context, m_view, m_proj);
+}
 
-    // UIとImGuiの描画
-    if (m_uiManager)
+void LobbyScene::DrawUI(ID3D11DeviceContext* context)
+{
+    if (!m_uiManager) return;
+
+    auto& net = MultiplayerManager::Instance();
+    m_uiManager->Draw(m_state);
+
+    m_uiManager->DrawImGui(
+        m_isReady,                               // モード選択が終わったか
+        net.IsHost(),                            // 自分がホストか
+        net.IsPlayerReady(net.GetMyClientId()),  // 自分が準備完了しているか
+        net.GetRoomMemberCount(),                // 部屋にいる合計人数
+        net.GetReadyMemberCount(),               // 準備完了している人数
+        net.GetTargetPlayerCount()               // 最大人数
+    );
+
+    if (m_noticeTimer > 0.0f && m_noticeText != nullptr)
     {
-        auto& net = MultiplayerManager::Instance();
-        m_uiManager->Draw(m_state);
-
-        m_uiManager->DrawImGui(
-            m_isReady,                               // モード選択が終わったか
-            net.IsHost(),                            // 自分がホストか
-            net.IsPlayerReady(net.GetMyClientId()),  // 自分が準備完了しているか
-            net.GetReadyPlayerCount(),               // 部屋にいる合計人数
-            net.GetReadyMemberCount(),               // 準備完了している人数
-            net.GetTargetPlayerCount()               // 最大人数
-        );
+        NetworkNoticeUI::Draw(m_noticeText, nullptr);
     }
 }

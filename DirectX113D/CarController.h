@@ -19,7 +19,9 @@
 class CarController : public Component, public IRaceVehicle
 {
 private:
-    int m_hitCooldown = 0;
+    // 多段ヒット防止の残り無敵時間
+    float m_hitCooldown = 0.0f;
+
     bool m_isOnRoad = true;
     DirectX::XMFLOAT3 m_oldPos = { 0.0f, 0.0f, 0.0f };
     DirectX::XMFLOAT3 m_oldBumperPos = { 0.0f, 0.0f, 0.0f };
@@ -33,6 +35,7 @@ private:
     CarInputState m_currentInput;
 
     bool m_isControlEnabled = false; ///< プレイヤーの操作を受け付けるかどうかのフラグ
+    uint32_t m_physicsTimeMs = 0;    ///< 今の位置を計算した時刻（ゴールした瞬間の補間に使う）
 
     // サウンドの音量を滑らかに変化させるための変数
     float m_accelVolume = 0.0f;
@@ -65,7 +68,12 @@ public:
     RaceData& GetRaceData() { return m_raceData; }
     const RaceData& GetRaceData() const { return m_raceData; }
 
-    void Update(float dt);
+    /**
+     * @brief 入力と物理を1ステップ進める（固定間隔で呼ぶ）
+     * @param stepSec 1ステップの時間（秒）
+     * @param stepTimeMs このステップが表す時刻（ゴールの補間と送信時刻に使う）
+     */
+    void FixedUpdate(float stepSec, uint32_t stepTimeMs);
     void DrawDebugGUI();
 
     void SaveConfig() { if (m_physics) m_physics->SaveConfig("Asset/Config/car_physics.json"); }
@@ -73,18 +81,15 @@ public:
 
     void SetIsOnRoad(bool flag) { m_isOnRoad = flag; }
 
-    void SetCarObjects(
-        GameObject* car, TransformData* baseCar,
-        GameObject* fl, TransformData* baseFL,
-        GameObject* fr, TransformData* baseFR,
-        GameObject* rl, TransformData* baseRL,
-        GameObject* rr, TransformData* baseRR
-    ) {
-    }
+    bool IsInvincible() const { return m_hitCooldown > 0.0f; }
 
-    bool IsInvincible() const { return m_hitCooldown > 0; }
-    void SetInvincibleTimer(int frames) { m_hitCooldown = frames; }
-    void UpdateInvincibleTimer() { if (m_hitCooldown > 0) m_hitCooldown--; }
+    /**
+     * @brief 多段ヒット防止の無敵時間をセットする
+     * @param seconds 無敵にする秒数
+     */
+    void SetInvincibleTimer(float seconds) { m_hitCooldown = seconds; }
+
+    void UpdateInvincibleTimer(float dt) { if (m_hitCooldown > 0.0f) m_hitCooldown -= dt; }
 
     void AddKnockback(float pushX, float pushZ) {
         if (m_physics) m_physics->AddKnockback(pushX, pushZ);
@@ -100,16 +105,42 @@ public:
 
     std::array<DirectX::XMFLOAT3, 4> GetCarCorners() const;
 
+    /// @brief フロントバンパーの位置（ゴールラインの判定に使う）
+    DirectX::XMFLOAT3 GetFrontBumperPos() const;
+
+    /// @brief 今の位置を計算した時刻
+    uint32_t GetPhysicsTimeMs() const { return m_physicsTimeMs; }
+
     // --- IRaceVehicle の実装 ---
-    DirectX::XMFLOAT3 GetFrontBumperPos() const override;
-    int GetVirtualLap() const override { return m_raceData.GetVirtualLap(); }
-    uint8_t GetId() const override;
+    float GetRaceProgress() const override { return m_raceData.GetTotalProgress(); } ///< スタートからの進行度
+    uint8_t GetId() const override;                                                  ///< 自分のID
 
     // --- 外部取得用ゲッター ---
     float GetForwardSpeed() const { return m_physics ? m_physics->GetForwardSpeed() : 0.0f; }
     float GetVelocityX() const { return m_physics ? m_physics->GetVelocityX() : 0.0f; }
     float GetVelocityZ() const { return m_physics ? m_physics->GetVelocityZ() : 0.0f; }
+    
+    /**
+     * @brief 車体の向きに沿って前進している速さを返す（バック中・停止中は0）
+     */
+    float GetForwardDriveSpeed() const
+    {
+        const float driveSpeed = -GetForwardSpeed();
+        return (driveSpeed > 0.0f) ? driveSpeed : 0.0f;
+    }
+
+    /**
+     * @brief タイヤが滑っているか（スモークの発生判定用）
+     */
+    bool IsDrifting() const { return m_physics ? m_physics->IsDrifting() : false; }
+    float GetLateralSpeed() const { return m_physics ? m_physics->GetLateralSpeed() : 0.0f; }
+
     float GetSteer() const { return m_currentInput.turn * -30.0f; }
+
+    /**
+     * @brief サイドブレーキが引かれているか（他車へ同期して後輪をロックさせるため）
+     */
+    bool IsHandbrake() const { return m_currentInput.handbrake; }
     void SetControlEnabled(bool enabled) { m_isControlEnabled = enabled; }
     bool IsControlEnabled() const { return m_isControlEnabled; }
 };

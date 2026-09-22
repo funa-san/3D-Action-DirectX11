@@ -6,6 +6,9 @@
  */
 #pragma once
 #include "TransformData.h"
+#include "GameSceneUIEditor.h"
+#include "TimeManager.h"
+
 #include <d3d11.h>
 #include <string>
 #include <map>
@@ -14,6 +17,7 @@
 class CarController;
 class CameraComponent;
 class MultiplayerManager;
+class GameSceneUI;
 
 class DebugUIManager
 {
@@ -25,6 +29,30 @@ private:
     std::map<std::string, TransformData>* m_pObjectTransforms = nullptr;
     std::string m_savePath;
     MultiplayerManager* m_multiplayerManager = nullptr;
+
+    // UI配置の調整パネル（ウィンドウはこのクラスが持ち、中身は専用クラスが描く）
+    GameSceneUI* m_gameUI = nullptr;
+    GameSceneUIEditor m_gameUIEditor;
+
+    /**
+     * @brief 通信の状態とシミュレータを表示する
+     */
+    void DrawNetworkTab();
+
+    /**
+     * @brief 自車のTransform・カメラ・物理パラメータを表示する
+     */
+    void DrawPlayerTab();
+
+    /**
+     * @brief ライティングとポストプロセスを表示する
+     */
+    void DrawGraphicsTab();
+
+    /**
+     * @brief ゲーム中UIの配置調整を表示する
+     */
+    void DrawGameUITab();
 
 public:
     DebugUIManager() = default;
@@ -40,7 +68,8 @@ public:
         TransformData* allOffset,
         std::map<std::string, TransformData>* objectTransforms,
         const std::string& savePath,
-        MultiplayerManager* multiplayerManager
+        MultiplayerManager* multiplayerManager,
+        GameSceneUI* gameUI
     );
 
     /**

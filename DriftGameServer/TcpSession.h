@@ -1,0 +1,82 @@
+/**
+ * @file TcpSession.h
+ * @brief クライアント1人分のTCP接続（送受信バッファと生存確認）を管理するクラス
+ * @details
+ * 非ブロッキングの send は一度に全部送れるとは限らないため、送信キューを持ちます。
+ * キューなしで送ると、回線が詰まった時にパケットの途中が欠け、
+ * それ以降のストリームがすべて読めなくなります。
+ */
+#pragma once
+#include <winsock2.h>
+#include <cstdint>
+#include <vector>
+#include <stdexcept>
+#include <type_traits>
+#include "Packet.h"
+
+class TcpSession
+{
+public:
+    TcpSession(SOCKET sock, uint32_t peerIpV4, uint64_t nowMs);
+    ~TcpSession();
+
+    // ソケットを所有しているためコピー禁止
+    TcpSession(const TcpSession&) = delete;
+    TcpSession& operator=(const TcpSession&) = delete;
+
+    SOCKET GetSocket() const { return m_socket; }
+    uint32_t GetPeerIpV4() const { return m_peerIpV4; }
+
+    // --- 入室状態 ---
+    void Join(uint8_t id) { m_id = id; m_isJoined = true; }
+    uint8_t GetId() const { return m_id; }
+    bool IsJoined() const { return m_isJoined; }
+
+    // --- 生存確認 ---
+    void Touch(uint64_t nowMs) { m_lastRecvMs = nowMs; }
+    uint64_t GetLastRecvMs() const { return m_lastRecvMs; }
+    uint64_t GetConnectedMs() const { return m_connectedMs; }
+
+    // --- 切断予約（走査中に消すと危険なので、印を付けて後でまとめて消す） ---
+    void MarkForClose() { m_shouldClose = true; }
+    bool ShouldClose() const { return m_shouldClose; }
+
+    // --- 受信 ---
+    void AppendData(const char* data, int size);
+    std::vector<std::vector<char>> ExtractPackets();
+
+    // --- 送信 ---
+    template <typename T>
+    void Send(const T& packet)
+    {
+        static_assert(std::is_trivially_copyable_v<T>, "Only trivially copyable types can be sent.");
+        QueueSend(reinterpret_cast<const char*>(&packet), sizeof(T));
+    }
+
+    /**
+     * @brief 送信キューをOSへ渡せるだけ渡す（残りは書き込み可能になってから送る）
+     */
+    void FlushSend();
+    bool HasPendingSend() const { return !m_sendBuffer.empty(); }
+
+private:
+    // メモリ枯渇攻撃を防ぐための上限
+    static constexpr size_t MAX_RECV_BUFFER_SIZE = 64 * 1024;
+
+    // ここまで溜まるのは、相手が受信していない（回線が死んでいる）状態
+    static constexpr size_t MAX_SEND_BUFFER_SIZE = 64 * 1024;
+
+    SOCKET m_socket;
+    uint32_t m_peerIpV4;      ///< accept時の接続元IP（UDPのなりすまし検証用）
+    uint8_t m_id = 0;
+    bool m_isJoined = false;
+    bool m_shouldClose = false;
+
+    uint64_t m_connectedMs;
+    uint64_t m_lastRecvMs;
+
+    std::vector<char> m_recvBuffer;
+    std::vector<char> m_sendBuffer;
+
+    void QueueSend(const char* data, size_t size);
+};

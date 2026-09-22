@@ -6,8 +6,9 @@
  * メモリリークを防ぐため、DirectXオブジェクトはすべて Microsoft::WRL::ComPtr で管理しています。
  */
 #pragma once
-#include <winsock2.h>
 #include "Window.h"
+#include "RenderTexture.h"
+#include "PostProcess.h"
 #include <d3d11.h> 
 #include <wrl/client.h>
 
@@ -23,13 +24,26 @@ private:
     Microsoft::WRL::ComPtr<ID3D11DeviceContext> m_pDeviceContext;
     Microsoft::WRL::ComPtr<IDXGISwapChain> m_pSwapChain;
     Microsoft::WRL::ComPtr<ID3D11RenderTargetView> m_pRenderTargetView;
-    Microsoft::WRL::ComPtr<ID3D11DepthStencilView> m_pDepthStencilView;
+
+    // ポストプロセス用のオフスクリーン描画先と、全画面転送処理
+    RenderTexture m_sceneRT;
+    PostProcess m_postProcess;
+
+    // 現在のバックバッファのサイズと、内部解像度の配置情報
+    UINT m_backBufferWidth = 1280;
+    UINT m_backBufferHeight = 720;
+    ScreenLayout m_screenLayout;
 
     /**
      * @brief アプリケーションのメインループ（1フレームの処理）
      * @return bool 実行を継続する場合はtrue、終了要求があればfalse
      */
     bool GameLoop();
+
+    /**
+     * @brief ウィンドウサイズの変化を検知し、スワップチェーンを作り直す
+     */
+    void UpdateBackBufferSize();
 
 public:
     /**
@@ -47,4 +61,9 @@ public:
      * @brief アプリケーション終了時のクリーンアップ処理
      */
     void Terminate();
+
+    /**
+     * @brief ポストプロセスの設定をデバッグUIから調整するためのアクセサ
+     */
+    PostProcess& GetPostProcess() { return m_postProcess; }
 };

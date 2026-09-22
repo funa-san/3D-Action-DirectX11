@@ -1,7 +1,6 @@
 #include "StageEditorScene.h"
 #include "SceneManager.h"
 #include "GameScene.h"
-#include "TestRotateComponent.h"
 #include "ModelFactory.h"
 
 #include "Input.h"
@@ -10,13 +9,14 @@
 
 StageEditorScene::~StageEditorScene()
 {
-    Input::Release();
+    // シーンを抜けるときに振動を持ち越さない
+    Input::StopVibration();
+
     m_stageManager.Save(m_editingSpline.GetPoints());
 }
 
 void StageEditorScene::Init(ID3D11Device* device)
 {
-    Input::Create();
     m_pDevice = device;
 
     // カメラの初期化
@@ -95,7 +95,7 @@ void StageEditorScene::Update()
 
     if (changeToGame)
     {
-        SceneManager::Instance().ChangeScene(new GameScene(), m_pDevice);
+        SceneManager::Instance().ChangeScene(std::make_unique<GameScene>(), m_pDevice);
         return;
     }
 
@@ -104,7 +104,7 @@ void StageEditorScene::Update()
     // ==========================================
     ImGui::Begin("Road Editor");
 
-    m_stageManager.DrawSpawnEditorImGui();
+    m_stageEditorUI.DrawSpawnEditor(m_stageManager);
 
     ImGui::Spacing();
     ImGui::Separator();
@@ -236,7 +236,8 @@ void StageEditorScene::Update()
     DirectX::XMFLOAT3 playerPos = { 0.0f, 0.0f, 0.0f };
     m_stageManager.Update();
 
-    m_stageManager.DrawEditorGUI(m_pDevice, playerPos, m_editingSpline.GetPoints(), m_roadGenerator.GetCenterPoints());
+    m_stageEditorUI.DrawStageEditor(m_stageManager, m_pDevice, playerPos,
+        m_editingSpline.GetPoints(), m_roadGenerator.GetCenterPoints());
  }
 
 void StageEditorScene::Draw(ID3D11DeviceContext* context)

@@ -1,5 +1,6 @@
 #pragma once
 #include <d3d11.h>
+#include <wrl/client.h>
 #include <string>
 #include <DirectXMath.h>
 
@@ -9,7 +10,7 @@
 class Sprite2D
 {
 private:
-    ID3D11ShaderResourceView* m_pSRV = nullptr; // テクスチャのデータ
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_pSRV; // テクスチャのデータ
     DirectX::XMFLOAT2 m_pos;                    // 画面上のXY座標
     DirectX::XMFLOAT2 m_scale;                  // 拡大縮小
     DirectX::XMFLOAT4 m_color;                  // RGBAカラー（半透明など）
@@ -26,7 +27,6 @@ private:
 
 public:
     Sprite2D();
-    ~Sprite2D();
 
     /**
      * @brief 画像ファイルを読み込む

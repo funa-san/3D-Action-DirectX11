@@ -1,0 +1,296 @@
+#include "RaceFlowController.h"
+
+#include "CarController.h"
+#include "CameraComponent.h"
+#include "TransformData.h"
+#include "ICarInput.h"
+#include "Input.h"
+#include "Sound.h"
+#include "MultiplayerManager.h"
+#include "NetworkClock.h"
+#include "SceneManager.h"
+#include "TitleScene.h"
+#include "LobbyScene.h"
+#include "GameScene.h"
+
+#include <algorithm>
+#include <cmath>
+
+void RaceFlowController::Init(RaceManager* raceManager,
+    std::shared_ptr<CarController> carController,
+    std::shared_ptr<CameraComponent> cameraComp,
+    const TransformData* allOffset,
+    ID3D11Device* device)
+{
+    m_pRaceManager = raceManager;
+    m_carController = carController;
+    m_cameraComp = cameraComp;
+    m_pAllOffset = allOffset;
+    m_pDevice = device;
+}
+
+void RaceFlowController::Update(float dt)
+{
+    if (!m_pRaceManager || !m_carController) return;
+
+    // 回線が切れたらレースを続けず、通知を出してタイトルへ戻す
+    if (IsConnectionLost())
+    {
+        ProcessConnectionLostState();
+        return;
+    }
+
+    // 分岐前の状態で共通処理を判定する
+    const RaceState currentState = m_pRaceManager->GetState();
+
+    switch (currentState)
+    {
+    case RaceState::WaitSync:
+    case RaceState::Countdown:
+    case RaceState::Go:           ProcessStartSequence();     break;
+    case RaceState::Ranking:      ProcessRankingState();      break;
+    case RaceState::ResultSelect: ProcessResultSelectState(); break;
+    default: break;
+    }
+
+    ProcessRaceTransitionLogic(currentState);
+
+    if (m_localGoalTimer > 0.0f)
+    {
+        m_localGoalTimer -= dt;
+    }
+}
+
+void RaceFlowController::ProcessStartSequence()
+{
+    PlayIntroCameraOnce();
+
+    const RaceState current = m_pRaceManager->GetState();
+    if (current == RaceState::WaitSync)
+    {
+        m_carController->SetControlEnabled(false);
+    }
+
+    if (!TryResolveGoTime()) return;
+
+    // 残り時間は時計の差で求める（処理落ちしても、他の人と同じ瞬間にGOになる）
+    const int32_t remainingMs = static_cast<int32_t>(m_goLocalMs - NetworkClock::NowMs());
+    const float secondsUntilGo = static_cast<float>(remainingMs) / 1000.0f;
+
+    // UIは Countdown で 2.99→0、Go で 0→-1 のタイマーを想定している
+    const float timer = std::min(secondsUntilGo, COUNTDOWN_SEC - 0.01f);
+
+    const RaceState next = ToStartPhase(secondsUntilGo);
+    if (next != current)
+    {
+        EnterStartPhase(current, next);
+    }
+    else if (current == RaceState::Countdown)
+    {
+        // 秒が切り替わった瞬間に 2, 1 の音を鳴らす
+        if (static_cast<int>(m_pRaceManager->GetCountdownTimer()) != static_cast<int>(timer))
+        {
+            Sound::Instance().Play(SOUND_LABEL::CountdownSE);
+        }
+    }
+
+    m_pRaceManager->SetCountdownTimer(timer);
+}
+
+void RaceFlowController::PlayIntroCameraOnce()
+{
+    if (!m_isFirstFrame) return;
+    m_isFirstFrame = false;
+
+    // 真正面だと回り込む向きがブレるため、約170度ずらして始める
+    const float carYawRad = DirectX::XMConvertToRadians(m_pAllOffset->rotY);
+    m_cameraComp->SetCurrentYaw(carYawRad + 3.0f);
+    m_cameraComp->SnapToTarget();
+    m_cameraComp->SetCinematicMode(true);
+}
+
+bool RaceFlowController::TryResolveGoTime()
+{
+    if (m_hasGoTime) return true;
+
+    const auto& net = MultiplayerManager::Instance();
+    if (net.IsOnlineMode())
+    {
+        // 全員の読み込みが終わると、サーバーからGOの時刻が届く
+        const std::optional<uint32_t> goLocalMs = net.GetGoLocalTime();
+        if (!goLocalMs) return false;
+
+        m_goLocalMs = *goLocalMs;
+    }
+    else
+    {
+        m_goLocalMs = NetworkClock::NowMs() + OFFLINE_START_DELAY_MS;
+    }
+
+    m_hasGoTime = true;
+
+    // レースタイムもGOの時刻から数える
+    m_pRaceManager->SetRaceStartTime(m_goLocalMs);
+    return true;
+}
+
+RaceState RaceFlowController::ToStartPhase(float secondsUntilGo)
+{
+    if (secondsUntilGo > COUNTDOWN_SEC)   return RaceState::WaitSync;
+    if (secondsUntilGo > 0.0f)            return RaceState::Countdown;
+    if (secondsUntilGo > -GO_DISPLAY_SEC) return RaceState::Go;
+    return RaceState::Racing;
+}
+
+void RaceFlowController::EnterStartPhase(RaceState current, RaceState next)
+{
+    m_pRaceManager->SetState(next);
+
+    // 導入が終わったらカメラを通常に戻す
+    if (current == RaceState::WaitSync)
+    {
+        m_cameraComp->SetCinematicMode(false);
+    }
+
+    switch (next)
+    {
+    case RaceState::Countdown:
+        Sound::Instance().Play(SOUND_LABEL::CountdownSE);
+        break;
+
+    case RaceState::Go:
+        m_carController->SetControlEnabled(true);
+        Sound::Instance().Play(SOUND_LABEL::GoSE);
+        Sound::Instance().Play(SOUND_LABEL::GameBGM);
+        break;
+
+    case RaceState::Racing:
+        // 読み込みが遅れてGOを過ぎていた場合も、ここで操作とBGMを始める
+        m_carController->SetControlEnabled(true);
+        if (!Sound::Instance().IsPlaying(SOUND_LABEL::GameBGM))
+        {
+            Sound::Instance().Play(SOUND_LABEL::GameBGM);
+        }
+        break;
+
+    default:
+        break;
+    }
+}
+
+void RaceFlowController::ProcessRankingState()
+{
+    if (Input::GetKeyTrigger(VK_RETURN) || Input::GetButtonTrigger(XINPUT_A))
+    {
+        m_pRaceManager->SetState(RaceState::ResultSelect);
+    }
+}
+
+void RaceFlowController::ProcessResultSelectState()
+{
+    const float stickY = Input::GetLeftAnalogStick().y;
+    const bool upInput = Input::GetKeyTrigger(VK_UP) || Input::GetButtonTrigger(XINPUT_UP) || (stickY > 0.5f && !m_stickMoved);
+    const bool downInput = Input::GetKeyTrigger(VK_DOWN) || Input::GetButtonTrigger(XINPUT_DOWN) || (stickY < -0.5f && !m_stickMoved);
+
+    if (upInput)
+    {
+        Sound::Instance().Play(SOUND_LABEL::CursorSE);
+        m_resultCursorIndex--;
+        if (m_resultCursorIndex < 0) m_resultCursorIndex = 2;
+        m_stickMoved = true;
+    }
+    else if (downInput)
+    {
+        Sound::Instance().Play(SOUND_LABEL::CursorSE);
+        m_resultCursorIndex++;
+        if (m_resultCursorIndex > 2) m_resultCursorIndex = 0;
+        m_stickMoved = true;
+    }
+
+    if (std::abs(stickY) < 0.2f) m_stickMoved = false;
+
+    if (!(Input::GetKeyTrigger(VK_RETURN) || Input::GetButtonTrigger(XINPUT_A))) return;
+
+    Sound::Instance().Play(SOUND_LABEL::DecisionSE);
+    StopRaceSounds();
+
+    auto& net = MultiplayerManager::Instance();
+
+    switch (m_resultCursorIndex)
+    {
+    case 0: // タイトルへ
+        net.LeaveOnline();
+        SceneManager::Instance().ChangeScene(std::make_unique<TitleScene>(), m_pDevice);
+        break;
+
+    case 1: // ロビーへ（オンラインからは抜ける）
+        net.LeaveOnline();
+        SceneManager::Instance().ChangeScene(std::make_unique<LobbyScene>(), m_pDevice);
+        break;
+
+    case 2: // 再戦
+        if (net.IsOnlineMode())
+        {
+            SceneManager::Instance().ChangeScene(std::make_unique<LobbyScene>(), m_pDevice);
+        }
+        else
+        {
+            SceneManager::Instance().ChangeScene(std::make_unique<GameScene>(), m_pDevice);
+        }
+        break;
+    }
+}
+
+void RaceFlowController::ProcessRaceTransitionLogic(RaceState currentState)
+{
+    auto& raceData = m_carController->GetRaceData();
+
+    // ゴールした瞬間の演出（ゴールの判定とタイムは RaceManager が決める）
+    if (m_pRaceManager->ConsumeGoalEvent())
+    {
+        Sound::Instance().Play(SOUND_LABEL::GoalSE);
+
+        // 自分の画面のGOAL演出だけを始める
+        m_localGoalTimer = 3.0f;
+
+        // ゴール後はAIが運転する
+        m_carController->SetInputStrategy(std::make_unique<AIInput>());
+
+        // タイムをサーバーへ報告する（着順はサーバーが全員分をそろえて決める）
+        MultiplayerManager::Instance().ReportFinish(m_pRaceManager->GetLocalFinishTimeMs());
+        return;
+    }
+
+    // 結果が出た時点で未完走なら、AIに任せて走らせる
+    if (currentState == RaceState::Ranking && !raceData.IsFinished())
+    {
+        raceData.SetFinished(true);
+        m_carController->SetInputStrategy(std::make_unique<AIInput>());
+    }
+}
+
+bool RaceFlowController::IsConnectionLost() const
+{
+    return MultiplayerManager::Instance().GetConnectionState() == ConnectionState::Lost;
+}
+
+void RaceFlowController::ProcessConnectionLostState()
+{
+    m_carController->SetControlEnabled(false);
+
+    if (Input::GetKeyTrigger(VK_RETURN) || Input::GetButtonTrigger(XINPUT_A))
+    {
+        Sound::Instance().Play(SOUND_LABEL::DecisionSE);
+        StopRaceSounds();
+
+        MultiplayerManager::Instance().LeaveOnline();
+        SceneManager::Instance().ChangeScene(std::make_unique<TitleScene>(), m_pDevice);
+    }
+}
+
+void RaceFlowController::StopRaceSounds()
+{
+    Sound::Instance().Stop(SOUND_LABEL::AcceleratorSE);
+    Sound::Instance().Stop(SOUND_LABEL::CurveSE);
+    Sound::Instance().Stop(SOUND_LABEL::GameBGM);
+}

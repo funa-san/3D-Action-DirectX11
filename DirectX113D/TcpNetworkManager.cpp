@@ -15,13 +15,14 @@ TcpNetworkManager::~TcpNetworkManager()
 
 bool TcpNetworkManager::Connect(const std::string& ip, uint16_t port)
 {
-    WSADATA wsaData;
-    if (WSAStartup(MAKEWORD(2, 2), &wsaData) != 0) return false;
+    // Winsockの初期化はRAIIオブジェクトに任せる
+    // 接続に失敗してもデストラクタ側で確実に解放されるため、参照カウントが残らない
+    if (!m_winsock.Startup()) return false;
 
     m_socket = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (m_socket == INVALID_SOCKET)
     {
-        WSACleanup();
+        Disconnect();
         return false;
     }
 
@@ -34,10 +35,26 @@ bool TcpNetworkManager::Connect(const std::string& ip, uint16_t port)
         return false;
     }
 
+    // Nagleアルゴリズムを無効化する。
+    BOOL noDelay = TRUE;
+    if (setsockopt(m_socket, IPPROTO_TCP, TCP_NODELAY,
+        reinterpret_cast<const char*>(&noDelay), sizeof(noDelay)) == SOCKET_ERROR)
+    {
+        // 致命的ではないため、警告だけ出して接続は続行する
+        std::cout << "[TCP Warning] Failed to disable Nagle algorithm. Error: "
+            << WSAGetLastError() << std::endl;
+    }
+
     sockaddr_in serverAddr = {};
     serverAddr.sin_family = AF_INET;
     serverAddr.sin_port = htons(port);
-    inet_pton(AF_INET, ip.c_str(), &serverAddr.sin_addr);
+    // 不正なIP文字列だと sin_addr が 0 のまま残り、原因の分かりにくい接続失敗になる
+    if (inet_pton(AF_INET, ip.c_str(), &serverAddr.sin_addr) != 1)
+    {
+        std::cout << "[TCP Error] Invalid server IP address: " << ip << std::endl;
+        Disconnect();
+        return false;
+    }
 
     std::cout << "[TCP] Connecting to Server..." << std::endl;
 
@@ -45,7 +62,7 @@ bool TcpNetworkManager::Connect(const std::string& ip, uint16_t port)
     connect(m_socket, (struct sockaddr*)&serverAddr, sizeof(serverAddr));
 
     // ゲームのメインループを止めないために、
-    // select関数を用いて最大50ミリ秒だけ接続結果を待つと
+    // select関数を用いて最大50ミリ秒だけ接続結果を待つ
     fd_set writeSet;
     FD_ZERO(&writeSet);
     FD_SET(m_socket, &writeSet);
@@ -55,8 +72,8 @@ bool TcpNetworkManager::Connect(const std::string& ip, uint16_t port)
     FD_SET(m_socket, &errorSet);
 
     timeval timeout;
-    timeout.tv_sec = 0;
-    timeout.tv_usec = 50000; // 50ミリ秒
+    timeout.tv_sec = 1;
+    timeout.tv_usec = 0;
 
     int result = select(0, nullptr, &writeSet, &errorSet, &timeout);
 
@@ -75,19 +92,27 @@ bool TcpNetworkManager::Connect(const std::string& ip, uint16_t port)
 
 void TcpNetworkManager::Disconnect()
 {
+    // 接続状態に関わらず、確保済みのリソースはすべて解放する
     if (m_socket != INVALID_SOCKET)
     {
         closesocket(m_socket);
         m_socket = INVALID_SOCKET;
     }
 
+    // 中途半端に残ったストリームを次回接続時に読み込まないよう、必ずクリアする
+    m_recvBuffer.clear();
+
+    // 前回接続で送りきれなかったデータを、新しい接続に混ぜないようにする
+    m_sendBuffer.clear();
+
     if (m_isConnected)
     {
-        WSACleanup();
         m_isConnected = false;
-        m_recvBuffer.clear();
         std::cout << "[TCP] Disconnected from Server." << std::endl;
     }
+
+    // 接続に失敗した経路（m_isConnectedがfalse）でも必ず解放される
+    m_winsock.Shutdown();
 }
 
 std::vector<std::vector<char>> TcpNetworkManager::ReceivePackets()
@@ -95,62 +120,149 @@ std::vector<std::vector<char>> TcpNetworkManager::ReceivePackets()
     std::vector<std::vector<char>> completePackets;
     if (!m_isConnected || m_socket == INVALID_SOCKET) return completePackets;
 
-    char tempBuf[2048];
-    int bytesReceived = recv(m_socket, tempBuf, sizeof(tempBuf), 0);
+    // 毎フレーム呼ばれるこの関数を、送信キューの再試行ポイントとしても使う
+    if (!FlushSendBuffer()) return completePackets;
 
-    if (bytesReceived == SOCKET_ERROR)
+    // 切断を検知しても、それまでに届いていたパケットは取り出してから切断する
+    // （サーバーは入室拒否の理由を送った直後に接続を閉じるため）
+    const bool isAlive = ReceiveIntoBuffer();
+    ExtractCompletePackets(completePackets);
+
+    if (!isAlive) Disconnect();
+    return completePackets;
+}
+
+bool TcpNetworkManager::ReceiveIntoBuffer()
+{
+    char tempBuf[RECV_CHUNK_SIZE];
+
+    // OSの受信バッファが空になるまで読み切る
+    while (true)
     {
-        int error = WSAGetLastError();
-        if (error != WSAEWOULDBLOCK) // WSAEWOULDBLOCKはまだデータが無いだけなので無視
+        const int bytesReceived = recv(m_socket, tempBuf, sizeof(tempBuf), 0);
+
+        if (bytesReceived > 0)
         {
-            std::cout << "[TCP Error] Disconnected. Error: " << error << std::endl;
-            Disconnect();
-        }
-        return completePackets;
-    }
-    else if (bytesReceived > 0)
-    {
-        // 届いたデータを内部バッファの末尾に追加
-        m_recvBuffer.insert(m_recvBuffer.end(), tempBuf, tempBuf + bytesReceived);
-    }
+            m_recvBuffer.insert(m_recvBuffer.end(), tempBuf, tempBuf + bytesReceived);
 
+            if (m_recvBuffer.size() > MAX_BUFFER_SIZE)
+            {
+                std::cout << "[TCP Error] Receive buffer overflow." << std::endl;
+                return false;
+            }
+            continue;
+        }
+
+        // 相手が接続を閉じた
+        if (bytesReceived == 0)
+        {
+            std::cout << "[TCP] Server closed the connection." << std::endl;
+            return false;
+        }
+
+        const int error = WSAGetLastError();
+        if (error == WSAEWOULDBLOCK) return true;
+
+        std::cout << "[TCP Error] recv failed. Error: " << error << std::endl;
+        return false;
+    }
+}
+
+void TcpNetworkManager::ExtractCompletePackets(std::vector<std::vector<char>>& outPackets)
+{
     size_t readOffset = 0;
 
     // フレーミング処理
     // 未処理のバッファサイズがヘッダーサイズ以上残っている限りループ
     while (m_recvBuffer.size() - readOffset >= sizeof(PacketHeader))
     {
-        // 【data()にreadOffsetを足すことで、常に次に読むべきパケットの先頭を正しく指す
-        PacketHeader* header = reinterpret_cast<PacketHeader*>(m_recvBuffer.data() + readOffset);
-        uint16_t requiredSize = header->packetSize;
+        // data()にreadOffsetを足すことで、常に次に読むべきパケットの先頭を正しく指す
+        const PacketHeader* header =
+            reinterpret_cast<const PacketHeader*>(m_recvBuffer.data() + readOffset);
+        const uint16_t requiredSize = header->packetSize;
 
-        // 防御的プログラミング：パケットサイズが異常な場合はサーバー切断・攻撃とみなす
-        if (requiredSize < sizeof(PacketHeader) || requiredSize > 4096)
+        // 防御的プログラミング：パケットサイズが異常な場合は不正データとみなす
+        if (requiredSize < sizeof(PacketHeader) || requiredSize > MAX_PACKET_SIZE)
         {
-            std::cout << "[TCP Error] Invalid packet size detected." << std::endl;
+            std::cout << "[TCP Error] Invalid packet size detected: " << requiredSize << std::endl;
+
+            // Disconnect()内でバッファがクリアされるため、
+            // この後にeraseを実行すると範囲外アクセスになる。必ずreturnで抜けること
             Disconnect();
-            break;
+            return;
         }
 
         // 1つのパケットの全データがまだ届ききっていなければ、次フレームに持ち越す
         if (m_recvBuffer.size() - readOffset < requiredSize) break;
 
         // 必要なサイズ分だけ切り出してリストに追加
-        std::vector<char> packetData(
+        outPackets.emplace_back(
             m_recvBuffer.begin() + readOffset,
             m_recvBuffer.begin() + readOffset + requiredSize
         );
-        completePackets.push_back(packetData);
 
         // 次のパケットを読むためにオフセットを進める
         readOffset += requiredSize;
     }
 
-    // パケットを切り出し終わった後、処理済みの部分を1回だけ削除する
+    // パケットを切り出し終わった後、処理済みの部分を1回だけまとめて削除する
     if (readOffset > 0)
     {
         m_recvBuffer.erase(m_recvBuffer.begin(), m_recvBuffer.begin() + readOffset);
     }
+}
 
-    return completePackets;
+bool TcpNetworkManager::EnqueueAndFlush(const char* data, size_t size)
+{
+    if (!m_isConnected || m_socket == INVALID_SOCKET) return false;
+
+    // 先にキューへ積む
+    m_sendBuffer.insert(m_sendBuffer.end(), data, data + size);
+
+    // 送信が滞ってキューが膨らみ続ける場合は異常事態とみなして切断する
+    if (m_sendBuffer.size() > MAX_SEND_BUFFER_SIZE)
+    {
+        std::cout << "[TCP Error] Send buffer overflow. Disconnecting." << std::endl;
+        Disconnect();
+        return false;
+    }
+
+    return FlushSendBuffer();
+}
+
+bool TcpNetworkManager::FlushSendBuffer()
+{
+    if (!m_isConnected || m_socket == INVALID_SOCKET) return false;
+    if (m_sendBuffer.empty()) return true;
+
+    size_t sentTotal = 0;
+
+    while (sentTotal < m_sendBuffer.size())
+    {
+        const int remaining = static_cast<int>(m_sendBuffer.size() - sentTotal);
+        const int sent = send(m_socket, m_sendBuffer.data() + sentTotal, remaining, 0);
+
+        if (sent == SOCKET_ERROR)
+        {
+            const int error = WSAGetLastError();
+
+            // OSの送信バッファが一杯なだけ。
+            // 残りはキューに置いたまま、次フレームで再試行する
+            if (error == WSAEWOULDBLOCK) break;
+
+            std::cout << "[TCP Error] Failed to send packet. Error: " << error << std::endl;
+            Disconnect();
+            return false;
+        }
+
+        sentTotal += static_cast<size_t>(sent);
+    }
+
+    // 送り終えた分だけ先頭から削る（1回のeraseにまとめる）
+    if (sentTotal > 0)
+    {
+        m_sendBuffer.erase(m_sendBuffer.begin(), m_sendBuffer.begin() + sentTotal);
+    }
+
+    return true;
 }

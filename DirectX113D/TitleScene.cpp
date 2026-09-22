@@ -9,7 +9,12 @@
 #include "SceneTransitionData.h"
 #include "ShowcaseCarComponent.h"
 #include "Sound.h"
+#include "TimeManager.h"
+#include "LightingManager.h"
+#include "PostProcess.h"
+#include "GraphicsConfig.h"
 
+#include <algorithm>
 #include <imgui.h>
 #include <fstream>
 #include <iomanip>
@@ -18,7 +23,6 @@ using json = nlohmann::json;
 
 void TitleScene::Init(ID3D11Device* device)
 {
-    Input::Create();
     m_pDevice = device;
 
     // 背景(SkyBox)とマップ(StageManager)の初期化
@@ -114,9 +118,11 @@ void TitleScene::Update()
 {
     Input::Update();
 
-    if (m_waitTime > 0)
+    const float dt = TimeManager::Instance().GetDeltaTime();
+
+    if (m_waitTime > 0.0f)
     {
-        m_waitTime--;
+        m_waitTime -= dt;
     }
     // 演出中でなければ入力を受け付ける
     else if (!m_isTransitioning)
@@ -140,20 +146,25 @@ void TitleScene::Update()
     if (m_isTransitioning)
     {
         // UIを左へ加速させながら移動する
-        m_transitionUiSpeed += 1.5f; // 加速度
-        m_logoPos.x -= m_transitionUiSpeed;   // 左へ動かす
-        m_buttonPos.x -= m_transitionUiSpeed; // 左へ動かす
+        m_transitionUiSpeed += 5400.0f * dt; // 加速度（px/秒^2）
+        // 遷移の加速に合わせてラジアルブラーを立ち上げ、発進する感覚を作る
+        if (auto* pp = PostProcessAccess::Get())
+        {
+            pp->SetSpeed(std::min(m_transitionUiSpeed / 3000.0f, 1.0f));
+        }
+        m_logoPos.x -= m_transitionUiSpeed * dt;   // 左へ動かす
+        m_buttonPos.x -= m_transitionUiSpeed * dt; // 左へ動かす
 
         // 車を回転させる
         auto showcaseComp = m_titleCar->GetComponent<ShowcaseCarComponent>();
         if (showcaseComp)
         {
-            float currentSpeed = showcaseComp->GetSpinSpeed() + 0.3f;
-            if (currentSpeed > 12.0f) currentSpeed = 6.0f;
+            float currentSpeed = showcaseComp->GetSpinSpeed() + 1080.0f * dt;
+            if (currentSpeed > 720.0f) currentSpeed = 360.0f;
             showcaseComp->SetSpinSpeed(currentSpeed);
         }
 
-        // UIが画面左端へ完全に消えたらシーン遷移！
+        // UIが画面左端へ完全に消えたらシーン遷移
         if (m_logoPos.x < -1000.0f) // マイナスの彼方へ消えたら遷移
         {
             // 引き継ぎ用のデータ箱（構造体）を作り、全部詰める
@@ -175,15 +186,15 @@ void TitleScene::Update()
             data.objectTransforms = m_objectTransforms;
             data.allOffset = m_allOffset;
 
-            // 箱を丸ごとムーブしてシーン遷移！
-            SceneManager::Instance().ChangeScene(new LobbyScene(std::move(data)), m_pDevice);
+            // 箱ごとムーブしてシーン遷移
+            SceneManager::Instance().ChangeScene(std::make_unique<LobbyScene>(std::move(data)), m_pDevice);
 
             return;
         }
     }
 
     // PRESS A BUTTON を点滅させるアニメーション
-    m_alphaTimer += 0.05f;
+    m_alphaTimer += 3.0f * dt;
     float alpha = (std::sin(m_alphaTimer) + 1.0f) * 0.5f; // 0.0 ~ 1.0
     if (m_pressButton)
     {
@@ -194,6 +205,24 @@ void TitleScene::Update()
     // ImGuiでのパラメータ調整
 #ifdef _DEBUG
     ImGui::Begin("Title Scene Setup");
+
+    if (ImGui::CollapsingHeader("Lighting", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        LightingManager::Instance().DrawDebugGUI();
+    }
+
+    if (ImGui::CollapsingHeader("Post Process", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        if (auto* pp = PostProcessAccess::Get())
+        {
+            pp->DrawDebugGUI();
+        }
+    }
+
+    if (ImGui::Button("Save Graphics to JSON", ImVec2(200, 30)))
+    {
+        GraphicsConfig::Save("Asset/Config/graphics.json");
+    }
 
     if (ImGui::CollapsingHeader("Camera Setup", ImGuiTreeNodeFlags_DefaultOpen))
     {
@@ -239,6 +268,8 @@ void TitleScene::Update()
     }
 
     m_cameraComp->UpdateForEditor(m_cameraComp->GetEye(), m_cameraComp->GetTarget());
+    // スペキュラの計算に視点座標が必要なので毎フレーム渡す
+    LightingManager::Instance().SetCameraPos(m_cameraComp->GetEye());
     for (auto& obj : m_gameObjects)
     {
         obj->Update();
@@ -253,15 +284,19 @@ void TitleScene::Update()
 
 void TitleScene::Draw(ID3D11DeviceContext* context)
 {
-    // 3D描画
+    // 3D描画（ポストプロセスの対象）
     for (auto& obj : m_gameObjects)
     {
         obj->Draw(context, m_view, m_proj);
     }
     m_stageManager->Draw(context, m_view, m_proj);
+}
 
+void TitleScene::DrawUI(ID3D11DeviceContext* context)
+{
     // 2D描画（UI・ロゴ）
-    SpriteManager::Instance().Begin(); // 2D描画モード開始
+    // ポストプロセスの後に描くため、ブラーや色収差の影響を受けない
+    SpriteManager::Instance().Begin();
 
     if (m_titleLogo)   m_titleLogo->Draw();
     if (m_pressButton) m_pressButton->Draw();
@@ -269,7 +304,7 @@ void TitleScene::Draw(ID3D11DeviceContext* context)
     SpriteManager::Instance().End();
 }
 
-// JSONへのセーブ処理 ▼
+// JSONへのセーブ処理
 void TitleScene::SaveConfig()
 {
     json j;

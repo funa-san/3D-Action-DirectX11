@@ -15,6 +15,10 @@ private:
 	DirectX::XMFLOAT3 m_rot;
 	DirectX::XMFLOAT3 m_scale;
 
+	// 合成済みの回転をそのまま受け取るためのクォータニオン
+	DirectX::XMFLOAT4 m_rotQuat = { 0.0f, 0.0f, 0.0f, 1.0f };
+	bool m_useQuaternion = false;
+
 	DirectX::XMFLOAT2 m_uvScale = { 1.0f, 1.0f };
 
 	float m_alpha = 1.0f;
@@ -57,6 +61,13 @@ public:
 	void SetScale(float x, float y, float z);
 	void SetUVScale(float u, float v) { m_uvScale = { u, v }; }
 	void SetAlpha(float alpha) { m_alpha = alpha; }
+
+	/**
+	 * @brief 合成済みの回転をクォータニオンで直接指定する
+	 * @details
+	 * SetRot（オイラー角）を後から呼べば、そちらが優先されます。
+	 */
+	void SetRotQuaternion(const DirectX::XMFLOAT4& q);
 
 	DirectX::XMFLOAT2 GetUVScale() const { return m_uvScale; }
 

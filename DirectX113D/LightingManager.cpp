@@ -1,0 +1,118 @@
+#include "LightingManager.h"
+
+#include <algorithm>
+#include <imgui.h>
+#include <cmath>
+
+using namespace DirectX;
+
+namespace
+{
+    // 昼と夜のプリセット
+    // 実際の天球運動を計算するより、2つの「見た目」を直接補間する方が
+    // 演出として狙った絵を作りやすいため、この方式を採用している
+    const XMFLOAT3 DAY_SUN_DIR = { 0.45f,  0.80f, -0.40f };
+    const XMFLOAT3 NIGHT_SUN_DIR = { -0.35f,  0.65f,  0.60f }; // 月光は逆方向から当てる
+
+    const XMFLOAT3 DAY_SUN_COLOR = { 1.00f, 0.96f, 0.88f };  // わずかに暖色
+    const XMFLOAT3 NIGHT_SUN_COLOR = { 0.35f, 0.45f, 0.75f };  // 青い月光
+
+    const float DAY_SUN_INTENSITY = 0.90f;
+    const float NIGHT_SUN_INTENSITY = 0.30f;
+
+    const XMFLOAT3 DAY_SKY_COLOR = { 0.38f, 0.48f, 0.62f };  // 上からの空の色
+    const XMFLOAT3 NIGHT_SKY_COLOR = { 0.06f, 0.08f, 0.16f };
+
+    const XMFLOAT3 DAY_GROUND_COLOR = { 0.30f, 0.28f, 0.24f };  // 地面からの照り返し
+    const XMFLOAT3 NIGHT_GROUND_COLOR = { 0.04f, 0.04f, 0.06f };
+
+    XMFLOAT3 Lerp3(const XMFLOAT3& a, const XMFLOAT3& b, float t)
+    {
+        XMFLOAT3 result;
+        XMStoreFloat3(&result, XMVectorLerp(XMLoadFloat3(&a), XMLoadFloat3(&b), t));
+        return result;
+    }
+
+    XMFLOAT3 Scale3(const XMFLOAT3& v, float s)
+    {
+        return { v.x * s, v.y * s, v.z * s };
+    }
+
+    XMFLOAT3 Normalize3(const XMFLOAT3& v)
+    {
+        XMFLOAT3 result;
+        XMStoreFloat3(&result, XMVector3Normalize(XMLoadFloat3(&v)));
+        return result;
+    }
+}
+
+bool LightingManager::Init(ID3D11Device* device)
+{
+    if (!device) return false;
+
+    // 多重初期化を避ける（シーンを跨いでも生き続けるシングルトンのため）
+    if (m_pConstantBuffer) return true;
+
+    D3D11_BUFFER_DESC desc = {};
+    desc.Usage = D3D11_USAGE_DEFAULT;
+    desc.ByteWidth = sizeof(LightBufferData);
+    desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+
+    if (FAILED(device->CreateBuffer(&desc, nullptr, m_pConstantBuffer.GetAddressOf())))
+    {
+        return false;
+    }
+
+    UpdateFromTimeOfDay();
+    return true;
+}
+
+void LightingManager::UpdateFromTimeOfDay()
+{
+    const float t = m_settings.timeOfDay;
+
+    m_data.sunDir = Normalize3(Lerp3(DAY_SUN_DIR, NIGHT_SUN_DIR, t));
+    m_data.timeOfDay = t;
+
+    m_data.sunColor = Lerp3(DAY_SUN_COLOR, NIGHT_SUN_COLOR, t);
+    m_data.sunIntensity = std::lerp(DAY_SUN_INTENSITY, NIGHT_SUN_INTENSITY, t) * m_settings.sunIntensityScale;
+
+    m_data.skyColor = Scale3(Lerp3(DAY_SKY_COLOR, NIGHT_SKY_COLOR, t), m_settings.ambientScale);
+    m_data.groundColor = Scale3(Lerp3(DAY_GROUND_COLOR, NIGHT_GROUND_COLOR, t), m_settings.ambientScale);
+
+    m_data.specularStrength = m_settings.specularStrength;
+}
+
+void LightingManager::Apply(ID3D11DeviceContext* context)
+{
+    if (!context || !m_pConstantBuffer) return;
+
+    UpdateFromTimeOfDay();
+
+    context->UpdateSubresource(m_pConstantBuffer.Get(), 0, nullptr, &m_data, 0, 0);
+
+    // ピクセルシェーダーのスロット b1 に供給する
+    // ここを呼ばないと PixelShader.hlsl の LightBuffer が未定義のままになる
+    ID3D11Buffer* pCB = m_pConstantBuffer.Get();
+    context->PSSetConstantBuffers(1, 1, &pCB);
+}
+
+void LightingManager::DrawDebugGUI()
+{
+    ImGui::SliderFloat("Time of Day (0:Day - 1:Night)", &m_settings.timeOfDay, 0.0f, 1.0f);
+    ImGui::SliderFloat("Sun Intensity", &m_settings.sunIntensityScale, 0.0f, 2.0f);
+    ImGui::SliderFloat("Ambient", &m_settings.ambientScale, 0.0f, 2.0f);
+    ImGui::SliderFloat("Specular", &m_settings.specularStrength, 0.0f, 1.0f);
+
+    ImGui::Spacing();
+    ImGui::Text("Sun Dir : %.2f, %.2f, %.2f", m_data.sunDir.x, m_data.sunDir.y, m_data.sunDir.z);
+    ImGui::ColorButton("SunColor", ImVec4(m_data.sunColor.x, m_data.sunColor.y, m_data.sunColor.z, 1.0f));
+    ImGui::SameLine();
+    ImGui::Text("Sun");
+    ImGui::ColorButton("SkyColor", ImVec4(m_data.skyColor.x, m_data.skyColor.y, m_data.skyColor.z, 1.0f));
+    ImGui::SameLine();
+    ImGui::Text("Sky (Ambient Top)");
+    ImGui::ColorButton("GroundColor", ImVec4(m_data.groundColor.x, m_data.groundColor.y, m_data.groundColor.z, 1.0f));
+    ImGui::SameLine();
+    ImGui::Text("Ground (Ambient Bottom)");
+}

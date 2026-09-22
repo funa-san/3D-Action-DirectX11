@@ -1,0 +1,90 @@
+/**
+ * @file RaceFlowController.h
+ * @brief レースの進行（導入→カウントダウン→レース→リザルト）を制御する
+ * @details ルール判定は RaceManager、演出・入力・シーン遷移はこのクラスが担当する
+ */
+#pragma once
+#include "RaceManager.h"
+
+#include <d3d11.h>
+#include <cstdint>
+#include <memory>
+
+class CarController;
+class CameraComponent;
+struct TransformData;
+
+class RaceFlowController
+{
+public:
+    /**
+     * @brief 進行に必要な参照を登録する
+     * @details CarController と CameraComponent の生成後に呼ぶ
+     */
+    void Init(RaceManager* raceManager,
+        std::shared_ptr<CarController> carController,
+        std::shared_ptr<CameraComponent> cameraComp,
+        const TransformData* allOffset,
+        ID3D11Device* device);
+
+    /// @brief 現在の状態に応じて進行を更新する
+    void Update(float dt);
+
+    /// @brief 自分の通信が切れているか（UI用）
+    bool IsConnectionLost() const;
+
+    /// @brief GOAL演出の残り時間（UI用）
+    float GetGoalAnimTimer() const { return m_localGoalTimer; }
+
+    /// @brief リザルトの選択位置（UI用）
+    int GetResultCursorIndex() const { return m_resultCursorIndex; }
+
+private:
+    static constexpr float COUNTDOWN_SEC = 3.0f;             ///< 3,2,1 の長さ
+    static constexpr float GO_DISPLAY_SEC = 1.0f;            ///< GO!! の表示時間
+    static constexpr uint32_t OFFLINE_START_DELAY_MS = 6000; ///< ソロ時のGOまで（導入3秒 + 3,2,1 の3秒）
+
+    RaceManager* m_pRaceManager = nullptr;
+    std::shared_ptr<CarController> m_carController;
+    std::shared_ptr<CameraComponent> m_cameraComp;
+    const TransformData* m_pAllOffset = nullptr;
+    ID3D11Device* m_pDevice = nullptr;
+
+    bool     m_isFirstFrame = true;    ///< 導入演出を1回だけ行う
+    bool     m_hasGoTime = false;      ///< GOの時刻が決まったか
+    uint32_t m_goLocalMs = 0;          ///< GOのローカル時刻
+    float    m_localGoalTimer = -1.0f; ///< GOAL演出の残り時間
+    int      m_resultCursorIndex = 0;  ///< 0:タイトル 1:ロビー 2:再戦
+    bool     m_stickMoved = false;     ///< スティックの連続入力防止
+
+    /// @brief 導入→3,2,1→GO!! を、GOの時刻を基準に進める
+    void ProcessStartSequence();
+
+    /// @brief 導入のカメラ演出を1回だけ始める
+    void PlayIntroCameraOnce();
+
+    /**
+     * @brief GOの時刻を決める
+     * @return 決まっていれば true（オンラインはサーバーの通知待ち）
+     */
+    bool TryResolveGoTime();
+
+    /**
+     * @brief GOまでの残り秒数から、今あるべき状態を返す
+     * @param secondsUntilGo GOまでの秒数（過ぎていればマイナス）
+     */
+    static RaceState ToStartPhase(float secondsUntilGo);
+
+    /**
+     * @brief 開始シーケンスの状態を切り替え、音と操作を合わせる
+     * @param current 切り替え前の状態
+     * @param next 切り替え後の状態
+     */
+    void EnterStartPhase(RaceState current, RaceState next);
+
+    void ProcessRankingState();                              ///< ランキングのスキップ入力
+    void ProcessResultSelectState();                         ///< リザルトの選択とシーン遷移
+    void ProcessRaceTransitionLogic(RaceState currentState); ///< 完走判定など
+    void ProcessConnectionLostState();                       ///< 切断時の通知とタイトルへの復帰
+    void StopRaceSounds();                                   ///< レース中の音を止める
+};

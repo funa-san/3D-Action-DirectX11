@@ -1,14 +1,13 @@
 #pragma once
-#include <vector>
-#include <memory>
-#include <string>
-#include <DirectXMath.h>
-#include <nlohmann/json.hpp>
-
 #include "StageObject.h"
 #include "Spline.h"
 #include "RoadMeshGenerator.h"
 #include "Model.h"
+
+#include <vector>
+#include <memory>
+#include <string>
+#include <DirectXMath.h>
 
 // スポーン地点を管理する構造体
 struct SpawnPoint
@@ -56,11 +55,6 @@ public:
     void Save(const std::vector<DirectX::XMFLOAT3>& roadPoints = {});
     void Load(ID3D11Device* device, std::vector<DirectX::XMFLOAT3>* outRoadPoints = nullptr, bool generateRoadMesh = true);
 
-    void DrawEditorGUI(ID3D11Device* device, DirectX::XMFLOAT3 playerPos, const std::vector<DirectX::XMFLOAT3>& roadPoints, const std::vector<DirectX::XMFLOAT3>& centerPoints);
-
-    // ImGuiで4人分のスポーン地点を編集するUI
-    void DrawSpawnEditorImGui();
-
     // 指定したプレイヤーID（0〜3）のスタート位置と回転を取得する
     void GetStartPosition(int playerId, DirectX::XMFLOAT3& outPos, DirectX::XMFLOAT3& outRot) const;
 
@@ -75,6 +69,38 @@ public:
 
     int GetGoalLineIndex() const { return m_goalLineIndex; }
     int GetTotalPointsCount() const { return static_cast<int>(m_roadGenerator.GetCenterPoints().size()); }
+
+   // ステージ編集用の操作API（StageEditorUIから使用する）
+   /**
+    * @brief 配置オブジェクトを追加する
+    */
+    void AddTile(std::unique_ptr<StageObject> tile);
+
+    /**
+     * @brief 指定番号の配置オブジェクトを削除する（範囲外は無視）
+     */
+    void RemoveTile(int index);
+
+    /**
+     * @brief 配置オブジェクトの総数を取得する
+     */
+    int GetTileCount() const { return static_cast<int>(m_tiles.size()); }
+
+    /**
+     * @brief 指定番号の配置オブジェクトを取得する
+     * @return 範囲外なら nullptr
+     */
+    StageObject* GetTile(int index);
+
+    /**
+     * @brief ゴールラインの位置（コース上のポイント番号）を設定する
+     */
+    void SetGoalLineIndex(int index) { m_goalLineIndex = index; }
+
+    /**
+     * @brief スポーン地点を編集するための参照を取得する（範囲外はクランプ）
+     */
+    SpawnPoint& GetSpawnPointRef(int index);
 
     // 前のフレームと今のフレームの座標を比較して、線を跨いだか判定する
     bool CheckGoalLineCrossing(DirectX::XMFLOAT3 oldPos, DirectX::XMFLOAT3 newPos) const;

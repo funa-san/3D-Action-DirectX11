@@ -4,6 +4,8 @@
 #include <CommonStates.h>
 #include <memory>
 
+#include "ScreenLayout.h"
+
 /**
  * @brief 2D描画（スプライト）を管理するシングルトンクラス
  * @details DirectX Tool KitのSpriteBatchを利用し、高速かつアルファブレンド（透過）に
@@ -14,6 +16,9 @@ class SpriteManager
 private:
     std::unique_ptr<DirectX::SpriteBatch> m_spriteBatch;
     std::unique_ptr<DirectX::CommonStates> m_states;
+
+    // 内部解像度(1280x720)を実画面へ変換するための情報
+    ScreenLayout m_layout;
 
     // シングルトンのためコンストラクタを隠蔽
     SpriteManager() = default;
@@ -46,4 +51,9 @@ public:
      * @brief Sprite2Dクラスが描画時にバッチを受け取るためのゲッター
      */
     DirectX::SpriteBatch* GetSpriteBatch() const { return m_spriteBatch.get(); }
+
+    /**
+     * @brief 描画領域を設定する（ウィンドウサイズが変わったときに呼ぶ）
+     */
+    void SetScreenLayout(const ScreenLayout& layout) { m_layout = layout; }
 };

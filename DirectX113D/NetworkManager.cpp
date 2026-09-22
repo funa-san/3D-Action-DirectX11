@@ -4,6 +4,7 @@
 NetworkManager::NetworkManager() : m_socket(INVALID_SOCKET), m_isInitialized(false), m_outSequence(0)
 {
     m_clientSequences.fill(0); // 固定長配列をゼロクリア
+    m_hasSequence.fill(false);
 }
 
 NetworkManager::~NetworkManager()
@@ -11,31 +12,40 @@ NetworkManager::~NetworkManager()
     Release();
 }
 
-bool NetworkManager::Init(uint16_t port)
+bool NetworkManager::Init(const std::string& serverIp, uint16_t serverPort)
 {
-    WSADATA wsaData;
-    if (WSAStartup(MAKEWORD(2, 2), &wsaData) != 0) return false;
+    // 前回のソケットが残っていれば閉じてから作り直す
+    Release();
+
+    if (!m_winsock.Startup()) return false;
 
     m_socket = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (m_socket == INVALID_SOCKET)
-    {
-        WSACleanup();
-        return false;
-    }
-
-    sockaddr_in addr;
-    addr.sin_family = AF_INET;
-    addr.sin_port = htons(port);
-    addr.sin_addr.s_addr = htonl(INADDR_ANY);
-
-    if (bind(m_socket, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == SOCKET_ERROR)
     {
         Release();
         return false;
     }
 
-    // ゲームループを停止させないため、ソケットをノンブロッキングモードに設定
-    // これにより、recvfrom関数を呼んだ際にデータが届いていなくても即座に処理が戻るようになる
+    sockaddr_in serverAddr = {};
+    serverAddr.sin_family = AF_INET;
+    serverAddr.sin_port = htons(serverPort);
+    if (inet_pton(AF_INET, serverIp.c_str(), &serverAddr.sin_addr) != 1)
+    {
+        std::cout << "[UDP Error] Invalid server IP address: " << serverIp << std::endl;
+        Release();
+        return false;
+    }
+
+    // UDPでも connect しておく
+    // ・サーバー以外から届いたデータをOSが捨ててくれる（なりすまし対策）
+    // ・送信のたびに宛先を変換しなくて済む
+    if (connect(m_socket, reinterpret_cast<sockaddr*>(&serverAddr), sizeof(serverAddr)) == SOCKET_ERROR)
+    {
+        Release();
+        return false;
+    }
+
+    // ゲームループを止めないよう非ブロッキングにする
     u_long nonBlockingMode = 1;
     if (ioctlsocket(m_socket, FIONBIO, &nonBlockingMode) != 0)
     {
@@ -54,27 +64,33 @@ void NetworkManager::Release()
         closesocket(m_socket);
         m_socket = INVALID_SOCKET;
     }
-    if (m_isInitialized)
-    {
-        WSACleanup();
-        m_isInitialized = false;
-    }
+
+    m_isInitialized = false;
+
+    // ロビーへ入り直すたびにInit/Releaseされるため、
+    // 前回セッションのシーケンス履歴を引きずらないようクリアする
+    m_clientSequences.fill(0);
+    m_hasSequence.fill(false);
+
+    // どの失敗経路を通っても、Startupした分だけ必ずCleanupされる
+    m_winsock.Shutdown();
 }
 
 bool NetworkManager::ProcessReceivedPacket(const PacketCarUpdate& packet)
 {
-    uint8_t id = packet.header.clientId;
+    const uint8_t id = packet.header.clientId;
 
     // クライアントID（0~255）をそのまま固定長配列(std::array)のインデックスとして使用することで、
     // メモリ確保ゼロ、かつ検索速度 O(1) でのシーケンスチェックを実現。
-    if (m_clientSequences[id] == 0)
+    if (!m_hasSequence[id])
     {
         m_clientSequences[id] = packet.sequence;
+        m_hasSequence[id] = true;
         return true;
     }
 
     // シーケンス番号のオーバーフロー（一周回って0に戻る現象）を考慮し、符号付きで差分をとる
-    int32_t sequenceDifference = static_cast<int32_t>(packet.sequence - m_clientSequences[id]);
+    const int32_t sequenceDifference = static_cast<int32_t>(packet.sequence - m_clientSequences[id]);
 
     // 差分が正（新しく発行されたパケット）の場合のみ受理する
     if (sequenceDifference > 0)
@@ -87,74 +103,110 @@ bool NetworkManager::ProcessReceivedPacket(const PacketCarUpdate& packet)
     return false;
 }
 
-void NetworkManager::ReceivePackets(std::vector<PacketCarUpdate>& outPackets, std::vector<PacketHitEvent>& outHitEvents, bool* outPingReceived)
+void NetworkManager::ResetClientSequence(uint8_t id)
 {
-    if (!m_isInitialized || m_socket == INVALID_SOCKET) return;
+    m_clientSequences[id] = 0;
+    m_hasSequence[id] = false;
+}
 
-    char buffer[1024];
-    sockaddr_in senderAddr;
-    int senderAddrSize = sizeof(senderAddr);
+void NetworkManager::ReceivePackets(ReceivedPackets& out)
+{
+    if (!m_isInitialized) return;
 
-    // ノンブロッキング設定のため、OSのバッファに溜まっているパケットをすべて回収するまでループする
-    while (true)
+    char buffer[MAX_DATAGRAM_SIZE];
+
+    // 1フレームで処理する数に上限を設け、大量に届いてもゲームループを止めない
+    for (int i = 0; i < MAX_DATAGRAMS_PER_FRAME; ++i)
     {
-        int bytesReceived = recvfrom(m_socket, buffer, sizeof(buffer), 0, reinterpret_cast<sockaddr*>(&senderAddr), &senderAddrSize);
+        // connect 済みなので、サーバーからのデータしか届かない
+        const int bytesReceived = recv(m_socket, buffer, sizeof(buffer), 0);
 
-        // エラー、または受信すべきデータがもう無い場合はループを抜ける
         if (bytesReceived == SOCKET_ERROR)
         {
-            int error = WSAGetLastError();
-            if (error == WSAEWOULDBLOCK) break; // データが無い（正常な挙動）
-            else break;
+            const int error = WSAGetLastError();
+
+            // データが無いだけ
+            if (error == WSAEWOULDBLOCK) break;
+
+            // 1件分の通知なので読み続ける
+            if (error == WSAECONNRESET || error == WSAEMSGSIZE) continue;
+
+            std::cout << "[UDP Error] recv failed. Error: " << error << std::endl;
+            break;
         }
 
-        if (bytesReceived > 0)
-        {
-            // まず共通ヘッダーとして読み取り、パケットの種類を特定する
-            PacketHeader* header = reinterpret_cast<PacketHeader*>(buffer);
-
-            // 車両アップデートデータ（UDP/インゲーム用）
-            if (header->type == PacketType::CarUpdate && bytesReceived == sizeof(PacketCarUpdate))
-            {
-                PacketCarUpdate* pkt = reinterpret_cast<PacketCarUpdate*>(buffer);
-                if (m_simOutOfOrder)
-                {
-                    if (m_hasHeldPkt)
-                    {
-                        // 新しいパケットを先に処理する
-                        if (ProcessReceivedPacket(*pkt)) outPackets.push_back(*pkt);
-                        else m_discardedOldPackets++;
-
-                        // 保留していた古いパケットを後から処理する
-                        if (ProcessReceivedPacket(m_heldPkt)) outPackets.push_back(m_heldPkt);
-                        else m_discardedOldPackets++;
-
-                        m_hasHeldPkt = false;
-                    }
-                    else
-                    {
-                        // 最初のパケットは保留して次を待つ
-                        m_heldPkt = *pkt;
-                        m_hasHeldPkt = true;
-                    }
-                }
-                else
-                {
-                    // 通常の処理
-                    if (ProcessReceivedPacket(*pkt)) outPackets.push_back(*pkt);
-                    else m_discardedOldPackets++; // 遅延による自然な逆転があった場合のカウント
-                }
-            }
-            // 攻撃（ヒットイベント）データ
-            else if (header->type == PacketType::HitEvent && bytesReceived == sizeof(PacketHitEvent))
-            {
-                outHitEvents.push_back(*reinterpret_cast<PacketHitEvent*>(buffer));
-            }
-            // Pingパケットを受信した場合
-            else if (header->type == PacketType::Ping)
-            {
-                if (outPingReceived) *outPingReceived = true;
-            }
-        }
+        out.datagramCount++;
+        DispatchDatagram(buffer, static_cast<size_t>(bytesReceived), out);
     }
+}
+
+void NetworkManager::DispatchDatagram(const char* data, size_t size, ReceivedPackets& out)
+{
+    // UDPは誰でも任意のバイト列を送れるため、まずヘッダー分の長さを確かめてから読む
+    PacketHeader header;
+    if (!TryParsePacket(data, size, header)) return;
+
+    // 宣言サイズと実際に届いたバイト数が違うものは、壊れているか偽装なので捨てる
+    if (header.packetSize != static_cast<size_t>(size))
+    {
+        m_malformedPackets++;
+        return;
+    }
+
+    switch (header.type)
+    {
+    case PacketType::CarUpdate:
+    {
+        PacketCarUpdate packet;
+        if (TryParsePacket(data, size, packet))
+        {
+            HandleCarUpdate(packet, out.carUpdates);
+        }
+        break;
+    }
+
+    case PacketType::Ping:
+    {
+        PacketPing ping;
+        if (TryParsePacket(data, size, ping))
+        {
+            out.pings.push_back(ping);
+        }
+        break;
+    }
+
+    default:
+        // 未知の種別は無視する（新しいパケットが増えても古いクライアントが壊れないように）
+        break;
+    }
+}
+
+void NetworkManager::HandleCarUpdate(const PacketCarUpdate& packet, std::vector<PacketCarUpdate>& out)
+{
+    // 順序検証に合格したものだけを結果に積み、破棄したものはカウントする
+    auto accept = [&](const PacketCarUpdate& pkt)
+        {
+            if (ProcessReceivedPacket(pkt)) out.push_back(pkt);
+            else m_discardedOldPackets++;
+        };
+
+    // 通常時はそのまま処理する
+    if (!m_simOutOfOrder)
+    {
+        accept(packet);
+        return;
+    }
+
+    // 順序逆転シミュレーション：最初の1つは保留し、次が来るのを待つ
+    if (!m_hasHeldPkt)
+    {
+        m_heldPkt = packet;
+        m_hasHeldPkt = true;
+        return;
+    }
+
+    // 意図的に「新しい方を先に、古い方を後から」処理して順序逆転を再現する
+    accept(packet);
+    accept(m_heldPkt);
+    m_hasHeldPkt = false;
 }

@@ -14,12 +14,18 @@ private:
     DirectX::XMFLOAT3 m_eye;    // カメラの現在位置（視点）
     DirectX::XMFLOAT3 m_target; // 注視点の現在位置
     DirectX::XMMATRIX m_view = DirectX::XMMatrixIdentity();  // ビュー行列
-    DirectX::XMMATRIX m_proj = DirectX::XMMatrixIdentity();   // プロジェクション行列
+    DirectX::XMMATRIX m_proj = DirectX::XMMatrixIdentity();  // プロジェクション行列
 
-    float m_distance = 600.0f;
+    float m_distance = 600.0f;  // 停止時の基準距離（JSONとデバッグUIから調整する）
     float m_height = 200.0f;
-    float m_smooth = 0.1f;      // 追従の滑らかさ（Lerpの補間係数）
     float m_currentYaw = 0.0f;
+
+    // 速さに応じて伸び縮みする、実際に使っている距離
+    float m_currentDistance = 0.0f;
+
+    // 前フレームの追従対象の位置（速さを求めるために使う）
+    DirectX::XMFLOAT3 m_prevFollowPos = { 0.0f, 0.0f, 0.0f };
+    bool m_hasPrevFollowPos = false;
 
     // 演出モードかどうかのフラグ
     bool m_isCinematicMode = false;
@@ -28,6 +34,12 @@ private:
     GameObject* m_followTarget = nullptr;
     const float* m_pBaseRotY = nullptr;
     const float* m_pLocalRotY = nullptr;
+
+    /**
+     * @brief 現在のヨーと距離から、視点・注視点・ビュー行列を組み立てる
+     * @param followPos 追従対象の位置
+     */
+    void ApplyView(const DirectX::XMFLOAT3& followPos);
 
 public:
     void InitCamera(float width, float height);
@@ -47,12 +59,13 @@ public:
     float& GetHeight() { return m_height; }
     void SetView(DirectX::XMMATRIX view) { m_view = view; }
 
-    // 演出モードの切り替えと、目標座標の設定
+    // 演出モードの切り替え
     void SetCinematicMode(bool enable) { m_isCinematicMode = enable; }
     bool IsCinematicMode() const { return m_isCinematicMode; }
+
     /**
-      * @brief カメラの現在の回転角度（Yaw）を強制的に上書きする
-      */
+     * @brief カメラの現在の回転角度（Yaw）を強制的に上書きする
+     */
     void SetCurrentYaw(float yaw) { m_currentYaw = yaw; }
 
     /**

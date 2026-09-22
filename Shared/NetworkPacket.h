@@ -1,0 +1,191 @@
+/**
+ * @file NetworkPacket.h
+ * @brief クライアントとサーバーで共有するパケット定義（この1ファイルだけが正）
+ * @details 両方のプロジェクトが Shared フォルダのこのファイルを読む。サーバー専用の値はサーバーの Packet.h に置く
+ */
+#pragma once
+#include <cstdint>
+#include <cstring>
+#include <type_traits>
+
+/// @brief 通信仕様のバージョン（パケット定義を変えたら上げる）
+constexpr uint8_t PROTOCOL_VERSION = 7;
+
+/// @brief リザルトに載せる最大人数（部屋の定員と同じ）
+constexpr int MAX_RESULT_ENTRIES = 4;
+
+/// @brief 未完走を表すゴールタイム
+constexpr uint32_t DNF_TIME_MS = 0xFFFFFFFF;
+
+/// @brief レースの周回数（進行度がこの値に届いたらゴール。サーバーも同じ値で確かめる）
+constexpr int RACE_LAP_COUNT = 3;
+
+/// @brief パケットの種類
+enum class PacketType : uint8_t
+{
+    Join = 0,          ///< 入室要求 (TCP)
+    Leave = 1,         ///< 退出・切断の通知 (TCP)
+    CarUpdate = 2,     ///< 車の状態 (UDP)
+    // 3 は廃止した HitEvent。古いビルドと混ざっても誤読しないよう番号は再利用しない
+    Ready = 4,         ///< 準備完了・開始 (TCP)
+    Ping = 5,          ///< RTT計測・時計合わせ (UDP)
+    JoinAccepted = 6,  ///< 入室許可 (TCP)
+    JoinRejected = 7,  ///< 入室拒否 (TCP)
+    Heartbeat = 8,     ///< 生存確認 (TCP)
+    LobbyReturn = 9,   ///< ロビーに戻った (TCP)
+    LoadComplete = 10, ///< レース画面の読み込み完了 (TCP)
+    Countdown = 11,    ///< GOのサーバー時刻の通知 (TCP)
+    FinishReport = 12, ///< ゴールタイムの報告 (TCP)
+    RaceResult = 13,   ///< 確定した着順 (TCP)
+};
+
+/// @brief 入室を断った理由
+enum class JoinRejectReason : uint8_t
+{
+    RoomFull = 0,        ///< 満員
+    RaceInProgress = 1,  ///< レース中
+    VersionMismatch = 2, ///< バージョン違い
+};
+
+/// @brief Readyパケットの状態
+enum class ReadyState : uint8_t
+{
+    NotReady = 0,  ///< 準備中
+    Ready = 1,     ///< 準備完了
+    StartGame = 2, ///< 開始要求 / 開始通知
+};
+
+#pragma pack(push, 1)
+
+/// @brief 全パケット共通のヘッダー
+struct PacketHeader
+{
+    PacketType type;     ///< 種類
+    uint8_t clientId;    ///< 送信者のID
+    uint16_t packetSize; ///< パケット全体のサイズ
+};
+
+/// @brief 車の状態フラグ（1バイト）
+struct CarStateFlags
+{
+    uint8_t isBraking : 1;
+    uint8_t isHandbrake : 1;
+    uint8_t isOnRoad : 1;
+    uint8_t isFinished : 1;
+    uint8_t reserved : 4;
+};
+
+/// @brief 入室要求
+struct PacketJoin
+{
+    PacketHeader header;
+    uint8_t protocolVersion; ///< 通信仕様のバージョン
+};
+
+/// @brief 入室拒否
+struct PacketJoinRejected
+{
+    PacketHeader header;
+    JoinRejectReason reason; ///< 理由
+};
+
+/// @brief 準備状態・開始
+struct PacketReady
+{
+    PacketHeader header;
+    ReadyState state; ///< 状態
+};
+
+/// @brief RTT計測と時計合わせ
+struct PacketPing
+{
+    PacketHeader header;
+    uint32_t clientTimeMs; ///< クライアントの送信時刻（そのまま返ってくる）
+    uint32_t serverTimeMs; ///< サーバーの受信時刻（サーバーが書き込む）
+};
+
+/// @brief GOの時刻の通知
+struct PacketCountdown
+{
+    PacketHeader header;
+    uint32_t serverTimeMs;   ///< 送信時のサーバー時刻
+    uint32_t goServerTimeMs; ///< GOになるサーバー時刻
+};
+
+/// @brief ゴールタイムの報告
+struct PacketFinishReport
+{
+    PacketHeader header;
+    uint32_t raceTimeMs; ///< GOからゴールラインを越えるまでの時間
+};
+
+/// @brief リザルトの1人分
+struct RaceResultEntry
+{
+    uint8_t clientId;      ///< プレイヤーのID
+    uint32_t finishTimeMs; ///< ゴールタイム（未完走は DNF_TIME_MS）
+};
+
+/// @brief 確定した着順（1位から順に並ぶ）
+struct PacketRaceResult
+{
+    PacketHeader header;
+    uint8_t entryCount;                          ///< 載っている人数
+    RaceResultEntry entries[MAX_RESULT_ENTRIES]; ///< 着順
+};
+
+/// @brief 車の状態
+struct PacketCarUpdate
+{
+    PacketHeader header;
+    uint32_t sequence;    ///< 連番（順序逆転の検出用）
+    uint32_t sendTimeMs;  ///< この状態を計算した時刻（サーバー時計）
+
+    float posX, posY, posZ;
+    float rotX, rotY, rotZ;
+    float velX, velZ;     ///< 速度（1/60秒あたり）
+
+    float steerAngle;
+    CarStateFlags flags;
+
+    float raceProgress;   ///< スタートからの進行度（周回数単位。RACE_LAP_COUNT に届いたらゴール）
+};
+
+#pragma pack(pop)
+
+static_assert(sizeof(PacketHeader) == 4, "PacketHeader size mismatch.");
+static_assert(sizeof(CarStateFlags) == 1, "CarStateFlags size mismatch.");
+static_assert(sizeof(PacketJoin) == 5, "PacketJoin size mismatch.");
+static_assert(sizeof(PacketJoinRejected) == 5, "PacketJoinRejected size mismatch.");
+static_assert(sizeof(PacketReady) == 5, "PacketReady size mismatch.");
+static_assert(sizeof(PacketPing) == 12, "PacketPing size mismatch.");
+static_assert(sizeof(PacketCountdown) == 12, "PacketCountdown size mismatch.");
+static_assert(sizeof(PacketFinishReport) == 8, "PacketFinishReport size mismatch.");
+static_assert(sizeof(RaceResultEntry) == 5, "RaceResultEntry size mismatch.");
+static_assert(sizeof(PacketRaceResult) == 25, "PacketRaceResult size mismatch.");
+static_assert(sizeof(PacketCarUpdate) == 53, "PacketCarUpdate size mismatch.");
+
+/**
+ * @brief 種類とIDからヘッダーを作る
+ * @tparam T パケットの型（サイズに使う）
+ */
+template <typename T>
+constexpr PacketHeader MakeHeader(PacketType type, uint8_t clientId)
+{
+    return { type, clientId, static_cast<uint16_t>(sizeof(T)) };
+}
+
+/**
+ * @brief 長さを確かめてから受信データをパケットとして読む
+ * @return サイズが足りて読めたら true
+ */
+template <typename T>
+bool TryParsePacket(const char* data, size_t size, T& out)
+{
+    static_assert(std::is_trivially_copyable_v<T>, "Only trivially copyable types can be parsed.");
+
+    if (data == nullptr || size < sizeof(T)) return false;
+
+    std::memcpy(&out, data, sizeof(T));
+    return true;
+}

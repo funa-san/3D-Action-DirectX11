@@ -1,61 +1,61 @@
+/**
+ * @file RaceData.h
+ * @brief 1台分のレースの進み具合（周回・順位・完走）を持つ
+ * @details 物理や入力から切り離し、レースの状態だけを扱う
+ */
 #pragma once
 #include <cmath>
 
-/**
- * @class RaceData
- * @brief 車のレース進捗（順位、ラップ、タイム、完走状態）のみを管理するデータクラス
- * @details 物理演算や入力処理から切り離され、純粋なレースの進行状態を保持・更新します。
- */
 class RaceData
 {
-private:
-    int m_currentLap = 1;            // 現在の周回数
-    int m_virtualLap = 0;            // 順位計算・同期用の仮想ラップ数
-    float m_currentLapTime = 0.0f;   // 現在のラップの経過時間
-    float m_bestLapTime = 9999.9f;   // ベストラップタイム
-    bool m_passedHalfway = false;    // 中間地点を通過したかどうかの不正防止フラグ
-    bool m_hasStartedRace = false;   // スタートラインを通過して計測を開始したか
-
-    int m_currentPointIndex = 0;     // コース上の現在地のインデックス
-    int m_currentRank = 1;           // 現在の順位（1〜4位）
-    bool m_isFinished = false;       // レースを完走したかどうかのフラグ
-    bool m_isRankLocked = false;     // ゴール後に順位を固定するかどうかのフラグ
-
-    bool m_isInitializedProg = false; // スタート時の初期位置補正フラグ
-
 public:
-    /**
-     * @brief レースデータを初期状態にリセットする
-     */
+    /// @brief 初期状態に戻す
     void Init();
 
     /**
-     * @brief 毎フレームのラップタイム計測および周回判定を行う
-     * @param isCrossingGoal ゴールラインを跨いだ瞬間かどうか
-     * @param currentIndex 車が現在いるコースのインデックス
-     * @param goalIndex ゴールラインのインデックス
-     * @param maxIndex コースの総インデックス数
-     * @param deltaTime 前フレームからの経過時間
+     * @brief 周回とラップタイムを1フレーム分更新する
+     * @param isCrossingForward ゴールラインを前向きに越えたか
+     * @param isCrossingBackward ゴールラインを後ろ向きに越えたか
+     * @param currentProg 今の周の進行度
+     * @param currentIndex 今いるポイント
+     * @param goalIndex ゴールラインのポイント
+     * @param maxIndex ポイントの総数
+     * @param deltaTime 経過時間
      */
     void UpdateLap(bool isCrossingForward, bool isCrossingBackward, float currentProg, int currentIndex, int goalIndex, int maxIndex, float deltaTime);
- 
-    // --- ゲッター＆セッター ---
 
-    int GetCurrentLap() const { return m_currentLap; }
-    int GetVirtualLap() const { return m_virtualLap; }
-    float GetCurrentLapTime() const { return m_currentLapTime; }
-    float GetBestLapTime() const { return m_bestLapTime; }
+    int GetCurrentLap() const { return m_currentLap; }           ///< 表示用の周回数
+    int GetVirtualLap() const { return m_virtualLap; }           ///< 進行度の計算用の周回数（スタート位置で補正済み）
+    float GetCurrentLapTime() const { return m_currentLapTime; } ///< 今の周の経過時間
+    float GetBestLapTime() const { return m_bestLapTime; }       ///< ベストラップ
 
-    int GetCurrentPointIndex() const { return m_currentPointIndex; }
-    void SetCurrentPointIndex(int index) { m_currentPointIndex = index; }
+    float GetTotalProgress() const { return m_totalProgress; }            ///< スタートからの進行度
+    void SetTotalProgress(float progress) { m_totalProgress = progress; } ///< スタートからの進行度を設定する
 
-    int GetCurrentRank() const { return m_currentRank; }
-    void SetCurrentRank(int rank) { m_currentRank = rank; }
+    int GetCurrentPointIndex() const { return m_currentPointIndex; }      ///< 今いるポイント
+    void SetCurrentPointIndex(int index) { m_currentPointIndex = index; } ///< 今いるポイントを設定する
 
-    bool IsFinished() const { return m_isFinished; }
-    void SetFinished(bool finished) { m_isFinished = finished; }
+    int GetCurrentRank() const { return m_currentRank; }       ///< 今の順位
+    void SetCurrentRank(int rank) { m_currentRank = rank; }    ///< 今の順位を設定する
 
-    // 順位ロックのゲッター＆セッター
-    bool IsRankLocked() const { return m_isRankLocked; }
-    void SetRankLocked(bool locked) { m_isRankLocked = locked; }
+    bool IsFinished() const { return m_isFinished; }             ///< 完走したか
+    void SetFinished(bool finished) { m_isFinished = finished; } ///< 完走を設定する
+
+    bool IsRankLocked() const { return m_isRankLocked; }         ///< 順位を固定したか
+    void SetRankLocked(bool locked) { m_isRankLocked = locked; } ///< 順位の固定を設定する
+
+private:
+    int m_currentLap = 1;             ///< 表示用の周回数
+    int m_virtualLap = 0;             ///< 進行度の計算用の周回数
+    float m_currentLapTime = 0.0f;    ///< 今の周の経過時間
+    float m_bestLapTime = 9999.9f;    ///< ベストラップ
+    bool m_passedHalfway = false;     ///< 中間地点を通過したか（ショートカット防止）
+    bool m_hasStartedRace = false;    ///< スタートラインを越えたか
+    float m_totalProgress = 0.0f;     ///< スタートからの進行度
+
+    int m_currentPointIndex = 0;      ///< 今いるポイント
+    int m_currentRank = 1;            ///< 今の順位
+    bool m_isFinished = false;        ///< 完走したか
+    bool m_isRankLocked = false;      ///< 順位を固定したか
+    bool m_isInitializedProg = false; ///< スタート位置の補正を済ませたか
 };

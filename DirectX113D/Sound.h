@@ -4,6 +4,7 @@
  */
 #pragma once
 #include <xaudio2.h>
+#include <vector>
 #include "SoundData.h"
 
 #pragma comment(lib, "xaudio2.lib")
@@ -16,10 +17,10 @@ class Sound {
 private:
     IXAudio2* m_pXAudio2 = nullptr;                        ///< XAudio2メインインターフェース
     IXAudio2MasteringVoice* m_pMasteringVoice = nullptr;    ///< マスターボイス
-    IXAudio2SourceVoice* m_pSourceVoice[static_cast<int>(SOUND_LABEL_MAX)] = {}; ///< 各サウンドのソースボイス
-    WAVEFORMATEXTENSIBLE m_wfx[static_cast<int>(SOUND_LABEL_MAX)] = {};          ///< WAVフォーマット情報
-    XAUDIO2_BUFFER m_buffer[static_cast<int>(SOUND_LABEL_MAX)] = {};             ///< オーディオバッファ
-    BYTE* m_DataBuffer[static_cast<int>(SOUND_LABEL_MAX)] = {};                  ///< 読み込んだ音声データの生バイナリ
+    IXAudio2SourceVoice* m_pSourceVoice[static_cast<int>(SOUND_LABEL_MAX)] = {};       ///< 各サウンドのソースボイス
+    WAVEFORMATEXTENSIBLE m_wfx[static_cast<int>(SOUND_LABEL_MAX)] = {};                ///< WAVフォーマット情報
+    XAUDIO2_BUFFER m_buffer[static_cast<int>(SOUND_LABEL_MAX)] = {};                   ///< オーディオバッファ
+    std::vector<BYTE> m_DataBuffer[static_cast<int>(SOUND_LABEL_MAX)];                 ///< 読み込んだ音声データの生バイナリ
 
     HRESULT FindChunk(HANDLE hFile, DWORD fourcc, DWORD& dwChunkSize, DWORD& dwChunkDataPosition);
     HRESULT ReadChunkData(HANDLE hFile, void* buffer, DWORD buffersize, DWORD bufferoffset);

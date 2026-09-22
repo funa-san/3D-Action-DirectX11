@@ -1,10 +1,10 @@
 /**
  * @file NetworkCar.h
- * @brief ネットワーク経由で受信した他プレイヤーの車両モデルを制御するクラス
+ * @brief 他プレイヤーの車を表示する
  * @details
- * ローカルでの物理演算を行わず、サーバーから届くパケットに忠実に従います。
- * パケットロスや通信遅延を隠蔽するため、受信した速度ベクトルを用いた予測移動と、
- * 指数関数的減衰を用いたLerp補間により、カクつきのない滑らかな同期を実現します。
+ * 届いた状態を「送信から今までの時間」ぶん先読みし、Ping に関係なく「今」の位置に表示する。
+ * 新しい状態が届いたら Projective Velocity Blending で位置と速度を滑らかに寄せる。
+ * 先読みの計算そのものは RemotePrediction にあり、誤差の計測でも同じ計算を使う。
  */
 #pragma once
 #include <memory>
@@ -14,16 +14,87 @@
 
 #include "NetworkPacket.h"
 #include "TransformData.h"
-#include "IRaceVehicle.h" 
+#include "IRaceVehicle.h"
+#include "CarWheelAnimator.h"
+#include "RemotePrediction.h"
 
 class GameObject;
 
 class NetworkCar : public IRaceVehicle
 {
 public:
-    static constexpr float BUMPER_OFFSET_Z = 70.0f;
+    NetworkCar();
+    ~NetworkCar();
+
+    /**
+     * @brief モデルを読み込んで初期化する
+     * @param device D3D11デバイス
+     * @param clientId 持ち主のID
+     * @param allScale 車全体の拡大率
+     * @param carTransform 車体の基準姿勢
+     * @param wheelFL 左前輪の基準姿勢
+     * @param wheelFR 右前輪の基準姿勢
+     * @param wheelRL 左後輪の基準姿勢
+     * @param wheelRR 右後輪の基準姿勢
+     */
+    void Init(ID3D11Device* device, uint8_t clientId, float allScale,
+        const TransformData& carTransform,
+        const TransformData& wheelFL, const TransformData& wheelFR,
+        const TransformData& wheelRL, const TransformData& wheelRR);
+
+    /**
+     * @brief 届いた状態を反映する
+     * @param packet 順序検証に合格したパケット
+     * @param packetAgeMs 送信されてから今までの時間（不明なら 0）
+     * @param nowLocalMs 現在のローカル時刻
+     */
+    void UpdateFromPacket(const PacketCarUpdate& packet, uint32_t packetAgeMs, uint32_t nowLocalMs);
+
+    /**
+     * @brief 表示する位置と進行度を「今」に合わせて進める
+     * @param dt デルタタイム（車輪のアニメーション用）
+     * @param nowLocalMs 現在のローカル時刻
+     */
+    void Update(float dt, uint32_t nowLocalMs);
+
+    /// @brief 車を描画する
+    void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj);
+
+    /// @brief 届いたままの位置を半透明で描画する（遅延補正の確認用）
+    void DrawGhost(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj);
+
+    float GetPosX() const { return m_render.posX; }                                     ///< 表示中の位置X
+    float GetPosZ() const { return m_render.posZ; }                                     ///< 表示中の位置Z
+    float GetRotY() const { return m_render.yawDeg; }                                   ///< 表示中の向き（度）
+    float GetVelX() const { return m_render.velX / RemotePrediction::FRAMES_PER_SEC; }  ///< 速度X（1/60秒あたり）
+    float GetVelZ() const { return m_render.velZ / RemotePrediction::FRAMES_PER_SEC; }  ///< 速度Z（1/60秒あたり）
+    uint32_t GetLastPacketAgeMs() const { return m_latest.ageAtReceiveMs; }             ///< 最後のパケットが届いた時点の遅れ
+    uint8_t GetClientId() const { return m_clientId; }                                  ///< 持ち主のID
+    bool IsFinished() const { return m_isFinished; }                                    ///< 完走したか
+    bool IsTimeout() const { return m_secondsSinceReceive > TIMEOUT_SEC; }              ///< 通信が途絶えているか
+
+    // ---- IRaceVehicle ----
+    float GetRaceProgress() const override { return m_renderProgress; } ///< 表示中の進行度（先読み済み）
+    uint8_t GetId() const override { return m_clientId; }               ///< 持ち主のID
 
 private:
+    static constexpr float BLEND_SEC = 0.1f;        ///< 新しい状態へ寄せきるまでの時間
+    static constexpr float SNAP_DISTANCE = 1000.0f; ///< これ以上ずれたら滑らせずに瞬間移動する
+    static constexpr float TIMEOUT_SEC = 2.0f;      ///< 通信が途絶えたとみなす時間
+
+    using Motion = RemoteMotion; ///< 位置・速度・向きをまとめた動き
+
+    /// @brief 最後に届いた状態
+    struct Snapshot
+    {
+        Motion motion;
+        float raceProgress = 0.0f;    ///< 進行度
+        float progressRate = 0.0f;    ///< 1秒あたりの進行度の増え方
+        uint32_t sendTimeMs = 0;      ///< 送信時刻（サーバー時計）
+        uint32_t receivedLocalMs = 0; ///< 受信したローカル時刻
+        uint32_t ageAtReceiveMs = 0;  ///< 受信した時点での遅れ
+    };
+
     uint8_t m_clientId = 0;
 
     std::unique_ptr<GameObject> m_bodyObj;
@@ -32,17 +103,6 @@ private:
     std::unique_ptr<GameObject> m_wheelRL;
     std::unique_ptr<GameObject> m_wheelRR;
 
-    float m_posX = 0.0f, m_posY = 0.0f, m_posZ = 0.0f;
-    float m_rotX = 0.0f, m_rotY = 0.0f, m_rotZ = 0.0f;
-
-    // パケットから受け取った最新の目標座標
-    float m_targetPosX = 0.0f, m_targetPosY = 0.0f, m_targetPosZ = 0.0f;
-    float m_targetRotY = 0.0f;
-    float m_targetSteerAngle = 0.0f;
-
-    // 予測補間(デッドレコニング)用の速度ベクトル
-    float m_targetVelX = 0.0f, m_targetVelY = 0.0f, m_targetVelZ = 0.0f;
-
     float m_allScale = 1.0f;
     TransformData m_baseCar;
     TransformData m_baseFL;
@@ -50,96 +110,26 @@ private:
     TransformData m_baseRL;
     TransformData m_baseRR;
 
-    float m_steerAngle = 0.0f;
-    float m_wheelSpin = 0.0f;
-    float m_knockbackVelX = 0.0f;
-    float m_knockbackVelZ = 0.0f;
+    CarWheelAnimator m_animator; ///< 車輪の回転・ステアリング
 
-    bool m_isFinished = false;
-    uint8_t m_rawLapData = 2;
+    Snapshot m_latest;                ///< 最後に届いた状態
+    Motion m_render;                  ///< 表示中の動き
+    Motion m_blendStart;              ///< 補正を始めた瞬間の動き
+    uint32_t m_blendStartLocalMs = 0; ///< 補正を始めたローカル時刻
+    float m_renderProgress = 0.0f;    ///< 表示中の進行度
 
-    // 回線落ち対策：最後にパケットを受け取ってからの経過時間
-    float m_timeSinceLastPacket = 0.0f;
+    float m_rotX = 0.0f;              ///< 車体の傾きX（届いた値をそのまま使う）
+    float m_rotZ = 0.0f;              ///< 車体の傾きZ
+    float m_steerAngle = 0.0f;        ///< ステアリング角
+    bool m_isHandbrake = false;       ///< サイドブレーキ中か
+    bool m_isFinished = false;        ///< 完走したか
+    bool m_hasReceivedPacket = false; ///< 1回でも届いたか
+    float m_secondsSinceReceive = 0.0f;
 
-    float m_finishTime = 0.0f;
-
-    /**
-     * @brief 親の行列と子の行列を合成し、GameObjectに適用する
-     * @details 階層構造（タイヤが車体と一緒に回る挙動）を再現するための行列計算です。
-     */
-    void ApplyTransform(GameObject* obj, const TransformData& local, float animRotX, float animRotY);
-
-public:
-    NetworkCar() = default;
-    ~NetworkCar() = default;
-
-    /**
-     * @brief 初期化とモデルのロード
-     */
-    void Init(ID3D11Device* device, uint8_t clientId, float allScale,
-        const TransformData& carTransform,
-        const TransformData& wheelFL, const TransformData& wheelFR,
-        const TransformData& wheelRL, const TransformData& wheelRR);
-
-    /**
-     * @brief 受信したパケット情報を元に目標座標（ターゲット）と予測用速度を更新する
-     * @param packet 検証に合格した最新のUDPパケット
-     */
-    void UpdateFromPacket(const PacketCarUpdate& packet);
-
-    /**
-     * @brief デッドレコニングによる予測移動と、目標座標への滑らかな追従補間（Lerp）を行う
-     * @param dt デルタタイム（フレームレート非依存にするための時間係数）
-     */
-    void Update(float dt);
-
-    void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj);
-
-    /**
-     * @brief デバッグ用：補間（Lerp）される前の、サーバーから届いた生のターゲット座標を可視化する
-     * @details
-     * 人工レイテンシ環境下において、「実際にはこの位置の判定になっている」ことを証明するために、
-     * 一時的に座標をターゲット座標に退避し、半透明のゴーストとして描画を行います。
-     * カプセル化を維持するため、外部から座標をハックせずクラス内部で完結させています。
-     * @param context デバイスコンテキスト
-     * @param view ビュー行列
-     * @param proj プロジェクション行列
-     */
-    void DrawGhost(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj);
-
-    /**
-     * @brief 他車から衝突された際のノックバック速度を加算する
-     */
-    void AddKnockback(float pushX, float pushZ) {
-        m_knockbackVelX += pushX;
-        m_knockbackVelZ += pushZ;
-    }
-
-    /**
-     * @brief 衝突時のめり込みを強制的に解消するため、座標を直接移動させる
-     */
-    void ShiftPosition(float shiftX, float shiftZ) {
-        m_posX += shiftX;
-        m_posZ += shiftZ;
-        m_targetPosX += shiftX;
-        m_targetPosZ += shiftZ;
-    }
-
-    float GetPosX() const { return m_posX; }
-    float GetPosZ() const { return m_posZ; }
-    float GetRotY() const { return m_rotY; }
-    float GetVelX() const { return m_targetVelX; }
-    float GetVelZ() const { return m_targetVelZ; }
-    uint8_t GetClientId() const { return m_clientId; }
-    bool IsFinished() const { return m_isFinished; }
-
-    float GetFinishTime() const { return m_finishTime; }
-
-    // 一定時間パケットが届いていない完全な回線落ちかどうかの判定
-    bool IsTimeout() const { return m_timeSinceLastPacket > 2.0f; }
-
-    // --- IRaceVehicle の実装 ---
-    DirectX::XMFLOAT3 GetFrontBumperPos() const override;
-    int GetVirtualLap() const override { return static_cast<int>(m_rawLapData) - 2; }
-    uint8_t GetId() const override { return m_clientId; }
+    float GetAgeSec(uint32_t nowLocalMs) const;                   ///< 送信されてから今までの時間
+    Motion PredictLatest(uint32_t nowLocalMs) const;              ///< 最後に届いた状態から「今」を予測する
+    Motion ComputeRenderMotion(uint32_t nowLocalMs) const;        ///< 補正を反映した表示用の動きを求める
+    TransformData MakeWorldTransform(const Motion& motion) const; ///< 車体のワールド姿勢を作る
+    void ApplyAllParts(const TransformData& world);               ///< 全パーツの行列を更新する
+    void DrawAllParts(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj, float alpha); ///< 全パーツを描画する
 };

@@ -4,56 +4,116 @@
 #include "GameScene.h"
 #include "Sound.h"
 #include "SpriteManager.h"
+#include "TimeManager.h"
+#include "LightingManager.h"
+#include "GraphicsConfig.h"
+#include "ParticleSystem.h"
+#include "Input.h"
+
+#include <timeapi.h>
+#pragma comment(lib, "winmm.lib")
 
 #include <imgui.h>
 #include <imgui_impl_win32.h> 
 #include <imgui_impl_dx11.h>
+#include <dxgi.h>
 
 bool Application::GameLoop()
 {
-	// 静的な変数
-	static constexpr float CLEAR_COLOR[4] = { 0.0f, 0.0f, 1.0f, 1.0f };
+    static constexpr float CLEAR_COLOR[4] = { 0.0f, 0.0f, 1.0f, 1.0f };
+    static constexpr float LETTERBOX_COLOR[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
 
-    // ImGuiの新しいフレームを開始
     ImGui_ImplDX11_NewFrame();
     ImGui_ImplWin32_NewFrame();
     ImGui::NewFrame();
 
-    // ゲームロジックの更新
+    TimeManager::Instance().Update();
+    m_postProcess.BeginFrame();
+
     SceneManager::Instance().Update();
 
-    // 描画パイプラインのセットアップ
-    ID3D11RenderTargetView* rtv = m_pRenderTargetView.Get();
-    m_pDeviceContext->OMSetRenderTargets(1, &rtv, m_pDepthStencilView.Get());
+    // F11でボーダーレス全画面を切り替える
+    if (Input::GetKeyTrigger(VK_F11))
+    {
+        m_window.ToggleFullscreen();
+    }
 
-    D3D11_VIEWPORT vp;
-    vp.Width = 1280.0f;
-    vp.Height = 720.0f;
-    vp.MinDepth = 0.0f;
-    vp.MaxDepth = 1.0f;
-    vp.TopLeftX = 0;
-    vp.TopLeftY = 0;
-    m_pDeviceContext->RSSetViewports(1, &vp);
+    // ウィンドウサイズの変化に追従する（全画面切り替え・手動リサイズの両方）
+    UpdateBackBufferSize();
 
-    // バックバッファと深度バッファの初期化
-    m_pDeviceContext->ClearRenderTargetView(m_pRenderTargetView.Get(), CLEAR_COLOR);
-    m_pDeviceContext->ClearDepthStencilView(m_pDepthStencilView.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
+    // シーンをオフスクリーンへ描画する（常に1280x720の内部解像度）
+    m_sceneRT.Begin(m_pDeviceContext.Get(), CLEAR_COLOR);
 
-    // シーン内の全オブジェクトを描画
+    LightingManager::Instance().Apply(m_pDeviceContext.Get());
     SceneManager::Instance().Draw(m_pDeviceContext.Get());
 
-    // ImGuiのレンダリング
+    m_sceneRT.Resolve(m_pDeviceContext.Get());
+
+    // 黒帯部分を塗るため、先にバックバッファ全体をクリアする
+    m_pDeviceContext->ClearRenderTargetView(m_pRenderTargetView.Get(), LETTERBOX_COLOR);
+
+    // ポストプロセスを通し、縦横比を保った領域へ出力する
+    m_postProcess.Apply(m_pDeviceContext.Get(), m_sceneRT.GetSRV(),
+        m_pRenderTargetView.Get(), m_screenLayout);
+
+    // UIはバックバッファ全体をビューポートにしてから描く
+    // （SpriteBatchはビューポートから射影行列を作るため、ここを揃える必要がある）
+    D3D11_VIEWPORT fullVp = {};
+    fullVp.Width = static_cast<float>(m_backBufferWidth);
+    fullVp.Height = static_cast<float>(m_backBufferHeight);
+    fullVp.MinDepth = 0.0f;
+    fullVp.MaxDepth = 1.0f;
+    m_pDeviceContext->RSSetViewports(1, &fullVp);
+
+    SceneManager::Instance().DrawUI(m_pDeviceContext.Get());
+
+    // ImGuiは最後にバックバッファへ直接描く（解像度に応じて自動で追従する）
     ImGui::Render();
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
 
-    // 画面のフリップ
-    m_pSwapChain->Present(1, 0);
+    m_pSwapChain->Present(0, 0);
 
     return true;
 }
 
+void Application::UpdateBackBufferSize()
+{
+    UINT width = 0;
+    UINT height = 0;
+    m_window.GetClientSize(width, height);
+
+    // 最小化中はサイズが0になるため、その間は何もしない
+    if (width == 0 || height == 0) return;
+    if (width == m_backBufferWidth && height == m_backBufferHeight) return;
+
+    m_backBufferWidth = width;
+    m_backBufferHeight = height;
+
+    // ResizeBuffersの前に、バックバッファを参照しているビューを必ず解放する
+    // （参照が残っているとリサイズに失敗する）
+    m_pRenderTargetView.Reset();
+    m_pDeviceContext->OMSetRenderTargets(0, nullptr, nullptr);
+
+    if (FAILED(m_pSwapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0)))
+    {
+        OutputDebugStringA("[Render] Failed to resize the swap chain.\n");
+        return;
+    }
+
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> pBackBuffer;
+    m_pSwapChain->GetBuffer(0, IID_PPV_ARGS(pBackBuffer.GetAddressOf()));
+    m_pDevice->CreateRenderTargetView(pBackBuffer.Get(), nullptr, m_pRenderTargetView.GetAddressOf());
+
+    // 内部解像度をどう引き伸ばすかを再計算し、UI側にも共有する
+    m_screenLayout = ScreenLayout::Calculate(width, height);
+    SpriteManager::Instance().SetScreenLayout(m_screenLayout);
+}
+
 void Application::Init(HINSTANCE hInst)
 {
+    // Sleepの精度を1msまで上げる（フレームリミッターの精度確保）
+    timeBeginPeriod(1);
+
     m_window.Init(hInst);
 
     UINT msaaQuality = 0;
@@ -68,7 +128,7 @@ void Application::Init(HINSTANCE hInst)
     sd.BufferDesc.RefreshRate.Denominator = 1;
     sd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
     sd.OutputWindow = m_window.GetWindowHandle();
-    sd.SampleDesc.Count = 4;
+    sd.SampleDesc.Count = 1;
     sd.SampleDesc.Quality = 0;
     sd.Windowed = TRUE;
 
@@ -84,26 +144,27 @@ void Application::Init(HINSTANCE hInst)
         &msaaQuality
     );
 
+    // DXGIが既定で持つAlt+Enterの排他的全画面切り替えを無効化する
+    // 排他的全画面はAlt+Tabが重く、ResizeBuffersの扱いも複雑になるため、
+    // 自前のボーダーレス全画面へ一本化する
+    Microsoft::WRL::ComPtr<IDXGIDevice> dxgiDevice;
+    if (SUCCEEDED(m_pDevice.As(&dxgiDevice)))
+    {
+        Microsoft::WRL::ComPtr<IDXGIAdapter> adapter;
+        if (SUCCEEDED(dxgiDevice->GetAdapter(adapter.GetAddressOf())))
+        {
+            Microsoft::WRL::ComPtr<IDXGIFactory> factory;
+            if (SUCCEEDED(adapter->GetParent(IID_PPV_ARGS(factory.GetAddressOf()))))
+            {
+                factory->MakeWindowAssociation(m_window.GetWindowHandle(), DXGI_MWA_NO_ALT_ENTER);
+            }
+        }
+    }
+
     // レンダーターゲットビューの生成
     Microsoft::WRL::ComPtr<ID3D11Texture2D> pBackBuffer;
     m_pSwapChain->GetBuffer(0, IID_PPV_ARGS(&pBackBuffer));
     m_pDevice->CreateRenderTargetView(pBackBuffer.Get(), nullptr, m_pRenderTargetView.GetAddressOf());
-
-    // 深度バッファの生成
-    D3D11_TEXTURE2D_DESC depthDesc = {};
-    depthDesc.Width = 1280;
-    depthDesc.Height = 720;
-    depthDesc.MipLevels = 1;
-    depthDesc.ArraySize = 1;
-    depthDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
-    depthDesc.SampleDesc.Count = 4;
-    depthDesc.SampleDesc.Quality = 0;
-    depthDesc.Usage = D3D11_USAGE_DEFAULT;
-    depthDesc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
-
-    Microsoft::WRL::ComPtr<ID3D11Texture2D> pDepthBuffer;
-    m_pDevice->CreateTexture2D(&depthDesc, nullptr, pDepthBuffer.GetAddressOf());
-    m_pDevice->CreateDepthStencilView(pDepthBuffer.Get(), nullptr, m_pDepthStencilView.GetAddressOf());
 
     D3D11_VIEWPORT vp;
     vp.Width = 1280.0f;
@@ -122,11 +183,39 @@ void Application::Init(HINSTANCE hInst)
 
     SpriteManager::Instance().Init(m_pDevice.Get(), m_pDeviceContext.Get());
 
+    // シーン共通の光源バッファを生成する
+    LightingManager::Instance().Init(m_pDevice.Get());
+
+    // ポストプロセス用のオフスクリーン描画先を生成する（MSAAはバックバッファと揃える）
+    if (!m_sceneRT.Init(m_pDevice.Get(), 1280, 720, 4))
+    {
+        OutputDebugStringA("[Render] Failed to create the offscreen render target.\n");
+    }
+    if (!m_postProcess.Init(m_pDevice.Get(), 1280, 720))
+    {
+        OutputDebugStringA("[Render] Failed to initialize post process.\n");
+    }
+
     // サウンドシステム初期化
     Sound::Instance().Init();
 
     // 初期シーンのロード開始
-    SceneManager::Instance().ChangeScene(new TitleScene(), m_pDevice.Get());
+    SceneManager::Instance().ChangeScene(std::make_unique<TitleScene>(), m_pDevice.Get());
+
+    // フレームリミッターの基準時間を初期化
+    TimeManager::Instance().Init();
+
+    // シーン側のデバッグUIから調整できるようにする
+    PostProcessAccess::Register(&m_postProcess);
+
+    // 見た目の設定をJSONから読み込む
+    GraphicsConfig::Load("Asset/Config/graphics.json");
+
+    // パーティクル基盤の初期化
+    if (!ParticleSystem::Instance().Init(m_pDevice.Get()))
+    {
+        OutputDebugStringA("[Render] Failed to initialize particle system.\n");
+    }
 }
 
 void Application::Loop()
@@ -140,6 +229,9 @@ void Application::Loop()
         // アプリケーション固有のループ処理
         result = GameLoop();
         if (result == false) break;
+
+        // 60FPSになるまで待機
+        TimeManager::Instance().WaitForNextFrame();
     }
 }
 
@@ -164,4 +256,7 @@ void Application::Terminate()
     Sound::Instance().Uninit();
 
     m_window.Terminate();
+
+    // タイマー精度を元に戻す
+    timeEndPeriod(1);
 }

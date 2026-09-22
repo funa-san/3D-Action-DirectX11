@@ -21,6 +21,7 @@ struct PS_INPUT
     float4 Pos : SV_POSITION; // 画面上の最終的な位置
     float2 UV : TEXCOORD0; // 引き継ぐテクスチャ座標
     float3 Normal : NORMAL;
+    float3 WorldPos : TEXCOORD1; // スペキュラ計算用のワールド座標
     float Alpha : COLOR0;
 };
 
@@ -32,16 +33,17 @@ PS_INPUT main(VS_INPUT input)
     float4 worldPos = mul(float4(input.Pos, 1.0f), World);
     float4 viewPos = mul(worldPos, View);
     output.Pos = mul(viewPos, Projection);
-    
+
+    // 視線ベクトルを求めるため、ワールド座標をそのまま渡す
+    output.WorldPos = worldPos.xyz;
+
     // 法線の変換
     output.Normal = mul(input.Normal, (float3x3) World);
 
-    output.UV = input.UV;
-    
     // UVにスケールを掛ける
     output.UV = input.UV * UVScale.xy;
-    
+
     output.Alpha = UVScale.z;
-    
+
     return output;
 }

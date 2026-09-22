@@ -32,7 +32,7 @@ class LobbyScene : public Scene
 private:
     bool m_isReady = false;             // プレイヤー自身の準備が完了したかどうか
     ID3D11Device* m_pDevice = nullptr;  // 描画用DirectX11デバイスのポインタ
-    int m_waitTime = 30;                // シーン遷移直後のキー誤爆を防ぐための待機フレーム数
+    float m_waitTime = 0.5f;            // シーン遷移直後のキー誤爆を防ぐための待機時間（秒）
 
     // カーソルの状態（0 = ソロモード、1 = マルチモード）
     int m_cursorIndex = 0;
@@ -67,6 +67,16 @@ private:
     TransformData* m_pTransRL = nullptr;
     TransformData* m_pTransRR = nullptr;
     TransformData m_allOffset;
+
+    // 通知（切断・入室拒否）の表示
+    static constexpr float NOTICE_DISPLAY_SEC = 3.0f;
+    const char* m_noticeText = nullptr;
+    float m_noticeTimer = 0.0f;
+
+    /**
+     * @brief 入室拒否・切断時に、通知を出してモード選択へ戻す
+     */
+    void ReturnToModeSelect();
 
     /**
      * @brief 3Dモデル（背景、車体、タイヤ）の更新処理を行う
@@ -121,4 +131,5 @@ public:
      * @param context DirectX11デバイスコンテキスト
      */
     void Draw(ID3D11DeviceContext* context) override;
+    void DrawUI(ID3D11DeviceContext* context) override;
 };

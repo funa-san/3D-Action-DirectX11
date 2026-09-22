@@ -8,6 +8,7 @@
 #include "TransformData.h"
 #include "CarController.h"
 #include "GameObject.h"
+#include "CarWheelAnimator.h"
 
 #include <DirectXMath.h>
 #include <vector>
@@ -30,9 +31,8 @@ struct VisualTarget
 class CarVisualComponent : public Component
 {
 private:
-    float m_steerAngle = 0.0f;
-    float m_frontSpinAngle = 0.0f;
-    float m_rearSpinAngle = 0.0f;
+    // 車輪のアニメーション計算はNetworkCarと共通のクラスに任せる
+    CarWheelAnimator m_animator;
 
     TransformData* m_pAllOffset = nullptr;
     std::shared_ptr<CarController> m_carController;

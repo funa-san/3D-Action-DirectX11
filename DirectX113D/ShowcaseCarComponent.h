@@ -20,7 +20,7 @@ class ShowcaseCarComponent : public Component
 {
 private:
     float m_carRotation = 0.0f;        ///< 現在の回転角度
-    float m_spinSpeed = 0.3f;          ///< 1フレームあたりの回転速度
+    float m_spinSpeed = 18.0f;         ///< 1秒あたりの回転速度
     TransformData m_allOffset;
     std::vector<ShowcasePart> m_parts; ///< 組み立てるパーツのリスト
 

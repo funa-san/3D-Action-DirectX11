@@ -1,4 +1,5 @@
 #include "ShowcaseCarComponent.h"
+#include "TimeManager.h"
 #include <cmath>
 
 void ShowcaseCarComponent::Setup(const TransformData& allOffset)
@@ -13,8 +14,10 @@ void ShowcaseCarComponent::AddPart(GameObject* obj, const TransformData& localTr
 
 void ShowcaseCarComponent::Update()
 {
-    // 毎フレーム自動で回転させる
-    m_carRotation += m_spinSpeed;
+    const float dt = TimeManager::Instance().GetDeltaTime();
+
+    // 毎フレーム自動で回転させる（度/秒で管理）
+    m_carRotation += m_spinSpeed * dt;
     while (m_carRotation >= 360.0f) m_carRotation -= 360.0f;
 
     // 登録された全パーツに行列を適用

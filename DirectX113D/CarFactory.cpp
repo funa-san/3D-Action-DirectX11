@@ -1,7 +1,7 @@
 #include "CarFactory.h"
 #include "ModelFactory.h"
 
-std::shared_ptr<CarController> CarFactory::CreatePlayerCar(
+PlayerCarParts CarFactory::CreatePlayerCar(
     ID3D11Device* device,
     std::vector<std::unique_ptr<GameObject>>& outGameObjects,
     std::map<std::string, TransformData>& outTransforms,
@@ -26,19 +26,27 @@ std::shared_ptr<CarController> CarFactory::CreatePlayerCar(
         }
     }
 
+    // 生成した5つのパーツを名前付きでまとめる
+    // インデックス計算をこの関数の内側だけに閉じ込めるのが目的
+    const size_t baseIdx = outGameObjects.size() - 5;
+
+    PlayerCarParts parts;
+    parts.body = outGameObjects[baseIdx + 0].get();
+    parts.wheelFL = outGameObjects[baseIdx + 1].get();
+    parts.wheelFR = outGameObjects[baseIdx + 2].get();
+    parts.wheelRL = outGameObjects[baseIdx + 3].get();
+    parts.wheelRR = outGameObjects[baseIdx + 4].get();
+
+    // std::map は要素を追加してもポインタが無効化されないため参照を保持
+    parts.bodyTransform = &outTransforms["Car"];
+    parts.wheelFLTransform = &outTransforms["Wheel_FL"];
+    parts.wheelFRTransform = &outTransforms["Wheel_FR"];
+    parts.wheelRLTransform = &outTransforms["Wheel_RL"];
+    parts.wheelRRTransform = &outTransforms["Wheel_RR"];
+
     // コントローラーの作成と依存性の注入
-    auto carController = std::make_shared<CarController>();
-    carController->Init(allOffset); // PhysXのアクターを渡す処理を削除
+    parts.controller = std::make_shared<CarController>();
+    parts.controller->Init(allOffset);
 
-    // リストに追加された最新の5つのGameObjectをコントローラーに登録
-    size_t baseIdx = outGameObjects.size() - 5;
-    carController->SetCarObjects(
-        outGameObjects[baseIdx].get(), &outTransforms["Car"],
-        outGameObjects[baseIdx + 1].get(), &outTransforms["Wheel_FL"],
-        outGameObjects[baseIdx + 2].get(), &outTransforms["Wheel_FR"],
-        outGameObjects[baseIdx + 3].get(), &outTransforms["Wheel_RL"],
-        outGameObjects[baseIdx + 4].get(), &outTransforms["Wheel_RR"]
-    );
-
-    return carController;
+    return parts;
 }

@@ -5,6 +5,10 @@
 #include "GameConfig.h"
 #include "SceneManager.h"
 #include "StageEditorScene.h"
+#include "LightingManager.h"
+#include "PostProcess.h"
+#include "GameSceneUI.h"
+
 #include <imgui.h>
 
 void DebugUIManager::Init(
@@ -14,7 +18,8 @@ void DebugUIManager::Init(
     TransformData* allOffset,
     std::map<std::string, TransformData>* objectTransforms,
     const std::string& savePath,
-    MultiplayerManager* multiplayerManager)
+    MultiplayerManager* multiplayerManager,
+    GameSceneUI* gameUI)
 {
     m_pDevice = device;
     m_carController = carController;
@@ -23,13 +28,9 @@ void DebugUIManager::Init(
     m_pObjectTransforms = objectTransforms;
     m_savePath = savePath;
     m_multiplayerManager = multiplayerManager;
+    m_gameUI = gameUI;
 }
 
-// ==========================================
-// ここから下は先ほどと同じです
-// ==========================================
-
-// Unity風のプロパティ入力ヘルパー（ラベルと入力欄の均等配置）
 static void DrawInspectorVec3(const char* label, float* values, float resetValue = 0.0f, float speed = 0.1f)
 {
     ImGui::PushID(label);
@@ -69,7 +70,7 @@ static void DrawInspectorFloat(const char* label, float* value, float min = 0.0f
 
 bool DebugUIManager::Draw()
 {
-    // --- 1. 左上: レース情報（HUDオーバーレイ） ---
+    // レース情報
     if (m_carController)
     {
         ImGui::SetNextWindowPos(ImVec2(16, 16), ImGuiCond_Always);
@@ -82,6 +83,40 @@ bool DebugUIManager::Draw()
 
         //　一番上にFPSを表示
         ImGui::TextColored(ImVec4(1.0f, 1.0f, 1.0f, 1.0f), "FPS: %.0f", ImGui::GetIO().Framerate);
+
+        // フレームレート非依存の検証用コントロール
+        // ここを動かしても車の速度・他車の同期・ドリフトの挙動が
+        // 一切変わらないことを実演できるようにしている
+        {
+            TimeManager& time = TimeManager::Instance();
+
+            bool unlimited = (time.GetTargetFps() <= 0.0f);
+            if (ImGui::Checkbox("Unlimited", &unlimited))
+            {
+                time.SetTargetFps(unlimited ? 0.0f : TimeManager::DEFAULT_TARGET_FPS);
+            }
+
+            if (!unlimited)
+            {
+                float targetFps = time.GetTargetFps();
+
+                ImGui::PushItemWidth(120.0f);
+                if (ImGui::SliderFloat("Target", &targetFps,
+                    TimeManager::MIN_TARGET_FPS, TimeManager::MAX_TARGET_FPS, "%.0f fps"))
+                {
+                    time.SetTargetFps(targetFps);
+                }
+                ImGui::PopItemWidth();
+
+                // 検証でよく使う値へのショートカット
+                if (ImGui::SmallButton("30"))  time.SetTargetFps(30.0f);
+                ImGui::SameLine();
+                if (ImGui::SmallButton("60"))  time.SetTargetFps(60.0f);
+                ImGui::SameLine();
+                if (ImGui::SmallButton("120")) time.SetTargetFps(120.0f);
+            }
+        }
+
         ImGui::Separator();
 
         ImGui::TextColored(ImVec4(0.2f, 0.8f, 1.0f, 1.0f), "RACE MONITOR");
@@ -101,7 +136,7 @@ bool DebugUIManager::Draw()
 
     // 右側固定
     ImGuiIO& io = ImGui::GetIO();
-    float panelWidth = 360.0f;
+    float panelWidth = 380.0f;
     ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - panelWidth, 0), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(panelWidth, io.DisplaySize.y), ImGuiCond_Always);
 
@@ -112,116 +147,41 @@ bool DebugUIManager::Draw()
 
     ImGui::Begin("Inspector", nullptr, inspectorFlags);
 
-    // ==========================================
-    // セクション1: Network & Multiplayer (最上部に配置)
-    // ==========================================
-    if (ImGui::CollapsingHeader("Multiplayer & Network", ImGuiTreeNodeFlags_DefaultOpen))
+    // 下部のボタン領域を確保し、残りをタブに割り当てる
+    // （高さを負で指定すると「下から◯ピクセル空ける」意味になる）
+    const float footerHeight = ImGui::GetFrameHeightWithSpacing() * 2.0f + 24.0f;
+
+    ImGui::BeginChild("InspectorBody", ImVec2(0.0f, -footerHeight));
+
+    if (ImGui::BeginTabBar("InspectorTabs"))
     {
-        if (m_multiplayerManager)
+        if (ImGui::BeginTabItem("Network"))
         {
-            bool isOnline = m_multiplayerManager->IsOnlineMode();
-            ImGui::Text("Status: %s", isOnline ? "ONLINE (Connected)" : "OFFLINE (Solo)");
-            ImGui::Text("My Client ID: %d", (int)m_multiplayerManager->GetMyClientId());
-            ImGui::Text("Room Members: %d / %d",
-                m_multiplayerManager->GetReadyPlayerCount(),
-                m_multiplayerManager->GetTargetPlayerCount());
-
-            ImGui::Spacing();
-            ImGui::SeparatorText("Network Simulator");
-
-            // パケットロス率シミュレーション
-            m_multiplayerManager->DrawDebugGUI();
-
-            ImGui::Spacing();
-            float currentPing = m_multiplayerManager->GetCurrentPing();
-
-            // Ping値に応じて色を変える（50ms以下なら緑、それ以上なら黄〜赤）
-            ImVec4 pingColor = (currentPing < 50.0f) ? ImVec4(0.2f, 1.0f, 0.2f, 1.0f) : ImVec4(1.0f, 0.6f, 0.0f, 1.0f);
-            ImGui::TextColored(pingColor, "Latency (Ping): %.1f ms", currentPing);
-
-            ImGui::PushItemWidth(-1);
-            // 波形グラフ（縦軸は0〜100msで固定。超えるとグラフの上に突き抜けます）
-            ImGui::PlotLines("##PingGraph",
-                m_multiplayerManager->GetPingHistory(), 90,
-                m_multiplayerManager->GetPingHistoryOffset(),
-                nullptr, 0.0f, 100.0f, ImVec2(0, 50));
-            ImGui::PopItemWidth();
-
-            ImGui::Spacing();
-            ImGui::SeparatorText("Sync & Dead Reckoning");
-
-            // 補間追従速度や予測の設定
-            static float lerpSharpness = 15.0f;
-            DrawInspectorFloat("Lerp Sharpness", &lerpSharpness, 1.0f, 40.0f);
-
-            static float timeoutThreshold = 2.0f;
-            DrawInspectorFloat("Timeout (sec)", &timeoutThreshold, 0.5f, 5.0f);
-
-            // 接続中の他車一覧
-            const auto& networkCars = m_multiplayerManager->GetNetworkCars();
-            if (ImGui::TreeNode("Remote Vehicles", "Connected Cars (%zu)", networkCars.size()))
-            {
-                for (const auto& [id, carPtr] : networkCars)
-                {
-                    if (ImGui::TreeNode((void*)(intptr_t)id, "Client [%d]", id))
-                    {
-                        ImGui::Text("Pos: (%.1f, %.1f, %.1f)", carPtr->GetPosX(), 0.0f, carPtr->GetPosZ());
-                        ImGui::Text("Vel: (%.2f, %.2f)", carPtr->GetVelX(), carPtr->GetVelZ());
-                        ImGui::Text("Virtual Lap: %d", carPtr->GetVirtualLap());
-                        ImGui::Text("Is Finished: %s", carPtr->IsFinished() ? "YES" : "NO");
-                        ImGui::TreePop();
-                    }
-                }
-                ImGui::TreePop();
-            }
+            DrawNetworkTab();
+            ImGui::EndTabItem();
         }
-        else
+        if (ImGui::BeginTabItem("Player"))
         {
-            ImGui::TextDisabled("MultiplayerManager is not attached.");
+            DrawPlayerTab();
+            ImGui::EndTabItem();
         }
-    }
-
-    // ==========================================
-    // セクション2: Transform (All Objects)
-    // ==========================================
-    if (m_pAllOffset && ImGui::CollapsingHeader("Transform (Car Root)", ImGuiTreeNodeFlags_DefaultOpen))
-    {
-        DrawInspectorVec3("Position", &m_pAllOffset->posX, 0.0f, 0.5f);
-        DrawInspectorVec3("Rotation", &m_pAllOffset->rotX, 0.0f, 1.0f);
-        DrawInspectorFloat("Scale", &m_pAllOffset->scale, 0.01f, 10.0f, 0.01f);
-    }
-
-    // ==========================================
-    // セクション3: Camera Component
-    // ==========================================
-    if (m_cameraComp && ImGui::CollapsingHeader("Camera Component"))
-    {
-        DrawInspectorVec3("Eye", &m_cameraComp->GetEye().x, 0.0f, 1.0f);
-        DrawInspectorVec3("Target", &m_cameraComp->GetTarget().x, 0.0f, 1.0f);
-        DrawInspectorFloat("Distance", &m_cameraComp->GetDistance(), 50.0f, 1000.0f, 5.0f);
-        DrawInspectorFloat("Height", &m_cameraComp->GetHeight(), 10.0f, 500.0f, 5.0f);
-
-        if (ImGui::Button("Reset to Default", ImVec2(-1, 24)))
+        if (ImGui::BeginTabItem("Graphics"))
         {
-            m_cameraComp->GetEye() = { 0.0f, 200.0f, -600.0f };
-            m_cameraComp->GetTarget() = { 0.0f, 0.0f, 0.0f };
+            DrawGraphicsTab();
+            ImGui::EndTabItem();
         }
+        if (ImGui::BeginTabItem("Game UI"))
+        {
+            DrawGameUITab();
+            ImGui::EndTabItem();
+        }
+        ImGui::EndTabBar();
     }
 
-    // ==========================================
-    // セクション4: Vehicle Physics & Controls
-    // ==========================================
-    if (m_carController && ImGui::CollapsingHeader("Vehicle Physics"))
-    {
-        m_carController->DrawDebugGUI();
-    }
+    ImGui::EndChild();
 
-    // ==========================================
-    // 下部固定: グローバルアクション（Save & Scene Switch）
-    // ==========================================
-    ImGui::Spacing();
+    // --- 下部固定: タブを切り替えても常に押せるアクション ---
     ImGui::Separator();
-    ImGui::Spacing();
 
     if (ImGui::Button("Save Transform Config", ImVec2(-1, 30)))
     {
@@ -242,9 +202,136 @@ bool DebugUIManager::Draw()
 
     if (changeToStageEditor && m_pDevice)
     {
-        SceneManager::Instance().ChangeScene(new StageEditorScene(), m_pDevice);
+        SceneManager::Instance().ChangeScene(std::make_unique<StageEditorScene>(), m_pDevice);
         return true;
     }
 
     return false;
+}
+
+void DebugUIManager::DrawNetworkTab()
+{
+    if (!m_multiplayerManager)
+    {
+        ImGui::TextDisabled("MultiplayerManager is not attached.");
+        return;
+    }
+
+    if (ImGui::CollapsingHeader("Multiplayer & Network", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        if (m_multiplayerManager)
+        {
+            bool isOnline = m_multiplayerManager->IsOnlineMode();
+            ImGui::Text("Status: %s", isOnline ? "ONLINE (Connected)" : "OFFLINE (Solo)");
+            ImGui::Text("My Client ID: %d", (int)m_multiplayerManager->GetMyClientId());
+            ImGui::Text("Room Members: %d / %d",
+                m_multiplayerManager->GetRoomMemberCount(),
+                m_multiplayerManager->GetTargetPlayerCount());
+
+            ImGui::Spacing();
+
+            // パケットロス率シミュレーション
+            m_multiplayerManager->DrawDebugGUI();
+
+            ImGui::Spacing();
+            float currentPing = m_multiplayerManager->GetCurrentPing();
+
+            // Ping値に応じて色を変える（50ms以下なら緑、それ以上なら黄〜赤）
+            ImVec4 pingColor = (currentPing < 50.0f) ? ImVec4(0.2f, 1.0f, 0.2f, 1.0f) : ImVec4(1.0f, 0.6f, 0.0f, 1.0f);
+            ImGui::TextColored(pingColor, "Latency (Ping): %.1f ms", currentPing);
+
+            ImGui::PushItemWidth(-1);
+            // 波形グラフ（縦軸は0〜100msで固定。超えるとグラフの上に突き抜けます）
+            ImGui::PlotLines("##PingGraph",
+                m_multiplayerManager->GetPingHistory(), MultiplayerManager::HISTORY_SIZE,
+                m_multiplayerManager->GetPingHistoryOffset(),
+                nullptr, 0.0f, 100.0f, ImVec2(0, 50));
+            ImGui::PopItemWidth();
+
+            ImGui::Spacing();
+            ImGui::SeparatorText("Remote Cars");
+
+            // 接続中の他車一覧
+            const auto& networkCars = m_multiplayerManager->GetNetworkCars();
+            if (ImGui::TreeNode("Remote Vehicles", "Connected Cars (%zu)", networkCars.size()))
+            {
+                for (const auto& [id, carPtr] : networkCars)
+                {
+                    if (ImGui::TreeNode((void*)(intptr_t)id, "Client [%d]", id))
+                    {
+                        ImGui::Text("Pos: (%.1f, %.1f)", carPtr->GetPosX(), carPtr->GetPosZ());
+                        ImGui::Text("Vel: (%.2f, %.2f)", carPtr->GetVelX(), carPtr->GetVelZ());
+                        ImGui::Text("Packet Age: %u ms", carPtr->GetLastPacketAgeMs());
+                        ImGui::Text("Progress: %.2f", carPtr->GetRaceProgress());
+                        ImGui::Text("Is Finished: %s", carPtr->IsFinished() ? "YES" : "NO");
+                        ImGui::TreePop();
+                    }
+                }
+                ImGui::TreePop();
+            }
+        }
+        else
+        {
+            ImGui::TextDisabled("MultiplayerManager is not attached.");
+        }
+    }
+}
+
+void DebugUIManager::DrawPlayerTab()
+{
+    if (m_pAllOffset && ImGui::CollapsingHeader("Transform (Car Root)", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        DrawInspectorVec3("Position", &m_pAllOffset->posX, 0.0f, 0.5f);
+        DrawInspectorVec3("Rotation", &m_pAllOffset->rotX, 0.0f, 1.0f);
+        DrawInspectorFloat("Scale", &m_pAllOffset->scale, 0.01f, 10.0f, 0.01f);
+    }
+
+    if (m_cameraComp && ImGui::CollapsingHeader("Camera", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        if (m_cameraComp && ImGui::CollapsingHeader("Camera Component"))
+        {
+            DrawInspectorVec3("Eye", &m_cameraComp->GetEye().x, 0.0f, 1.0f);
+            DrawInspectorVec3("Target", &m_cameraComp->GetTarget().x, 0.0f, 1.0f);
+            DrawInspectorFloat("Distance", &m_cameraComp->GetDistance(), 50.0f, 1000.0f, 5.0f);
+            DrawInspectorFloat("Height", &m_cameraComp->GetHeight(), 10.0f, 500.0f, 5.0f);
+
+            if (ImGui::Button("Reset to Default", ImVec2(-1, 24)))
+            {
+                m_cameraComp->GetEye() = { 0.0f, 200.0f, -600.0f };
+                m_cameraComp->GetTarget() = { 0.0f, 0.0f, 0.0f };
+            }
+        }
+    }
+
+    if (m_carController && ImGui::CollapsingHeader("Vehicle Physics", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        m_carController->DrawDebugGUI();
+    }
+}
+
+void DebugUIManager::DrawGraphicsTab()
+{
+    if (ImGui::CollapsingHeader("Lighting", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        LightingManager::Instance().DrawDebugGUI();
+    }
+
+    if (ImGui::CollapsingHeader("Post Process", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        if (auto* pp = PostProcessAccess::Get())
+        {
+            pp->DrawDebugGUI();
+        }
+    }
+}
+
+void DebugUIManager::DrawGameUITab()
+{
+    if (!m_gameUI)
+    {
+        ImGui::TextDisabled("GameSceneUI is not attached.");
+        return;
+    }
+
+    m_gameUIEditor.Draw(*m_gameUI);
 }

@@ -29,20 +29,25 @@
     <ClCompile Include="Application.cpp" />
     <ClCompile Include="CarPhysics.cpp" />
     <ClCompile Include="CarVisualComponent.cpp" />
+    <ClCompile Include="CarWheelAnimator.cpp" />
+    <ClCompile Include="ClockSync.cpp" />
     <ClCompile Include="DebugUIManager.cpp" />
     <ClCompile Include="EditorCamera.cpp" />
     <ClCompile Include="CameraComponent.cpp" />
     <ClCompile Include="CarController.cpp" />
     <ClCompile Include="CarFactory.cpp" />
     <ClCompile Include="CollisionDetector.cpp" />
-    <ClCompile Include="Component.cpp" />
+    <ClCompile Include="FixedStepTimer.cpp" />
     <ClCompile Include="GameConfig.cpp" />
     <ClCompile Include="GameObject.cpp" />
     <ClCompile Include="GameScene.cpp" />
     <ClCompile Include="GameSceneUI.cpp" />
+    <ClCompile Include="GameSceneUIEditor.cpp" />
+    <ClCompile Include="GameSceneUILayout.cpp" />
+    <ClCompile Include="GraphicsConfig.cpp" />
     <ClCompile Include="ICarInput.cpp" />
     <ClCompile Include="Input.cpp" />
-    <ClCompile Include="IRaceVehicle.cpp" />
+    <ClCompile Include="LightingManager.cpp" />
     <ClCompile Include="LobbyScene.cpp" />
     <ClCompile Include="LobbyUIManager.cpp" />
     <ClCompile Include="main.cpp" />
@@ -53,28 +58,37 @@
     <ClCompile Include="MultiplayerManager.cpp" />
     <ClCompile Include="NetworkCar.cpp" />
     <ClCompile Include="NetworkCollisionManager.cpp" />
+    <ClCompile Include="NetworkConfig.cpp" />
+    <ClCompile Include="NetworkDiagnostics.cpp" />
     <ClCompile Include="NetworkManager.cpp" />
+    <ClCompile Include="NetworkNoticeUI.cpp" />
+    <ClCompile Include="ParticleSystem.cpp" />
+    <ClCompile Include="PostProcess.cpp" />
+    <ClCompile Include="PredictionErrorMeter.cpp" />
     <ClCompile Include="RaceData.cpp" />
+    <ClCompile Include="RaceFlowController.cpp" />
     <ClCompile Include="RaceManager.cpp" />
+    <ClCompile Include="RemotePrediction.cpp" />
+    <ClCompile Include="RenderTexture.cpp" />
     <ClCompile Include="RoadMeshGenerator.cpp" />
     <ClCompile Include="SceneManager.cpp" />
+    <ClCompile Include="ScreenLayout.cpp" />
     <ClCompile Include="ShowcaseCarComponent.cpp" />
     <ClCompile Include="SkyBox.cpp" />
     <ClCompile Include="SkyBoxComponent.cpp" />
     <ClCompile Include="Sound.cpp" />
-    <ClCompile Include="SpeedometerUI.cpp" />
     <ClCompile Include="Spline.cpp" />
     <ClCompile Include="Sprite2D.cpp" />
     <ClCompile Include="SpriteManager.cpp" />
     <ClCompile Include="StageEditorScene.cpp" />
+    <ClCompile Include="StageEditorUI.cpp" />
     <ClCompile Include="StageManager.cpp" />
     <ClCompile Include="StageObject.cpp" />
     <ClCompile Include="TcpNetworkManager.cpp" />
-    <ClCompile Include="TestRotateComponent.cpp" />
-    <ClCompile Include="Texture2D.cpp" />
     <ClCompile Include="TimeManager.cpp" />
     <ClCompile Include="TitleScene.cpp" />
     <ClCompile Include="Window.cpp" />
+    <ClCompile Include="WinsockScope.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\imgui\backends\imgui_impl_dx11.h" />
@@ -85,9 +99,12 @@
     <ClInclude Include="..\imgui\imstb_rectpack.h" />
     <ClInclude Include="..\imgui\imstb_textedit.h" />
     <ClInclude Include="..\imgui\imstb_truetype.h" />
+    <ClInclude Include="..\Shared\NetworkPacket.h" />
     <ClInclude Include="Application.h" />
     <ClInclude Include="CarPhysics.h" />
     <ClInclude Include="CarVisualComponent.h" />
+    <ClInclude Include="CarWheelAnimator.h" />
+    <ClInclude Include="ClockSync.h" />
     <ClInclude Include="DebugUIManager.h" />
     <ClInclude Include="EditorCamera.h" />
     <ClInclude Include="CameraComponent.h" />
@@ -95,13 +112,18 @@
     <ClInclude Include="CarFactory.h" />
     <ClInclude Include="CollisionDetector.h" />
     <ClInclude Include="Component.h" />
+    <ClInclude Include="FixedStepTimer.h" />
     <ClInclude Include="GameConfig.h" />
     <ClInclude Include="GameObject.h" />
     <ClInclude Include="GameScene.h" />
     <ClInclude Include="GameSceneUI.h" />
+    <ClInclude Include="GameSceneUIEditor.h" />
+    <ClInclude Include="GameSceneUILayout.h" />
+    <ClInclude Include="GraphicsConfig.h" />
     <ClInclude Include="ICarInput.h" />
     <ClInclude Include="Input.h" />
     <ClInclude Include="IRaceVehicle.h" />
+    <ClInclude Include="LightingManager.h" />
     <ClInclude Include="LobbyScene.h" />
     <ClInclude Include="LobbyUIManager.h" />
     <ClInclude Include="MathUtility.h" />
@@ -110,43 +132,46 @@
     <ClInclude Include="ModelType.h" />
     <ClInclude Include="MultiplayerManager.h" />
     <ClInclude Include="NetworkCar.h" />
+    <ClInclude Include="NetworkClock.h" />
     <ClInclude Include="NetworkCollisionManager.h" />
+    <ClInclude Include="NetworkConfig.h" />
+    <ClInclude Include="NetworkDiagnostics.h" />
     <ClInclude Include="NetworkManager.h" />
-    <ClInclude Include="NetworkPacket.h" />
+    <ClInclude Include="NetworkNoticeUI.h" />
+    <ClInclude Include="ParticleSystem.h" />
+    <ClInclude Include="PostProcess.h" />
+    <ClInclude Include="PredictionErrorMeter.h" />
     <ClInclude Include="RaceData.h" />
+    <ClInclude Include="RaceFlowController.h" />
     <ClInclude Include="RaceManager.h" />
+    <ClInclude Include="RemotePrediction.h" />
+    <ClInclude Include="RenderTexture.h" />
     <ClInclude Include="RoadMeshGenerator.h" />
     <ClInclude Include="Scene.h" />
     <ClInclude Include="SceneManager.h" />
     <ClInclude Include="SceneTransitionData.h" />
+    <ClInclude Include="ScreenLayout.h" />
     <ClInclude Include="ShowcaseCarComponent.h" />
     <ClInclude Include="SkyBox.h" />
     <ClInclude Include="SkyBoxComponent.h" />
     <ClInclude Include="Sound.h" />
     <ClInclude Include="SoundData.h" />
-    <ClInclude Include="SpeedometerUI.h" />
     <ClInclude Include="Spline.h" />
     <ClInclude Include="Sprite2D.h" />
     <ClInclude Include="SpriteManager.h" />
     <ClInclude Include="StageEditorScene.h" />
+    <ClInclude Include="StageEditorUI.h" />
     <ClInclude Include="StageManager.h" />
     <ClInclude Include="StageObject.h" />
     <ClInclude Include="TcpNetworkManager.h" />
-    <ClInclude Include="TestRotateComponent.h" />
-    <ClInclude Include="Texture2D.h" />
     <ClInclude Include="TimeManager.h" />
     <ClInclude Include="TitleScene.h" />
     <ClInclude Include="TransformData.h" />
     <ClInclude Include="Vertex.h" />
     <ClInclude Include="Window.h" />
+    <ClInclude Include="WinsockScope.h" />
   </ItemGroup>
   <ItemGroup>
-    <FxCompile Include="PS_DebugLine.hlsl">
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Pixel</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Pixel</ShaderType>
-    </FxCompile>
     <FxCompile Include="Shader\PixelShader.hlsl">
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Pixel</ShaderType>
@@ -156,6 +181,38 @@
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
       <ObjectFileOutput Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(ProjectDir)Asset\Shader\%(Filename).cso</ObjectFileOutput>
       <ObjectFileOutput Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(ProjectDir)Asset\Shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="Shader\PS_BloomBlur.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Shader\PS_BloomExtract.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Shader\PS_Composite.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Shader\PS_Copy.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+      <ObjectFileOutput Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(ProjectDir)Asset\Shader\%(Filename).cso</ObjectFileOutput>
+      <ObjectFileOutput Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(ProjectDir)Asset\Shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="Shader\PS_Particle.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
     </FxCompile>
     <FxCompile Include="Shader\PS_ProceduralDissolve.hlsl">
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
@@ -196,6 +253,20 @@
       <ObjectFileOutput Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(ProjectDir)Asset\Shader\%(Filename).cso</ObjectFileOutput>
       <ObjectFileOutput Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(ProjectDir)Asset\Shader\%(Filename).cso</ObjectFileOutput>
     </FxCompile>
+    <FxCompile Include="Shader\VS_FullScreen.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Vertex</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Vertex</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+      <ObjectFileOutput Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(ProjectDir)Asset\Shader\%(Filename).cso</ObjectFileOutput>
+      <ObjectFileOutput Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(ProjectDir)Asset\Shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="Shader\VS_Particle.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Vertex</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Vertex</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+    </FxCompile>
     <FxCompile Include="Shader\VS_Screen.hlsl">
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Vertex</ShaderType>
@@ -227,12 +298,6 @@
       <EntryPointName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">VS_main</EntryPointName>
       <ObjectFileOutput Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(ProjectDir)Asset\Shader\%(Filename).cso</ObjectFileOutput>
       <ObjectFileOutput Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(ProjectDir)Asset\Shader\%(Filename).cso</ObjectFileOutput>
-    </FxCompile>
-    <FxCompile Include="VS_DebugLine.hlsl">
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Vertex</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Vertex</ShaderType>
     </FxCompile>
   </ItemGroup>
   <ItemGroup>
@@ -330,9 +395,9 @@
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>_DEBUG;_CONSOLE;WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_DEBUG;_CONSOLE;WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <AdditionalIncludeDirectories>$(SolutionDir)imgui;$(SolutionDir)imgui\backends</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)imgui;$(SolutionDir)imgui\backends;$(ProjectDir)..\Shared</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
@@ -353,9 +418,9 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>NDEBUG;_CONSOLE;WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>NDEBUG;_CONSOLE;WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <AdditionalIncludeDirectories>$(SolutionDir)imgui;$(SolutionDir)imgui\backends</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)imgui;$(SolutionDir)imgui\backends;$(ProjectDir)..\Shared</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
