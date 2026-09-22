@@ -11,6 +11,7 @@
 #include "NetworkCar.h"
 #include "ClockSync.h"
 #include "TransformData.h"
+#include "PredictionErrorMeter.h"
 
 #include <d3d11.h>
 #include <unordered_map>
@@ -179,6 +180,7 @@ private:
     NetworkDiagnostics m_diagnostics;
     NetworkConfig m_config;
     ClockSync m_clockSync;
+    PredictionErrorMeter m_predictionMeter; ///< 他車の先読みがどれだけ外れたかを測る
 
     // ---- 接続 ----
     ConnectionState m_connectionState = ConnectionState::Offline;

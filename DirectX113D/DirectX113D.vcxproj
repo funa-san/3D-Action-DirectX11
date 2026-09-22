@@ -64,6 +64,7 @@
     <ClCompile Include="NetworkNoticeUI.cpp" />
     <ClCompile Include="ParticleSystem.cpp" />
     <ClCompile Include="PostProcess.cpp" />
+    <ClCompile Include="PredictionErrorMeter.cpp" />
     <ClCompile Include="RaceData.cpp" />
     <ClCompile Include="RaceFlowController.cpp" />
     <ClCompile Include="RaceManager.cpp" />
@@ -139,6 +140,7 @@
     <ClInclude Include="NetworkNoticeUI.h" />
     <ClInclude Include="ParticleSystem.h" />
     <ClInclude Include="PostProcess.h" />
+    <ClInclude Include="PredictionErrorMeter.h" />
     <ClInclude Include="RaceData.h" />
     <ClInclude Include="RaceFlowController.h" />
     <ClInclude Include="RaceManager.h" />

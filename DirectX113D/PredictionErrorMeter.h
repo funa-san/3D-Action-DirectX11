@@ -1,0 +1,133 @@
+/**
+ * @file PredictionErrorMeter.h
+ * @brief 他車の先読みがどれだけ外れたかを計測する
+ * @details
+ * 送信時刻 t の本当の状態が届いたら、「t の時点で自分が受け取っていた最新の状態」から
+ * t まで先読みした位置と比べる。これが、その瞬間に画面が先読みしていた位置のずれになる
+ * （表示ではこのずれを 0.1 秒かけて寄せるので、見た目の飛びはこれより小さい）。
+ */
+#pragma once
+#include <array>
+#include <cstdint>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "RemotePrediction.h"
+
+class PredictionErrorMeter
+{
+public:
+    /// @brief 計測したときの条件（CSVに残して、あとで条件ごとに比べられるようにする）
+    struct Conditions
+    {
+        int simulatedLatencyMs = 0; ///< この端末に掛けている人工レイテンシ(ms)
+        int simulatedDropRate = 0;  ///< この端末に掛けている人工パケットロス(%)
+    };
+
+    /**
+     * @brief 届いた状態を記録し、先読みの誤差を1件求める
+     * @param clientId 車の持ち主
+     * @param actual 届いた本当の状態（旋回速度はここで求める）
+     * @param sendServerMs その状態が計算された時刻（サーバー時計）
+     * @param receivedServerMs 受け取って先読みに使い始めた時刻（サーバー時計）
+     * @param conditions 計測したときの条件
+     */
+    void OnPacket(uint8_t clientId, const RemoteMotion& actual,
+        uint32_t sendServerMs, uint32_t receivedServerMs, const Conditions& conditions);
+
+    /// @brief 退出した車の履歴を捨てる
+    void RemoveCar(uint8_t clientId) { m_histories.erase(clientId); }
+
+    /// @brief 全車の履歴を捨てる（集計は残す）
+    void ClearHistory() { m_histories.clear(); }
+
+    /// @brief 集計と記録をすべて消す
+    void ResetStats();
+
+    /**
+     * @brief 記録した誤差をCSVに書き出す
+     * @param path 書き出し先
+     * @return 書き出せたら true
+     */
+    bool SaveCsv(const std::string& path) const;
+
+    /// @brief 集計結果を表示する（リセット・保存ボタン付き）
+    void DrawDebugGUI();
+
+private:
+    static constexpr int HISTORY_CAPACITY = 64;      ///< 車1台ぶんに覚えておく状態の数（30Hzで約2秒）
+    static constexpr int AGE_BUCKET_COUNT = 4;       ///< 情報の古さの区分（0.1秒刻み、最後は0.3秒以上）
+    static constexpr uint32_t AGE_BUCKET_MS = 100;   ///< 区分の幅
+    static constexpr uint32_t MAX_HORIZON_MS = 1000; ///< これより古い情報からの先読みは記録しない
+    static constexpr float MIN_SPEED = 300.0f;       ///< これより遅い車は記録しない（スタート前の停止中を除く）
+    static constexpr size_t MAX_SAMPLES = 50000;     ///< CSV用に覚えておく件数の上限
+    static constexpr int PLOT_SIZE = 240;            ///< グラフの点の数
+
+    // 走り方の区分（向きが変わる速さで分ける）
+    // car_physics.json の turn_speed(0.3度/フレーム) だと、普通のハンドルは最大 18度/秒、
+    // サイドブレーキ中は drift_oversteer(2.4倍) で約43度/秒になる。その間で区切る
+    static constexpr int MOTION_KIND_COUNT = 3;        ///< 直進・コーナー・ドリフト
+    static constexpr float CORNER_YAW_RATE_DEG = 5.0f; ///< これ以上で「コーナー」
+    static constexpr float DRIFT_YAW_RATE_DEG = 30.0f; ///< これ以上で「ドリフト」
+    static constexpr const char* MOTION_NAMES[MOTION_KIND_COUNT] = { "Straight", "Corner", "Drift" };
+
+    /// @brief 届いた状態1件
+    struct Entry
+    {
+        RemoteMotion motion;
+        uint32_t sendServerMs = 0;     ///< 送信時刻（サーバー時計）
+        uint32_t receivedServerMs = 0; ///< 受け取った時刻（サーバー時計）
+    };
+
+    /// @brief 車1台ぶんの、届いた順の履歴（古いものから上書きする）
+    struct History
+    {
+        std::array<Entry, HISTORY_CAPACITY> entries{};
+        int count = 0; ///< 入っている数
+        int next = 0;  ///< 次に書き込む位置
+
+        void Push(const Entry& entry);            ///< 1件追加する
+        const Entry* Newest() const;              ///< 最後に追加したもの（なければ nullptr）
+        const Entry* FindLatestReceivedBy(uint32_t serverMs) const; ///< その時刻までに受け取っていた中で最新のもの
+    };
+
+    /// @brief 誤差1件（CSVの1行）
+    struct Sample
+    {
+        uint8_t clientId = 0;
+        uint32_t sendServerMs = 0;
+        uint32_t horizonMs = 0;    ///< 先読みした時間（＝その瞬間の情報の古さ）
+        float speed = 0.0f;        ///< 本当の速さ（秒速）
+        float yawRateDeg = 0.0f;   ///< 本当の旋回速度（度/秒）
+        float longitudinal = 0.0f; ///< 前後のずれ
+        float lateral = 0.0f;      ///< 横のずれ
+        Conditions conditions;
+    };
+
+    /// @brief 区分ごとの集計
+    struct Bucket
+    {
+        int count = 0;
+        double sumLongitudinal = 0.0;
+        double sumLateral = 0.0;
+        float maxLongitudinal = 0.0f;
+        float maxLateral = 0.0f;
+    };
+
+    std::unordered_map<uint8_t, History> m_histories;
+    std::array<std::array<Bucket, MOTION_KIND_COUNT>, AGE_BUCKET_COUNT> m_buckets{}; ///< [情報の古さ][走り方]
+    std::vector<Sample> m_samples;                                                   ///< CSV用の記録
+    std::array<float, PLOT_SIZE> m_plot{};                                           ///< 最近の誤差（車長で何台分か）
+    int m_plotOffset = 0;
+    std::string m_saveMessage;                                                       ///< 保存結果の表示
+
+    /// @brief 誤差1件を集計と記録に加える
+    void AddSample(const Sample& sample);
+
+    /**
+     * @brief 向きが変わる速さから走り方を決める
+     * @return 0:直進 1:コーナー 2:ドリフト
+     */
+    static int ClassifyMotion(float yawRateDeg);
+};

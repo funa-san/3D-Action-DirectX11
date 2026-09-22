@@ -285,6 +285,7 @@ void MultiplayerManager::RemovePlayerFromRoom(uint8_t id)
 
     // 遅れて届いたUDPで復活しないよう、ApplyDelayedPackets でも部屋にいるかを確認している
     m_networkCars.erase(id);
+    m_predictionMeter.RemoveCar(id);
 
     // 同じIDが次の試合で別の人に割り当てられても、古い連番で弾かれないようにする
     m_udpManager.ResetClientSequence(id);
@@ -455,6 +456,9 @@ void MultiplayerManager::ClearRaceSyncState()
     m_networkCars.clear();
     m_delayedCarUpdates = {};
 
+    // 計測の履歴はレースごとに捨てる（集計はリセットするまで残す）
+    m_predictionMeter.ClearHistory();
+
     m_sendTimer = 0.0f;
     m_hasGoTime = false;
     m_hasReportedFinish = false;
@@ -549,6 +553,11 @@ void MultiplayerManager::ApplyDelayedPackets(ID3D11Device* device, float allScal
     const uint32_t nowLocalMs = NetworkClock::NowMs();
     const uint32_t nowServerMs = m_clockSync.ToServerMs(nowLocalMs);
 
+    // 先読みの誤差と一緒に残す条件（この端末に掛けている障害シミュレーション）
+    PredictionErrorMeter::Conditions conditions;
+    conditions.simulatedLatencyMs = static_cast<int>(m_diagnostics.GetSimulatedLatency().count());
+    conditions.simulatedDropRate = m_diagnostics.GetSimulatedDropRate();
+
     while (!m_delayedCarUpdates.empty() && m_delayedCarUpdates.front().releaseTime <= now)
     {
         const PacketCarUpdate pkt = m_delayedCarUpdates.front().packet;
@@ -558,6 +567,12 @@ void MultiplayerManager::ApplyDelayedPackets(ID3D11Device* device, float allScal
 
         // 退出した人の古い座標で車が復活しないよう、部屋にいないIDは無視する
         if (!IsInRoom(id)) continue;
+
+        // 先読みの誤差を測る（サーバー時刻で比べるので、時計が合ってからだけ）
+        if (m_clockSync.IsSynced())
+        {
+            m_predictionMeter.OnPacket(id, RemotePrediction::FromPacket(pkt), pkt.sendTimeMs, nowServerMs, conditions);
+        }
 
         auto it = m_networkCars.find(id);
         if (it == m_networkCars.end())
@@ -608,6 +623,9 @@ void MultiplayerManager::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX vi
 void MultiplayerManager::DrawDebugGUI()
 {
     m_diagnostics.DrawDebugGUI(m_udpManager, m_sendRateHz, m_clockSync);
+
+    // 他車の先読みがどれだけ外れたか
+    m_predictionMeter.DrawDebugGUI();
 
 #ifdef _DEBUG
     // ---- 不正対策の確認 ----

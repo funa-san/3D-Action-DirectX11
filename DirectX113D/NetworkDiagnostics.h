@@ -39,6 +39,9 @@ public:
     /// @brief 人工レイテンシの量
     std::chrono::milliseconds GetSimulatedLatency() const { return std::chrono::milliseconds(m_simulatedLatencyMs); }
 
+    /// @brief 人工パケットロスの割合(%)
+    int GetSimulatedDropRate() const { return m_simulatedDropRate; }
+
     bool IsSimulatingDisconnect() const { return m_simulateDisconnect; } ///< 切断テスト中か
     /// @brief 切断テストを止める（新しい接続を始める時に呼ぶ）
     void StopDisconnectSimulation() { m_simulateDisconnect = false; }
