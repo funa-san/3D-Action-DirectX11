@@ -71,12 +71,18 @@ void StageEditorScene::Update()
     // カメラ更新
     UpdateCamera();
 
-    // カメラ操作用のImGui
-    ImGui::Begin("Camera Control");
-    ImGui::DragFloat3("Camera Pos (Eye)", &m_camera->GetEye().x, 1.0f);
-    ImGui::DragFloat3("Camera Target", &m_camera->GetTarget().x, 1.0f);
+    // 表示は日本語、### の後ろは元の英語名（ウィンドウの識別に使う）
 
-    if (ImGui::Button("Reset Camera"))
+    // カメラ操作用のImGui
+    ImGui::Begin("カメラ操作###Camera Control");
+
+    // 名前が切れないよう、スライダーは幅の55%にして残りを名前に使う
+    ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.55f);
+    ImGui::DragFloat3("視点##EditorCamera", &m_camera->GetEye().x, 1.0f);
+    ImGui::DragFloat3("注視点##EditorCamera", &m_camera->GetTarget().x, 1.0f);
+    ImGui::PopItemWidth();
+
+    if (ImGui::Button("カメラを初期位置に戻す"))
     {
         m_camera->GetEye() = { 0.0f, 300.0f, -600.0f };
         m_camera->GetTarget() = { 0.0f, 0.0f, 0.0f };
@@ -84,9 +90,9 @@ void StageEditorScene::Update()
     ImGui::End();
 
     // ImGui シーン切り替えUI
-    ImGui::Begin("Scene Selector");
+    ImGui::Begin("シーン切り替え###Scene Selector");
     bool changeToGame = false;
-    if (ImGui::Button("Go to Game Scene"))
+    if (ImGui::Button("保存してレース画面へ"))
     {
         m_stageManager.Save(m_editingSpline.GetPoints());
         changeToGame = true;
@@ -102,7 +108,7 @@ void StageEditorScene::Update()
     // ==========================================
     // 道路編集用エディタ
     // ==========================================
-    ImGui::Begin("Road Editor");
+    ImGui::Begin("道路エディタ###Road Editor");
 
     m_stageEditorUI.DrawSpawnEditor(m_stageManager);
 
@@ -110,14 +116,14 @@ void StageEditorScene::Update()
     ImGui::Separator();
     ImGui::Spacing();
 
-    ImGui::Text("Registered Points: %d", (int)m_editingSpline.GetPoints().size());
+    ImGui::Text("登録した点: %d 個", static_cast<int>(m_editingSpline.GetPoints().size()));
     if (m_editingSpline.GetPoints().size() < 2)
     {
-        ImGui::TextColored(ImVec4(1, 0, 0, 1), "Need at least 2 points to generate!");
+        ImGui::TextColored(ImVec4(1, 0, 0, 1), "道を作るには点が2個以上必要です");
     }
 
     // 追加ボタン
-    if (ImGui::Button("Add Point (at Camera Target)"))
+    if (ImGui::Button("点を追加（カメラの注視点に）"))
     {
         m_editingSpline.AddPoint(m_camera->GetTarget());
     }
@@ -131,7 +137,7 @@ void StageEditorScene::Update()
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.3f, 0.8f, 0.3f, 1.0f));
     ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.1f, 0.6f, 0.1f, 1.0f));
     // 幅いっぱい、高さ40の大きなボタン
-    if (ImGui::Button("Generate Road", ImVec2(ImGui::GetContentRegionAvail().x, 40)))
+    if (ImGui::Button("道を生成", ImVec2(ImGui::GetContentRegionAvail().x, 40)))
     {
         m_roadGenerator.Generate(m_editingSpline, 4000.0f, 150.0f, 10);
 
@@ -154,12 +160,11 @@ void StageEditorScene::Update()
                 m_dynamicKerbModel = std::make_unique<Model>();
             }
             m_dynamicKerbModel->CreateFromDynamicMesh(
-                m_pDevice, 
-                m_roadGenerator.GetKerbVertices(), 
+                m_pDevice,
+                m_roadGenerator.GetKerbVertices(),
                 m_roadGenerator.GetKerbIndices(),
                 "Asset/Texture/kerbtop.jpg"
             );
-
         }
     }
     ImGui::PopStyleColor(3);
@@ -169,7 +174,7 @@ void StageEditorScene::Update()
     ImGui::Spacing();
 
     // 座標リスト
-    if (ImGui::CollapsingHeader("Points List", ImGuiTreeNodeFlags_DefaultOpen))
+    if (ImGui::CollapsingHeader("点の一覧", ImGuiTreeNodeFlags_DefaultOpen))
     {
         auto& points = const_cast<std::vector<DirectX::XMFLOAT3>&>(m_editingSpline.GetPoints());
         if (points.size() >= 3)
@@ -178,7 +183,7 @@ void StageEditorScene::Update()
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.3f, 0.6f, 0.9f, 1.0f));
             ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.1f, 0.4f, 0.7f, 1.0f));
             // 横幅いっぱいのボタン
-            if (ImGui::Button("Close Loop (Connect to Start)", ImVec2(ImGui::GetContentRegionAvail().x, 30.0f)))
+            if (ImGui::Button("コースを閉じる（最初の点につなぐ）", ImVec2(ImGui::GetContentRegionAvail().x, 30.0f)))
             {
                 // Point 0 の座標をコピーして、末尾に追加する
                 m_editingSpline.AddPoint(points[0]);
@@ -189,10 +194,10 @@ void StageEditorScene::Update()
 
         for (size_t i = 0; i < points.size(); ++i)
         {
-            // 同じ名前のボタン("Del")を区別するため
+            // 同じ名前のボタン（「削除」）を点ごとに区別するため
             ImGui::PushID(static_cast<int>(i));
 
-            // DragFloat3の幅を少し縮めて、右側にDeleteボタンを置くスペースを作る
+            // DragFloat3の幅を少し縮めて、右側に削除ボタンを置くスペースを作る
             ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - 60.0f);
 
             std::string label = "P" + std::to_string(i); // 省略してスッキリさせる
@@ -200,7 +205,7 @@ void StageEditorScene::Update()
 
             // 個別の削除ボタン
             ImGui::SameLine();
-            if (ImGui::Button("Del", ImVec2(50.0f, 0.0f)))
+            if (ImGui::Button("削除", ImVec2(50.0f, 0.0f)))
             {
                 // vectorからこの要素を削除する
                 points.erase(points.begin() + i);
@@ -220,7 +225,7 @@ void StageEditorScene::Update()
     ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.7f, 0.2f, 0.2f, 1.0f));
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.8f, 0.3f, 0.3f, 1.0f));
     ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.6f, 0.1f, 0.1f, 1.0f));
-    if (ImGui::Button("Clear All Points"))
+    if (ImGui::Button("すべての点を消す"))
     {
         m_editingSpline.Clear();
         if (m_dynamicRoadModel)
@@ -238,7 +243,7 @@ void StageEditorScene::Update()
 
     m_stageEditorUI.DrawStageEditor(m_stageManager, m_pDevice, playerPos,
         m_editingSpline.GetPoints(), m_roadGenerator.GetCenterPoints());
- }
+}
 
 void StageEditorScene::Draw(ID3D11DeviceContext* context)
 {

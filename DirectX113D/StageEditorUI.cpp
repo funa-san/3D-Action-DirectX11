@@ -13,11 +13,14 @@ void StageEditorUI::DrawStageEditor(StageManager& stage, ID3D11Device* device,
     const std::vector<DirectX::XMFLOAT3>& roadPoints,
     const std::vector<DirectX::XMFLOAT3>& centerPoints)
 {
-    ImGui::Begin("Stage Editor");
+    ImGui::Begin("ステージエディタ###Stage Editor");
 
-    ImGui::InputText("Texture Path", m_texturePath, IM_ARRAYSIZE(m_texturePath));
+    // 名前が切れないよう、スライダーは幅の55%にして残りを名前に使う
+    ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.55f);
 
-    if (ImGui::Button("Add Plane with Texture"))
+    ImGui::InputText("テクスチャのパス", m_texturePath, IM_ARRAYSIZE(m_texturePath));
+
+    if (ImGui::Button("テクスチャ付きの板を追加"))
     {
         const std::string fullID = "#Plane:" + std::string(m_texturePath);
         if (ModelType* type = ModelFactory::Instance().GetType(device, fullID))
@@ -29,9 +32,9 @@ void StageEditorUI::DrawStageEditor(StageManager& stage, ID3D11Device* device,
     }
 
     const char* modelFiles[] = { "Asset/Model/Road.mymesh", "#Plane" };
-    ImGui::Combo("Select Model", &m_selectedModelIndex, modelFiles, IM_ARRAYSIZE(modelFiles));
+    ImGui::Combo("追加するモデル", &m_selectedModelIndex, modelFiles, IM_ARRAYSIZE(modelFiles));
 
-    if (ImGui::Button("Add Selected Model"))
+    if (ImGui::Button("選んだモデルを追加"))
     {
         const std::string selectedPath = modelFiles[m_selectedModelIndex];
         if (ModelType* type = ModelFactory::Instance().GetType(device, selectedPath))
@@ -63,18 +66,20 @@ void StageEditorUI::DrawStageEditor(StageManager& stage, ID3D11Device* device,
 
     if (!centerPoints.empty())
     {
-        ImGui::Text("Goal Line Settings");
+        ImGui::TextUnformatted("ゴールラインの設定");
 
         int goalIndex = stage.GetGoalLineIndex();
         const int maxIdx = static_cast<int>(centerPoints.size()) - 1;
-        if (ImGui::SliderInt("Position", &goalIndex, 0, maxIdx))
+        if (ImGui::SliderInt("位置（道の点の番号）##GoalLine", &goalIndex, 0, maxIdx))
         {
             stage.SetGoalLineIndex(goalIndex);
         }
     }
 
+    ImGui::PopItemWidth();
+
     ImGui::Spacing();
-    if (ImGui::Button("Save Map")) stage.Save(roadPoints);
+    if (ImGui::Button("マップを保存")) stage.Save(roadPoints);
 
     ImGui::End();
 }
@@ -88,38 +93,39 @@ int StageEditorUI::DrawTileList(StageManager& stage)
         StageObject* tile = stage.GetTile(i);
 
         // モデルパスが空でもImGuiが壊れないよう、必ず有効なラベルを作る
-        std::string label = "Obj[" + std::to_string(i) + "] Unknown";
+        std::string label = "Obj[" + std::to_string(i) + "] （モデル不明）";
         if (tile != nullptr)
         {
             const std::string path = tile->GetModelPath();
             if (!path.empty()) label = "Obj[" + std::to_string(i) + "] " + path;
         }
 
+        // TreeNode の中は配置物ごとに区別されるので、同じ名前を使ってよい
         if (!ImGui::TreeNode(label.c_str())) continue;
 
         if (tile != nullptr)
         {
             float pos[3] = { tile->GetPos().x, tile->GetPos().y, tile->GetPos().z };
-            if (ImGui::DragFloat3("Pos", pos, 0.1f)) tile->SetPos(pos[0], pos[1], pos[2]);
+            if (ImGui::DragFloat3("位置", pos, 0.1f)) tile->SetPos(pos[0], pos[1], pos[2]);
 
             float rot[3] = { tile->GetRot().x, tile->GetRot().y, tile->GetRot().z };
-            if (ImGui::DragFloat3("Rot", rot, 0.01f)) tile->SetRot(rot[0], rot[1], rot[2]);
+            if (ImGui::DragFloat3("回転", rot, 0.01f)) tile->SetRot(rot[0], rot[1], rot[2]);
 
             float sc[3] = { tile->GetScale().x, tile->GetScale().y, tile->GetScale().z };
-            if (ImGui::DragFloat3("Scale", sc, 0.1f, 0.01f, 10000.0f))
+            if (ImGui::DragFloat3("拡大率", sc, 0.1f, 0.01f, 10000.0f))
             {
                 tile->SetScale(sc[0], sc[1], sc[2]);
                 tile->SetUVScale(sc[0], sc[2]);
             }
 
             float uvs[2] = { tile->GetUVScale().x, tile->GetUVScale().y };
-            if (ImGui::DragFloat2("Texture Repeat", uvs, 0.1f, 0.1f, 100.0f))
+            if (ImGui::DragFloat2("テクスチャの繰り返し", uvs, 0.1f, 0.1f, 100.0f))
             {
                 tile->SetUVScale(uvs[0], uvs[1]);
             }
         }
 
-        if (ImGui::Button("Delete")) itemToDelete = i; // 予約だけする
+        if (ImGui::Button("削除")) itemToDelete = i; // 予約だけする
 
         ImGui::TreePop();
     }
@@ -129,23 +135,28 @@ int StageEditorUI::DrawTileList(StageManager& stage)
 
 void StageEditorUI::DrawSpawnEditor(StageManager& stage)
 {
-    if (!ImGui::CollapsingHeader("Spawn Points (1P - 4P)", ImGuiTreeNodeFlags_DefaultOpen)) return;
+    if (!ImGui::CollapsingHeader("スタート位置（1P〜4P）", ImGuiTreeNodeFlags_DefaultOpen)) return;
+
+    // 名前が切れないよう、スライダーは幅の55%にして残りを名前に使う
+    ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.55f);
 
     for (int i = 0; i < 4; ++i)
     {
+        // PushID で区切っているので、この中は4人とも同じ名前でよい
         ImGui::PushID(i);
 
-        const std::string labelStr = std::to_string(i + 1) + "P Spawn";
-        ImGui::Text("%s", labelStr.c_str());
+        ImGui::Text("%dP のスタート位置", i + 1);
 
         SpawnPoint& spawn = stage.GetSpawnPointRef(i);
 
         // X, Y, Z の座標設定
-        ImGui::DragFloat3("Position", &spawn.pos.x, 1.0f);
+        ImGui::DragFloat3("位置", &spawn.pos.x, 1.0f);
         // 車の向き（Y軸回転）の設定
-        ImGui::DragFloat("Rotation Y", &spawn.rotY, 1.0f);
+        ImGui::DragFloat("向き（Y軸・度）", &spawn.rotY, 1.0f);
 
         ImGui::Separator();
         ImGui::PopID();
     }
+
+    ImGui::PopItemWidth();
 }
