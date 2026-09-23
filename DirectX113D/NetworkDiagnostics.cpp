@@ -42,15 +42,25 @@ bool NetworkDiagnostics::ShouldDropPacket()
 
 void NetworkDiagnostics::DrawDebugGUI(NetworkManager& udpManager, float& sendRateHz, const ClockSync& clockSync)
 {
-    const float labelWidth = ImGui::CalcTextSize("Artificial Latency (ms)").x + ImGui::GetStyle().ItemInnerSpacing.x;
-    ImGui::PushItemWidth(-labelWidth);
+    const char* SEND_RATE_LABEL = "座標の送信レート";
+    const char* DROP_RATE_LABEL = "パケットロス率 (%)";
+    const char* LATENCY_LABEL = "人工遅延 (ms)";
+
+    // スライダーの右に出る名前のぶんだけ幅を空ける（一番長い名前に合わせる）
+    float labelWidth = 0.0f;
+    for (const char* label : { SEND_RATE_LABEL, DROP_RATE_LABEL, LATENCY_LABEL })
+    {
+        const float width = ImGui::CalcTextSize(label).x;
+        if (width > labelWidth) labelWidth = width;
+    }
+    ImGui::PushItemWidth(-(labelWidth + ImGui::GetStyle().ItemInnerSpacing.x));
 
     // ---- 送信レート ----
-    ImGui::SeparatorText("Send Rate");
-    ImGui::SliderFloat("Position Send Rate", &sendRateHz, MIN_SEND_RATE_HZ, MAX_SEND_RATE_HZ, "%.0f Hz");
+    ImGui::SeparatorText("送信レート");
+    ImGui::SliderFloat(SEND_RATE_LABEL, &sendRateHz, MIN_SEND_RATE_HZ, MAX_SEND_RATE_HZ, "%.0f Hz");
 
     const float theoreticalKbps = (sendRateHz * static_cast<float>(sizeof(PacketCarUpdate))) / 1024.0f;
-    ImGui::Text("Theoretical: %.2f KB/s (%d bytes x %.0f Hz)",
+    ImGui::Text("理論値: %.2f KB/s（%d バイト × %.0f Hz）",
         theoreticalKbps, static_cast<int>(sizeof(PacketCarUpdate)), sendRateHz);
 
     if (ImGui::SmallButton("60Hz")) sendRateHz = 60.0f;
@@ -65,24 +75,24 @@ void NetworkDiagnostics::DrawDebugGUI(NetworkManager& udpManager, float& sendRat
 
     // ---- 時計合わせ ----
     ImGui::Spacing();
-    ImGui::SeparatorText("Clock Sync");
+    ImGui::SeparatorText("時計合わせ");
     if (clockSync.IsSynced())
     {
-        ImGui::Text("Offset: %d ms", clockSync.GetOffsetMs());
-        ImGui::Text("Best RTT: %u ms (%d samples)", clockSync.GetBestRttMs(), clockSync.GetSampleCount());
+        ImGui::Text("サーバーとの時差: %d ms", clockSync.GetOffsetMs());
+        ImGui::Text("最小の往復時間: %u ms（%d 回分から）", clockSync.GetBestRttMs(), clockSync.GetSampleCount());
     }
     else
     {
-        ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.0f, 1.0f), "Not synced");
+        ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.0f, 1.0f), "まだ合っていません");
     }
 
     // ---- 障害シミュレータ ----
     ImGui::Spacing();
-    ImGui::SeparatorText("Network Simulator");
-    ImGui::SliderInt("Packet Drop Rate (%)", &m_simulatedDropRate, 0, 100);
-    ImGui::SliderInt("Artificial Latency (ms)", &m_simulatedLatencyMs, 0, 500);
+    ImGui::SeparatorText("悪い回線の再現");
+    ImGui::SliderInt(DROP_RATE_LABEL, &m_simulatedDropRate, 0, 100);
+    ImGui::SliderInt(LATENCY_LABEL, &m_simulatedLatencyMs, 0, 500);
 
-    if (ImGui::Checkbox("Simulate Disconnect", &m_simulateDisconnect) && m_simulateDisconnect)
+    if (ImGui::Checkbox("切断テスト", &m_simulateDisconnect) && m_simulateDisconnect)
     {
         m_disconnectStartMs = NetworkClock::NowMs();
     }
@@ -91,34 +101,34 @@ void NetworkDiagnostics::DrawDebugGUI(NetworkManager& udpManager, float& sendRat
     if (m_simulateDisconnect)
     {
         const float elapsedSec = static_cast<float>(NetworkClock::NowMs() - m_disconnectStartMs) / 1000.0f;
-        ImGui::TextColored(ImVec4(1.0f, 0.2f, 0.2f, 1.0f), "Disconnect test running: %.1f s", elapsedSec);
-        ImGui::TextDisabled("Keep it on and the server will drop you.");
+        ImGui::TextColored(ImVec4(1.0f, 0.2f, 0.2f, 1.0f), "切断テスト中: %.1f 秒", elapsedSec);
+        ImGui::TextDisabled("このまま続けると、サーバーから切断されます");
     }
 
-    ImGui::Checkbox("Show Raw Server Ghost", &m_showGhost);
+    ImGui::Checkbox("届いたままの位置を表示（ゴースト）", &m_showGhost);
 
     // ---- 順序検証 ----
     ImGui::Spacing();
-    ImGui::SeparatorText("Sequence Validation Test");
+    ImGui::SeparatorText("順番の入れ替わりテスト");
 
     bool simOutOfOrder = udpManager.IsOutOfOrderSimulation();
-    if (ImGui::Checkbox("Simulate Out-of-Order Packets", &simOutOfOrder))
+    if (ImGui::Checkbox("パケットの順番を入れ替える", &simOutOfOrder))
     {
         udpManager.SetOutOfOrderSimulation(simOutOfOrder);
     }
 
-    ImGui::Text("Discarded Old Packets: %d", udpManager.GetDiscardedPacketCount());
-    ImGui::Text("Malformed Packets: %d", udpManager.GetMalformedPacketCount());
-    if (ImGui::Button("Reset Counter"))
+    ImGui::Text("捨てた古いパケット: %d", udpManager.GetDiscardedPacketCount());
+    ImGui::Text("壊れていたパケット: %d", udpManager.GetMalformedPacketCount());
+    if (ImGui::Button("数をリセット"))
     {
         udpManager.ResetDiscardedPacketCount();
     }
 
     // ---- 帯域 ----
     ImGui::Spacing();
-    ImGui::SeparatorText("Bandwidth Monitor");
-    ImGui::Text("TX (Send): %.2f KB/s", m_txKbps);
-    ImGui::Text("RX (Recv): %.2f KB/s", m_rxKbps);
+    ImGui::SeparatorText("通信量");
+    ImGui::Text("送信: %.2f KB/s", m_txKbps);
+    ImGui::Text("受信: %.2f KB/s", m_rxKbps);
 
     ImGui::PushItemWidth(-1);
     ImGui::PushStyleColor(ImGuiCol_PlotLines, ImVec4(1.0f, 0.8f, 0.0f, 1.0f));
@@ -132,7 +142,7 @@ void NetworkDiagnostics::DrawDebugGUI(NetworkManager& udpManager, float& sendRat
 
     if (m_simulatedDropRate > 0)
     {
-        ImGui::TextColored(ImVec4(1.0f, 0.2f, 0.2f, 1.0f), "WARNING: Packet Loss Active!");
+        ImGui::TextColored(ImVec4(1.0f, 0.2f, 0.2f, 1.0f), "警告: パケットロスを再現中");
     }
 
     // 先頭の PushItemWidth と対にする（戻さないと、この後に描くUIの幅まで変わる）

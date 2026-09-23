@@ -628,20 +628,21 @@ void MultiplayerManager::DrawDebugGUI()
     // ---- 他車の表示に使う先読み ----
     // 同じ回線の条件のまま切り替えて、見え方の違いを確かめる（動画での比較用）
     ImGui::Spacing();
-    ImGui::SeparatorText("Display Prediction");
+    ImGui::SeparatorText("他車の表示に使う先読み");
 
     bool isModeChanged = false;
-    if (ImGui::RadioButton("Linear##DisplayPrediction", m_predictionMode == RemotePrediction::Mode::Linear))
+    if (ImGui::RadioButton("直線##DisplayPrediction", m_predictionMode == RemotePrediction::Mode::Linear))
     {
         m_predictionMode = RemotePrediction::Mode::Linear;
         isModeChanged = true;
     }
     ImGui::SameLine();
-    if (ImGui::RadioButton("Arc(course)##DisplayPrediction", m_predictionMode == RemotePrediction::Mode::ArcCourse))
+    if (ImGui::RadioButton("円弧（進む向き）##DisplayPrediction", m_predictionMode == RemotePrediction::Mode::ArcCourse))
     {
         m_predictionMode = RemotePrediction::Mode::ArcCourse;
         isModeChanged = true;
     }
+    ImGui::TextDisabled("人工遅延を 200ms 以上にして切り替えると違いが分かります");
 
     if (isModeChanged)
     {
@@ -661,9 +662,9 @@ void MultiplayerManager::DrawDebugGUI()
     constexpr uint32_t FAKE_FINISH_TIME_MS = 5000;
 
     ImGui::Spacing();
-    ImGui::SeparatorText("Anti-Cheat Test");
-    ImGui::TextDisabled("Reports a finish time of %u ms right now.", static_cast<unsigned>(FAKE_FINISH_TIME_MS));
-    if (ImGui::Button("Send Fake Finish Report"))
+    ImGui::SeparatorText("不正対策の確認");
+    ImGui::TextDisabled("押すと、今すぐ %u ms でゴールしたと報告します", static_cast<unsigned>(FAKE_FINISH_TIME_MS));
+    if (ImGui::Button("偽のゴール報告を送る"))
     {
         DebugSendFakeFinishReport(FAKE_FINISH_TIME_MS);
     }

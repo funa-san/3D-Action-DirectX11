@@ -71,18 +71,19 @@ private:
     static constexpr int MOTION_KIND_COUNT = 3;        ///< 直進・コーナー・ドリフト
     static constexpr float CORNER_YAW_RATE_DEG = 5.0f; ///< これ以上で「コーナー」
     static constexpr float DRIFT_YAW_RATE_DEG = 30.0f; ///< これ以上で「ドリフト」
-    static constexpr const char* MOTION_NAMES[MOTION_KIND_COUNT] = { "Straight", "Corner", "Drift" };
+    static constexpr const char* MOTION_NAMES[MOTION_KIND_COUNT] = { "Straight", "Corner", "Drift" }; ///< CSV用（Excelで文字化けしないよう英語）
+    static constexpr const char* MOTION_LABELS[MOTION_KIND_COUNT] = { "直進", "コーナー", "ドリフト" };  ///< 画面表示用
 
     /// @brief 比べる先読みの方式
     enum PredictorKind : int
     {
-        PREDICTOR_LINEAR,     ///< 速度のまま直線に進める（今の表示）
+        PREDICTOR_LINEAR,     ///< 速度のまま直線に進める
         PREDICTOR_ARC_YAW,    ///< 車の向きが変わる速さで、速度の向きを回す
-        PREDICTOR_ARC_COURSE, ///< 進む向きが変わる速さで、速度の向きを回す
+        PREDICTOR_ARC_COURSE, ///< 進む向きが変わる速さで、速度の向きを回す（今の表示）
         PREDICTOR_COUNT
     };
-    static constexpr const char* PREDICTOR_NAMES[PREDICTOR_COUNT] = { "Linear", "Arc(yaw)", "Arc(course)" };
-    static constexpr const char* PREDICTOR_CSV_NAMES[PREDICTOR_COUNT] = { "linear", "arc_yaw", "arc_course" };
+    static constexpr const char* PREDICTOR_LABELS[PREDICTOR_COUNT] = { "直線", "円弧(車の向き)", "円弧(進む向き)" }; ///< 画面表示用
+    static constexpr const char* PREDICTOR_CSV_NAMES[PREDICTOR_COUNT] = { "linear", "arc_yaw", "arc_course" };   ///< CSV用
 
     /// @brief 届いた状態1件
     struct Entry

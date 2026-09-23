@@ -81,7 +81,7 @@ bool DebugUIManager::Draw()
             ImGuiWindowFlags_NoFocusOnAppearing |
             ImGuiWindowFlags_NoNav);
 
-        //　一番上にFPSを表示
+        // 一番上にFPSを表示
         ImGui::TextColored(ImVec4(1.0f, 1.0f, 1.0f, 1.0f), "FPS: %.0f", ImGui::GetIO().Framerate);
 
         // フレームレート非依存の検証用コントロール
@@ -91,7 +91,7 @@ bool DebugUIManager::Draw()
             TimeManager& time = TimeManager::Instance();
 
             bool unlimited = (time.GetTargetFps() <= 0.0f);
-            if (ImGui::Checkbox("Unlimited", &unlimited))
+            if (ImGui::Checkbox("上限なし", &unlimited))
             {
                 time.SetTargetFps(unlimited ? 0.0f : TimeManager::DEFAULT_TARGET_FPS);
             }
@@ -101,7 +101,7 @@ bool DebugUIManager::Draw()
                 float targetFps = time.GetTargetFps();
 
                 ImGui::PushItemWidth(120.0f);
-                if (ImGui::SliderFloat("Target", &targetFps,
+                if (ImGui::SliderFloat("目標FPS", &targetFps,
                     TimeManager::MIN_TARGET_FPS, TimeManager::MAX_TARGET_FPS, "%.0f fps"))
                 {
                     time.SetTargetFps(targetFps);
@@ -119,32 +119,43 @@ bool DebugUIManager::Draw()
 
         ImGui::Separator();
 
-        ImGui::TextColored(ImVec4(0.2f, 0.8f, 1.0f, 1.0f), "RACE MONITOR");
+        ImGui::TextColored(ImVec4(0.2f, 0.8f, 1.0f, 1.0f), "レース情報");
         ImGui::Separator();
-        ImGui::Text("LAP : %d / 3", m_carController->GetRaceData().GetCurrentLap());
-        ImGui::Text("TIME: %.2f s", m_carController->GetRaceData().GetCurrentLapTime());
+        ImGui::Text("周回: %d / %d", m_carController->GetRaceData().GetCurrentLap(), RACE_LAP_COUNT);
+        ImGui::Text("ラップ: %.2f 秒", m_carController->GetRaceData().GetCurrentLapTime());
 
         float bestTime = m_carController->GetRaceData().GetBestLapTime();
         if (bestTime < 9000.0f) {
-            ImGui::TextColored(ImVec4(1.0f, 0.84f, 0.0f, 1.0f), "BEST: %.2f s", bestTime);
+            ImGui::TextColored(ImVec4(1.0f, 0.84f, 0.0f, 1.0f), "ベストラップ: %.2f 秒", bestTime);
         }
         else {
-            ImGui::TextDisabled("BEST: --.--");
+            ImGui::TextDisabled("ベストラップ: --.--");
         }
         ImGui::End();
     }
 
-    // 右側固定
+    // 右側に固定し、左端をドラッグして幅だけ変えられるようにする
+    // （幅は imgui.ini に保存されるので、次に起動したときも同じ幅になる）
     ImGuiIO& io = ImGui::GetIO();
-    float panelWidth = 380.0f;
-    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - panelWidth, 0), ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(panelWidth, io.DisplaySize.y), ImGuiCond_Always);
+    constexpr float MIN_PANEL_WIDTH = 380.0f;
+    constexpr float DEFAULT_PANEL_WIDTH = 520.0f;
+    const float widestPanel = io.DisplaySize.x * 0.6f;
+    const float maxPanelWidth = (widestPanel > MIN_PANEL_WIDTH) ? widestPanel : MIN_PANEL_WIDTH;
+
+    // 右上を基準点にして置くと、幅が変わっても右端が画面の右端にそろう
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x, 0.0f), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
+    ImGui::SetNextWindowSize(ImVec2(DEFAULT_PANEL_WIDTH, io.DisplaySize.y), ImGuiCond_FirstUseEver);
+
+    // 高さは画面いっぱいに固定し、幅だけを範囲内で変えられるようにする
+    ImGui::SetNextWindowSizeConstraints(
+        ImVec2(MIN_PANEL_WIDTH, io.DisplaySize.y),
+        ImVec2(maxPanelWidth, io.DisplaySize.y));
 
     ImGuiWindowFlags inspectorFlags =
         ImGuiWindowFlags_NoMove |
-        ImGuiWindowFlags_NoResize |
         ImGuiWindowFlags_NoCollapse;
 
+    // ウィンドウ名を変えると imgui.ini に保存した幅が使われなくなるので、名前は英語のままにする
     ImGui::Begin("Inspector", nullptr, inspectorFlags);
 
     // 下部のボタン領域を確保し、残りをタブに割り当てる
@@ -153,24 +164,25 @@ bool DebugUIManager::Draw()
 
     ImGui::BeginChild("InspectorBody", ImVec2(0.0f, -footerHeight));
 
+    // 表示は日本語、### の後ろは識別名（表示の言葉を変えても動作に影響しない）
     if (ImGui::BeginTabBar("InspectorTabs"))
     {
-        if (ImGui::BeginTabItem("Network"))
+        if (ImGui::BeginTabItem("通信###Network"))
         {
             DrawNetworkTab();
             ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem("Player"))
+        if (ImGui::BeginTabItem("プレイヤー###Player"))
         {
             DrawPlayerTab();
             ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem("Graphics"))
+        if (ImGui::BeginTabItem("グラフィック###Graphics"))
         {
             DrawGraphicsTab();
             ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem("Game UI"))
+        if (ImGui::BeginTabItem("ゲームUI###GameUI"))
         {
             DrawGameUITab();
             ImGui::EndTabItem();
@@ -183,7 +195,7 @@ bool DebugUIManager::Draw()
     // --- 下部固定: タブを切り替えても常に押せるアクション ---
     ImGui::Separator();
 
-    if (ImGui::Button("Save Transform Config", ImVec2(-1, 30)))
+    if (ImGui::Button("姿勢と車の設定を保存", ImVec2(-1, 30)))
     {
         if (m_cameraComp && m_pAllOffset && m_pObjectTransforms)
         {
@@ -193,7 +205,7 @@ bool DebugUIManager::Draw()
     }
 
     bool changeToStageEditor = false;
-    if (ImGui::Button("Open Stage Editor", ImVec2(-1, 26)))
+    if (ImGui::Button("ステージエディタを開く", ImVec2(-1, 26)))
     {
         changeToStageEditor = true;
     }
@@ -213,66 +225,59 @@ void DebugUIManager::DrawNetworkTab()
 {
     if (!m_multiplayerManager)
     {
-        ImGui::TextDisabled("MultiplayerManager is not attached.");
+        ImGui::TextDisabled("MultiplayerManager が設定されていません");
         return;
     }
 
-    if (ImGui::CollapsingHeader("Multiplayer & Network", ImGuiTreeNodeFlags_DefaultOpen))
+    if (ImGui::CollapsingHeader("マルチプレイ・通信", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        if (m_multiplayerManager)
+        const bool isOnline = m_multiplayerManager->IsOnlineMode();
+        ImGui::Text("状態: %s", isOnline ? "オンライン（接続中）" : "オフライン（ソロ）");
+        ImGui::Text("自分のID: %d", static_cast<int>(m_multiplayerManager->GetMyClientId()));
+        ImGui::Text("部屋の人数: %d / %d",
+            m_multiplayerManager->GetRoomMemberCount(),
+            m_multiplayerManager->GetTargetPlayerCount());
+
+        ImGui::Spacing();
+
+        // 送信レート・時計合わせ・悪い回線の再現・先読み・計測・不正対策の確認
+        m_multiplayerManager->DrawDebugGUI();
+
+        ImGui::Spacing();
+        const float currentPing = m_multiplayerManager->GetCurrentPing();
+
+        // 往復時間に応じて色を変える（50ms未満なら緑、それ以上ならオレンジ）
+        const ImVec4 pingColor = (currentPing < 50.0f) ? ImVec4(0.2f, 1.0f, 0.2f, 1.0f) : ImVec4(1.0f, 0.6f, 0.0f, 1.0f);
+        ImGui::TextColored(pingColor, "往復時間 (RTT): %.1f ms", currentPing);
+
+        ImGui::PushItemWidth(-1);
+        // 縦軸は0〜100msで固定（超えるとグラフの上に突き抜ける）
+        ImGui::PlotLines("##PingGraph",
+            m_multiplayerManager->GetPingHistory(), MultiplayerManager::HISTORY_SIZE,
+            m_multiplayerManager->GetPingHistoryOffset(),
+            nullptr, 0.0f, 100.0f, ImVec2(0, 50));
+        ImGui::PopItemWidth();
+
+        ImGui::Spacing();
+        ImGui::SeparatorText("他車");
+
+        // 接続中の他車一覧
+        const auto& networkCars = m_multiplayerManager->GetNetworkCars();
+        if (ImGui::TreeNode("Remote Vehicles", "接続中の車 (%zu 台)", networkCars.size()))
         {
-            bool isOnline = m_multiplayerManager->IsOnlineMode();
-            ImGui::Text("Status: %s", isOnline ? "ONLINE (Connected)" : "OFFLINE (Solo)");
-            ImGui::Text("My Client ID: %d", (int)m_multiplayerManager->GetMyClientId());
-            ImGui::Text("Room Members: %d / %d",
-                m_multiplayerManager->GetRoomMemberCount(),
-                m_multiplayerManager->GetTargetPlayerCount());
-
-            ImGui::Spacing();
-
-            // パケットロス率シミュレーション
-            m_multiplayerManager->DrawDebugGUI();
-
-            ImGui::Spacing();
-            float currentPing = m_multiplayerManager->GetCurrentPing();
-
-            // Ping値に応じて色を変える（50ms以下なら緑、それ以上なら黄〜赤）
-            ImVec4 pingColor = (currentPing < 50.0f) ? ImVec4(0.2f, 1.0f, 0.2f, 1.0f) : ImVec4(1.0f, 0.6f, 0.0f, 1.0f);
-            ImGui::TextColored(pingColor, "Latency (Ping): %.1f ms", currentPing);
-
-            ImGui::PushItemWidth(-1);
-            // 波形グラフ（縦軸は0〜100msで固定。超えるとグラフの上に突き抜けます）
-            ImGui::PlotLines("##PingGraph",
-                m_multiplayerManager->GetPingHistory(), MultiplayerManager::HISTORY_SIZE,
-                m_multiplayerManager->GetPingHistoryOffset(),
-                nullptr, 0.0f, 100.0f, ImVec2(0, 50));
-            ImGui::PopItemWidth();
-
-            ImGui::Spacing();
-            ImGui::SeparatorText("Remote Cars");
-
-            // 接続中の他車一覧
-            const auto& networkCars = m_multiplayerManager->GetNetworkCars();
-            if (ImGui::TreeNode("Remote Vehicles", "Connected Cars (%zu)", networkCars.size()))
+            for (const auto& [id, carPtr] : networkCars)
             {
-                for (const auto& [id, carPtr] : networkCars)
+                if (ImGui::TreeNode((void*)(intptr_t)id, "プレイヤー ID %d", id))
                 {
-                    if (ImGui::TreeNode((void*)(intptr_t)id, "Client [%d]", id))
-                    {
-                        ImGui::Text("Pos: (%.1f, %.1f)", carPtr->GetPosX(), carPtr->GetPosZ());
-                        ImGui::Text("Vel: (%.2f, %.2f)", carPtr->GetVelX(), carPtr->GetVelZ());
-                        ImGui::Text("Packet Age: %u ms", carPtr->GetLastPacketAgeMs());
-                        ImGui::Text("Progress: %.2f", carPtr->GetRaceProgress());
-                        ImGui::Text("Is Finished: %s", carPtr->IsFinished() ? "YES" : "NO");
-                        ImGui::TreePop();
-                    }
+                    ImGui::Text("位置: (%.1f, %.1f)", carPtr->GetPosX(), carPtr->GetPosZ());
+                    ImGui::Text("速度: (%.2f, %.2f) /フレーム", carPtr->GetVelX(), carPtr->GetVelZ());
+                    ImGui::Text("届いた時の古さ: %u ms", carPtr->GetLastPacketAgeMs());
+                    ImGui::Text("進行度: %.2f 周", carPtr->GetRaceProgress());
+                    ImGui::Text("ゴール: %s", carPtr->IsFinished() ? "済み" : "まだ");
+                    ImGui::TreePop();
                 }
-                ImGui::TreePop();
             }
-        }
-        else
-        {
-            ImGui::TextDisabled("MultiplayerManager is not attached.");
+            ImGui::TreePop();
         }
     }
 }

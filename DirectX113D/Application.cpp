@@ -17,6 +17,40 @@
 #include <imgui_impl_win32.h> 
 #include <imgui_impl_dx11.h>
 #include <dxgi.h>
+#include <filesystem>
+#include <string>
+
+namespace
+{
+    /**
+     * @brief ImGui に日本語を表示できるフォントを読み込む
+     * @details Windows に入っているフォントを上から順に探し、最初に見つかったものを使う
+     *          （ImGui 1.92 は使う文字をその場で作るので、日本語の文字範囲を指定しなくてよい）
+     * @return 読み込めたら true
+     */
+    bool LoadJapaneseImGuiFont()
+    {
+        // 読みやすさを優先した順（UDフォント → メイリオ → 游ゴシック → MSゴシック）
+        const char* FONT_FILES[] = { "BIZ-UDGothicR.ttc", "meiryo.ttc", "YuGothM.ttc", "msgothic.ttc" };
+        constexpr float FONT_SIZE = 16.0f;
+
+        // Windows が C ドライブ以外に入っていても探せるよう、場所はOSに聞く
+        char windowsDir[MAX_PATH] = {};
+        if (GetWindowsDirectoryA(windowsDir, MAX_PATH) == 0) return false;
+
+        ImGuiIO& io = ImGui::GetIO();
+        for (const char* fileName : FONT_FILES)
+        {
+            const std::string path = std::string(windowsDir) + "\\Fonts\\" + fileName;
+
+            // 無いファイルを渡すと ImGui の中で止まるので、先に確かめる
+            if (!std::filesystem::exists(path)) continue;
+
+            if (io.Fonts->AddFontFromFileTTF(path.c_str(), FONT_SIZE) != nullptr) return true;
+        }
+        return false;
+    }
+}
 
 bool Application::GameLoop()
 {
@@ -178,6 +212,13 @@ void Application::Init(HINSTANCE hInst)
     // 各種ミドルウェア・マネージャーの初期化
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
+
+    // 日本語を表示できるフォントにする（見つからなければ ImGui 標準の英字フォントのまま）
+    if (!LoadJapaneseImGuiFont())
+    {
+        OutputDebugStringA("[ImGui] Japanese font was not found. Using the default font.\n");
+    }
+
     ImGui_ImplWin32_Init(m_window.GetWindowHandle());
     ImGui_ImplDX11_Init(m_pDevice.Get(), m_pDeviceContext.Get());
 

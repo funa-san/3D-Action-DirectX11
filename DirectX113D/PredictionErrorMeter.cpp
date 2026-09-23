@@ -216,27 +216,27 @@ bool PredictionErrorMeter::SaveCsv(const std::string& path) const
 void PredictionErrorMeter::DrawDebugGUI()
 {
     ImGui::Spacing();
-    ImGui::SeparatorText("Prediction Error");
+    ImGui::SeparatorText("先読みのずれ（計測）");
 
     // 表に出すずれの種類を切り替える
-    if (ImGui::RadioButton("Lateral (car widths)", m_showLateral)) m_showLateral = true;
+    if (ImGui::RadioButton("横（車幅で何台分）", m_showLateral)) m_showLateral = true;
     ImGui::SameLine();
-    if (ImGui::RadioButton("Longitudinal (car lengths)", !m_showLateral)) m_showLateral = false;
-    ImGui::TextDisabled("avg (max)");
+    if (ImGui::RadioButton("前後（車長で何台分）", !m_showLateral)) m_showLateral = false;
+    ImGui::TextDisabled("表の値: 平均（最大）");
 
-    const char* AGE_LABELS[AGE_BUCKET_COUNT] = { "0-100ms", "100-200ms", "200-300ms", "300ms+" };
+    const char* AGE_LABELS[AGE_BUCKET_COUNT] = { "0〜100ms", "100〜200ms", "200〜300ms", "300ms以上" };
 
     constexpr ImGuiTableFlags TABLE_FLAGS =
         ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit;
 
     if (ImGui::BeginTable("PredictionErrorTable", 3 + PREDICTOR_COUNT, TABLE_FLAGS))
     {
-        ImGui::TableSetupColumn("Age");
-        ImGui::TableSetupColumn("Motion");
-        ImGui::TableSetupColumn("Count");
+        ImGui::TableSetupColumn("情報の古さ");
+        ImGui::TableSetupColumn("走り方");
+        ImGui::TableSetupColumn("件数");
         for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
         {
-            ImGui::TableSetupColumn(PREDICTOR_NAMES[predictor]);
+            ImGui::TableSetupColumn(PREDICTOR_LABELS[predictor]);
         }
         ImGui::TableHeadersRow();
 
@@ -250,7 +250,7 @@ void PredictionErrorMeter::DrawDebugGUI()
 
                 ImGui::TableNextRow();
                 ImGui::TableNextColumn(); ImGui::TextUnformatted(AGE_LABELS[age]);
-                ImGui::TableNextColumn(); ImGui::TextUnformatted(MOTION_NAMES[motion]);
+                ImGui::TableNextColumn(); ImGui::TextUnformatted(MOTION_LABELS[motion]);
                 ImGui::TableNextColumn(); ImGui::Text("%d", bucket.count);
 
                 for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
@@ -271,29 +271,30 @@ void PredictionErrorMeter::DrawDebugGUI()
         ImGui::EndTable();
     }
 
-    // 方式ごとの最近の誤差（車長で何台分か）
+    // 方式ごとの最近のずれ（前後と横をまとめた距離を、車長で何台分か）
+    ImGui::TextDisabled("最近のずれ（前後と横をまとめた距離、車長で何台分）");
     for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
     {
         ImGui::PushID(predictor);
         ImGui::PlotLines("##PredictionErrorPlot", m_plots[predictor].data(), PLOT_SIZE, m_plotOffset,
-            PREDICTOR_NAMES[predictor], 0.0f, 2.0f, ImVec2(-1.0f, 35.0f));
+            PREDICTOR_LABELS[predictor], 0.0f, 2.0f, ImVec2(-1.0f, 35.0f));
         ImGui::PopID();
     }
 
-    ImGui::Text("Recorded: %d / %d", static_cast<int>(m_samples.size()), static_cast<int>(MAX_SAMPLES));
+    ImGui::Text("記録: %d / %d 件", static_cast<int>(m_samples.size()), static_cast<int>(MAX_SAMPLES));
 
-    if (ImGui::Button("Reset##PredictionError"))
+    if (ImGui::Button("リセット##PredictionError"))
     {
         ResetStats();
     }
     ImGui::SameLine();
-    if (ImGui::Button("Save CSV##PredictionError"))
+    if (ImGui::Button("CSVに保存##PredictionError"))
     {
         std::error_code error;
         std::filesystem::create_directories("Log", error);
 
         const std::string path = "Log/prediction_error_" + MakeTimestamp() + ".csv";
-        m_saveMessage = SaveCsv(path) ? ("Saved: " + path) : ("Failed to save: " + path);
+        m_saveMessage = SaveCsv(path) ? ("保存しました: " + path) : ("保存できませんでした: " + path);
     }
     if (!m_saveMessage.empty())
     {
