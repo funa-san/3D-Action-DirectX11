@@ -79,7 +79,7 @@ void NetworkDiagnostics::DrawDebugGUI(NetworkManager& udpManager, float& sendRat
     if (clockSync.IsSynced())
     {
         ImGui::Text("サーバーとの時差: %d ms", clockSync.GetOffsetMs());
-        ImGui::Text("最小の往復時間: %u ms（%d 回分から）", clockSync.GetBestRttMs(), clockSync.GetSampleCount());
+        ImGui::Text("最小 RTT: %u ms（%d 回分から）", clockSync.GetBestRttMs(), clockSync.GetSampleCount());
     }
     else
     {

@@ -422,6 +422,6 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
         const auto& net = MultiplayerManager::Instance();
         NetworkNoticeUI::Draw(
             NetworkNoticeUI::ToMessageText(net.GetConnectionState(), net.GetRejectReason()),
-            "Press [Enter] / [A] to return to title");
+            "[Enter] / [A] でタイトルへ戻ります");
     }
 }

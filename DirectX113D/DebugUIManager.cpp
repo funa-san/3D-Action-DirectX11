@@ -248,7 +248,7 @@ void DebugUIManager::DrawNetworkTab()
 
         // 往復時間に応じて色を変える（50ms未満なら緑、それ以上ならオレンジ）
         const ImVec4 pingColor = (currentPing < 50.0f) ? ImVec4(0.2f, 1.0f, 0.2f, 1.0f) : ImVec4(1.0f, 0.6f, 0.0f, 1.0f);
-        ImGui::TextColored(pingColor, "往復時間 (RTT): %.1f ms", currentPing);
+        ImGui::TextColored(pingColor, "Ping: %.1f ms", currentPing);
 
         ImGui::PushItemWidth(-1);
         // 縦軸は0〜100msで固定（超えるとグラフの上に突き抜ける）
@@ -284,31 +284,29 @@ void DebugUIManager::DrawNetworkTab()
 
 void DebugUIManager::DrawPlayerTab()
 {
-    if (m_pAllOffset && ImGui::CollapsingHeader("Transform (Car Root)", ImGuiTreeNodeFlags_DefaultOpen))
+    if (m_pAllOffset && ImGui::CollapsingHeader("車の姿勢（全体）", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        DrawInspectorVec3("Position", &m_pAllOffset->posX, 0.0f, 0.5f);
-        DrawInspectorVec3("Rotation", &m_pAllOffset->rotX, 0.0f, 1.0f);
-        DrawInspectorFloat("Scale", &m_pAllOffset->scale, 0.01f, 10.0f, 0.01f);
+        DrawInspectorVec3("位置", &m_pAllOffset->posX, 0.0f, 0.5f);
+        DrawInspectorVec3("回転", &m_pAllOffset->rotX, 0.0f, 1.0f);
+        DrawInspectorFloat("拡大率", &m_pAllOffset->scale, 0.01f, 10.0f, 0.01f);
     }
 
-    if (m_cameraComp && ImGui::CollapsingHeader("Camera", ImGuiTreeNodeFlags_DefaultOpen))
+    // 見出しが二重になっていたので1つにまとめた（最初は閉じておく）
+    if (m_cameraComp && ImGui::CollapsingHeader("カメラ"))
     {
-        if (m_cameraComp && ImGui::CollapsingHeader("Camera Component"))
-        {
-            DrawInspectorVec3("Eye", &m_cameraComp->GetEye().x, 0.0f, 1.0f);
-            DrawInspectorVec3("Target", &m_cameraComp->GetTarget().x, 0.0f, 1.0f);
-            DrawInspectorFloat("Distance", &m_cameraComp->GetDistance(), 50.0f, 1000.0f, 5.0f);
-            DrawInspectorFloat("Height", &m_cameraComp->GetHeight(), 10.0f, 500.0f, 5.0f);
+        DrawInspectorVec3("視点", &m_cameraComp->GetEye().x, 0.0f, 1.0f);
+        DrawInspectorVec3("注視点", &m_cameraComp->GetTarget().x, 0.0f, 1.0f);
+        DrawInspectorFloat("距離", &m_cameraComp->GetDistance(), 50.0f, 1000.0f, 5.0f);
+        DrawInspectorFloat("高さ", &m_cameraComp->GetHeight(), 10.0f, 500.0f, 5.0f);
 
-            if (ImGui::Button("Reset to Default", ImVec2(-1, 24)))
-            {
-                m_cameraComp->GetEye() = { 0.0f, 200.0f, -600.0f };
-                m_cameraComp->GetTarget() = { 0.0f, 0.0f, 0.0f };
-            }
+        if (ImGui::Button("初期値に戻す##Camera", ImVec2(-1, 24)))
+        {
+            m_cameraComp->GetEye() = { 0.0f, 200.0f, -600.0f };
+            m_cameraComp->GetTarget() = { 0.0f, 0.0f, 0.0f };
         }
     }
 
-    if (m_carController && ImGui::CollapsingHeader("Vehicle Physics", ImGuiTreeNodeFlags_DefaultOpen))
+    if (m_carController && ImGui::CollapsingHeader("車の挙動", ImGuiTreeNodeFlags_DefaultOpen))
     {
         m_carController->DrawDebugGUI();
     }
@@ -316,12 +314,12 @@ void DebugUIManager::DrawPlayerTab()
 
 void DebugUIManager::DrawGraphicsTab()
 {
-    if (ImGui::CollapsingHeader("Lighting", ImGuiTreeNodeFlags_DefaultOpen))
+    if (ImGui::CollapsingHeader("ライティング", ImGuiTreeNodeFlags_DefaultOpen))
     {
         LightingManager::Instance().DrawDebugGUI();
     }
 
-    if (ImGui::CollapsingHeader("Post Process", ImGuiTreeNodeFlags_DefaultOpen))
+    if (ImGui::CollapsingHeader("ポストプロセス", ImGuiTreeNodeFlags_DefaultOpen))
     {
         if (auto* pp = PostProcessAccess::Get())
         {
@@ -334,7 +332,7 @@ void DebugUIManager::DrawGameUITab()
 {
     if (!m_gameUI)
     {
-        ImGui::TextDisabled("GameSceneUI is not attached.");
+        ImGui::TextDisabled("GameSceneUI が設定されていません");
         return;
     }
 

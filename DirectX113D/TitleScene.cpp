@@ -204,14 +204,14 @@ void TitleScene::Update()
 
     // ImGuiでのパラメータ調整
 #ifdef _DEBUG
-    ImGui::Begin("Title Scene Setup");
+    ImGui::Begin("タイトル画面の設定###Title Scene Setup");
 
-    if (ImGui::CollapsingHeader("Lighting", ImGuiTreeNodeFlags_DefaultOpen))
+    if (ImGui::CollapsingHeader("ライティング", ImGuiTreeNodeFlags_DefaultOpen))
     {
         LightingManager::Instance().DrawDebugGUI();
     }
 
-    if (ImGui::CollapsingHeader("Post Process", ImGuiTreeNodeFlags_DefaultOpen))
+    if (ImGui::CollapsingHeader("ポストプロセス", ImGuiTreeNodeFlags_DefaultOpen))
     {
         if (auto* pp = PostProcessAccess::Get())
         {
@@ -219,35 +219,42 @@ void TitleScene::Update()
         }
     }
 
-    if (ImGui::Button("Save Graphics to JSON", ImVec2(200, 30)))
+    // ライティングとポストプロセスは graphics.json にまとめて保存する
+    if (ImGui::Button("グラフィックの設定をJSONに保存", ImVec2(-1, 30)))
     {
         GraphicsConfig::Save("Asset/Config/graphics.json");
     }
 
-    if (ImGui::CollapsingHeader("Camera Setup", ImGuiTreeNodeFlags_DefaultOpen))
+    // 名前が切れないよう、スライダーは幅の55%にして残りを名前に使う
+    // 同じ名前は ## の後ろで区別する（画面には ## より前だけが出る）
+    ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.55f);
+
+    if (ImGui::CollapsingHeader("カメラ", ImGuiTreeNodeFlags_DefaultOpen))
     {
         DirectX::XMFLOAT3& eye = m_cameraComp->GetEye();
         DirectX::XMFLOAT3& target = m_cameraComp->GetTarget();
-        ImGui::DragFloat3("Camera Eye", &eye.x, 1.0f);
-        ImGui::DragFloat3("Camera Target", &target.x, 1.0f);
+        ImGui::DragFloat3("視点##TitleCamera", &eye.x, 1.0f);
+        ImGui::DragFloat3("注視点##TitleCamera", &target.x, 1.0f);
     }
 
-    if (ImGui::CollapsingHeader("UI Setup (Logo)", ImGuiTreeNodeFlags_DefaultOpen))
+    if (ImGui::CollapsingHeader("ロゴ", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        ImGui::DragFloat2("Logo Pos (X, Y)", &m_logoPos.x, 1.0f);
-        ImGui::DragFloat2("Logo Scale", &m_logoScale.x, 0.01f);
+        ImGui::DragFloat2("位置 (X, Y)##Logo", &m_logoPos.x, 1.0f);
+        ImGui::DragFloat2("拡大率##Logo", &m_logoScale.x, 0.01f);
     }
 
-    if (ImGui::CollapsingHeader("UI Setup (Button)", ImGuiTreeNodeFlags_DefaultOpen))
+    if (ImGui::CollapsingHeader("「PRESS A BUTTON」の表示", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        ImGui::DragFloat2("Button Pos (X, Y)", &m_buttonPos.x, 1.0f);
-        ImGui::DragFloat2("Button Scale", &m_buttonScale.x, 0.01f);
+        ImGui::DragFloat2("位置 (X, Y)##PressButton", &m_buttonPos.x, 1.0f);
+        ImGui::DragFloat2("拡大率##PressButton", &m_buttonScale.x, 0.01f);
     }
+
+    ImGui::PopItemWidth();
 
     ImGui::Separator();
-    // セーブボタン
 
-    if (ImGui::Button("Save Config to JSON", ImVec2(200, 30)))
+    // カメラとロゴの配置は title_config.json に保存する
+    if (ImGui::Button("タイトル画面の配置をJSONに保存", ImVec2(-1, 30)))
     {
         SaveConfig();
     }

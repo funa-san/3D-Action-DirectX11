@@ -162,25 +162,27 @@ uint8_t CarController::GetId() const
 
 void CarController::DrawDebugGUI()
 {
-    if (ImGui::CollapsingHeader("Car Physics (Speed & Drift)", ImGuiTreeNodeFlags_DefaultOpen))
+    // 見出しは呼び出し側（DebugUIManager の「車の挙動」）が付ける
+    if (!m_physics) return;
+
+    // 名前が切れないよう、スライダーは幅の55%にして残りを名前に使う
+    ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.55f);
+
+    ImGui::DragFloat("加速の強さ", m_physics->GetAccelPtr(), 0.01f);
+    ImGui::DragFloat("最高速度", m_physics->GetMaxSpeedPtr(), 0.5f);
+    ImGui::DragFloat("曲がる速さ", m_physics->GetTurnSpeedPtr(), 0.1f);
+
+    ImGui::SeparatorText("ドリフトと横滑り");
+    ImGui::TextDisabled("横滑りの残り方: 1 に近いほど滑り続ける");
+    ImGui::SliderFloat("通常時", m_physics->GetNormalFricPtr(), 0.0f, 1.0f);
+    ImGui::SliderFloat("滑り出した後", m_physics->GetDriftFricPtr(), 0.0f, 1.0f);
+    ImGui::SliderFloat("サイドブレーキ中", m_physics->GetHandbrakeFricPtr(), 0.0f, 1.0f);
+    ImGui::DragFloat("サイドブレーキ中の曲がり(倍)", m_physics->GetDriftOversteerPtr(), 0.1f);
+
+    ImGui::PopItemWidth();
+
+    if (ImGui::Button("車の設定を保存"))
     {
-        if (m_physics)
-        {
-            ImGui::DragFloat("Acceleration", m_physics->GetAccelPtr(), 0.01f);
-            ImGui::DragFloat("Max Speed", m_physics->GetMaxSpeedPtr(), 0.5f);
-            ImGui::DragFloat("Turn Speed (Base)", m_physics->GetTurnSpeedPtr(), 0.1f);
-
-            ImGui::Separator();
-            ImGui::Text("Drift & Friction Settings");
-            ImGui::SliderFloat("Normal Grip", m_physics->GetNormalFricPtr(), 0.0f, 1.0f);
-            ImGui::SliderFloat("Drift Slide", m_physics->GetDriftFricPtr(), 0.0f, 1.0f);
-            ImGui::SliderFloat("Handbrake Slide", m_physics->GetHandbrakeFricPtr(), 0.0f, 1.0f);
-            ImGui::DragFloat("Drift Turn Multiplier", m_physics->GetDriftOversteerPtr(), 0.1f);
-
-            if (ImGui::Button("Save Config"))
-            {
-                m_physics->SaveConfig("Asset/Config/car_physics.json");
-            }
-        }
+        m_physics->SaveConfig("Asset/Config/car_physics.json");
     }
 }

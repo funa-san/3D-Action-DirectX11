@@ -99,20 +99,25 @@ void LightingManager::Apply(ID3D11DeviceContext* context)
 
 void LightingManager::DrawDebugGUI()
 {
-    ImGui::SliderFloat("Time of Day (0:Day - 1:Night)", &m_settings.timeOfDay, 0.0f, 1.0f);
-    ImGui::SliderFloat("Sun Intensity", &m_settings.sunIntensityScale, 0.0f, 2.0f);
-    ImGui::SliderFloat("Ambient", &m_settings.ambientScale, 0.0f, 2.0f);
-    ImGui::SliderFloat("Specular", &m_settings.specularStrength, 0.0f, 1.0f);
+    // 名前が切れないよう、スライダーは幅の55%にして残りを名前に使う
+    ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.55f);
+
+    ImGui::SliderFloat("時間帯（0:昼 〜 1:夜）", &m_settings.timeOfDay, 0.0f, 1.0f);
+    ImGui::SliderFloat("太陽の強さ", &m_settings.sunIntensityScale, 0.0f, 2.0f);
+    ImGui::SliderFloat("環境光の強さ", &m_settings.ambientScale, 0.0f, 2.0f);
+    ImGui::SliderFloat("ハイライトの強さ", &m_settings.specularStrength, 0.0f, 1.0f);
+
+    ImGui::PopItemWidth();
 
     ImGui::Spacing();
-    ImGui::Text("Sun Dir : %.2f, %.2f, %.2f", m_data.sunDir.x, m_data.sunDir.y, m_data.sunDir.z);
-    ImGui::ColorButton("SunColor", ImVec4(m_data.sunColor.x, m_data.sunColor.y, m_data.sunColor.z, 1.0f));
+    ImGui::Text("太陽の向き: %.2f, %.2f, %.2f", m_data.sunDir.x, m_data.sunDir.y, m_data.sunDir.z);
+    ImGui::ColorButton("太陽の色", ImVec4(m_data.sunColor.x, m_data.sunColor.y, m_data.sunColor.z, 1.0f));
     ImGui::SameLine();
-    ImGui::Text("Sun");
-    ImGui::ColorButton("SkyColor", ImVec4(m_data.skyColor.x, m_data.skyColor.y, m_data.skyColor.z, 1.0f));
+    ImGui::TextUnformatted("太陽の色");
+    ImGui::ColorButton("空からの光", ImVec4(m_data.skyColor.x, m_data.skyColor.y, m_data.skyColor.z, 1.0f));
     ImGui::SameLine();
-    ImGui::Text("Sky (Ambient Top)");
-    ImGui::ColorButton("GroundColor", ImVec4(m_data.groundColor.x, m_data.groundColor.y, m_data.groundColor.z, 1.0f));
+    ImGui::TextUnformatted("空からの光（上を向いた面）");
+    ImGui::ColorButton("地面からの照り返し", ImVec4(m_data.groundColor.x, m_data.groundColor.y, m_data.groundColor.z, 1.0f));
     ImGui::SameLine();
-    ImGui::Text("Ground (Ambient Bottom)");
+    ImGui::TextUnformatted("地面からの照り返し（下を向いた面）");
 }

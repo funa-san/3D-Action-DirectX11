@@ -7,16 +7,16 @@ const char* NetworkNoticeUI::ToMessageText(ConnectionState state, JoinRejectReas
 {
     if (state == ConnectionState::Lost)
     {
-        return "Connection to the server was lost.";
+        return "サーバーとの接続が切れました。";
     }
 
     if (state == ConnectionState::Rejected)
     {
         switch (reason)
         {
-        case JoinRejectReason::RoomFull:        return "The room is full.";
-        case JoinRejectReason::RaceInProgress:  return "A race is in progress. Please wait until it ends.";
-        case JoinRejectReason::VersionMismatch: return "Game version does not match the server.";
+        case JoinRejectReason::RoomFull:        return "部屋が満員です。";
+        case JoinRejectReason::RaceInProgress:  return "レース中のため入れません。終わるまでお待ちください。";
+        case JoinRejectReason::VersionMismatch: return "ゲームのバージョンがサーバーと合っていません。";
         }
     }
 

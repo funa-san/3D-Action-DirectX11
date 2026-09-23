@@ -224,111 +224,122 @@ void LobbyUIManager::DrawImGui(bool isModeSelected, bool isHost, bool isMeReady,
     // ゲーム内案内用のImGui（プレイヤー向け）
     // ----------------------------------------
     const ImGuiIO& io = ImGui::GetIO();
-    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f - 150.0f, io.DisplaySize.y * 0.5f - 100.0f), ImGuiCond_Once);
-    ImGui::SetNextWindowSize(ImVec2(300.0f, 220.0f), ImGuiCond_Once);
 
-    ImGui::Begin("Lobby Menu", nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize);
+    // 日本語は英語より横に長いので、大きさは固定せず中身に合わせる（置く場所は画面中央）
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f), ImGuiCond_Once, ImVec2(0.5f, 0.5f));
+
+    ImGui::Begin("ロビー###Lobby Menu", nullptr,
+        ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize);
 
     if (!isModeSelected)
     {
-        ImGui::Text("--- Select Game Mode ---");
+        ImGui::TextUnformatted("--- モード選択 ---");
         ImGui::Spacing(); ImGui::Spacing();
-        ImGui::Text("[Up/Down] Select Mode");
-        ImGui::Text("[Enter] Confirm");
+        ImGui::TextUnformatted("[Up/Down] モードを選ぶ");
+        ImGui::TextUnformatted("[Enter] 決定");
     }
     else
     {
-        ImGui::Text("--- Room Status ---");
-        ImGui::Text("Players in Room: %d / %d", currentPlayers, maxPlayers);
-        ImGui::Text("Ready Players  : %d / %d", readyPlayers, currentPlayers);
+        ImGui::TextUnformatted("--- 部屋の状態 ---");
+        ImGui::Text("部屋の人数: %d / %d", currentPlayers, maxPlayers);
+        ImGui::Text("準備完了　: %d / %d", readyPlayers, currentPlayers);
         ImGui::Spacing();
 
-        // 進行度バー
+        // 準備完了の割合
         float progress = static_cast<float>(readyPlayers) / static_cast<float>(currentPlayers > 0 ? currentPlayers : 1);
-        ImGui::ProgressBar(progress, ImVec2(-1, 0), "Ready Progress");
+        ImGui::ProgressBar(progress, ImVec2(-1, 0), "準備の進み具合");
         ImGui::Spacing();
 
         // 自分の現在の状態を色付きで表示
-        if (isMeReady) 
+        if (isMeReady)
         {
-            ImGui::TextColored(ImVec4(0.0f, 1.0f, 0.0f, 1.0f), ">>> YOU ARE READY <<<");
+            ImGui::TextColored(ImVec4(0.0f, 1.0f, 0.0f, 1.0f), ">>> 準備完了 <<<");
         }
-        else 
+        else
         {
-            ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.0f, 1.0f), ">>> WAITING... <<<");
+            ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.0f, 1.0f), ">>> 準備中… <<<");
         }
         ImGui::Spacing();
 
         // 権限に応じた操作案内
         if (isHost)
         {
-            if (isMeReady && readyPlayers == currentPlayers) 
+            if (isMeReady && readyPlayers == currentPlayers)
             {
-                ImGui::TextColored(ImVec4(0.0f, 1.0f, 1.0f, 1.0f), "[Host] ALL READY!\nPress [Space] or [LT]+[RT] to START!");
+                ImGui::TextColored(ImVec4(0.0f, 1.0f, 1.0f, 1.0f), "[ホスト] 全員そろいました！\n[Space] か [LT]+[RT] でスタート");
             }
             else
             {
-                ImGui::Text("[Host] Press [Enter] to Ready/Cancel");
+                ImGui::TextUnformatted("[ホスト] [Enter] で準備完了／取り消し");
             }
         }
         else
         {
-            ImGui::Text("[Client] Press [Enter] to Ready/Cancel");
+            ImGui::TextUnformatted("[参加者] [Enter] で準備完了／取り消し");
         }
     }
     ImGui::End();
+
     // ----------------------------------------
     // 開発者設定用のImGui
     // ----------------------------------------
-    ImGui::Begin("Lobby UI Setup");
+    ImGui::Begin("ロビーUIの設定###Lobby UI Setup");
 
-    if (ImGui::CollapsingHeader("Start Prompt UI (Host)", ImGuiTreeNodeFlags_DefaultOpen))
+    // 名前が切れないよう、スライダーは幅の55%にして残りを名前に使う
+    // 同じ名前は ## の後ろで区別する（画面には ## より前だけが出る）
+    ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.55f);
+
+    if (ImGui::CollapsingHeader("スタートの案内（ホスト）", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        ImGui::DragFloat2("Prompt Pos", &m_startPromptPos.x, 1.0f);
-        ImGui::DragFloat2("Prompt Scale", &m_startPromptScale.x, 0.01f);
+        ImGui::DragFloat2("位置##Prompt", &m_startPromptPos.x, 1.0f);
+        ImGui::DragFloat2("拡大率##Prompt", &m_startPromptScale.x, 0.01f);
     }
 
-    if (ImGui::CollapsingHeader("Solo Mode UI", ImGuiTreeNodeFlags_DefaultOpen))
+    if (ImGui::CollapsingHeader("ソロのボタン", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        ImGui::DragFloat2("Solo Target Pos", &m_soloTargetPos.x, 1.0f);
-        ImGui::DragFloat2("Solo Scale", &m_soloScale.x, 0.01f);
+        ImGui::DragFloat2("止まる位置##Solo", &m_soloTargetPos.x, 1.0f);
+        ImGui::DragFloat2("拡大率##Solo", &m_soloScale.x, 0.01f);
     }
-    if (ImGui::CollapsingHeader("Multi Mode UI", ImGuiTreeNodeFlags_DefaultOpen))
+    if (ImGui::CollapsingHeader("マルチのボタン", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        ImGui::DragFloat2("Multi Target Pos", &m_multiTargetPos.x, 1.0f);
-        ImGui::DragFloat2("Multi Scale", &m_multiScale.x, 0.01f);
+        ImGui::DragFloat2("止まる位置##Multi", &m_multiTargetPos.x, 1.0f);
+        ImGui::DragFloat2("拡大率##Multi", &m_multiScale.x, 0.01f);
     }
-    if (ImGui::CollapsingHeader("Player Bars UI", ImGuiTreeNodeFlags_DefaultOpen))
+    if (ImGui::CollapsingHeader("プレイヤーの帯", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        ImGui::DragFloat2("Bar Scale (All)", &m_playerBarScale.x, 0.01f);
+        ImGui::DragFloat2("拡大率（全員）##Bar", &m_playerBarScale.x, 0.01f);
         ImGui::Spacing(); ImGui::Separator();
 
         for (int i = 0; i < 4; ++i)
         {
+            // PushID で区切っているので、この中は4人とも同じ名前でよい
             ImGui::PushID(i);
-            std::string prefix = "Player " + std::to_string(i + 1);
+            const std::string prefix = "プレイヤー " + std::to_string(i + 1);
 
             ImGui::TextColored(ImVec4(1, 1, 0, 1), "%s", prefix.c_str());
-            ImGui::DragFloat2(" Bar Pos", &m_playerBarTargetPos[i].x, 1.0f);
+            ImGui::DragFloat2("帯の止まる位置", &m_playerBarTargetPos[i].x, 1.0f);
 
             ImGui::Spacing();
-            ImGui::DragFloat2(" Wait Text Offset", &m_waitTextOffset[i].x, 1.0f);
-            ImGui::DragFloat(" Wait Text Scale", &m_waitTextScale[i], 0.01f);
+            ImGui::DragFloat2("「待機中」の位置のずれ", &m_waitTextOffset[i].x, 1.0f);
+            ImGui::DragFloat("「待機中」の拡大率", &m_waitTextScale[i], 0.01f);
 
             ImGui::Spacing();
-            ImGui::DragFloat2(" Ready Text Offset", &m_readyTextOffset[i].x, 1.0f);
-            ImGui::DragFloat(" Ready Text Scale", &m_readyTextScale[i], 0.01f);
+            ImGui::DragFloat2("「準備完了」の位置のずれ", &m_readyTextOffset[i].x, 1.0f);
+            ImGui::DragFloat("「準備完了」の拡大率", &m_readyTextScale[i], 0.01f);
 
             ImGui::Separator();
             ImGui::PopID();
         }
     }
 
-    ImGui::DragFloat("Animation Speed", &m_uiLerpSpeed, 0.01f, 0.01f, 1.0f);
+    ImGui::DragFloat("アニメーションの速さ", &m_uiLerpSpeed, 0.01f, 0.01f, 1.0f);
+
+    ImGui::PopItemWidth();
     ImGui::Separator();
 
-    if (ImGui::Button("Save Config to JSON", ImVec2(200, 30))) { SaveConfig(); }
-    if (ImGui::Button("Replay Animation", ImVec2(200, 30))) {
+    if (ImGui::Button("ロビーの配置をJSONに保存", ImVec2(-1, 30))) { SaveConfig(); }
+    if (ImGui::Button("登場アニメーションを再生", ImVec2(-1, 30)))
+    {
         m_soloCurrentPos = { 4000.0f, m_soloTargetPos.y };
         m_multiCurrentPos = { 4000.0f, m_multiTargetPos.y };
         for (int i = 0; i < 4; ++i) m_playerBarCurrentPos[i] = { -2000.0f, m_playerBarTargetPos[i].y };
