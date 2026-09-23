@@ -35,14 +35,18 @@ void NetworkCar::Init(ID3D11Device* device, uint8_t clientId, float allScale,
 
 void NetworkCar::UpdateFromPacket(const PacketCarUpdate& packet, uint32_t packetAgeMs, uint32_t nowLocalMs)
 {
+    const Motion received = RemotePrediction::FromPacket(packet);
+
     float yawRateDeg = 0.0f;
+    float courseRateDeg = 0.0f;
     float progressRate = 0.0f;
 
     if (m_hasReceivedPacket)
     {
-        // 送信時刻の差から、旋回と進行度が変わる速さを求める
+        // 送信時刻の差から、車の向き・進む向き・進行度が変わる速さを求める
         const uint32_t intervalMs = packet.sendTimeMs - m_latest.sendTimeMs;
-        yawRateDeg = RemotePrediction::EstimateYawRateDeg(m_latest.motion.yawDeg, packet.rotY, intervalMs);
+        yawRateDeg = RemotePrediction::EstimateYawRateDeg(m_latest.motion.yawDeg, received.yawDeg, intervalMs);
+        courseRateDeg = RemotePrediction::EstimateCourseRateDeg(m_latest.motion, received, intervalMs);
         if (RemotePrediction::IsRateIntervalValid(intervalMs))
         {
             const float intervalSec = static_cast<float>(intervalMs) / 1000.0f;
@@ -57,8 +61,9 @@ void NetworkCar::UpdateFromPacket(const PacketCarUpdate& packet, uint32_t packet
     m_blendStartLocalMs = nowLocalMs;
 
     // 最新の状態を記録する
-    m_latest.motion = RemotePrediction::FromPacket(packet);
+    m_latest.motion = received;
     m_latest.motion.yawRateDeg = yawRateDeg;
+    m_latest.motion.courseRateDeg = courseRateDeg;
 
     m_latest.raceProgress = packet.raceProgress;
     m_latest.progressRate = progressRate;
@@ -139,7 +144,7 @@ float NetworkCar::GetAgeSec(uint32_t nowLocalMs) const
 NetworkCar::Motion NetworkCar::PredictLatest(uint32_t nowLocalMs) const
 {
     // 計算は RemotePrediction に任せる（誤差の計測でも同じ関数を使い、表示と計測がずれないようにする）
-    return RemotePrediction::PredictLinear(m_latest.motion, GetAgeSec(nowLocalMs));
+    return RemotePrediction::Predict(m_predictionMode, m_latest.motion, GetAgeSec(nowLocalMs));
 }
 
 NetworkCar::Motion NetworkCar::ComputeRenderMotion(uint32_t nowLocalMs) const

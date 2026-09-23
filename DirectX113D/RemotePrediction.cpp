@@ -123,4 +123,19 @@ namespace RemotePrediction
         predicted.courseRateDeg = last.courseRateDeg * speedScale;
         return predicted;
     }
+
+
+    RemoteMotion RemotePrediction::Predict(Mode mode, const RemoteMotion& last, float ageSec)
+    {
+        switch (mode)
+        {
+        case Mode::ArcCourse:
+            // 進む向きの変化で回す（計測では、ドリフト中の横のずれが直線の約1/4になった）
+            return PredictArc(last, ageSec, last.courseRateDeg);
+
+        case Mode::Linear:
+        default:
+            return PredictLinear(last, ageSec);
+        }
+    }
 }

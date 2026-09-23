@@ -28,6 +28,13 @@ namespace RemotePrediction
     constexpr uint32_t MAX_RATE_SAMPLE_MS = 500; ///< これより空いたら変化の速さは求めない
     constexpr float MIN_COURSE_SPEED = 100.0f;   ///< これより遅いと速度の向きが定まらないので、進む向きの変化は求めない
 
+    /// @brief 表示に使う先読みの方式
+    enum class Mode
+    {
+        Linear,    ///< 速度のまま直線に進める
+        ArcCourse, ///< 進む向きが変わる速さで、速度の向きを回しながら進める
+    };
+
     /**
      * @brief パケットから動きを取り出す（向きが変わる速さは含まない）
      * @param packet 届いたパケット
@@ -88,4 +95,13 @@ namespace RemotePrediction
      * @return 「今」の動き
      */
     RemoteMotion PredictArc(const RemoteMotion& last, float ageSec, float turnRateDeg);
+
+    /**
+     * @brief 指定した方式で先読みする（表示はこれを使う）
+     * @param mode 方式
+     * @param last 最後に届いた動き
+     * @param ageSec 送信されてから今までの時間
+     * @return 「今」の動き
+     */
+    RemoteMotion Predict(Mode mode, const RemoteMotion& last, float ageSec);
 }

@@ -3,6 +3,7 @@
  * @brief 他プレイヤーの車を表示する
  * @details
  * 届いた状態を「送信から今までの時間」ぶん先読みし、Ping に関係なく「今」の位置に表示する。
+ * 先読みは、進む向きが変わる速さで速度の向きを回す円弧（計測で一番ずれが小さかった方式）。
  * 新しい状態が届いたら Projective Velocity Blending で位置と速度を滑らかに寄せる。
  * 先読みの計算そのものは RemotePrediction にあり、誤差の計測でも同じ計算を使う。
  */
@@ -63,11 +64,17 @@ public:
     /// @brief 届いたままの位置を半透明で描画する（遅延補正の確認用）
     void DrawGhost(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj);
 
+    /**
+     * @brief 先読みの方式を切り替える（デバッグUIで見え方を比べるため）
+     * @param mode 方式
+     */
+    void SetPredictionMode(RemotePrediction::Mode mode) { m_predictionMode = mode; }
+
     float GetPosX() const { return m_render.posX; }                                     ///< 表示中の位置X
     float GetPosZ() const { return m_render.posZ; }                                     ///< 表示中の位置Z
     float GetRotY() const { return m_render.yawDeg; }                                   ///< 表示中の向き（度）
-    float GetVelX() const { return m_render.velX / RemotePrediction::FRAMES_PER_SEC; }  ///< 速度X（1/60秒あたり）
-    float GetVelZ() const { return m_render.velZ / RemotePrediction::FRAMES_PER_SEC; }  ///< 速度Z（1/60秒あたり）
+    float GetVelX() const { return m_render.velX / RemotePrediction::FRAMES_PER_SEC; } ///< 速度X（1/60秒あたり）
+    float GetVelZ() const { return m_render.velZ / RemotePrediction::FRAMES_PER_SEC; } ///< 速度Z（1/60秒あたり）
     uint32_t GetLastPacketAgeMs() const { return m_latest.ageAtReceiveMs; }             ///< 最後のパケットが届いた時点の遅れ
     uint8_t GetClientId() const { return m_clientId; }                                  ///< 持ち主のID
     bool IsFinished() const { return m_isFinished; }                                    ///< 完走したか
@@ -111,6 +118,8 @@ private:
     TransformData m_baseRR;
 
     CarWheelAnimator m_animator; ///< 車輪の回転・ステアリング
+
+    RemotePrediction::Mode m_predictionMode = RemotePrediction::Mode::ArcCourse; ///< 表示に使う先読みの方式
 
     Snapshot m_latest;                ///< 最後に届いた状態
     Motion m_render;                  ///< 表示中の動き

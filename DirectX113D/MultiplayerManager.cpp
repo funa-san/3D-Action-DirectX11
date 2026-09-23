@@ -581,6 +581,7 @@ void MultiplayerManager::ApplyDelayedPackets(ID3D11Device* device, float allScal
             newCar->Init(device, id, allScale,
                 baseTransforms.body, baseTransforms.wheelFL, baseTransforms.wheelFR,
                 baseTransforms.wheelRL, baseTransforms.wheelRR);
+            newCar->SetPredictionMode(m_predictionMode);
 
             it = m_networkCars.emplace(id, std::move(newCar)).first;
         }
@@ -624,7 +625,33 @@ void MultiplayerManager::DrawDebugGUI()
 {
     m_diagnostics.DrawDebugGUI(m_udpManager, m_sendRateHz, m_clockSync);
 
-    // 他車の先読みがどれだけ外れたか
+    // ---- 他車の表示に使う先読み ----
+    // 同じ回線の条件のまま切り替えて、見え方の違いを確かめる（動画での比較用）
+    ImGui::Spacing();
+    ImGui::SeparatorText("Display Prediction");
+
+    bool isModeChanged = false;
+    if (ImGui::RadioButton("Linear##DisplayPrediction", m_predictionMode == RemotePrediction::Mode::Linear))
+    {
+        m_predictionMode = RemotePrediction::Mode::Linear;
+        isModeChanged = true;
+    }
+    ImGui::SameLine();
+    if (ImGui::RadioButton("Arc(course)##DisplayPrediction", m_predictionMode == RemotePrediction::Mode::ArcCourse))
+    {
+        m_predictionMode = RemotePrediction::Mode::ArcCourse;
+        isModeChanged = true;
+    }
+
+    if (isModeChanged)
+    {
+        for (auto& [id, car] : m_networkCars)
+        {
+            car->SetPredictionMode(m_predictionMode);
+        }
+    }
+
+    // 他車の先読みがどれだけ外れたか（表示の方式に関係なく、全方式を計測し続ける）
     m_predictionMeter.DrawDebugGUI();
 
 #ifdef _DEBUG

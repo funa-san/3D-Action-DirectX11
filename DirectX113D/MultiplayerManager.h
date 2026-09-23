@@ -207,6 +207,9 @@ private:
     bool m_hasReportedFinish = false;             ///< ゴールを報告したか
     std::optional<PacketRaceResult> m_raceResult; ///< サーバーが確定した着順
 
+    /// 他車の表示に使う先読みの方式（計測で一番ずれが小さかった円弧を既定にする）
+    RemotePrediction::Mode m_predictionMode = RemotePrediction::Mode::ArcCourse;
+
     // ---- 人工レイテンシ ----
     std::queue<DelayedPacket<PacketCarUpdate>> m_delayedCarUpdates;
 
