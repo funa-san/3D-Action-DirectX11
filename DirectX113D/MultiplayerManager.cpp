@@ -7,6 +7,7 @@
 #include <random>
 #include <ctime>
 #include <cmath>
+#include <limits>
 #include <Windows.h>
 #include <imgui.h>
 
@@ -498,6 +499,9 @@ void MultiplayerManager::SendLocalCarState(const LocalCarSnapshot& local)
     myCarData.flags.isFinished = local.isFinished ? 1 : 0;
     myCarData.raceProgress = local.raceProgress;
 
+    // デバッグの改ざんテストは、この本物の状態をもとに1か所だけ変えて送る
+    m_lastSentCarUpdate = myCarData;
+
     m_udpManager.SendPacket(myCarData);
     m_diagnostics.AddSentBytes(sizeof(PacketCarUpdate));
 }
@@ -675,6 +679,18 @@ void MultiplayerManager::DrawDebugGUI()
     {
         DebugSendFakeFinishReport(FAKE_FINISH_TIME_MS);
     }
+
+    // サーバーが弾けば、相手の画面の自車は何も変わらない（サーバーのログに Rejected が出る）
+    ImGui::TextDisabled("自車の状態を1か所だけ改ざんして1回送ります");
+    if (ImGui::Button("NaN の座標を送る"))
+    {
+        DebugSendTamperedCarUpdate(true);
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("ありえない速度を送る"))
+    {
+        DebugSendTamperedCarUpdate(false);
+    }
 #endif
 }
 
@@ -688,5 +704,36 @@ void MultiplayerManager::DebugSendFakeFinishReport(uint32_t raceTimeMs)
         MakeHeader<PacketFinishReport>(PacketType::FinishReport, m_myClientId), raceTimeMs });
 
     std::cout << "[Debug] Sent a fake finish report: " << raceTimeMs << " ms" << std::endl;
+}
+
+void MultiplayerManager::DebugSendTamperedCarUpdate(bool breakPosition)
+{
+    if (!IsOnlineMode()) return;
+
+    // まだ一度も送っていなければ、もとにする本物の状態がない（空のまま送るとサーバーが黙って捨てる）
+    if (m_lastSentCarUpdate.header.type != PacketType::CarUpdate)
+    {
+        std::cout << "[Debug] No car update has been sent yet. Start the race first." << std::endl;
+        return;
+    }
+
+    // 秒速6万（最高速度の約17倍）。相手の画面では0.3秒の先読みで約1万8千先へ飛ぶ
+    constexpr float FAKE_VELOCITY_PER_FRAME = 1000.0f;
+
+    // 本物の最後の状態をもとに、1か所だけ変える（ほかの判定に引っかからないようにするため）
+    PacketCarUpdate tampered = m_lastSentCarUpdate;
+    if (breakPosition)
+    {
+        tampered.posX = std::numeric_limits<float>::quiet_NaN();
+    }
+    else
+    {
+        tampered.velX = FAKE_VELOCITY_PER_FRAME;
+        tampered.velZ = 0.0f;
+    }
+
+    m_udpManager.SendPacket(tampered);
+    std::cout << "[Debug] Sent a tampered car update: "
+        << (breakPosition ? "NaN position" : "impossible velocity") << std::endl;
 }
 #endif

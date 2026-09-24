@@ -15,6 +15,9 @@ void GameStateValidator::ResetClient(uint8_t id)
 
 bool GameStateValidator::ValidateCarUpdate(const PacketCarUpdate& packet, uint64_t nowMs)
 {
+    // 壊れた値は、履歴に触れる前に弾く（NaN を基準の位置として覚えると、以後の判定がすべて素通りになる）
+    if (!HasSaneValues(packet)) return false;
+
     ClientState& state = m_states[packet.header.clientId];
 
     // 初回受信時は比較対象がないため、そのまま受理して履歴を記録するだけ
@@ -68,4 +71,24 @@ bool GameStateValidator::ValidateCarUpdate(const PacketCarUpdate& packet, uint64
     state.posZ = packet.posZ;
     state.rejectStreak = 0;
     return true;
+}
+
+bool GameStateValidator::HasSaneValues(const PacketCarUpdate& packet)
+{
+    // NaN と無限大を弾く（受け手の表示や順位の並べ替えも壊すため、中継もしない）
+    const float values[] = {
+        packet.posX, packet.posY, packet.posZ,
+        packet.rotX, packet.rotY, packet.rotZ,
+        packet.velX, packet.velZ,
+        packet.raceProgress,
+    };
+    for (const float value : values)
+    {
+        if (!std::isfinite(value)) return false;
+    }
+
+    // 受け手はこの速度で先読みするので、位置が正しくても速度を偽れば他人の画面で車を飛ばせる
+    // 上限は移動量の判定と同じ（最高速度 × 衝突の余裕）
+    const float speedPerSec = std::hypot(packet.velX, packet.velZ) * FRAMES_PER_SEC;
+    return speedPerSec <= MAX_SPEED_UNITS_PER_SEC * TOLERANCE_MULTIPLIER;
 }

@@ -214,6 +214,10 @@ private:
     /// 他車の先読みに使う車の性能（全員が同じ car_physics.json を読む）
     CarPhysicsParams m_carParams;
 
+
+    /// 最後に送った自車の状態（デバッグの改ざんテストで、本物をもとに1か所だけ変えて送るため）
+    PacketCarUpdate m_lastSentCarUpdate{};
+
     // ---- 人工レイテンシ ----
     std::queue<DelayedPacket<PacketCarUpdate>> m_delayedCarUpdates;
 
@@ -259,6 +263,12 @@ private:
      * @param raceTimeMs 報告するゴールタイム
      */
     void DebugSendFakeFinishReport(uint32_t raceTimeMs);
+
+    /**
+     * @brief 不正対策の確認用に、自車の状態を1か所だけ改ざんして送る（デバッグビルドのみ）
+     * @param breakPosition true なら位置を NaN に、false なら速度をありえない値にする
+     */
+    void DebugSendTamperedCarUpdate(bool breakPosition);
 #endif
 
     MultiplayerManager() = default;

@@ -5,6 +5,7 @@
  * 「1パケットごとの移動距離」で判定すると、タイマーの分解能やパケットのまとめ到着で
  * 正常なプレイヤーを誤検知します。そのため移動距離の許容量を時間経過で回復する
  * トークンバケット方式を採用し、瞬間的なブレを吸収しつつ継続的な不正のみを検出します。
+ * その前に、NaN などの壊れた値と、ありえない速度を弾きます。
  */
 #pragma once
 #include <array>
@@ -51,6 +52,9 @@ private:
     // 60FPS固定のため 57.5 * 60 = 3450 units/sec が実際の上限になる
     static constexpr float MAX_SPEED_UNITS_PER_SEC = 3450.0f;
 
+    // パケットの速度（1/60秒あたり）を秒あたりに直す係数
+    static constexpr float FRAMES_PER_SEC = 60.0f;
+
     // ノックバックや衝突時の押し出しは最高速度を一時的に超えるため、その分の余裕
     static constexpr float TOLERANCE_MULTIPLIER = 3.0f;
 
@@ -62,4 +66,12 @@ private:
     static constexpr int MAX_REJECT_STREAK = 30;
 
     std::array<ClientState, MAX_PLAYERS> m_states;
+
+    /**
+     * @brief 数値が壊れていないか、速度が上限以内かを確かめる
+     * @details NaN はどの大小比較も false になり、移動量の判定を素通りしてしまうので先に弾く
+     * @param packet 受信したCarUpdateパケット
+     * @return そのまま使える値なら true
+     */
+    static bool HasSaneValues(const PacketCarUpdate& packet);
 };
