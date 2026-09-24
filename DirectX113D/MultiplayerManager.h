@@ -8,34 +8,18 @@
 #include "TcpNetworkManager.h"
 #include "NetworkDiagnostics.h"
 #include "NetworkConfig.h"
-#include "NetworkCar.h"
 #include "ClockSync.h"
 #include "TransformData.h"
-#include "PredictionErrorMeter.h"
-#include "CarPhysics.h"
+#include "ICarInput.h"
 #include "LobbyRoom.h"
+#include "RemoteCarSync.h"
 
 #include <d3d11.h>
-#include <unordered_map>
-#include <memory>
+#include <cstdint>
 #include <optional>
-#include <string>
 #include <vector>
-#include <queue>
-#include <chrono>
-#include <array>
 
- /// @brief 車体と各タイヤのベーストランスフォーム
-struct CarPartsTransforms
-{
-    TransformData body;
-    TransformData wheelFL;
-    TransformData wheelFR;
-    TransformData wheelRL;
-    TransformData wheelRR;
-};
-
-/// @brief 1フレーム分の自車の状態
+ /// @brief 1フレーム分の自車の状態
 struct LocalCarSnapshot
 {
     TransformData transform;   ///< 位置・回転・スケール
@@ -46,14 +30,6 @@ struct LocalCarSnapshot
     bool  isOnRoad = false;    ///< 道路上か
     bool  isFinished = false;  ///< 完走したか
     float raceProgress = 0.0f; ///< スタートからの進行度
-};
-
-/// @brief 人工レイテンシ用に反映時刻を付けたパケット
-template <typename T>
-struct DelayedPacket
-{
-    T packet;                                          ///< パケット本体
-    std::chrono::steady_clock::time_point releaseTime; ///< 反映する時刻
 };
 
 /// @brief サーバーとの接続状態
@@ -149,7 +125,7 @@ public:
     const std::optional<PacketRaceResult>& GetRaceResult() const { return m_raceResult; }
 
     /// @brief 他車の一覧
-    const std::unordered_map<uint8_t, std::unique_ptr<NetworkCar>>& GetNetworkCars() const { return m_networkCars; }
+    const RemoteCarSync::CarMap& GetNetworkCars() const { return m_remoteCars.GetCars(); }
 
     /// @brief 自分のスタートグリッド番号（0〜3）
     int GetMyGridIndex() const;
@@ -171,17 +147,15 @@ public:
     int GetPingHistoryOffset() const { return m_diagnostics.GetPingHistoryOffset(); } ///< 履歴の書き込み位置
 
 private:
-    static constexpr uint32_t HEARTBEAT_INTERVAL_MS = 1000;     ///< 生存確認の間隔
-    static constexpr uint32_t CONNECTION_TIMEOUT_MS = 10000;    ///< 無応答で切断とみなす時間
-    static constexpr uint32_t START_REQUEST_INTERVAL_MS = 500;  ///< 開始要求の最短間隔
-    static constexpr uint32_t MAX_TRUSTED_PACKET_AGE_MS = 1000; ///< これより古い送信時刻は時計のずれとみなす
+    static constexpr uint32_t HEARTBEAT_INTERVAL_MS = 1000;    ///< 生存確認の間隔
+    static constexpr uint32_t CONNECTION_TIMEOUT_MS = 10000;   ///< 無応答で切断とみなす時間
+    static constexpr uint32_t START_REQUEST_INTERVAL_MS = 500; ///< 開始要求の最短間隔
 
     NetworkManager m_udpManager;
     TcpNetworkManager m_tcpManager;
     NetworkDiagnostics m_diagnostics;
     NetworkConfig m_config;
     ClockSync m_clockSync;
-    PredictionErrorMeter m_predictionMeter; ///< 他車の先読みがどれだけ外れたかを測る
 
     // ---- 接続 ----
     ConnectionState m_connectionState = ConnectionState::Offline;
@@ -196,7 +170,7 @@ private:
     LobbyRoom m_room; ///< 部屋の参加者・準備状態・レースの並び順（サーバーの通知の写し）
 
     // ---- レース同期 ----
-    std::unordered_map<uint8_t, std::unique_ptr<NetworkCar>> m_networkCars;
+    RemoteCarSync m_remoteCars;                   ///< 他車の反映・表示と、先読みのずれの計測
     ReceivedPackets m_received;                   ///< 毎フレーム使い回す受信結果
     float m_sendRateHz = 30.0f;                   ///< 座標の送信レート（ドリフト中の向きの変化を追えるよう30Hz）
     float m_sendTimer = 0.0f;
@@ -205,17 +179,8 @@ private:
     bool m_hasReportedFinish = false;             ///< ゴールを報告したか
     std::optional<PacketRaceResult> m_raceResult; ///< サーバーが確定した着順
 
-    /// 他車の表示に使う先読みの方式（計測で一番ずれが小さかった円弧を既定にする）
-    RemotePrediction::Mode m_predictionMode = RemotePrediction::Mode::ArcCourse;
-
-    /// 他車の先読みに使う車の性能（全員が同じ car_physics.json を読む）
-    CarPhysicsParams m_carParams;
-
     /// 最後に送った自車の状態（デバッグの改ざんテストで、本物をもとに1か所だけ変えて送るため）
     PacketCarUpdate m_lastSentCarUpdate{};
-
-    // ---- 人工レイテンシ ----
-    std::queue<DelayedPacket<PacketCarUpdate>> m_delayedCarUpdates;
 
     // ---- 接続管理 ----
     void UpdateConnection();                                      ///< TCP受信・生存確認・切断検知
@@ -237,21 +202,14 @@ private:
     // ---- UDP ----
     void SendPingIfDue();        ///< 時計合わせに必要な間隔でPingを送る
     void ReceiveUdp(float dt);   ///< UDPを受信し、Pingを時計合わせに使う
-    void QueueReceivedPackets(); ///< 受信した座標を反映待ちに積む
-
-    /**
-     * @brief パケットが送信されてから今までの時間を求める
-     * @param packet 届いたパケット
-     * @param nowServerMs 現在のサーバー時刻
-     * @return 経過時間(ms)。時計が合っていないなど信用できなければ 0
-     */
-    uint32_t GetPacketAgeMs(const PacketCarUpdate& packet, uint32_t nowServerMs) const;
+    void QueueReceivedPackets(); ///< 受信した座標を、人工レイテンシとロスを掛けて他車の処理へ渡す
 
     // ---- レース同期 ----
-    void ClearRaceSyncState();                                                                               ///< レースごとの同期状態を破棄する
-    void SendLocalCarState(const LocalCarSnapshot& local);                                                   ///< 自車の状態を送る
-    void ApplyDelayedPackets(ID3D11Device* device, float allScale, const CarPartsTransforms& baseTransforms); ///< 反映時刻が来たパケットを他車へ適用する
-    void UpdateNetworkCars(float dt);                                                                        ///< 他車の予測移動と補間を進める
+    void ClearRaceSyncState();                             ///< レースごとの同期状態を破棄する
+    void SendLocalCarState(const LocalCarSnapshot& local); ///< 自車の状態を送る
+
+    /// @brief 先読みのずれと一緒に残す条件（この端末に掛けている悪い回線の再現）
+    PredictionErrorMeter::Conditions GetMeasureConditions() const;
 
 #ifdef _DEBUG
     /**

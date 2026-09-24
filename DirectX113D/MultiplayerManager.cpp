@@ -21,8 +21,9 @@ void MultiplayerManager::Init()
     m_config = NetworkConfig::LoadOrDefault("Asset/Config/network.json");
 
     // 他車の先読みに使う車の性能（全員が同じファイルを読むので、送り手の車と同じ値になる）
-    CarPhysics::LoadParams(CarPhysics::CONFIG_PATH, m_carParams);
-    m_predictionMeter.SetCarParams(m_carParams);
+    CarPhysicsParams carParams;
+    CarPhysics::LoadParams(CarPhysics::CONFIG_PATH, carParams);
+    m_remoteCars.SetCarParams(carParams);
 
     // 希望IDを乱数で決める（衝突したらサーバーが振り直す）
     std::random_device rd;
@@ -276,9 +277,8 @@ void MultiplayerManager::RemovePlayerFromRoom(uint8_t id)
 {
     m_room.RemovePlayer(id);
 
-    // 遅れて届いたUDPで復活しないよう、ApplyDelayedPackets でも部屋にいるかを確認している
-    m_networkCars.erase(id);
-    m_predictionMeter.RemoveCar(id);
+    // 車と計測の履歴を捨てる（遅れて届いたUDPで復活しないよう、反映の時にも部屋にいるかを確認している）
+    m_remoteCars.RemoveCar(id);
 
     // 同じIDが次の試合で別の人に割り当てられても、古い連番で弾かれないようにする
     m_udpManager.ResetClientSequence(id);
@@ -361,7 +361,7 @@ void MultiplayerManager::SyncGameState(ID3D11Device* device, const LocalCarSnaps
     // 10秒以上続けるとサーバーから切断され、本物の切断と同じ流れを確認できる
     if (m_diagnostics.IsSimulatingDisconnect())
     {
-        UpdateNetworkCars(dt);
+        m_remoteCars.Update(dt);
         return;
     }
 
@@ -380,8 +380,11 @@ void MultiplayerManager::SyncGameState(ID3D11Device* device, const LocalCarSnaps
     SendPingIfDue();
     ReceiveUdp(dt);
     QueueReceivedPackets();
-    ApplyDelayedPackets(device, local.transform.scale, baseTransforms);
-    UpdateNetworkCars(dt);
+
+    // 反映時刻が来た他車の状態を適用し、全員を「今」まで先読みする
+    m_remoteCars.ApplyDuePackets(m_clockSync, m_room, GetMeasureConditions(),
+        device, local.transform.scale, baseTransforms);
+    m_remoteCars.Update(dt);
 }
 
 void MultiplayerManager::NotifyLoadComplete()
@@ -409,11 +412,8 @@ std::optional<uint32_t> MultiplayerManager::GetGoLocalTime() const
 
 void MultiplayerManager::ClearRaceSyncState()
 {
-    m_networkCars.clear();
-    m_delayedCarUpdates = {};
-
-    // 計測の履歴はレースごとに捨てる（集計はリセットするまで残す）
-    m_predictionMeter.ClearHistory();
+    // 他車・預かり中のパケット・計測の履歴を捨てる（計測の集計はリセットするまで残す）
+    m_remoteCars.Clear();
 
     m_sendTimer = 0.0f;
     m_hasGoTime = false;
@@ -497,7 +497,7 @@ void MultiplayerManager::ReceiveUdp(float dt)
 
 void MultiplayerManager::QueueReceivedPackets()
 {
-    // 人工レイテンシを再現するため、反映する時刻を付けて積む
+    // 悪い回線の再現はここで行い、他車の処理には「いつ反映するか」だけを渡す
     const auto releaseTime = std::chrono::steady_clock::now() + m_diagnostics.GetSimulatedLatency();
 
     for (const auto& pkt : m_received.carUpdates)
@@ -505,117 +505,29 @@ void MultiplayerManager::QueueReceivedPackets()
         if (pkt.header.clientId == m_myClientId) continue;
         if (m_diagnostics.ShouldDropPacket()) continue;
 
-        m_delayedCarUpdates.push({ pkt, releaseTime });
+        m_remoteCars.Enqueue(pkt, releaseTime);
     }
 }
 
-void MultiplayerManager::ApplyDelayedPackets(ID3D11Device* device, float allScale, const CarPartsTransforms& baseTransforms)
+PredictionErrorMeter::Conditions MultiplayerManager::GetMeasureConditions() const
 {
-    const auto now = std::chrono::steady_clock::now();
-    const uint32_t nowLocalMs = NetworkClock::NowMs();
-    const uint32_t nowServerMs = m_clockSync.ToServerMs(nowLocalMs);
-
-    // 先読みの誤差と一緒に残す条件（この端末に掛けている障害シミュレーション）
     PredictionErrorMeter::Conditions conditions;
     conditions.simulatedLatencyMs = static_cast<int>(m_diagnostics.GetSimulatedLatency().count());
     conditions.simulatedDropRate = m_diagnostics.GetSimulatedDropRate();
-
-    while (!m_delayedCarUpdates.empty() && m_delayedCarUpdates.front().releaseTime <= now)
-    {
-        const PacketCarUpdate pkt = m_delayedCarUpdates.front().packet;
-        m_delayedCarUpdates.pop();
-
-        const uint8_t id = pkt.header.clientId;
-
-        // 退出した人の古い座標で車が復活しないよう、部屋にいないIDは無視する
-        if (!IsInRoom(id)) continue;
-
-        // 先読みの誤差を測る（サーバー時刻で比べるので、時計が合ってからだけ）
-        if (m_clockSync.IsSynced())
-        {
-            m_predictionMeter.OnPacket(id, RemotePrediction::FromPacket(pkt), pkt.sendTimeMs, nowServerMs, conditions);
-        }
-
-        auto it = m_networkCars.find(id);
-        if (it == m_networkCars.end())
-        {
-            auto newCar = std::make_unique<NetworkCar>();
-            newCar->Init(device, id, allScale,
-                baseTransforms.body, baseTransforms.wheelFL, baseTransforms.wheelFR,
-                baseTransforms.wheelRL, baseTransforms.wheelRR);
-            newCar->SetPredictionMode(m_predictionMode);
-
-            it = m_networkCars.emplace(id, std::move(newCar)).first;
-        }
-
-        it->second->UpdateFromPacket(pkt, GetPacketAgeMs(pkt, nowServerMs), nowLocalMs);
-    }
-}
-
-void MultiplayerManager::UpdateNetworkCars(float dt)
-{
-    const uint32_t nowLocalMs = NetworkClock::NowMs();
-
-    for (auto& [id, carPtr] : m_networkCars)
-    {
-        carPtr->Update(dt, nowLocalMs);
-    }
-}
-
-uint32_t MultiplayerManager::GetPacketAgeMs(const PacketCarUpdate& packet, uint32_t nowServerMs) const
-{
-    if (!m_clockSync.IsSynced()) return 0;
-
-    // 相手の時計がずれていると、未来の時刻（引き算で巨大な値）や極端に古い時刻になる
-    // その場合は先読みしない（車が飛ぶより、少し遅れて見える方が安全）
-    const uint32_t ageMs = nowServerMs - packet.sendTimeMs;
-    return (ageMs <= MAX_TRUSTED_PACKET_AGE_MS) ? ageMs : 0;
+    return conditions;
 }
 
 void MultiplayerManager::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj)
 {
-    const bool showGhost = m_diagnostics.IsGhostVisible();
-
-    for (auto& [id, car] : m_networkCars)
-    {
-        if (showGhost) car->DrawGhost(context, view, proj);
-        car->Draw(context, view, proj);
-    }
+    m_remoteCars.Draw(context, view, proj, m_diagnostics.IsGhostVisible());
 }
 
 void MultiplayerManager::DrawDebugGUI()
 {
     m_diagnostics.DrawDebugGUI(m_udpManager, m_sendRateHz, m_clockSync);
 
-    // ---- 他車の表示に使う先読み ----
-    // 同じ回線の条件のまま切り替えて、見え方の違いを確かめる（動画での比較用）
-    ImGui::Spacing();
-    ImGui::SeparatorText("他車の表示に使う先読み");
-
-    bool isModeChanged = false;
-    if (ImGui::RadioButton("直線##DisplayPrediction", m_predictionMode == RemotePrediction::Mode::Linear))
-    {
-        m_predictionMode = RemotePrediction::Mode::Linear;
-        isModeChanged = true;
-    }
-    ImGui::SameLine();
-    if (ImGui::RadioButton("円弧（進む向き）##DisplayPrediction", m_predictionMode == RemotePrediction::Mode::ArcCourse))
-    {
-        m_predictionMode = RemotePrediction::Mode::ArcCourse;
-        isModeChanged = true;
-    }
-    ImGui::TextDisabled("人工遅延を 200ms 以上にして切り替えると違いが分かります");
-
-    if (isModeChanged)
-    {
-        for (auto& [id, car] : m_networkCars)
-        {
-            car->SetPredictionMode(m_predictionMode);
-        }
-    }
-
-    // 他車の先読みがどれだけ外れたか（表示の方式に関係なく、全方式を計測し続ける）
-    m_predictionMeter.DrawDebugGUI();
+    // 他車の表示に使う先読みの切り替えと、先読みのずれの計測
+    m_remoteCars.DrawDebugGUI();
 
 #ifdef _DEBUG
     // ---- 不正対策の確認 ----

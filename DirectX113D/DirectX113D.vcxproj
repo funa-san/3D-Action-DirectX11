@@ -69,6 +69,7 @@
     <ClCompile Include="RaceData.cpp" />
     <ClCompile Include="RaceFlowController.cpp" />
     <ClCompile Include="RaceManager.cpp" />
+    <ClCompile Include="RemoteCarSync.cpp" />
     <ClCompile Include="RemotePrediction.cpp" />
     <ClCompile Include="RenderTexture.cpp" />
     <ClCompile Include="RoadMeshGenerator.cpp" />
@@ -146,6 +147,7 @@
     <ClInclude Include="RaceData.h" />
     <ClInclude Include="RaceFlowController.h" />
     <ClInclude Include="RaceManager.h" />
+    <ClInclude Include="RemoteCarSync.h" />
     <ClInclude Include="RemotePrediction.h" />
     <ClInclude Include="RenderTexture.h" />
     <ClInclude Include="RoadMeshGenerator.h" />

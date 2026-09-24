@@ -1,0 +1,129 @@
+/**
+ * @file RemoteCarSync.h
+ * @brief 他車の同期（届いた状態の反映・先読みした表示・描画と、先読みのずれの計測）
+ * @details 通信はしない。受信したパケットを反映時刻まで預かり、時刻が来たら NetworkCar へ渡す
+ */
+#pragma once
+#include "NetworkPacket.h"
+#include "NetworkCar.h"
+#include "ClockSync.h"
+#include "LobbyRoom.h"
+#include "PredictionErrorMeter.h"
+#include "RemotePrediction.h"
+#include "CarPhysics.h"
+#include "TransformData.h"
+
+#include <d3d11.h>
+#include <DirectXMath.h>
+#include <chrono>
+#include <cstdint>
+#include <memory>
+#include <queue>
+#include <unordered_map>
+
+ /// @brief 車体と各タイヤのベーストランスフォーム
+struct CarPartsTransforms
+{
+    TransformData body;
+    TransformData wheelFL;
+    TransformData wheelFR;
+    TransformData wheelRL;
+    TransformData wheelRR;
+};
+
+/// @brief 人工レイテンシ用に反映時刻を付けたパケット
+template <typename T>
+struct DelayedPacket
+{
+    T packet;                                          ///< パケット本体
+    std::chrono::steady_clock::time_point releaseTime; ///< 反映する時刻
+};
+
+class RemoteCarSync
+{
+public:
+    using CarMap = std::unordered_map<uint8_t, std::unique_ptr<NetworkCar>>; ///< IDごとの他車
+
+    /**
+     * @brief 先読みに使う車の性能を設定する
+     * @param params 車の性能（全員が同じ car_physics.json を読む）
+     */
+    void SetCarParams(const CarPhysicsParams& params);
+
+    /**
+     * @brief 受信した状態を、反映する時刻を付けて預かる
+     * @param packet 受信したパケット（自分のものと、捨てるものは呼び出し側で除く）
+     * @param releaseTime 反映する時刻（人工レイテンシを足した時刻）
+     */
+    void Enqueue(const PacketCarUpdate& packet, std::chrono::steady_clock::time_point releaseTime);
+
+    /**
+     * @brief 反映時刻が来たパケットを他車へ適用する（初めて届いた車はここで作る）
+     * @param clockSync 時計合わせ（送信からの経過時間と、ずれの計測に使う）
+     * @param room 部屋（退出した人の車を、遅れて届いたパケットで復活させないため）
+     * @param conditions ずれの計測と一緒に残す条件
+     * @param device 他車モデルの生成に使う
+     * @param allScale 車全体の拡大率
+     * @param parts 車パーツの基準姿勢
+     */
+    void ApplyDuePackets(const ClockSync& clockSync, const LobbyRoom& room,
+        const PredictionErrorMeter::Conditions& conditions,
+        ID3D11Device* device, float allScale, const CarPartsTransforms& parts);
+
+    /**
+     * @brief 他車の先読みと補正を進める
+     * @param dt デルタタイム（車輪のアニメーション用）
+     */
+    void Update(float dt);
+
+    /**
+     * @brief 他車を描画する
+     * @param showGhost 届いたままの位置も半透明で描くか（遅延の確認用）
+     */
+    void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj, bool showGhost);
+
+    /**
+     * @brief 退出した人の車と、計測の履歴を捨てる
+     * @param id 退出した人のID
+     */
+    void RemoveCar(uint8_t id);
+
+    /// @brief レースごとの状態（他車・預かり中のパケット・計測の履歴）を捨てる（計測の集計は残す）
+    void Clear();
+
+    /// @brief 先読みの方式の切り替えと、ずれの計測結果を表示する
+    void DrawDebugGUI();
+
+    /// @brief 他車の一覧
+    const CarMap& GetCars() const { return m_cars; }
+
+private:
+    static constexpr uint32_t MAX_TRUSTED_PACKET_AGE_MS = 1000; ///< これより古い送信時刻は時計のずれとみなす
+
+    CarMap m_cars;                                               ///< 他車
+    std::queue<DelayedPacket<PacketCarUpdate>> m_delayedPackets; ///< 反映を待っているパケット
+    PredictionErrorMeter m_predictionMeter;                      ///< 先読みがどれだけ外れたかを測る
+    CarPhysicsParams m_carParams;                                ///< 先読みに使う車の性能
+
+    /// 表示に使う先読みの方式（計測で一番ずれが小さかった円弧を既定にする）
+    RemotePrediction::Mode m_predictionMode = RemotePrediction::Mode::ArcCourse;
+
+    /**
+     * @brief その人の車を探し、いなければ作る
+     * @param id 持ち主のID
+     * @param device 他車モデルの生成に使う
+     * @param allScale 車全体の拡大率
+     * @param parts 車パーツの基準姿勢
+     * @return その人の車
+     */
+    NetworkCar& FindOrCreateCar(uint8_t id, ID3D11Device* device, float allScale, const CarPartsTransforms& parts);
+
+    /**
+     * @brief パケットが送信されてから今までの時間を求める
+     * @param packet 届いたパケット
+     * @param clockSync 時計合わせ
+     * @param nowServerMs 現在のサーバー時刻
+     * @return 経過時間(ms)。時計が合っていないなど信用できなければ 0
+     */
+    static uint32_t GetPacketAgeMs(const PacketCarUpdate& packet, const ClockSync& clockSync, uint32_t nowServerMs);
+};
