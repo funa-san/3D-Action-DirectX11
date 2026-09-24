@@ -178,15 +178,14 @@ void MultiplayerManager::OnReadyPacket(const std::vector<char>& packetData)
     }
 
     const uint8_t id = ready.header.clientId;
+    const bool isReady = (ready.state == ReadyState::Ready);
 
     // 部屋にいない人の状態は記録しない
-    if (!IsInRoom(id)) return;
-
-    m_playerReadyState[id] = (ready.state == ReadyState::Ready);
+    if (!m_room.SetReady(id, isReady)) return;
 
 #ifdef _DEBUG
     std::cout << "[Lobby] Player " << static_cast<int>(id)
-        << (m_playerReadyState[id] ? " is READY" : " canceled READY") << std::endl;
+        << (isReady ? " is READY" : " canceled READY") << std::endl;
 #endif
 }
 
@@ -222,21 +221,14 @@ void MultiplayerManager::OnRaceResultPacket(const std::vector<char>& packetData)
 
 void MultiplayerManager::OnRaceStarted()
 {
-    m_isGameStarted = true;
     m_hasGoTime = false;
     m_hasReportedFinish = false;
     m_raceResult.reset();
 
-    // 途中で誰かが抜けても 1P〜4P がずれないよう、開始時点の並びを保存する
-    m_raceRoster = m_playersInRoom;
+    // 開始時点の並びを残し、全員の準備状態を解除する（途中で抜けても 1P〜4P がずれない）
+    m_room.StartRace();
 
-    // サーバーと同じく全員の準備状態を解除する
-    for (auto& [id, isReady] : m_playerReadyState)
-    {
-        isReady = false;
-    }
-
-    std::cout << "[Network] Race started with " << m_raceRoster.size() << " players." << std::endl;
+    std::cout << "[Network] Race started with " << m_room.GetRaceRosterSize() << " players." << std::endl;
 }
 
 void MultiplayerManager::OnConnectionLost()
@@ -264,11 +256,12 @@ void MultiplayerManager::UpdateLobby()
 #ifdef _DEBUG
     // 参加者リストが全クライアントで一致しているかの確認用
     static size_t s_lastSize = 0;
-    if (m_playersInRoom.size() != s_lastSize)
+    const std::vector<uint8_t>& players = m_room.GetPlayers();
+    if (players.size() != s_lastSize)
     {
-        s_lastSize = m_playersInRoom.size();
+        s_lastSize = players.size();
         std::cout << "[Lobby] Me=" << static_cast<int>(m_myClientId) << " Room=[";
-        for (uint8_t id : m_playersInRoom) std::cout << static_cast<int>(id) << " ";
+        for (uint8_t id : players) std::cout << static_cast<int>(id) << " ";
         std::cout << "]" << std::endl;
     }
 #endif
@@ -276,17 +269,12 @@ void MultiplayerManager::UpdateLobby()
 
 void MultiplayerManager::AddPlayerToRoom(uint8_t id)
 {
-    if (IsInRoom(id)) return;
-
-    // サーバーが入室順に通知してくるので、届いた順に並べれば全員が同じ並びになる
-    m_playersInRoom.push_back(id);
-    m_playerReadyState.try_emplace(id, false);
+    m_room.AddPlayer(id);
 }
 
 void MultiplayerManager::RemovePlayerFromRoom(uint8_t id)
 {
-    std::erase(m_playersInRoom, id);
-    m_playerReadyState.erase(id);
+    m_room.RemovePlayer(id);
 
     // 遅れて届いたUDPで復活しないよう、ApplyDelayedPackets でも部屋にいるかを確認している
     m_networkCars.erase(id);
@@ -300,15 +288,14 @@ void MultiplayerManager::RemovePlayerFromRoom(uint8_t id)
 
 bool MultiplayerManager::IsInRoom(uint8_t id) const
 {
-    return std::find(m_playersInRoom.begin(), m_playersInRoom.end(), id) != m_playersInRoom.end();
+    return m_room.Contains(id);
 }
 
 void MultiplayerManager::SendReadySignal()
 {
     if (!IsOnlineMode()) return;
 
-    bool& isReady = m_playerReadyState[m_myClientId];
-    isReady = !isReady;
+    const bool isReady = m_room.ToggleReady(m_myClientId);
 
     m_tcpManager.SendPacket(PacketReady{
         MakeHeader<PacketReady>(PacketType::Ready, m_myClientId),
@@ -317,7 +304,7 @@ void MultiplayerManager::SendReadySignal()
 
 void MultiplayerManager::SendGameStartSignal()
 {
-    if (!IsOnlineMode() || m_isGameStarted) return;
+    if (!IsOnlineMode() || m_room.IsRaceStarted()) return;
 
     // 押しっぱなしでも、要求は一定間隔でしか送らない
     const uint32_t now = NetworkClock::NowMs();
@@ -331,50 +318,22 @@ void MultiplayerManager::SendGameStartSignal()
 
 void MultiplayerManager::ResetLobbyState()
 {
-    m_playersInRoom.clear();
-    m_playerReadyState.clear();
-    m_raceRoster.clear();
-    m_isGameStarted = false;
-
+    m_room.Clear();
     ClearRaceSyncState();
 }
 
 void MultiplayerManager::ResetForRematch()
 {
-    m_isGameStarted = false;
-    m_raceRoster.clear();
     ClearRaceSyncState();
 
-    // 自分の分だけ解除する（先に戻って準備完了した人の状態を消さないため）
-    m_playerReadyState[m_myClientId] = false;
+    // レースの並びを捨て、自分の準備だけを解除する（先に戻って準備完了した人の状態を消さないため）
+    m_room.ResetForRematch(m_myClientId);
 
     // ロビーに戻ったことを伝える（全員が戻るとサーバーが次の入室を受け付ける）
     if (IsOnlineMode())
     {
         m_tcpManager.SendPacket(MakeHeader<PacketHeader>(PacketType::LobbyReturn, m_myClientId));
     }
-}
-
-int MultiplayerManager::GetReadyMemberCount() const
-{
-    int count = 0;
-    for (uint8_t id : m_playersInRoom)
-    {
-        if (IsPlayerReady(id)) ++count;
-    }
-    return count;
-}
-
-bool MultiplayerManager::IsPlayerReady(uint8_t id) const
-{
-    const auto it = m_playerReadyState.find(id);
-    return it != m_playerReadyState.end() && it->second;
-}
-
-bool MultiplayerManager::IsHost() const
-{
-    // サーバーと同じく、入室順の先頭をホストとする
-    return !m_playersInRoom.empty() && m_playersInRoom.front() == m_myClientId;
 }
 
 int MultiplayerManager::GetMyGridIndex() const
@@ -387,14 +346,6 @@ int MultiplayerManager::GetMyGridIndex() const
     std::cout << "[Network Warning] My client ID (" << static_cast<int>(m_myClientId)
         << ") is not in the race roster. Falling back to grid 0." << std::endl;
     return 0;
-}
-
-int MultiplayerManager::GetRaceSlot(uint8_t id) const
-{
-    const auto it = std::find(m_raceRoster.begin(), m_raceRoster.end(), id);
-    if (it == m_raceRoster.end()) return -1;
-
-    return static_cast<int>(std::distance(m_raceRoster.begin(), it));
 }
 
 // ============================================================
@@ -709,13 +660,6 @@ void MultiplayerManager::DebugSendFakeFinishReport(uint32_t raceTimeMs)
 void MultiplayerManager::DebugSendTamperedCarUpdate(bool breakPosition)
 {
     if (!IsOnlineMode()) return;
-
-    // まだ一度も送っていなければ、もとにする本物の状態がない（空のまま送るとサーバーが黙って捨てる）
-    if (m_lastSentCarUpdate.header.type != PacketType::CarUpdate)
-    {
-        std::cout << "[Debug] No car update has been sent yet. Start the race first." << std::endl;
-        return;
-    }
 
     // 秒速6万（最高速度の約17倍）。相手の画面では0.3秒の先読みで約1万8千先へ飛ぶ
     constexpr float FAKE_VELOCITY_PER_FRAME = 1000.0f;

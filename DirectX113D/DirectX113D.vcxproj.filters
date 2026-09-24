@@ -342,6 +342,9 @@
     <ClCompile Include="PredictionErrorMeter.cpp">
       <Filter>ソース ファイル\Network</Filter>
     </ClCompile>
+    <ClCompile Include="LobbyRoom.cpp">
+      <Filter>ソース ファイル\Network</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\imgui\imconfig.h">
@@ -579,6 +582,9 @@
       <Filter>ヘッダー ファイル\Network</Filter>
     </ClInclude>
     <ClInclude Include="PredictionErrorMeter.h">
+      <Filter>ヘッダー ファイル\Network</Filter>
+    </ClInclude>
+    <ClInclude Include="LobbyRoom.h">
       <Filter>ヘッダー ファイル\Network</Filter>
     </ClInclude>
   </ItemGroup>

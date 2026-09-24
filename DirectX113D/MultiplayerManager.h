@@ -13,6 +13,7 @@
 #include "TransformData.h"
 #include "PredictionErrorMeter.h"
 #include "CarPhysics.h"
+#include "LobbyRoom.h"
 
 #include <d3d11.h>
 #include <unordered_map>
@@ -104,7 +105,7 @@ public:
     void SendGameStartSignal();
 
     /// @brief 開始通知を受け取ったか
-    bool IsGameStarted() const { return m_isGameStarted; }
+    bool IsGameStarted() const { return m_room.IsRaceStarted(); }
 
     /// @brief ロビーとレースの状態をすべて破棄する
     void ResetLobbyState();
@@ -112,13 +113,13 @@ public:
     /// @brief リザルトから再戦のロビーへ戻る
     void ResetForRematch();
 
-    int GetRoomMemberCount() const { return static_cast<int>(m_playersInRoom.size()); } ///< 部屋の人数
-    int GetTargetPlayerCount() const { return m_config.targetPlayerCount; }             ///< 最大人数（表示用）
-    int GetReadyMemberCount() const;                                                    ///< 準備完了の人数
-    const std::vector<uint8_t>& GetPlayersInRoom() const { return m_playersInRoom; }    ///< 入室順の参加者
-    bool IsPlayerReady(uint8_t id) const;                                               ///< 準備完了か
-    bool IsHost() const;                                                                ///< 自分がホストか
-    uint8_t GetMyClientId() const { return m_myClientId; }                              ///< 自分のID
+    int GetRoomMemberCount() const { return static_cast<int>(m_room.GetPlayers().size()); } ///< 部屋の人数
+    int GetTargetPlayerCount() const { return m_config.targetPlayerCount; }                 ///< 最大人数（表示用）
+    int GetReadyMemberCount() const { return m_room.GetReadyCount(); }                      ///< 準備完了の人数
+    const std::vector<uint8_t>& GetPlayersInRoom() const { return m_room.GetPlayers(); }    ///< 入室順の参加者
+    bool IsPlayerReady(uint8_t id) const { return m_room.IsReady(id); }                     ///< 準備完了か
+    bool IsHost() const { return m_room.IsHost(m_myClientId); }                             ///< 自分がホストか
+    uint8_t GetMyClientId() const { return m_myClientId; }                                  ///< 自分のID
 
     // ---- レース ----
     /**
@@ -157,7 +158,7 @@ public:
      * @brief レース開始時点の並び順を取得する
      * @return 0〜3。いなければ -1
      */
-    int GetRaceSlot(uint8_t id) const;
+    int GetRaceSlot(uint8_t id) const { return m_room.GetRaceSlot(id); }
 
     /// @brief 他車を描画する
     void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj);
@@ -192,10 +193,7 @@ private:
     uint32_t m_lastPingSentMs = 0;
 
     // ---- ロビー ----
-    std::vector<uint8_t> m_playersInRoom;                 ///< 部屋の全員（入室順）
-    std::unordered_map<uint8_t, bool> m_playerReadyState; ///< 準備状態
-    bool m_isGameStarted = false;
-    std::vector<uint8_t> m_raceRoster;                    ///< 開始時点の並び（途中で抜けてもずれない）
+    LobbyRoom m_room; ///< 部屋の参加者・準備状態・レースの並び順（サーバーの通知の写し）
 
     // ---- レース同期 ----
     std::unordered_map<uint8_t, std::unique_ptr<NetworkCar>> m_networkCars;
@@ -210,10 +208,8 @@ private:
     /// 他車の表示に使う先読みの方式（計測で一番ずれが小さかった円弧を既定にする）
     RemotePrediction::Mode m_predictionMode = RemotePrediction::Mode::ArcCourse;
 
-
     /// 他車の先読みに使う車の性能（全員が同じ car_physics.json を読む）
     CarPhysicsParams m_carParams;
-
 
     /// 最後に送った自車の状態（デバッグの改ざんテストで、本物をもとに1か所だけ変えて送るため）
     PacketCarUpdate m_lastSentCarUpdate{};

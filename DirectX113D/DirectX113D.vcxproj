@@ -48,6 +48,7 @@
     <ClCompile Include="ICarInput.cpp" />
     <ClCompile Include="Input.cpp" />
     <ClCompile Include="LightingManager.cpp" />
+    <ClCompile Include="LobbyRoom.cpp" />
     <ClCompile Include="LobbyScene.cpp" />
     <ClCompile Include="LobbyUIManager.cpp" />
     <ClCompile Include="main.cpp" />
@@ -124,6 +125,7 @@
     <ClInclude Include="Input.h" />
     <ClInclude Include="IRaceVehicle.h" />
     <ClInclude Include="LightingManager.h" />
+    <ClInclude Include="LobbyRoom.h" />
     <ClInclude Include="LobbyScene.h" />
     <ClInclude Include="LobbyUIManager.h" />
     <ClInclude Include="MathUtility.h" />
