@@ -661,6 +661,13 @@ void MultiplayerManager::DebugSendTamperedCarUpdate(bool breakPosition)
 {
     if (!IsOnlineMode()) return;
 
+    // まだ一度も送っていなければ、もとにする本物の状態がない（空のまま送るとサーバーが黙って捨てる）
+    if (m_lastSentCarUpdate.header.type != PacketType::CarUpdate)
+    {
+        std::cout << "[Debug] No car update has been sent yet. Start the race first." << std::endl;
+        return;
+    }
+
     // 秒速6万（最高速度の約17倍）。相手の画面では0.3秒の先読みで約1万8千先へ飛ぶ
     constexpr float FAKE_VELOCITY_PER_FRAME = 1000.0f;
 
