@@ -1,0 +1,153 @@
+#include "ServerConnection.h"
+#include "NetworkClock.h"
+
+#include <iostream>
+#include <random>
+#include <ctime>
+#include <Windows.h>
+
+ServerConnection::~ServerConnection()
+{
+    CloseSockets();
+}
+
+void ServerConnection::GenerateClientId()
+{
+    std::random_device rd;
+    const unsigned int seed = rd() ^ static_cast<unsigned int>(std::time(nullptr))
+        ^ static_cast<unsigned int>(GetCurrentProcessId());
+    std::mt19937 engine(seed);
+    std::uniform_int_distribution<int> dist(1, 250);
+    m_myClientId = static_cast<uint8_t>(dist(engine));
+
+    std::cout << "[Network] My Generated Client ID: " << static_cast<int>(m_myClientId) << std::endl;
+}
+
+bool ServerConnection::Connect(const NetworkConfig& config)
+{
+    if (!m_udp.Init(config.serverIp, config.serverPort))
+    {
+        std::cout << "[Network Error] Failed to init UDP." << std::endl;
+        return false;
+    }
+
+    if (!m_tcp.Connect(config.serverIp, config.serverPort))
+    {
+        m_udp.Release();
+        return false;
+    }
+
+    m_state = ConnectionState::Online;
+    m_isJoined = false;
+
+    // 接続し直したら時計合わせもやり直す
+    m_clockSync.Reset();
+
+    const uint32_t now = NetworkClock::NowMs();
+    m_lastServerResponseMs = now;
+    m_lastHeartbeatSentMs = now;
+    m_lastPingSentMs = 0;
+
+    m_tcp.SendPacket(PacketJoin{ MakeHeader<PacketJoin>(PacketType::Join, m_myClientId), PROTOCOL_VERSION });
+    return true;
+}
+
+void ServerConnection::Disconnect()
+{
+    CloseSockets();
+    m_state = ConnectionState::Offline;
+    m_isJoined = false;
+}
+
+std::vector<std::vector<char>> ServerConnection::ReceiveTcp()
+{
+    std::vector<std::vector<char>> packets = m_tcp.ReceivePackets();
+
+    // 何か届いた＝サーバーは生きている
+    if (!packets.empty()) m_lastServerResponseMs = NetworkClock::NowMs();
+
+    return packets;
+}
+
+bool ServerConnection::CheckAlive()
+{
+    if (m_state == ConnectionState::Rejected)
+    {
+        CloseSockets();
+        return false;
+    }
+
+    const uint32_t now = NetworkClock::NowMs();
+
+    // TCPが切れた、またはサーバーから長時間なにも届かない
+    if (!m_tcp.IsConnected() || now - m_lastServerResponseMs > CONNECTION_TIMEOUT_MS)
+    {
+        std::cout << "[Network] Connection to server lost." << std::endl;
+        CloseSockets();
+        m_state = ConnectionState::Lost;
+        return false;
+    }
+
+    if (now - m_lastHeartbeatSentMs >= HEARTBEAT_INTERVAL_MS)
+    {
+        m_lastHeartbeatSentMs = now;
+        m_tcp.SendPacket(MakeHeader<PacketHeader>(PacketType::Heartbeat, m_myClientId));
+    }
+    return true;
+}
+
+void ServerConnection::OnJoinAccepted(uint8_t assignedId)
+{
+    if (m_myClientId != assignedId)
+    {
+        std::cout << "[Network] Client ID was reassigned by server: "
+            << static_cast<int>(m_myClientId) << " -> " << static_cast<int>(assignedId) << std::endl;
+        m_myClientId = assignedId;
+    }
+
+    m_isJoined = true;
+}
+
+void ServerConnection::OnJoinRejected(JoinRejectReason reason)
+{
+    std::cout << "[Network] Join rejected. Reason: " << static_cast<int>(reason) << std::endl;
+
+    m_rejectReason = reason;
+    m_state = ConnectionState::Rejected;
+}
+
+void ServerConnection::ReceiveUdp(ReceivedPackets& out)
+{
+    m_udp.ReceivePackets(out);
+    if (out.datagramCount == 0) return;
+
+    // UDPが届いていればサーバーは生きている
+    const uint32_t now = NetworkClock::NowMs();
+    m_lastServerResponseMs = now;
+
+    // 往復したPingから、サーバーとの時差を求める
+    for (const PacketPing& ping : out.pings)
+    {
+        m_clockSync.AddSample(ping, now);
+    }
+}
+
+bool ServerConnection::SendPingIfDue()
+{
+    // 入室が許可されるまではサーバーに認証されていないので送らない
+    if (!m_isJoined) return false;
+
+    const uint32_t now = NetworkClock::NowMs();
+    if (now - m_lastPingSentMs < m_clockSync.GetPingIntervalMs()) return false;
+    m_lastPingSentMs = now;
+
+    // 送信時刻をパケットに入れて往復させる
+    m_udp.SendPacket(PacketPing{ MakeHeader<PacketPing>(PacketType::Ping, m_myClientId), now, 0 });
+    return true;
+}
+
+void ServerConnection::CloseSockets()
+{
+    m_udp.Release();
+    m_tcp.Disconnect();
+}

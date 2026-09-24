@@ -75,6 +75,7 @@
     <ClCompile Include="RoadMeshGenerator.cpp" />
     <ClCompile Include="SceneManager.cpp" />
     <ClCompile Include="ScreenLayout.cpp" />
+    <ClCompile Include="ServerConnection.cpp" />
     <ClCompile Include="ShowcaseCarComponent.cpp" />
     <ClCompile Include="SkyBox.cpp" />
     <ClCompile Include="SkyBoxComponent.cpp" />
@@ -155,6 +156,7 @@
     <ClInclude Include="SceneManager.h" />
     <ClInclude Include="SceneTransitionData.h" />
     <ClInclude Include="ScreenLayout.h" />
+    <ClInclude Include="ServerConnection.h" />
     <ClInclude Include="ShowcaseCarComponent.h" />
     <ClInclude Include="SkyBox.h" />
     <ClInclude Include="SkyBoxComponent.h" />

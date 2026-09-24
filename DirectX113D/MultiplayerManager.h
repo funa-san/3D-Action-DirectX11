@@ -1,14 +1,18 @@
 /**
  * @file MultiplayerManager.h
- * @brief マルチプレイの通信を統括するシングルトン
- * @details 接続とロビーはTCP、座標同期はUDP。入室・開始・GOの時刻・着順はサーバーが決める
+ * @brief マルチプレイの窓口（シングルトン）
+ * @details
+ * 外からはこのクラスだけを使う。中身は担当ごとのクラスに任せ、届いたものを振り分ける。
+ * - ServerConnection : 接続・入室・生存確認・時計合わせ
+ * - LobbyRoom        : 部屋の参加者・準備状態・レースの並び順
+ * - RemoteCarSync    : 他車の反映・表示と、先読みのずれの計測
+ * このクラスに残るのは、TCPの振り分け・レースの進行（開始・GOの時刻・ゴール報告・着順）・自車の送信。
+ * 接続とロビーはTCP、座標同期はUDP。入室・開始・GOの時刻・着順はサーバーが決める
  */
 #pragma once
-#include "NetworkManager.h"
-#include "TcpNetworkManager.h"
+#include "ServerConnection.h"
 #include "NetworkDiagnostics.h"
 #include "NetworkConfig.h"
-#include "ClockSync.h"
 #include "TransformData.h"
 #include "ICarInput.h"
 #include "LobbyRoom.h"
@@ -30,15 +34,6 @@ struct LocalCarSnapshot
     bool  isOnRoad = false;    ///< 道路上か
     bool  isFinished = false;  ///< 完走したか
     float raceProgress = 0.0f; ///< スタートからの進行度
-};
-
-/// @brief サーバーとの接続状態
-enum class ConnectionState
-{
-    Offline,  ///< ソロ、または未接続
-    Online,   ///< 接続中
-    Rejected, ///< 入室を断られた
-    Lost,     ///< 通信が途絶えた
 };
 
 class MultiplayerManager
@@ -66,9 +61,9 @@ public:
     /// @brief 切断してオフラインに戻す
     void LeaveOnline();
 
-    bool IsOnlineMode() const { return m_connectionState == ConnectionState::Online; } ///< 接続中か
-    ConnectionState GetConnectionState() const { return m_connectionState; }           ///< 接続状態
-    JoinRejectReason GetRejectReason() const { return m_rejectReason; }                ///< 入室拒否の理由
+    bool IsOnlineMode() const { return m_connection.IsOnline(); }                    ///< 接続中か
+    ConnectionState GetConnectionState() const { return m_connection.GetState(); }   ///< 接続状態
+    JoinRejectReason GetRejectReason() const { return m_connection.GetRejectReason(); } ///< 入室拒否の理由
 
     // ---- ロビー ----
     /// @brief 受信・生存確認・時計合わせを行う（ロビーで毎フレーム呼ぶ）
@@ -94,8 +89,8 @@ public:
     int GetReadyMemberCount() const { return m_room.GetReadyCount(); }                      ///< 準備完了の人数
     const std::vector<uint8_t>& GetPlayersInRoom() const { return m_room.GetPlayers(); }    ///< 入室順の参加者
     bool IsPlayerReady(uint8_t id) const { return m_room.IsReady(id); }                     ///< 準備完了か
-    bool IsHost() const { return m_room.IsHost(m_myClientId); }                             ///< 自分がホストか
-    uint8_t GetMyClientId() const { return m_myClientId; }                                  ///< 自分のID
+    bool IsHost() const { return m_room.IsHost(GetMyClientId()); }                          ///< 自分がホストか
+    uint8_t GetMyClientId() const { return m_connection.GetMyClientId(); }                  ///< 自分のID
 
     // ---- レース ----
     /**
@@ -147,30 +142,18 @@ public:
     int GetPingHistoryOffset() const { return m_diagnostics.GetPingHistoryOffset(); } ///< 履歴の書き込み位置
 
 private:
-    static constexpr uint32_t HEARTBEAT_INTERVAL_MS = 1000;    ///< 生存確認の間隔
-    static constexpr uint32_t CONNECTION_TIMEOUT_MS = 10000;   ///< 無応答で切断とみなす時間
     static constexpr uint32_t START_REQUEST_INTERVAL_MS = 500; ///< 開始要求の最短間隔
 
-    NetworkManager m_udpManager;
-    TcpNetworkManager m_tcpManager;
-    NetworkDiagnostics m_diagnostics;
-    NetworkConfig m_config;
-    ClockSync m_clockSync;
-
-    // ---- 接続 ----
-    ConnectionState m_connectionState = ConnectionState::Offline;
-    JoinRejectReason m_rejectReason = JoinRejectReason::RoomFull;
-    uint8_t m_myClientId = 0;
-    uint32_t m_lastServerResponseMs = 0; ///< サーバーから最後に何か届いた時刻
-    uint32_t m_lastHeartbeatSentMs = 0;
-    uint32_t m_lastStartRequestMs = 0;
-    uint32_t m_lastPingSentMs = 0;
+    ServerConnection m_connection;    ///< 接続・入室・生存確認・時計合わせ
+    NetworkDiagnostics m_diagnostics; ///< 通信の計測と、悪い回線の再現
+    NetworkConfig m_config;           ///< 接続先と人数の設定
+    LobbyRoom m_room;                 ///< 部屋の参加者・準備状態・レースの並び順（サーバーの通知の写し）
+    RemoteCarSync m_remoteCars;       ///< 他車の反映・表示と、先読みのずれの計測
 
     // ---- ロビー ----
-    LobbyRoom m_room; ///< 部屋の参加者・準備状態・レースの並び順（サーバーの通知の写し）
+    uint32_t m_lastStartRequestMs = 0; ///< 最後に開始を要求した時刻
 
-    // ---- レース同期 ----
-    RemoteCarSync m_remoteCars;                   ///< 他車の反映・表示と、先読みのずれの計測
+    // ---- レース ----
     ReceivedPackets m_received;                   ///< 毎フレーム使い回す受信結果
     float m_sendRateHz = 30.0f;                   ///< 座標の送信レート（ドリフト中の向きの変化を追えるよう30Hz）
     float m_sendTimer = 0.0f;
@@ -182,26 +165,22 @@ private:
     /// 最後に送った自車の状態（デバッグの改ざんテストで、本物をもとに1か所だけ変えて送るため）
     PacketCarUpdate m_lastSentCarUpdate{};
 
-    // ---- 接続管理 ----
-    void UpdateConnection();                                      ///< TCP受信・生存確認・切断検知
-    void PollTcp();                                               ///< 届いたTCPパケットを種類ごとに処理する
+    // ---- TCPの振り分け ----
+    void UpdateConnection();                                      ///< TCPを受信して振り分け、接続が続いているか確かめる
+    void HandleTcpPacket(const std::vector<char>& packetData);    ///< 届いたTCPパケットを種類ごとに処理する
     void OnJoinAccepted(uint8_t assignedId);                      ///< 入室許可
     void OnJoinRejected(const std::vector<char>& packetData);     ///< 入室拒否
     void OnReadyPacket(const std::vector<char>& packetData);      ///< 準備状態・開始通知
     void OnCountdownPacket(const std::vector<char>& packetData);  ///< GOの時刻の通知
     void OnRaceResultPacket(const std::vector<char>& packetData); ///< 確定した着順
     void OnRaceStarted();                                         ///< 開始通知を受けた時の初期化
-    void OnConnectionLost();                                      ///< 切断が分かった時の後始末
-    void CloseSockets();                                          ///< ソケットを閉じる
 
     // ---- ロビー ----
-    void AddPlayerToRoom(uint8_t id);      ///< 参加者を追加する
     void RemovePlayerFromRoom(uint8_t id); ///< 参加者と、その人の車を取り除く
-    bool IsInRoom(uint8_t id) const;       ///< 部屋にいるか
 
     // ---- UDP ----
-    void SendPingIfDue();        ///< 時計合わせに必要な間隔でPingを送る
-    void ReceiveUdp(float dt);   ///< UDPを受信し、Pingを時計合わせに使う
+    void SendPingIfDue();        ///< 時計合わせのPingを送る（送ったら帯域に数える）
+    void ReceiveUdp(float dt);   ///< UDPを受信し、帯域とRTTを記録する
     void QueueReceivedPackets(); ///< 受信した座標を、人工レイテンシとロスを掛けて他車の処理へ渡す
 
     // ---- レース同期 ----
@@ -226,7 +205,7 @@ private:
 #endif
 
     MultiplayerManager() = default;
-    ~MultiplayerManager();
+    ~MultiplayerManager() = default;
     MultiplayerManager(const MultiplayerManager&) = delete;
     MultiplayerManager& operator=(const MultiplayerManager&) = delete;
 };
