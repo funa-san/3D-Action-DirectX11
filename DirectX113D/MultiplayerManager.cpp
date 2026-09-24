@@ -19,6 +19,10 @@ void MultiplayerManager::Init()
 {
     m_config = NetworkConfig::LoadOrDefault("Asset/Config/network.json");
 
+    // 他車の先読みに使う車の性能（全員が同じファイルを読むので、送り手の車と同じ値になる）
+    CarPhysics::LoadParams(CarPhysics::CONFIG_PATH, m_carParams);
+    m_predictionMeter.SetCarParams(m_carParams);
+
     // 希望IDを乱数で決める（衝突したらサーバーが振り直す）
     std::random_device rd;
     const unsigned int seed = rd() ^ static_cast<unsigned int>(std::time(nullptr))

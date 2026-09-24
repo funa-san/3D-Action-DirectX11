@@ -49,6 +49,9 @@ public:
     // この横滑り速度を超えたらドリフト状態とみなす
     static constexpr float SLIDE_THRESHOLD = 5.0f;
 
+	/// @brief 車の性能ファイル
+	static constexpr const char* CONFIG_PATH = "Asset/Config/car_physics.json";
+
     /**
      * @brief 車の状態を1ステップ進める（引数だけから結果を求める関数）
      * @param params 車の性能

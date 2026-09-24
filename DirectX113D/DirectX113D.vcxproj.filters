@@ -115,9 +115,6 @@
     <Filter Include="ソース ファイル\Editor">
       <UniqueIdentifier>{949f3d1c-6762-435e-8ed3-94b70b4d310a}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ヘッダー ファイル\Network\Protocol">
-      <UniqueIdentifier>{cbc472c1-ec87-46e5-9f8b-24fbda71da4c}</UniqueIdentifier>
-    </Filter>
     <Filter Include="ヘッダー ファイル\Network\Transport">
       <UniqueIdentifier>{fcf357e3-5665-44f5-879c-e3eb3ff57c54}</UniqueIdentifier>
     </Filter>

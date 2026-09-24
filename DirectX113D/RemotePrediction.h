@@ -6,6 +6,7 @@
 #pragma once
 #include <cstdint>
 #include "ICarInput.h"
+#include "CarPhysics.h"
 
 struct PacketCarUpdate;
 
@@ -40,7 +41,7 @@ namespace RemotePrediction
     };
 
     /**
-     * @brief パケットから動きを取り出す（向きが変わる速さは含まない）
+     * @brief パケットから動きと操作を取り出す（向きが変わる速さは含まない）
      * @param packet 届いたパケット
      * @return 速度を秒あたりに直した動き
      */
@@ -99,6 +100,16 @@ namespace RemotePrediction
      * @return 「今」の動き
      */
     RemoteMotion PredictArc(const RemoteMotion& last, float ageSec, float turnRateDeg);
+
+    /**
+     * @brief 最後に届いた操作が続くとみなし、自車と同じ物理で先読みする
+     * @details アクセルを離した後の減速や、横滑りの減り方まで再現できる。操作が変わった直後は外れる
+     * @param last 最後に届いた動きと操作
+     * @param ageSec 送信されてから今までの時間
+     * @param params 車の性能（car_physics.json）
+     * @return 「今」の動き
+     */
+    RemoteMotion PredictPhysics(const RemoteMotion& last, float ageSec, const CarPhysicsParams& params);
 
     /**
      * @brief 指定した方式で先読みする（表示はこれを使う）

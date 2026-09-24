@@ -1,6 +1,7 @@
 #include "RemotePrediction.h"
 #include "NetworkPacket.h"
 #include "MathUtility.h"
+#include "FixedStepTimer.h"
 
 #include <DirectXMath.h>
 #include <algorithm>
@@ -131,7 +132,55 @@ namespace RemotePrediction
     }
 
 
-    RemoteMotion RemotePrediction::Predict(Mode mode, const RemoteMotion& last, float ageSec)
+    RemoteMotion PredictPhysics(const RemoteMotion& last, float ageSec, const CarPhysicsParams& params)
+    {
+        // これより短い残り時間は進めない（浮動小数の誤差で、ごく短いステップが増えないように）
+        constexpr float MIN_STEP_SEC = 1.0e-5f;
+
+        // 物理で進めるのは先読みの上限まで（その先は他の方式と同じく、減速しながら少しだけ進める）
+        const float physicsSec = std::clamp(ageSec, 0.0f, MAX_PREDICT_SEC);
+
+        // 届いた状態を、送り手の CarPhysics と同じ形（1/60秒あたりの速度）に戻す
+        CarPhysicsState state;
+        state.posX = last.posX;
+        state.posZ = last.posZ;
+        state.yawDeg = last.yawDeg;
+        state.velX = last.velX / FRAMES_PER_SEC;
+        state.velZ = last.velZ / FRAMES_PER_SEC;
+
+        // 送り手と同じ刻みで進め、最後の半端な時間だけ短いステップにする
+        // （1ステップ単位に丸めると、時間が進むたびに表示が1コマずつ飛んでしまう）
+        float yawRateDeg = last.yawRateDeg;
+        float remainingSec = physicsSec;
+        while (remainingSec > MIN_STEP_SEC)
+        {
+            const float stepSec = (std::min)(remainingSec, FixedStepTimer::STEP_SEC);
+            const float yawBeforeDeg = state.yawDeg;
+
+            state = CarPhysics::Step(params, state, last.input, last.isOnRoad, stepSec);
+
+            yawRateDeg = (state.yawDeg - yawBeforeDeg) / stepSec;
+            remainingSec -= stepSec;
+        }
+
+        // 上限を超えた分は、物理で求めた速度のまま減速しながら少しだけ進める
+        const float glideSec = ToPredictSec(ageSec) - physicsSec;
+        const float speedScale = ToSpeedScale(ageSec);
+        const float velX = state.velX * FRAMES_PER_SEC;
+        const float velZ = state.velZ * FRAMES_PER_SEC;
+
+        RemoteMotion predicted = last; // 高さ・操作・路面はそのまま引き継ぐ
+        predicted.posX = state.posX + velX * glideSec;
+        predicted.posZ = state.posZ + velZ * glideSec;
+        predicted.velX = velX * speedScale;
+        predicted.velZ = velZ * speedScale;
+        predicted.yawDeg = MathUtility::WrapDegrees(state.yawDeg);
+        predicted.yawRateDeg = yawRateDeg * speedScale;
+        predicted.courseRateDeg = last.courseRateDeg * speedScale;
+        return predicted;
+    }
+
+    RemoteMotion Predict(Mode mode, const RemoteMotion& last, float ageSec)
     {
         switch (mode)
         {

@@ -12,6 +12,7 @@
 #include "ClockSync.h"
 #include "TransformData.h"
 #include "PredictionErrorMeter.h"
+#include "CarPhysics.h"
 
 #include <d3d11.h>
 #include <unordered_map>
@@ -208,6 +209,10 @@ private:
 
     /// 他車の表示に使う先読みの方式（計測で一番ずれが小さかった円弧を既定にする）
     RemotePrediction::Mode m_predictionMode = RemotePrediction::Mode::ArcCourse;
+
+
+    /// 他車の先読みに使う車の性能（全員が同じ car_physics.json を読む）
+    CarPhysicsParams m_carParams;
 
     // ---- 人工レイテンシ ----
     std::queue<DelayedPacket<PacketCarUpdate>> m_delayedCarUpdates;

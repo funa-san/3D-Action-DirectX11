@@ -107,6 +107,12 @@ void PredictionErrorMeter::OnPacket(uint8_t clientId, const RemoteMotion& actual
             sample.courseRateDeg = current.motion.courseRateDeg;
             sample.conditions = conditions;
 
+            // 物理の先読みは「元の操作が続く」とみなすので、その前提が崩れたかを残しておく
+            const CarInputState& heldInput = basis->motion.input;
+            sample.inputChanged = heldInput.accel != actual.input.accel
+                || heldInput.turn != actual.input.turn
+                || heldInput.handbrake != actual.input.handbrake;
+
             // 同じ元の状態から、方式ごとにその瞬間の位置を先読みして比べる
             for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
             {
@@ -123,12 +129,13 @@ void PredictionErrorMeter::OnPacket(uint8_t clientId, const RemoteMotion& actual
     history.Push(current);
 }
 
-RemoteMotion PredictionErrorMeter::Predict(int predictor, const RemoteMotion& basis, float ageSec)
+RemoteMotion PredictionErrorMeter::Predict(int predictor, const RemoteMotion& basis, float ageSec) const
 {
     switch (predictor)
     {
     case PREDICTOR_ARC_YAW:    return RemotePrediction::PredictArc(basis, ageSec, basis.yawRateDeg);
     case PREDICTOR_ARC_COURSE: return RemotePrediction::PredictArc(basis, ageSec, basis.courseRateDeg);
+    case PREDICTOR_PHYSICS:    return RemotePrediction::PredictPhysics(basis, ageSec, m_carParams);
     default:                   return RemotePrediction::PredictLinear(basis, ageSec);
     }
 }
@@ -183,7 +190,7 @@ bool PredictionErrorMeter::SaveCsv(const std::string& path) const
 
     // 列名は英語にする（日本語はExcelで文字化けしやすいため）
     // 1行に全方式のずれを並べて、同じ瞬間どうしで比べられるようにする
-    file << "client_id,send_time_ms,horizon_ms,speed,yaw_rate_deg,course_rate_deg,motion,sim_latency_ms,sim_drop_rate";
+    file << "client_id,send_time_ms,horizon_ms,speed,yaw_rate_deg,course_rate_deg,motion,input_changed,sim_latency_ms,sim_drop_rate";
     for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
     {
         file << ",long_" << PREDICTOR_CSV_NAMES[predictor] << "_car_lengths"
@@ -200,6 +207,7 @@ bool PredictionErrorMeter::SaveCsv(const std::string& path) const
             << sample.yawRateDeg << ','
             << sample.courseRateDeg << ','
             << MOTION_NAMES[ClassifyMotion(sample.yawRateDeg)] << ','
+            << (sample.inputChanged ? 1 : 0) << ','
             << sample.conditions.simulatedLatencyMs << ','
             << sample.conditions.simulatedDropRate;
 
@@ -226,11 +234,19 @@ void PredictionErrorMeter::DrawDebugGUI()
 
     const char* AGE_LABELS[AGE_BUCKET_COUNT] = { "0〜100ms", "100〜200ms", "200〜300ms", "300ms以上" };
 
+    // 方式が増えて横に収まらないときは横スクロールにする
     constexpr ImGuiTableFlags TABLE_FLAGS =
-        ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit;
+        ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_ScrollX;
 
-    if (ImGui::BeginTable("PredictionErrorTable", 3 + PREDICTOR_COUNT, TABLE_FLAGS))
+    // 横スクロールの表は高さを決める必要があるので、行の数（見出しと余白を含む）とスクロールバーの分にする
+    constexpr int TABLE_LINE_COUNT = AGE_BUCKET_COUNT * MOTION_KIND_COUNT + 2;
+    const float tableHeight = ImGui::GetTextLineHeightWithSpacing() * TABLE_LINE_COUNT + ImGui::GetStyle().ScrollbarSize;
+
+    if (ImGui::BeginTable("PredictionErrorTable", 3 + PREDICTOR_COUNT, TABLE_FLAGS, ImVec2(0.0f, tableHeight)))
     {
+        // 横にスクロールしても、情報の古さと走り方は見えたままにする
+        ImGui::TableSetupScrollFreeze(2, 1);
+
         ImGui::TableSetupColumn("情報の古さ");
         ImGui::TableSetupColumn("走り方");
         ImGui::TableSetupColumn("件数");
