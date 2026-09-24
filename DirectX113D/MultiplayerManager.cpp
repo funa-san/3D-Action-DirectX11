@@ -485,9 +485,12 @@ void MultiplayerManager::SendLocalCarState(const LocalCarSnapshot& local)
     myCarData.velX = local.velX;
     myCarData.velZ = local.velZ;
 
-    myCarData.steerAngle = local.steerAngle;
+    // 操作も送る（前輪の角度は受け手が操作から作るので、角度そのものは送らない）
+    myCarData.accelInput = EncodeInputAxis(local.input.accel);
+    myCarData.turnInput = EncodeInputAxis(local.input.turn);
+    myCarData.flags.isHandbrake = local.input.handbrake ? 1 : 0;
+
     myCarData.flags.isOnRoad = local.isOnRoad ? 1 : 0;
-    myCarData.flags.isHandbrake = local.isHandbrake ? 1 : 0;
     myCarData.flags.isFinished = local.isFinished ? 1 : 0;
     myCarData.raceProgress = local.raceProgress;
 

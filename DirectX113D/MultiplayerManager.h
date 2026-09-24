@@ -40,9 +40,8 @@ struct LocalCarSnapshot
     uint32_t stateTimeMs = 0;  ///< この状態を物理が計算した時刻（ローカル時計）
     float velX = 0.0f;         ///< 速度X
     float velZ = 0.0f;         ///< 速度Z
-    float steerAngle = 0.0f;   ///< ステアリング角
+    CarInputState input;       ///< この状態を計算したときの操作（受け手が同じ物理で先読みする）
     bool  isOnRoad = false;    ///< 道路上か
-    bool  isHandbrake = false; ///< サイドブレーキ中か
     bool  isFinished = false;  ///< 完走したか
     float raceProgress = 0.0f; ///< スタートからの進行度
 };

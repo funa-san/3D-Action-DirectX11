@@ -210,15 +210,14 @@ void GameScene::UpdateNetwork()
     parts.wheelRL = *m_pTransRL;
     parts.wheelRR = *m_pTransRR;
 
-    // 自車の状態を1つにまとめてネットワーク層へ渡す（物理側の姿勢と、それを計算した時刻）
+    // 自車の状態を1つにまとめてネットワーク層へ渡す（物理側の姿勢と、それを計算した時刻・操作）
     LocalCarSnapshot local;
     local.transform = m_allOffset;
     local.stateTimeMs = m_carController->GetPhysicsTimeMs();
     local.velX = m_carController->GetVelocityX();
     local.velZ = m_carController->GetVelocityZ();
-    local.steerAngle = m_carController->GetSteer();
+    local.input = m_carController->GetCurrentInput();
     local.isOnRoad = m_raceManager.GetIsOnRoad();
-    local.isHandbrake = m_carController->IsHandbrake();
     local.isFinished = m_carController->GetRaceData().IsFinished();
     local.raceProgress = m_carController->GetRaceProgress();
 

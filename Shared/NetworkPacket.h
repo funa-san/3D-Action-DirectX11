@@ -4,12 +4,14 @@
  * @details 両方のプロジェクトが Shared フォルダのこのファイルを読む。サーバー専用の値はサーバーの Packet.h に置く
  */
 #pragma once
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <type_traits>
 
-/// @brief 通信仕様のバージョン（パケット定義を変えたら上げる）
-constexpr uint8_t PROTOCOL_VERSION = 7;
+ /// @brief 通信仕様のバージョン（パケット定義を変えたら上げる）
+constexpr uint8_t PROTOCOL_VERSION = 8;
 
 /// @brief リザルトに載せる最大人数（部屋の定員と同じ）
 constexpr int MAX_RESULT_ENTRIES = 4;
@@ -19,6 +21,9 @@ constexpr uint32_t DNF_TIME_MS = 0xFFFFFFFF;
 
 /// @brief レースの周回数（進行度がこの値に届いたらゴール。サーバーも同じ値で確かめる）
 constexpr int RACE_LAP_COUNT = 3;
+
+/// @brief 操作量（-1〜1）を1バイトで送るときの目盛りの数
+constexpr float INPUT_AXIS_SCALE = 127.0f;
 
 /// @brief パケットの種類
 enum class PacketType : uint8_t
@@ -134,7 +139,10 @@ struct PacketRaceResult
     RaceResultEntry entries[MAX_RESULT_ENTRIES]; ///< 着順
 };
 
-/// @brief 車の状態
+/**
+ * @brief 車の状態と、その時の操作
+ * @details 物理の状態（位置・向き・速度）と操作がそろうと、受け手は同じ物理で先読みできる
+ */
 struct PacketCarUpdate
 {
     PacketHeader header;
@@ -145,8 +153,9 @@ struct PacketCarUpdate
     float rotX, rotY, rotZ;
     float velX, velZ;     ///< 速度（1/60秒あたり）
 
-    float steerAngle;
-    CarStateFlags flags;
+    int8_t accelInput;    ///< アクセル操作（EncodeInputAxis で1バイトにした値。-1 で前進）
+    int8_t turnInput;     ///< ハンドル操作（同じく1バイト。+1 で左）
+    CarStateFlags flags;  ///< サイドブレーキなど
 
     float raceProgress;   ///< スタートからの進行度（周回数単位。RACE_LAP_COUNT に届いたらゴール）
 };
@@ -163,7 +172,28 @@ static_assert(sizeof(PacketCountdown) == 12, "PacketCountdown size mismatch.");
 static_assert(sizeof(PacketFinishReport) == 8, "PacketFinishReport size mismatch.");
 static_assert(sizeof(RaceResultEntry) == 5, "RaceResultEntry size mismatch.");
 static_assert(sizeof(PacketRaceResult) == 25, "PacketRaceResult size mismatch.");
-static_assert(sizeof(PacketCarUpdate) == 53, "PacketCarUpdate size mismatch.");
+static_assert(sizeof(PacketCarUpdate) == 51, "PacketCarUpdate size mismatch.");
+
+/**
+ * @brief 操作量（-1〜1）を1バイトにする
+ * @param value 操作量
+ * @return -127〜127（キーボードの -1 / 0 / 1 は、戻すと同じ値になる）
+ */
+inline int8_t EncodeInputAxis(float value)
+{
+    const float clamped = std::clamp(value, -1.0f, 1.0f);
+    return static_cast<int8_t>(std::lround(clamped * INPUT_AXIS_SCALE));
+}
+
+/**
+ * @brief 1バイトの操作量を -1〜1 に戻す
+ * @param value 受け取った値（-128 は -1 として扱う）
+ * @return 操作量
+ */
+inline float DecodeInputAxis(int8_t value)
+{
+    return std::clamp(static_cast<float>(value) / INPUT_AXIS_SCALE, -1.0f, 1.0f);
+}
 
 /**
  * @brief 種類とIDからヘッダーを作る

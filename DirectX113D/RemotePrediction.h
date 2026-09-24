@@ -5,10 +5,11 @@
  */
 #pragma once
 #include <cstdint>
+#include "ICarInput.h"
 
 struct PacketCarUpdate;
 
-/// @brief 位置・速度・向きをまとめた動き
+/// @brief 位置・速度・向きと、その時の操作をまとめた動き
 struct RemoteMotion
 {
     float posX = 0.0f, posY = 0.0f, posZ = 0.0f;
@@ -16,6 +17,9 @@ struct RemoteMotion
     float yawDeg = 0.0f;            ///< 車の向き（度）
     float yawRateDeg = 0.0f;        ///< 車の向きが変わる速さ（度/秒）
     float courseRateDeg = 0.0f;     ///< 進む向き（速度の向き）が変わる速さ（度/秒）
+
+    CarInputState input;            ///< この状態を計算したときの操作（先読みの間も続くとみなす）
+    bool isOnRoad = true;           ///< 道路上か
 };
 
 namespace RemotePrediction

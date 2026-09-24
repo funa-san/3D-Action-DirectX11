@@ -73,8 +73,10 @@ void NetworkCar::UpdateFromPacket(const PacketCarUpdate& packet, uint32_t packet
 
     m_rotX = packet.rotX;
     m_rotZ = packet.rotZ;
-    m_steerAngle = packet.steerAngle;
-    m_isHandbrake = (packet.flags.isHandbrake == 1);
+
+    // 前輪の角度は、自車と同じ換算で操作から作る
+    m_steerAngle = CarWheelAnimator::ToSteerDeg(received.input.turn);
+    m_isHandbrake = received.input.handbrake;
     m_isFinished = (packet.flags.isFinished == 1);
     m_secondsSinceReceive = 0.0f;
 

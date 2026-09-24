@@ -20,6 +20,17 @@ public:
      */
     enum class Wheel { FrontLeft, FrontRight, RearLeft, RearRight };
 
+    /// @brief ハンドルを切りきった時の前輪の角度（度）
+    static constexpr float MAX_STEER_DEG = 30.0f;
+
+    /**
+     * @brief ハンドル操作（-1〜1）を前輪の目標角度にする
+     * @details 他車は操作だけを受け取るので、自車と同じこの換算で角度を作る
+     * @param turnInput ハンドル操作（+1 で左）
+     * @return 目標のステアリング角（度）
+     */
+    static float ToSteerDeg(float turnInput) { return turnInput * -MAX_STEER_DEG; }
+
 private:
     // 60FPS時に毎フレーム目標へ寄せるステアリングの補間係数
     static constexpr float STEER_LERP_SPEED = 0.2f;

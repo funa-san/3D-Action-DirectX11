@@ -17,6 +17,12 @@ namespace RemotePrediction
         motion.velX = packet.velX * FRAMES_PER_SEC;
         motion.velZ = packet.velZ * FRAMES_PER_SEC;
         motion.yawDeg = packet.rotY;
+
+        // 操作は、送り手の CarPhysics に渡されたものと同じ形に戻す
+        motion.input.accel = DecodeInputAxis(packet.accelInput);
+        motion.input.turn = DecodeInputAxis(packet.turnInput);
+        motion.input.handbrake = (packet.flags.isHandbrake == 1);
+        motion.isOnRoad = (packet.flags.isOnRoad == 1);
         return motion;
     }
 

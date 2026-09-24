@@ -39,7 +39,7 @@ void CarVisualComponent::Update()
         m_carController->GetVelocityX(),
         m_carController->GetVelocityZ(),
         m_pAllOffset->rotY,
-        m_carController->GetSteer(),
+        CarWheelAnimator::ToSteerDeg(m_carController->GetCurrentInput().turn),
         m_carController->IsHandbrake());
 
     for (const auto& target : m_targets)

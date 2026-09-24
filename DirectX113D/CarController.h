@@ -135,7 +135,8 @@ public:
     bool IsDrifting() const { return m_physics ? m_physics->IsDrifting() : false; }
     float GetLateralSpeed() const { return m_physics ? m_physics->GetLateralSpeed() : 0.0f; }
 
-    float GetSteer() const { return m_currentInput.turn * -30.0f; }
+    /// @brief 最後の物理ステップで使った操作（車輪の見た目と、他車への送信に使う）
+    const CarInputState& GetCurrentInput() const { return m_currentInput; }
 
     /**
      * @brief サイドブレーキが引かれているか（他車へ同期して後輪をロックさせるため）
