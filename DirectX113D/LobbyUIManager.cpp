@@ -220,70 +220,67 @@ void LobbyUIManager::Draw(LobbyState state)
 void LobbyUIManager::DrawImGui(bool isModeSelected, bool isHost, bool isMeReady, int currentPlayers, int readyPlayers, int maxPlayers)
 {
 #ifdef _DEBUG
+    // 右側に固定したパネルに、ロビーの状態とUIの配置をまとめて出す（ゲーム画面には重ねない）
+    m_editorPanels.BeginInspector("ロビー");
+
     // ----------------------------------------
-    // ゲーム内案内用のImGui（プレイヤー向け）
+    // ロビーの状態（元は画面の中央に出していた案内）
     // ----------------------------------------
-    const ImGuiIO& io = ImGui::GetIO();
-
-    // 日本語は英語より横に長いので、大きさは固定せず中身に合わせる（置く場所は画面中央）
-    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f), ImGuiCond_Once, ImVec2(0.5f, 0.5f));
-
-    ImGui::Begin("ロビー###Lobby Menu", nullptr,
-        ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize);
-
-    if (!isModeSelected)
+    if (ImGui::CollapsingHeader("ロビーの状態", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        ImGui::TextUnformatted("--- モード選択 ---");
-        ImGui::Spacing(); ImGui::Spacing();
-        ImGui::TextUnformatted("[Up/Down] モードを選ぶ");
-        ImGui::TextUnformatted("[Enter] 決定");
-    }
-    else
-    {
-        ImGui::TextUnformatted("--- 部屋の状態 ---");
-        ImGui::Text("部屋の人数: %d / %d", currentPlayers, maxPlayers);
-        ImGui::Text("準備完了　: %d / %d", readyPlayers, currentPlayers);
-        ImGui::Spacing();
-
-        // 準備完了の割合
-        float progress = static_cast<float>(readyPlayers) / static_cast<float>(currentPlayers > 0 ? currentPlayers : 1);
-        ImGui::ProgressBar(progress, ImVec2(-1, 0), "準備の進み具合");
-        ImGui::Spacing();
-
-        // 自分の現在の状態を色付きで表示
-        if (isMeReady)
+        if (!isModeSelected)
         {
-            ImGui::TextColored(ImVec4(0.0f, 1.0f, 0.0f, 1.0f), ">>> 準備完了 <<<");
+            ImGui::TextUnformatted("--- モード選択 ---");
+            ImGui::Spacing(); ImGui::Spacing();
+            ImGui::TextUnformatted("[Up/Down] モードを選ぶ");
+            ImGui::TextUnformatted("[Enter] 決定");
         }
         else
         {
-            ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.0f, 1.0f), ">>> 準備中… <<<");
-        }
-        ImGui::Spacing();
+            ImGui::TextUnformatted("--- 部屋の状態 ---");
+            ImGui::Text("部屋の人数: %d / %d", currentPlayers, maxPlayers);
+            ImGui::Text("準備完了　: %d / %d", readyPlayers, currentPlayers);
+            ImGui::Spacing();
 
-        // 権限に応じた操作案内
-        if (isHost)
-        {
-            if (isMeReady && readyPlayers == currentPlayers)
+            // 準備完了の割合
+            float progress = static_cast<float>(readyPlayers) / static_cast<float>(currentPlayers > 0 ? currentPlayers : 1);
+            ImGui::ProgressBar(progress, ImVec2(-1, 0), "準備の進み具合");
+            ImGui::Spacing();
+
+            // 自分の現在の状態を色付きで表示
+            if (isMeReady)
             {
-                ImGui::TextColored(ImVec4(0.0f, 1.0f, 1.0f, 1.0f), "[ホスト] 全員そろいました！\n[Space] か [LT]+[RT] でスタート");
+                ImGui::TextColored(ImVec4(0.0f, 1.0f, 0.0f, 1.0f), ">>> 準備完了 <<<");
             }
             else
             {
-                ImGui::TextUnformatted("[ホスト] [Enter] で準備完了／取り消し");
+                ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.0f, 1.0f), ">>> 準備中… <<<");
+            }
+            ImGui::Spacing();
+
+            // 権限に応じた操作案内
+            if (isHost)
+            {
+                if (isMeReady && readyPlayers == currentPlayers)
+                {
+                    ImGui::TextColored(ImVec4(0.0f, 1.0f, 1.0f, 1.0f), "[ホスト] 全員そろいました！\n[Space] か [LT]+[RT] でスタート");
+                }
+                else
+                {
+                    ImGui::TextUnformatted("[ホスト] [Enter] で準備完了／取り消し");
+                }
+            }
+            else
+            {
+                ImGui::TextUnformatted("[参加者] [Enter] で準備完了／取り消し");
             }
         }
-        else
-        {
-            ImGui::TextUnformatted("[参加者] [Enter] で準備完了／取り消し");
-        }
     }
-    ImGui::End();
 
     // ----------------------------------------
-    // 開発者設定用のImGui
+    // UIの配置（開発者用）
     // ----------------------------------------
-    ImGui::Begin("ロビーUIの設定###Lobby UI Setup");
+    ImGui::SeparatorText("UIの配置");
 
     // 名前が切れないよう、スライダーは幅の55%にして残りを名前に使う
     // 同じ名前は ## の後ろで区別する（画面には ## より前だけが出る）
@@ -344,7 +341,9 @@ void LobbyUIManager::DrawImGui(bool isModeSelected, bool isHost, bool isMeReady,
         m_multiCurrentPos = { 4000.0f, m_multiTargetPos.y };
         for (int i = 0; i < 4; ++i) m_playerBarCurrentPos[i] = { -2000.0f, m_playerBarTargetPos[i].y };
     }
-    ImGui::End();
+
+    m_editorPanels.EndInspector();
+    m_editorPanels.DrawConsole();
 #endif
 }
 
@@ -367,6 +366,7 @@ void LobbyUIManager::SetupRematchAnimation()
         // y座標は初期化時のまま（m_playerBarTargetPos[i].y）にしておく
     }
 }
+
 
 void LobbyUIManager::SaveConfig()
 {

@@ -1,5 +1,7 @@
 #include "Sound.h"
 
+#include <iostream>
+
 #ifdef _XBOX //Big-Endian
 #define fourccRIFF 'RIFF'
 #define fourccDATA 'data'
@@ -66,9 +68,7 @@ HRESULT Sound::Init()
 		// ここでreturnすると、ファイルが1つ欠けただけで全ての音が無音になる
 		if (hFile == INVALID_HANDLE_VALUE)
 		{
-			OutputDebugStringA("[Sound] Failed to open file: ");
-			OutputDebugStringA(g_SoundParamList[i].filename);
-			OutputDebugStringA("\n");
+			std::cout << "[Sound Error] Failed to open file: " << g_SoundParamList[i].filename << std::endl;
 			continue;
 		}
 

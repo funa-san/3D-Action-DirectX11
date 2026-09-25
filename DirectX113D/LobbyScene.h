@@ -132,4 +132,7 @@ public:
      */
     void Draw(ID3D11DeviceContext* context) override;
     void DrawUI(ID3D11DeviceContext* context) override;
+
+    /// @brief 右側の設定パネルが使っている幅（リリースビルドでは描かないので 0）
+    float GetEditorPanelWidth() const override { return m_uiManager ? m_uiManager->GetEditorPanelWidth() : 0.0f; }
 };

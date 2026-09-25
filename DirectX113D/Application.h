@@ -45,6 +45,12 @@ private:
      */
     void UpdateBackBufferSize();
 
+    /**
+     * @brief ゲーム画面を置く場所を決める（右側のエディタのパネルを除いた所に、縦横比を保って収める）
+     * @param reservedRightWidth 右側でパネルが使っている幅（ピクセル）
+     */
+    void UpdateScreenLayout(float reservedRightWidth);
+
 public:
     /**
      * @brief ウィンドウの作成とDirectX11デバイスの初期化を行う

@@ -8,6 +8,7 @@
 #include "TransformData.h"
 #include "GameSceneUIEditor.h"
 #include "TimeManager.h"
+#include "EditorPanels.h"
 
 #include <d3d11.h>
 #include <string>
@@ -33,6 +34,8 @@ private:
     // UI配置の調整パネル（ウィンドウはこのクラスが持ち、中身は専用クラスが描く）
     GameSceneUI* m_gameUI = nullptr;
     GameSceneUIEditor m_gameUIEditor;
+
+    EditorPanels m_editorPanels; ///< 右側のパネルと、ゲーム画面の下のコンソール
 
     /**
      * @brief 通信の状態とシミュレータを表示する
@@ -77,4 +80,7 @@ public:
      * @return bool シーン遷移（StageEditorへの移動など）が要求された場合はtrueを返す
      */
     bool Draw();
+
+    /// @brief Inspector の今の幅（まだ一度も描いていなければ 0）
+    float GetPanelWidth() const { return m_editorPanels.GetPanelWidth(); }
 };

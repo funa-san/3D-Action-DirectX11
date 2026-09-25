@@ -22,4 +22,11 @@ public:
 	 * 実装しないシーンのために純粋仮想にはしていません。
 	 */
 	virtual void DrawUI(ID3D11DeviceContext* context) {}
+
+	/**
+	 * @brief 画面の右側にエディタのパネル（Inspector など）が使っている幅
+	 * @details ゲーム画面はこの幅を除いた左側に、縦横比を保って収める。パネルのないシーンは 0
+	 * @return 幅（ピクセル）
+	 */
+	virtual float GetEditorPanelWidth() const { return 0.0f; }
 };

@@ -351,6 +351,12 @@
     <ClCompile Include="ServerConnection.cpp">
       <Filter>ソース ファイル\Network</Filter>
     </ClCompile>
+    <ClCompile Include="LogConsole.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="EditorPanels.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\imgui\imconfig.h">
@@ -598,6 +604,12 @@
     </ClInclude>
     <ClInclude Include="ServerConnection.h">
       <Filter>ヘッダー ファイル\Network</Filter>
+    </ClInclude>
+    <ClInclude Include="LogConsole.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="EditorPanels.h">
+      <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

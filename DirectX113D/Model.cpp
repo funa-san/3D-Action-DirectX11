@@ -1,5 +1,6 @@
 #include "Model.h"
 
+#include <iostream>
 #include <fstream>
 #include <iterator>
 #include <filesystem>
@@ -131,7 +132,7 @@ bool Model::LoadMyMesh(ID3D11Device* device, const std::string& filepath)
             HRESULT hr = DirectX::CreateWICTextureFromFile(device, wTexPath.c_str(), nullptr, &loadedSRVs[i]);
             if (FAILED(hr))
             {
-                OutputDebugStringA(("Texture Load Failed: " + texPathStr + "\n").c_str());
+                std::cout << "[Model Error] Failed to load texture: " << texPathStr << std::endl;
             }
         }
     }
@@ -310,7 +311,7 @@ HRESULT Model::LoadShader(ID3D11Device* device)
     // 事前コンパイル済みシェーダー(.cso)の読み込み
     hr = D3DReadFileToBlob(L"Asset/Shader/VertexShader.cso", pVSBlob.GetAddressOf());
     if (FAILED(hr)) {
-        OutputDebugStringA("Failed to load VertexShader.cso\n");
+        std::cout << "[Model Error] Failed to load VertexShader.cso" << std::endl;
         return hr;
     }
 
@@ -331,7 +332,7 @@ HRESULT Model::LoadShader(ID3D11Device* device)
 
     hr = D3DReadFileToBlob(L"Asset/Shader/PixelShader.cso", pPSBlob.GetAddressOf());
     if (FAILED(hr)) {
-        OutputDebugStringA("Failed to load PixelShader.cso\n");
+        std::cout << "[Model Error] Failed to load PixelShader.cso" << std::endl;
         return hr;
     }
 

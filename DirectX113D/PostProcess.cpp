@@ -1,5 +1,7 @@
 #include "PostProcess.h"
 
+#include <iostream>
+#include <string>
 #include <algorithm>
 #include <d3dcompiler.h>
 #include <imgui.h>
@@ -15,6 +17,21 @@ namespace
     constexpr UINT BLOOM_DOWNSCALE = 4;
 
     /**
+   * @brief ワイド文字の文字列を、ログに出せる UTF-8 の文字列にする
+   * @param text 変換する文字列
+   * @return UTF-8 の文字列（変換できなければ空）
+   */
+    std::string ToUtf8(const wchar_t* text)
+    {
+        const int size = WideCharToMultiByte(CP_UTF8, 0, text, -1, nullptr, 0, nullptr, nullptr);
+        if (size <= 1) return {};
+
+        std::string result(static_cast<size_t>(size - 1), '\0');
+        WideCharToMultiByte(CP_UTF8, 0, text, -1, result.data(), size, nullptr, nullptr);
+        return result;
+    }
+
+    /**
      * @brief .cso を読み込んでピクセルシェーダーを生成する
      */
     bool CreatePSFromFile(ID3D11Device* device, const wchar_t* path, ID3D11PixelShader** outPS)
@@ -22,9 +39,7 @@ namespace
         Microsoft::WRL::ComPtr<ID3DBlob> blob;
         if (FAILED(D3DReadFileToBlob(path, blob.GetAddressOf())))
         {
-            OutputDebugStringW(L"[PostProcess] Failed to load shader: ");
-            OutputDebugStringW(path);
-            OutputDebugStringW(L"\n");
+            std::cout << "[PostProcess Error] Failed to load shader: " << ToUtf8(path) << std::endl;
             return false;
         }
         return SUCCEEDED(device->CreatePixelShader(blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, outPS));
@@ -62,7 +77,7 @@ bool PostProcess::Init(ID3D11Device* device, UINT width, UINT height)
     Microsoft::WRL::ComPtr<ID3DBlob> pVSBlob;
     if (FAILED(D3DReadFileToBlob(L"Asset/Shader/VS_FullScreen.cso", pVSBlob.GetAddressOf())))
     {
-        OutputDebugStringA("[PostProcess] Failed to load VS_FullScreen.cso\n");
+        std::cout << "[PostProcess Error] Failed to load VS_FullScreen.cso" << std::endl;
         return false;
     }
     if (FAILED(device->CreateVertexShader(pVSBlob->GetBufferPointer(), pVSBlob->GetBufferSize(), nullptr, m_pFullScreenVS.GetAddressOf())))

@@ -1,4 +1,6 @@
 #include "SkyBox.h"
+
+#include <iostream>
 #include <d3dcompiler.h>
 #include <DDSTextureLoader.h>
 
@@ -65,7 +67,7 @@ void SkyBox::Init(ID3D11Device* device)
     hr = D3DReadFileToBlob(L"Asset/Shader/VS_SkyBox.cso", &pVSBlob);
     if (FAILED(hr))
     {
-        OutputDebugStringA("Failed to load VS_SkyBox.cso\n");
+        std::cout << "[SkyBox Error] Failed to load VS_SkyBox.cso" << std::endl;
         return;
     }
     device->CreateVertexShader(pVSBlob->GetBufferPointer(), pVSBlob->GetBufferSize(), nullptr, m_pVertexShader.ReleaseAndGetAddressOf());
@@ -81,7 +83,7 @@ void SkyBox::Init(ID3D11Device* device)
     hr = D3DReadFileToBlob(L"Asset/Shader/PS_SkyBox.cso", &pPSBlob);
     if (FAILED(hr))
     {
-        OutputDebugStringA("Failed to load PS_SkyBox.cso\n");
+        std::cout << "[SkyBox Error] Failed to load PS_SkyBox.cso" << std::endl;
         return;
     }
     device->CreatePixelShader(pPSBlob->GetBufferPointer(), pPSBlob->GetBufferSize(), nullptr, m_pPixelShader.ReleaseAndGetAddressOf());
@@ -119,7 +121,7 @@ void SkyBox::Init(ID3D11Device* device)
     hr = device->CreateSamplerState(&samplerDesc, m_pSampler.ReleaseAndGetAddressOf());
     if (FAILED(hr))
     {
-        OutputDebugStringA("Failed to CreateSamplerState for SkyBox\n");
+        std::cout << "[SkyBox Error] Failed to create the sampler state." << std::endl;
         return;
     }
 }

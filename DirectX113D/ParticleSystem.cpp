@@ -1,5 +1,6 @@
 #include "ParticleSystem.h"
 
+#include <iostream>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -82,7 +83,7 @@ bool ParticleSystem::Init(ID3D11Device* device)
     Microsoft::WRL::ComPtr<ID3DBlob> pVSBlob;
     if (FAILED(D3DReadFileToBlob(L"Asset/Shader/VS_Particle.cso", pVSBlob.GetAddressOf())))
     {
-        OutputDebugStringA("[Particle] Failed to load VS_Particle.cso\n");
+        std::cout << "[Particle Error] Failed to load VS_Particle.cso" << std::endl;
         return false;
     }
     if (FAILED(device->CreateVertexShader(pVSBlob->GetBufferPointer(), pVSBlob->GetBufferSize(), nullptr, m_pVertexShader.GetAddressOf()))) return false;
@@ -90,7 +91,7 @@ bool ParticleSystem::Init(ID3D11Device* device)
     Microsoft::WRL::ComPtr<ID3DBlob> pPSBlob;
     if (FAILED(D3DReadFileToBlob(L"Asset/Shader/PS_Particle.cso", pPSBlob.GetAddressOf())))
     {
-        OutputDebugStringA("[Particle] Failed to load PS_Particle.cso\n");
+        std::cout << "[Particle Error] Failed to load PS_Particle.cso" << std::endl;
         return false;
     }
     if (FAILED(device->CreatePixelShader(pPSBlob->GetBufferPointer(), pPSBlob->GetBufferSize(), nullptr, m_pPixelShader.GetAddressOf()))) return false;

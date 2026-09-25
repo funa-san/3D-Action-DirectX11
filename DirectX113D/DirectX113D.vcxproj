@@ -37,6 +37,7 @@
     <ClCompile Include="CarController.cpp" />
     <ClCompile Include="CarFactory.cpp" />
     <ClCompile Include="CollisionDetector.cpp" />
+    <ClCompile Include="EditorPanels.cpp" />
     <ClCompile Include="FixedStepTimer.cpp" />
     <ClCompile Include="GameConfig.cpp" />
     <ClCompile Include="GameObject.cpp" />
@@ -51,6 +52,7 @@
     <ClCompile Include="LobbyRoom.cpp" />
     <ClCompile Include="LobbyScene.cpp" />
     <ClCompile Include="LobbyUIManager.cpp" />
+    <ClCompile Include="LogConsole.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="MathUtility.cpp" />
     <ClCompile Include="Model.cpp" />
@@ -115,6 +117,7 @@
     <ClInclude Include="CarFactory.h" />
     <ClInclude Include="CollisionDetector.h" />
     <ClInclude Include="Component.h" />
+    <ClInclude Include="EditorPanels.h" />
     <ClInclude Include="FixedStepTimer.h" />
     <ClInclude Include="GameConfig.h" />
     <ClInclude Include="GameObject.h" />
@@ -130,6 +133,7 @@
     <ClInclude Include="LobbyRoom.h" />
     <ClInclude Include="LobbyScene.h" />
     <ClInclude Include="LobbyUIManager.h" />
+    <ClInclude Include="LogConsole.h" />
     <ClInclude Include="MathUtility.h" />
     <ClInclude Include="Model.h" />
     <ClInclude Include="ModelFactory.h" />

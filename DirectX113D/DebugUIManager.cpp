@@ -134,29 +134,8 @@ bool DebugUIManager::Draw()
         ImGui::End();
     }
 
-    // 右側に固定し、左端をドラッグして幅だけ変えられるようにする
-    // （幅は imgui.ini に保存されるので、次に起動したときも同じ幅になる）
-    ImGuiIO& io = ImGui::GetIO();
-    constexpr float MIN_PANEL_WIDTH = 380.0f;
-    constexpr float DEFAULT_PANEL_WIDTH = 520.0f;
-    const float widestPanel = io.DisplaySize.x * 0.6f;
-    const float maxPanelWidth = (widestPanel > MIN_PANEL_WIDTH) ? widestPanel : MIN_PANEL_WIDTH;
-
-    // 右上を基準点にして置くと、幅が変わっても右端が画面の右端にそろう
-    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x, 0.0f), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
-    ImGui::SetNextWindowSize(ImVec2(DEFAULT_PANEL_WIDTH, io.DisplaySize.y), ImGuiCond_FirstUseEver);
-
-    // 高さは画面いっぱいに固定し、幅だけを範囲内で変えられるようにする
-    ImGui::SetNextWindowSizeConstraints(
-        ImVec2(MIN_PANEL_WIDTH, io.DisplaySize.y),
-        ImVec2(maxPanelWidth, io.DisplaySize.y));
-
-    ImGuiWindowFlags inspectorFlags =
-        ImGuiWindowFlags_NoMove |
-        ImGuiWindowFlags_NoCollapse;
-
-    // ウィンドウ名を変えると imgui.ini に保存した幅が使われなくなるので、名前は英語のままにする
-    ImGui::Begin("Inspector", nullptr, inspectorFlags);
+    // 右側に固定したパネル（幅は左端のドラッグで変えられ、タイトル・ロビーと同じ幅を使う）
+    m_editorPanels.BeginInspector("Inspector");
 
     // 下部のボタン領域を確保し、残りをタブに割り当てる
     // （高さを負で指定すると「下から◯ピクセル空ける」意味になる）
@@ -210,7 +189,10 @@ bool DebugUIManager::Draw()
         changeToStageEditor = true;
     }
 
-    ImGui::End();
+    m_editorPanels.EndInspector();
+
+    // パネルの幅が決まったので、ゲーム画面の下にコンソールを置く
+    m_editorPanels.DrawConsole();
 
     if (changeToStageEditor && m_pDevice)
     {

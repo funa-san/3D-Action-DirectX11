@@ -202,9 +202,9 @@ void TitleScene::Update()
         m_pressButton->SetColor(1.0f, 1.0f, 1.0f, 0.3f + (alpha * 0.7f));
     }
 
-    // ImGuiでのパラメータ調整
+    // ImGuiでのパラメータ調整（右側に固定したパネルに出し、ゲーム画面の下にコンソールを置く）
 #ifdef _DEBUG
-    ImGui::Begin("タイトル画面の設定###Title Scene Setup");
+    m_editorPanels.BeginInspector("タイトル画面の設定");
 
     if (ImGui::CollapsingHeader("ライティング", ImGuiTreeNodeFlags_DefaultOpen))
     {
@@ -259,7 +259,8 @@ void TitleScene::Update()
         SaveConfig();
     }
 
-    ImGui::End();
+    m_editorPanels.EndInspector();
+    m_editorPanels.DrawConsole();
 #endif
 
     // 現在のUI変数をスプライトに適用する

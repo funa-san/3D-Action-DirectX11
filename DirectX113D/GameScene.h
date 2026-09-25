@@ -53,6 +53,9 @@ public:
     /// @brief 2D UIを描画する
     void DrawUI(ID3D11DeviceContext* context) override;
 
+    /// @brief 右側の Inspector が使っている幅（リリースビルドでは描かないので 0）
+    float GetEditorPanelWidth() const override { return m_debugUIManager.GetPanelWidth(); }
+
 private:
     static constexpr float MAX_SPEED_KMH = 220.0f;     ///< 速度表示の上限
     static constexpr float ACCELERATION_CURVE = 0.04f; ///< 速度表示の立ち上がり

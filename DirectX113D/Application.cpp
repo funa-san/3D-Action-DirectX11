@@ -9,10 +9,12 @@
 #include "GraphicsConfig.h"
 #include "ParticleSystem.h"
 #include "Input.h"
+#include "LogConsole.h"
 
 #include <timeapi.h>
 #pragma comment(lib, "winmm.lib")
 
+#include <iostream>
 #include <imgui.h>
 #include <imgui_impl_win32.h> 
 #include <imgui_impl_dx11.h>
@@ -75,6 +77,9 @@ bool Application::GameLoop()
     // ウィンドウサイズの変化に追従する（全画面切り替え・手動リサイズの両方）
     UpdateBackBufferSize();
 
+    // シーンの更新で Inspector の幅が決まったので、ゲーム画面をその左側に収める
+    UpdateScreenLayout(SceneManager::Instance().GetEditorPanelWidth());
+
     // シーンをオフスクリーンへ描画する（常に1280x720の内部解像度）
     m_sceneRT.Begin(m_pDeviceContext.Get(), CLEAR_COLOR);
 
@@ -130,21 +135,29 @@ void Application::UpdateBackBufferSize()
 
     if (FAILED(m_pSwapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0)))
     {
-        OutputDebugStringA("[Render] Failed to resize the swap chain.\n");
+        std::cout << "[Render Error] Failed to resize the swap chain." << std::endl;
         return;
     }
 
     Microsoft::WRL::ComPtr<ID3D11Texture2D> pBackBuffer;
     m_pSwapChain->GetBuffer(0, IID_PPV_ARGS(pBackBuffer.GetAddressOf()));
     m_pDevice->CreateRenderTargetView(pBackBuffer.Get(), nullptr, m_pRenderTargetView.GetAddressOf());
+}
 
-    // 内部解像度をどう引き伸ばすかを再計算し、UI側にも共有する
-    m_screenLayout = ScreenLayout::Calculate(width, height);
+void Application::UpdateScreenLayout(float reservedRightWidth)
+{
+    // パネルの左側に、上へ詰めて収める（ポストプロセスとUIの両方がこの配置を使う）
+    m_screenLayout = ScreenLayout::CalculateBesidePanel(m_backBufferWidth, m_backBufferHeight, reservedRightWidth);
     SpriteManager::Instance().SetScreenLayout(m_screenLayout);
 }
 
 void Application::Init(HINSTANCE hInst)
 {
+#ifdef _DEBUG
+    // std::cout のログを、ゲーム画面の下のコンソールにも出す（元のコンソールにもそのまま出る）
+    LogConsole::Instance().Install();
+#endif
+
     // Sleepの精度を1msまで上げる（フレームリミッターの精度確保）
     timeBeginPeriod(1);
 
@@ -216,7 +229,7 @@ void Application::Init(HINSTANCE hInst)
     // 日本語を表示できるフォントにする（見つからなければ ImGui 標準の英字フォントのまま）
     if (!LoadJapaneseImGuiFont())
     {
-        OutputDebugStringA("[ImGui] Japanese font was not found. Using the default font.\n");
+        std::cout << "[ImGui Warning] Japanese font was not found. Using the default font." << std::endl;
     }
 
     ImGui_ImplWin32_Init(m_window.GetWindowHandle());
@@ -230,11 +243,11 @@ void Application::Init(HINSTANCE hInst)
     // ポストプロセス用のオフスクリーン描画先を生成する（MSAAはバックバッファと揃える）
     if (!m_sceneRT.Init(m_pDevice.Get(), 1280, 720, 4))
     {
-        OutputDebugStringA("[Render] Failed to create the offscreen render target.\n");
+        std::cout << "[Render Error] Failed to create the offscreen render target." << std::endl;
     }
     if (!m_postProcess.Init(m_pDevice.Get(), 1280, 720))
     {
-        OutputDebugStringA("[Render] Failed to initialize post process.\n");
+        std::cout << "[Render Error] Failed to initialize post process." << std::endl;
     }
 
     // サウンドシステム初期化
@@ -255,7 +268,7 @@ void Application::Init(HINSTANCE hInst)
     // パーティクル基盤の初期化
     if (!ParticleSystem::Instance().Init(m_pDevice.Get()))
     {
-        OutputDebugStringA("[Render] Failed to initialize particle system.\n");
+        std::cout << "[Render Error] Failed to initialize particle system." << std::endl;
     }
 }
 
@@ -300,4 +313,7 @@ void Application::Terminate()
 
     // タイマー精度を元に戻す
     timeEndPeriod(1);
+
+    // std::cout の出力先を元に戻す（この後に書かれたログも、元のコンソールへ出るように）
+    LogConsole::Instance().Uninstall();
 }

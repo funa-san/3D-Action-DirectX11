@@ -5,6 +5,7 @@
 #include "TransformData.h"
 #include "StageManager.h"
 #include "Sprite2D.h"
+#include "EditorPanels.h"
 
 #include <vector>
 #include <memory>
@@ -64,6 +65,9 @@ private:
 
     const std::string m_titleConfigPath = "Asset/Config/title_config.json"; // 保存先
 
+
+    EditorPanels m_editorPanels; ///< 右側の設定パネルと、ゲーム画面の下のコンソール（デバッグビルドのみ）
+
     // 設定の保存と読み込み関数
     void SaveConfig();
     void LoadConfig();
@@ -73,4 +77,7 @@ public:
     void Update() override;
     void Draw(ID3D11DeviceContext* context) override;
     void DrawUI(ID3D11DeviceContext* context) override;
+
+    /// @brief 右側の設定パネルが使っている幅（リリースビルドでは描かないので 0）
+    float GetEditorPanelWidth() const override { return m_editorPanels.GetPanelWidth(); }
 };

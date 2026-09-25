@@ -124,6 +124,17 @@ void LobbyScene::Update()
     if (m_uiManager)
     {
         m_uiManager->Update(m_state, MultiplayerManager::Instance().GetReadyMemberCount(), m_cursorIndex);
+
+        // 右側の設定パネルはここで描く（パネルの幅で、このフレームのゲーム画面の大きさが決まるため）
+        auto& net = MultiplayerManager::Instance();
+        m_uiManager->DrawImGui(
+            m_isReady,                               // モード選択が終わったか
+            net.IsHost(),                            // 自分がホストか
+            net.IsPlayerReady(net.GetMyClientId()),  // 自分が準備完了しているか
+            net.GetRoomMemberCount(),                // 部屋にいる合計人数
+            net.GetReadyMemberCount(),               // 準備完了している人数
+            net.GetTargetPlayerCount()               // 最大人数
+        );
     }
 
     // 待機中なら以降のロジックは処理しない
@@ -377,17 +388,7 @@ void LobbyScene::DrawUI(ID3D11DeviceContext* context)
 {
     if (!m_uiManager) return;
 
-    auto& net = MultiplayerManager::Instance();
     m_uiManager->Draw(m_state);
-
-    m_uiManager->DrawImGui(
-        m_isReady,                               // モード選択が終わったか
-        net.IsHost(),                            // 自分がホストか
-        net.IsPlayerReady(net.GetMyClientId()),  // 自分が準備完了しているか
-        net.GetRoomMemberCount(),                // 部屋にいる合計人数
-        net.GetReadyMemberCount(),               // 準備完了している人数
-        net.GetTargetPlayerCount()               // 最大人数
-    );
 
     if (m_noticeTimer > 0.0f && m_noticeText != nullptr)
     {

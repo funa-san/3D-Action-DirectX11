@@ -54,3 +54,8 @@ void SceneManager::DrawUI(ID3D11DeviceContext* context)
         m_pCurrentScene->DrawUI(context);
     }
 }
+
+float SceneManager::GetEditorPanelWidth() const
+{
+    return m_pCurrentScene ? m_pCurrentScene->GetEditorPanelWidth() : 0.0f;
+}
