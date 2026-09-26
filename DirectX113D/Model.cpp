@@ -19,20 +19,62 @@ struct BinaryMeshSubset {
     uint32_t indexCount;    ///< このサブセットで描画するインデックス数
 };
 
+// ファイルの並びと、そのまま流し込む構造体の大きさが一致していることをビルド時に確かめる
+// （パケットの static_assert と同じ考え方。ずれたら読み込みではなくビルドで気づける）
+static_assert(sizeof(BinaryMeshSubset) == 12, "BinaryMeshSubset must match the .mymesh layout.");
+static_assert(sizeof(MyEngine::Vertex) == 32, "MyEngine::Vertex must match the .mymesh layout.");
+
+namespace
+{
+    constexpr UINT MAX_ANISOTROPY = 8;                ///< 異方性フィルタの強さ（浅い角度で見る道路をぼやけさせない）
+    constexpr uint32_t MAX_TEXTURE_PATH_LENGTH = 260; ///< テクスチャのパスとして受け付ける最大の長さ
+
+    /**
+     * @brief 読めないメッシュファイルだった理由をログに出す
+     * @param filepath ファイル
+     * @param reason 理由
+     * @return 常に false（そのまま return できるように）
+     */
+    bool RejectMesh(const std::string& filepath, const char* reason)
+    {
+        std::cout << "[Model Error] Invalid mesh file: " << filepath << " (" << reason << ")" << std::endl;
+        return false;
+    }
+
+    /**
+     * @brief UTF-8 の文字列を、Windows の関数に渡せるワイド文字にする
+     * @details 1文字ずつ広げるだけだと、日本語を含むパスが壊れるため
+     * @param text UTF-8 の文字列
+     * @return ワイド文字の文字列（変換できなければ空）
+     */
+    std::wstring ToWide(const std::string& text)
+    {
+        const int size = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, nullptr, 0);
+        if (size <= 1) return {};
+
+        std::wstring result(static_cast<size_t>(size - 1), L'\0');
+        MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, result.data(), size);
+        return result;
+    }
+}
+
 bool Model::SetupCommonResources(ID3D11Device* device)
 {
     // 定数バッファの作成（CPUからGPUへ行列等のデータを送るための窓口）
     D3D11_BUFFER_DESC cbd = { sizeof(ConstantBuffer), D3D11_USAGE_DEFAULT, D3D11_BIND_CONSTANT_BUFFER, 0, 0, 0 };
     if (FAILED(device->CreateBuffer(&cbd, nullptr, &m_pConstantBuffer))) return false;
 
-    // サンプラーステートの作成（テクスチャのピクセルをどう補間して拡大縮小するかを設定）
+    // サンプラーステートの作成
     D3D11_SAMPLER_DESC sampDesc = {};
-    sampDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR; // 線形補間（バイリニア）で滑らかに
+    sampDesc.Filter = D3D11_FILTER_ANISOTROPIC;
+    sampDesc.MaxAnisotropy = MAX_ANISOTROPY;
     sampDesc.AddressU = sampDesc.AddressV = sampDesc.AddressW = D3D11_TEXTURE_ADDRESS_WRAP; // UVが1.0を超えたらリピート
+    sampDesc.ComparisonFunc = D3D11_COMPARISON_NEVER;
+    sampDesc.MinLOD = 0.0f;
+    sampDesc.MaxLOD = D3D11_FLOAT32_MAX;
     if (FAILED(device->CreateSamplerState(&sampDesc, &m_pSamplerState))) return false;
 
-    // 半透明合成（アルファブレンド）用のステート作成
-    // 加算合成ではなく、一般的な「アルファ値に基づく透過合成（SrcAlpha + InvSrcAlpha）」を設定
+    // アルファブレンド用のステート作成
     D3D11_BLEND_DESC blendDesc = {};
     blendDesc.RenderTarget[0].BlendEnable = TRUE;
     blendDesc.RenderTarget[0].SrcBlend = D3D11_BLEND_SRC_ALPHA;
@@ -71,42 +113,82 @@ bool Model::Init(ID3D11Device* device, const std::string& filepath)
 
 bool Model::LoadMyMesh(ID3D11Device* device, const std::string& filepath)
 {
-    // バイナリモードで一括読み込み
-    std::ifstream file(filepath, std::ios::in | std::ios::binary);
+    // バイナリモードで開き、最初にファイル全体の大きさを知っておく
+    std::ifstream file(filepath, std::ios::in | std::ios::binary | std::ios::ate);
     if (!file.is_open()) return false;
 
-    uint32_t vertexCount = 0, indexCount = 0, materialCount = 0, subsetCount = 0;
-    file.read(reinterpret_cast<char*>(&vertexCount), sizeof(uint32_t));
-    file.read(reinterpret_cast<char*>(&indexCount), sizeof(uint32_t));
-    file.read(reinterpret_cast<char*>(&materialCount), sizeof(uint32_t));
-    file.read(reinterpret_cast<char*>(&subsetCount), sizeof(uint32_t));
-    if (!file) return false;
+    const std::streamoff fileSize = file.tellg();
+    if (fileSize <= 0) return RejectMesh(filepath, "empty file");
+    file.seekg(0, std::ios::beg);
 
-    // マテリアル（テクスチャパス）のデシリアライズ
-    std::vector<std::string> texturePaths(materialCount);
-    for (uint32_t i = 0; i < materialCount; i++) {
-        uint32_t len = 0;
-        file.read(reinterpret_cast<char*>(&len), sizeof(uint32_t));
-        if (len > 0) {
-            std::string path(len, '\0');
-            file.read(&path[0], len);
-            texturePaths[i] = path;
-        }
+    // ファイルの残りを数えながら読む
+    uint64_t remaining = static_cast<uint64_t>(fileSize);
+    const auto readBytes = [&file, &remaining](void* dest, uint64_t size) -> bool
+        {
+            if (size > remaining) return false;
+            if (size > 0) file.read(static_cast<char*>(dest), static_cast<std::streamsize>(size));
+            if (!file) return false;
+            remaining -= size;
+            return true;
+        };
+
+    // --- 数 ---
+    uint32_t vertexCount = 0, indexCount = 0, materialCount = 0, subsetCount = 0;
+    if (!readBytes(&vertexCount, sizeof(vertexCount)) || !readBytes(&indexCount, sizeof(indexCount)) ||
+        !readBytes(&materialCount, sizeof(materialCount)) || !readBytes(&subsetCount, sizeof(subsetCount)))
+    {
+        return RejectMesh(filepath, "header is truncated");
+    }
+    if (vertexCount == 0 || indexCount == 0 || subsetCount == 0) return RejectMesh(filepath, "mesh is empty");
+
+    // --- 材質 ---
+    if (static_cast<uint64_t>(materialCount) * sizeof(uint32_t) > remaining)
+    {
+        return RejectMesh(filepath, "too many materials");
     }
 
-    // 構造体の配列としてメモリに直接流し込む（シリアライズの高速化）
+    std::vector<std::string> texturePaths(materialCount);
+    for (uint32_t i = 0; i < materialCount; i++)
+    {
+        uint32_t len = 0;
+        if (!readBytes(&len, sizeof(len))) return RejectMesh(filepath, "material is truncated");
+        if (len > MAX_TEXTURE_PATH_LENGTH) return RejectMesh(filepath, "texture path is too long");
+
+        texturePaths[i].resize(len);
+        if (!readBytes(texturePaths[i].data(), len)) return RejectMesh(filepath, "texture path is truncated");
+    }
+
+    // --- 区切り・頂点・インデックス ---
+    const uint64_t subsetBytes = static_cast<uint64_t>(subsetCount) * sizeof(BinaryMeshSubset);
+    const uint64_t vertexBytes = static_cast<uint64_t>(vertexCount) * sizeof(MyEngine::Vertex);
+    const uint64_t indexBytes = static_cast<uint64_t>(indexCount) * sizeof(uint32_t);
+    if (subsetBytes + vertexBytes + indexBytes != remaining)
+    {
+        return RejectMesh(filepath, "file size does not match the counts");
+    }
+
     std::vector<BinaryMeshSubset> subsets(subsetCount);
-    file.read(reinterpret_cast<char*>(subsets.data()), subsetCount * sizeof(BinaryMeshSubset));
-
     std::vector<MyEngine::Vertex> vertices(vertexCount);
-    file.read(reinterpret_cast<char*>(vertices.data()), vertexCount * sizeof(MyEngine::Vertex));
-
     std::vector<uint32_t> indices(indexCount);
-    file.read(reinterpret_cast<char*>(indices.data()), indexCount * sizeof(uint32_t));
-
-    // 途中でファイルが終わっていたら、壊れたデータをGPUへ送らない
-    if (!file) return false;
+    if (!readBytes(subsets.data(), subsetBytes) || !readBytes(vertices.data(), vertexBytes) ||
+        !readBytes(indices.data(), indexBytes))
+    {
+        return RejectMesh(filepath, "failed to read mesh data");
+    }
     file.close();
+
+    // --- 中身の範囲 ---
+    for (const BinaryMeshSubset& subset : subsets)
+    {
+        if (static_cast<uint64_t>(subset.indexStart) + subset.indexCount > indexCount)
+        {
+            return RejectMesh(filepath, "subset is out of the index range");
+        }
+    }
+    for (const uint32_t index : indices)
+    {
+        if (index >= vertexCount) return RejectMesh(filepath, "index is out of the vertex range");
+    }
 
     // モデル全体の頂点・インデックスバッファを1つだけ作成し、全サブセットで使い回す
     Microsoft::WRL::ComPtr<ID3D11Buffer> sharedVB;
@@ -120,20 +202,13 @@ bool Model::LoadMyMesh(ID3D11Device* device, const std::string& filepath)
     D3D11_SUBRESOURCE_DATA id = { indices.data(), 0, 0 };
     if (FAILED(device->CreateBuffer(&ibd, &id, &sharedIB))) return false;
 
-    // テクスチャの非同期風事前ロード
+    // テクスチャを読む（ミップマップつき。読めなかった材質は下で白テクスチャにする）
     std::vector<Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>> loadedSRVs(materialCount);
     for (uint32_t i = 0; i < materialCount; i++)
     {
         if (!texturePaths[i].empty())
         {
-            std::string texPathStr = "Asset/Model/Texture/" + texturePaths[i];
-            std::wstring wTexPath(texPathStr.begin(), texPathStr.end());
-
-            HRESULT hr = DirectX::CreateWICTextureFromFile(device, wTexPath.c_str(), nullptr, &loadedSRVs[i]);
-            if (FAILED(hr))
-            {
-                std::cout << "[Model Error] Failed to load texture: " << texPathStr << std::endl;
-            }
+            loadedSRVs[i] = LoadSRV(device, "Asset/Model/Texture/" + texturePaths[i]);
         }
     }
 
@@ -188,10 +263,19 @@ bool Model::CreateWhiteTexture(ID3D11Device* device)
 
 Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> Model::LoadSRV(ID3D11Device* device, const std::string& path)
 {
+    // 遠くで模様がちらつかないよう、縮小した画像（ミップマップ）も一緒に作る
+    Microsoft::WRL::ComPtr<ID3D11DeviceContext> context;
+    device->GetImmediateContext(context.GetAddressOf());
+
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> srv;
-    std::wstring wpath = std::wstring(path.begin(), path.end());
-    HRESULT hr = DirectX::CreateWICTextureFromFile(device, wpath.c_str(), nullptr, srv.GetAddressOf());
-    return SUCCEEDED(hr) ? srv : nullptr;
+    const HRESULT hr = DirectX::CreateWICTextureFromFile(
+        device, context.Get(), ToWide(path).c_str(), nullptr, srv.GetAddressOf());
+    if (FAILED(hr))
+    {
+        std::cout << "[Model Error] Failed to load texture: " << path << std::endl;
+        return nullptr;
+    }
+    return srv;
 }
 
 bool Model::CreatePlane(ID3D11Device* device, const std::string& texturePath)
