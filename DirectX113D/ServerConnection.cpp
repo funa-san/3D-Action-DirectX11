@@ -96,7 +96,7 @@ bool ServerConnection::CheckAlive()
     return true;
 }
 
-void ServerConnection::OnJoinAccepted(uint8_t assignedId)
+void ServerConnection::OnJoinAccepted(uint8_t assignedId, uint32_t sessionToken)
 {
     if (m_myClientId != assignedId)
     {
@@ -105,6 +105,8 @@ void ServerConnection::OnJoinAccepted(uint8_t assignedId)
         m_myClientId = assignedId;
     }
 
+    // 以後のUDPはすべてこのトークンを載せて送る（UDPの送信元は偽れるため、IPだけでは本人と言えない）
+    m_udp.SetSessionToken(sessionToken);
     m_isJoined = true;
 }
 
@@ -141,8 +143,8 @@ bool ServerConnection::SendPingIfDue()
     if (now - m_lastPingSentMs < m_clockSync.GetPingIntervalMs()) return false;
     m_lastPingSentMs = now;
 
-    // 送信時刻をパケットに入れて往復させる
-    m_udp.SendPacket(PacketPing{ MakeHeader<PacketPing>(PacketType::Ping, m_myClientId), now, 0 });
+    // 送信時刻をパケットに入れて往復させる（トークンは送信時に自動で入る）
+    m_udp.SendPacket(PacketPing{ MakeHeader<PacketPing>(PacketType::Ping, m_myClientId), NO_SESSION_TOKEN, now, 0 });
     return true;
 }
 

@@ -56,6 +56,9 @@ private:
     bool m_isInitialized;
     uint32_t m_outSequence;
 
+    uint32_t m_sessionToken = NO_SESSION_TOKEN; ///< 入室時にサーバーから渡されたトークン（UDPで本人だと示す）
+    bool m_corruptNextToken = false;            ///< 不正対策の確認用：次の1回だけ違うトークンで送る
+
     // メモリの断片化を防ぎ、O(1)で高速アクセスするための固定長配列
     std::array<uint32_t, 256> m_clientSequences;
 
@@ -119,8 +122,17 @@ public:
     void ResetClientSequence(uint8_t id);
 
     /**
+     * @brief 入室時にサーバーから渡されたトークンを覚える（以後のUDPに自動で載る）
+     * @param token サーバーが決めたトークン
+     */
+    void SetSessionToken(uint32_t token) { m_sessionToken = token; }
+
+    /// @brief 不正対策の確認用に、次に送るUDPだけ違うトークンにする（デバッグUIからのみ使用する）
+    void CorruptNextSessionTokenForTest() { m_corruptNextToken = true; }
+
+    /**
      * @brief パケットをサーバーへUDPで送信する
-     * @details PacketCarUpdate の場合は連番を自動で付与します。
+     * @details PacketCarUpdate には連番を、トークンの欄があるパケットには入室時のトークンを自動で付与します。
      */
     template <typename T>
     bool SendPacket(T packet)
@@ -131,6 +143,19 @@ public:
         if constexpr (std::is_same_v<T, PacketCarUpdate>)
         {
             packet.sequence = ++m_outSequence;
+        }
+
+        // UDPは送信元を偽れるので、入室時にTCPで本人にだけ渡されたトークンを載せて本人だと示す
+        if constexpr (requires { packet.sessionToken; })
+        {
+            packet.sessionToken = m_sessionToken;
+
+            // 不正対策の確認用に、1回だけ違うトークンにする（サーバーが弾くことを確かめる）
+            if (m_corruptNextToken)
+            {
+                packet.sessionToken ^= 0xA5A5A5A5u;
+                m_corruptNextToken = false;
+            }
         }
 
         // connect 済みなので宛先の指定は不要

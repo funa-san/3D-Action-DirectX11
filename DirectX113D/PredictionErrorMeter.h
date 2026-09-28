@@ -25,6 +25,7 @@ public:
     {
         int simulatedLatencyMs = 0; ///< この端末に掛けている人工レイテンシ(ms)
         int simulatedDropRate = 0;  ///< この端末に掛けている人工パケットロス(%)
+        int simulatedJitterMs = 0;  ///< この端末に掛けている人工遅延の揺れ幅(±ms)
     };
 
     /**

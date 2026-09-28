@@ -72,6 +72,10 @@ void NetworkManager::Release()
     m_clientSequences.fill(0);
     m_hasSequence.fill(false);
 
+    // トークンは入室ごとに変わるので、前回のものは捨てる
+    m_sessionToken = NO_SESSION_TOKEN;
+    m_corruptNextToken = false;
+
     // どの失敗経路を通っても、Startupした分だけ必ずCleanupされる
     m_winsock.Shutdown();
 }

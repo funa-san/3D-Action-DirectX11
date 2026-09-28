@@ -190,7 +190,7 @@ bool PredictionErrorMeter::SaveCsv(const std::string& path) const
 
     // 列名は英語にする（日本語はExcelで文字化けしやすいため）
     // 1行に全方式のずれを並べて、同じ瞬間どうしで比べられるようにする
-    file << "client_id,send_time_ms,horizon_ms,speed,yaw_rate_deg,course_rate_deg,motion,input_changed,sim_latency_ms,sim_drop_rate";
+    file << "client_id,send_time_ms,horizon_ms,speed,yaw_rate_deg,course_rate_deg,motion,input_changed,sim_latency_ms,sim_drop_rate,sim_jitter_ms";
     for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
     {
         file << ",long_" << PREDICTOR_CSV_NAMES[predictor] << "_car_lengths"
@@ -209,7 +209,8 @@ bool PredictionErrorMeter::SaveCsv(const std::string& path) const
             << MOTION_NAMES[ClassifyMotion(sample.yawRateDeg)] << ','
             << (sample.inputChanged ? 1 : 0) << ','
             << sample.conditions.simulatedLatencyMs << ','
-            << sample.conditions.simulatedDropRate;
+            << sample.conditions.simulatedDropRate << ','
+            << sample.conditions.simulatedJitterMs;
 
         for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
         {

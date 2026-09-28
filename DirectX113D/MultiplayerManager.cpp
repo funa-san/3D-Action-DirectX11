@@ -68,7 +68,7 @@ void MultiplayerManager::HandleTcpPacket(const std::vector<char>& packetData)
 
     switch (header.type)
     {
-    case PacketType::JoinAccepted: OnJoinAccepted(header.clientId);       break;
+    case PacketType::JoinAccepted: OnJoinAccepted(packetData);            break;
     case PacketType::JoinRejected: OnJoinRejected(packetData);            break;
     case PacketType::Join:         m_room.AddPlayer(header.clientId);     break;
     case PacketType::Leave:        RemovePlayerFromRoom(header.clientId); break;
@@ -80,10 +80,13 @@ void MultiplayerManager::HandleTcpPacket(const std::vector<char>& packetData)
     }
 }
 
-void MultiplayerManager::OnJoinAccepted(uint8_t assignedId)
+void MultiplayerManager::OnJoinAccepted(const std::vector<char>& packetData)
 {
+    PacketJoinAccepted accepted;
+    if (!TryParsePacket(packetData.data(), packetData.size(), accepted)) return;
+
     // IDが振り直されていれば従ってから、自分を部屋に入れる
-    m_connection.OnJoinAccepted(assignedId);
+    m_connection.OnJoinAccepted(accepted.header.clientId, accepted.sessionToken);
     m_room.AddPlayer(GetMyClientId());
 }
 
@@ -413,6 +416,7 @@ PredictionErrorMeter::Conditions MultiplayerManager::GetMeasureConditions() cons
     PredictionErrorMeter::Conditions conditions;
     conditions.simulatedLatencyMs = static_cast<int>(m_diagnostics.GetSimulatedLatency().count());
     conditions.simulatedDropRate = m_diagnostics.GetSimulatedDropRate();
+    conditions.simulatedJitterMs = m_diagnostics.GetSimulatedJitterMs();
     return conditions;
 }
 
@@ -452,6 +456,12 @@ void MultiplayerManager::DrawDebugGUI()
     if (ImGui::Button("ありえない速度を送る"))
     {
         DebugSendTamperedCarUpdate(false);
+    }
+    // トークンが違うUDPは、サーバーが中身を見る前に捨てる（サーバーのログに wrong session token と出る）
+    ImGui::TextDisabled("中身は本物のまま、トークンだけ違うものにして1回送ります");
+    if (ImGui::Button("違うトークンで座標を送る"))
+    {
+        DebugSendCarUpdateWithWrongToken();
     }
 #endif
 }
@@ -497,5 +507,22 @@ void MultiplayerManager::DebugSendTamperedCarUpdate(bool breakPosition)
     m_connection.SendUdp(tampered);
     std::cout << "[Debug] Sent a tampered car update: "
         << (breakPosition ? "NaN position" : "impossible velocity") << std::endl;
+}
+
+void MultiplayerManager::DebugSendCarUpdateWithWrongToken()
+{
+    if (!IsOnlineMode()) return;
+
+    // まだ一度も送っていなければ、もとにする本物の状態がない
+    if (m_lastSentCarUpdate.header.type != PacketType::CarUpdate)
+    {
+        std::cout << "[Debug] No car update has been sent yet. Start the race first." << std::endl;
+        return;
+    }
+
+    // 中身は本物のまま、トークンだけ違うものにする（同じ回線の他人が、このIDを名乗った場合の再現）
+    m_connection.GetUdpForDebug().CorruptNextSessionTokenForTest();
+    m_connection.SendUdp(m_lastSentCarUpdate);
+    std::cout << "[Debug] Sent a car update with a wrong session token." << std::endl;
 }
 #endif

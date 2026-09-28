@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <iostream>
 #include <string>
+#include <random>
 
 #pragma comment(lib, "ws2_32.lib")
 
@@ -30,6 +31,22 @@ namespace
         case PacketType::Ping:      return sizeof(PacketPing);
         default:                    return 0;
         }
+    }
+
+    /**
+     * @brief 入室ごとのトークンを作る（0 は「まだ無い」の意味なので使わない）
+     * @details std::random_device は Windows では OS の暗号用の乱数を使うので、前の値から次を推測されにくい
+     * @return 0 以外の乱数
+     */
+    uint32_t GenerateSessionToken()
+    {
+        std::random_device device;
+        uint32_t token = NO_SESSION_TOKEN;
+        while (token == NO_SESSION_TOKEN)
+        {
+            token = static_cast<uint32_t>(device());
+        }
+        return token;
     }
 
     const char* ToString(JoinRejectReason reason)
@@ -344,7 +361,9 @@ void GameServer::HandleJoinPacket(TcpSession& session, const std::vector<char>& 
             << " was already in use. Reassigned to " << static_cast<int>(finalId) << ".\n";
     }
 
-    session.Join(finalId);
+    // UDPで本人だと確かめるためのトークンを決める（値そのものはログに出さない）
+    const uint32_t sessionToken = GenerateSessionToken();
+    session.Join(finalId, sessionToken);
     std::cout << "[TCP] Client ID " << static_cast<int>(finalId) << " joined.\n";
 
     // 既存プレイヤーを入室順に、準備状態と一緒に教える
@@ -360,7 +379,9 @@ void GameServer::HandleJoinPacket(TcpSession& session, const std::vector<char>& 
     m_room.AddMember(finalId);
 
     // 既存プレイヤーの「後」に送ることで、本人のリストが「既存…→自分」の順になる
-    session.Send(MakeHeader<PacketHeader>(PacketType::JoinAccepted, finalId));
+    // トークンはTCPで本人にだけ渡す（他の人には教えない）
+    session.Send(PacketJoinAccepted{
+        MakeHeader<PacketJoinAccepted>(PacketType::JoinAccepted, finalId), sessionToken });
 
     // 既存プレイヤーへ新規参加を通知する
     BroadcastTcp(MakeHeader<PacketHeader>(PacketType::Join, finalId), &session);
@@ -462,14 +483,24 @@ void GameServer::HandleDatagram(const char* data, int size, const sockaddr_in& f
     const size_t expectedSize = GetExpectedUdpSize(header.type);
     if (expectedSize == 0 || header.packetSize != expectedSize || static_cast<size_t>(size) != expectedSize) return;
 
-    // UDPは送信元を詐称できるため、TCPで入室済みの相手と同じIPからのものだけ受け付ける
+    // UDPのパケットはすべて、ヘッダーの直後にトークンがある（NetworkPacket.h で位置を固定している）
+    uint32_t sessionToken = NO_SESSION_TOKEN;
+    std::memcpy(&sessionToken, data + UDP_SESSION_TOKEN_OFFSET, sizeof(sessionToken));
+
+    // UDPは送信元を偽れるので、入室時にTCPで本人にだけ渡したトークンと、TCPと同じIPの両方を確かめる
+    // （IPだけだと、同じ家や学校の回線にいる他人がこのIDを名乗れてしまう）
     TcpSession* owner = FindSessionById(header.clientId);
-    if (owner == nullptr || owner->GetPeerIpV4() != from.sin_addr.S_un.S_addr)
+    const char* rejectReason = nullptr;
+    if (owner == nullptr)                                       rejectReason = "not joined";
+    else if (sessionToken != owner->GetSessionToken())          rejectReason = "wrong session token";
+    else if (owner->GetPeerIpV4() != from.sin_addr.S_un.S_addr) rejectReason = "IP address mismatch";
+
+    if (rejectReason != nullptr)
     {
         if (ShouldLog(m_lastSpoofLogMs, nowMs))
         {
             std::cout << "[Security] Rejected UDP packet claiming client "
-                << static_cast<int>(header.clientId) << ".\n";
+                << static_cast<int>(header.clientId) << " (" << rejectReason << ").\n";
         }
         return;
     }
@@ -489,6 +520,9 @@ void GameServer::HandleDatagram(const char* data, int size, const sockaddr_in& f
         PacketPing ping;
         TryParsePacket(data, static_cast<size_t>(size), ping);
         ping.serverTimeMs = static_cast<uint32_t>(nowMs);
+
+        // サーバーから出すパケットにはトークンを載せない
+        ping.sessionToken = NO_SESSION_TOKEN;
 
         sendto(m_udpSocket, reinterpret_cast<const char*>(&ping), sizeof(ping), 0,
             reinterpret_cast<const sockaddr*>(&from), sizeof(from));
@@ -513,7 +547,10 @@ void GameServer::HandleDatagram(const char* data, int size, const sockaddr_in& f
         // 進行度は未完走の順位付けと、ゴール報告の確認に使う（受信時刻も一緒に渡す）
         m_room.UpdateProgress(header.clientId, update.raceProgress, nowMs);
 
-        BroadcastUdp(data, size, header.clientId);
+        // トークンは本人とサーバーだけの秘密なので、消してから他の人へ中継する
+        // （届いたバイト列をそのまま中継すると、他の人にトークンを配ってしまう）
+        update.sessionToken = NO_SESSION_TOKEN;
+        BroadcastUdp(reinterpret_cast<const char*>(&update), static_cast<int>(sizeof(update)), header.clientId);
         break;
     }
 

@@ -168,7 +168,7 @@ private:
     // ---- TCPの振り分け ----
     void UpdateConnection();                                      ///< TCPを受信して振り分け、接続が続いているか確かめる
     void HandleTcpPacket(const std::vector<char>& packetData);    ///< 届いたTCPパケットを種類ごとに処理する
-    void OnJoinAccepted(uint8_t assignedId);                      ///< 入室許可
+    void OnJoinAccepted(const std::vector<char>& packetData);     ///< 入室許可（IDとトークンを受け取る）
     void OnJoinRejected(const std::vector<char>& packetData);     ///< 入室拒否
     void OnReadyPacket(const std::vector<char>& packetData);      ///< 準備状態・開始通知
     void OnCountdownPacket(const std::vector<char>& packetData);  ///< GOの時刻の通知
@@ -202,6 +202,13 @@ private:
      * @param breakPosition true なら位置を NaN に、false なら速度をありえない値にする
      */
     void DebugSendTamperedCarUpdate(bool breakPosition);
+
+
+    /**
+     * @brief 不正対策の確認用に、トークンだけ違う座標を1回送る（デバッグビルドのみ）
+     * @details 同じ回線にいる他人が、このIDを名乗って送ってきた場合の再現
+     */
+    void DebugSendCarUpdateWithWrongToken();
 #endif
 
     MultiplayerManager() = default;

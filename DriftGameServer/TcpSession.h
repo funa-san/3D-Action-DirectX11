@@ -28,8 +28,14 @@ public:
     uint32_t GetPeerIpV4() const { return m_peerIpV4; }
 
     // --- 入室状態 ---
-    void Join(uint8_t id) { m_id = id; m_isJoined = true; }
+    /**
+     * @brief 入室させる
+     * @param id 決まったID
+     * @param sessionToken UDPで本人だと確かめるためのトークン（本人にだけTCPで渡す）
+     */
+    void Join(uint8_t id, uint32_t sessionToken) { m_id = id; m_sessionToken = sessionToken; m_isJoined = true; }
     uint8_t GetId() const { return m_id; }
+    uint32_t GetSessionToken() const { return m_sessionToken; }
     bool IsJoined() const { return m_isJoined; }
 
     // --- 生存確認 ---
@@ -67,8 +73,9 @@ private:
     static constexpr size_t MAX_SEND_BUFFER_SIZE = 64 * 1024;
 
     SOCKET m_socket;
-    uint32_t m_peerIpV4;      ///< accept時の接続元IP（UDPのなりすまし検証用）
+    uint32_t m_peerIpV4;                        ///< accept時の接続元IP（UDPのなりすまし検証用）
     uint8_t m_id = 0;
+    uint32_t m_sessionToken = NO_SESSION_TOKEN; ///< UDPで本人だと確かめるためのトークン
     bool m_isJoined = false;
     bool m_shouldClose = false;
 

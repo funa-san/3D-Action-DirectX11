@@ -59,10 +59,11 @@ public:
     bool CheckAlive();
 
     /**
-     * @brief 入室が許可された（IDが振り直されていれば従う）
+     * @brief 入室が許可された（IDが振り直されていれば従い、UDPに載せるトークンを覚える）
      * @param assignedId サーバーが決めたID
+     * @param sessionToken サーバーが決めたトークン（本人だけが知っている）
      */
-    void OnJoinAccepted(uint8_t assignedId);
+    void OnJoinAccepted(uint8_t assignedId, uint32_t sessionToken);
 
     /**
      * @brief 入室を断られた
