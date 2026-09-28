@@ -146,7 +146,7 @@ float NetworkCar::GetAgeSec(uint32_t nowLocalMs) const
 NetworkCar::Motion NetworkCar::PredictLatest(uint32_t nowLocalMs) const
 {
     // 計算は RemotePrediction に任せる（誤差の計測でも同じ関数を使い、表示と計測がずれないようにする）
-    return RemotePrediction::Predict(m_predictionMode, m_latest.motion, GetAgeSec(nowLocalMs));
+    return RemotePrediction::Predict(m_predictionMode, m_latest.motion, GetAgeSec(nowLocalMs), m_carParams);
 }
 
 NetworkCar::Motion NetworkCar::ComputeRenderMotion(uint32_t nowLocalMs) const

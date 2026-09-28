@@ -38,6 +38,7 @@ namespace RemotePrediction
     {
         Linear,    ///< 速度のまま直線に進める
         ArcCourse, ///< 進む向きが変わる速さで、速度の向きを回しながら進める
+        Physics,   ///< 最後に届いた操作が続くとみなし、自車と同じ物理で進める
     };
 
     /**
@@ -116,7 +117,8 @@ namespace RemotePrediction
      * @param mode 方式
      * @param last 最後に届いた動き
      * @param ageSec 送信されてから今までの時間
+     * @param params 車の性能（Physics の時だけ使う）
      * @return 「今」の動き
      */
-    RemoteMotion Predict(Mode mode, const RemoteMotion& last, float ageSec);
+    RemoteMotion Predict(Mode mode, const RemoteMotion& last, float ageSec, const CarPhysicsParams& params);
 }

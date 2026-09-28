@@ -3,7 +3,7 @@
  * @brief 他プレイヤーの車を表示する
  * @details
  * 届いた状態を「送信から今までの時間」ぶん先読みし、Ping に関係なく「今」の位置に表示する。
- * 先読みは、進む向きが変わる速さで速度の向きを回す円弧（計測で一番ずれが小さかった方式）。
+ * 先読みは、最後に届いた操作が続くとみなして自車と同じ物理で進める（計測で一番ずれが小さかった方式）。
  * 新しい状態が届いたら Projective Velocity Blending で位置と速度を滑らかに寄せる。
  * 先読みの計算そのものは RemotePrediction にあり、誤差の計測でも同じ計算を使う。
  */
@@ -70,11 +70,17 @@ public:
      */
     void SetPredictionMode(RemotePrediction::Mode mode) { m_predictionMode = mode; }
 
+    /**
+     * @brief 物理の先読みに使う車の性能を設定する
+     * @param params 車の性能（全員が同じ car_physics.json を読む）
+     */
+    void SetCarParams(const CarPhysicsParams& params) { m_carParams = params; }
+
     float GetPosX() const { return m_render.posX; }                                     ///< 表示中の位置X
     float GetPosZ() const { return m_render.posZ; }                                     ///< 表示中の位置Z
     float GetRotY() const { return m_render.yawDeg; }                                   ///< 表示中の向き（度）
-    float GetVelX() const { return m_render.velX / RemotePrediction::FRAMES_PER_SEC; } ///< 速度X（1/60秒あたり）
-    float GetVelZ() const { return m_render.velZ / RemotePrediction::FRAMES_PER_SEC; } ///< 速度Z（1/60秒あたり）
+    float GetVelX() const { return m_render.velX / RemotePrediction::FRAMES_PER_SEC; }  ///< 速度X（1/60秒あたり）
+    float GetVelZ() const { return m_render.velZ / RemotePrediction::FRAMES_PER_SEC; }  ///< 速度Z（1/60秒あたり）
     uint32_t GetLastPacketAgeMs() const { return m_latest.ageAtReceiveMs; }             ///< 最後のパケットが届いた時点の遅れ
     uint8_t GetClientId() const { return m_clientId; }                                  ///< 持ち主のID
     bool IsFinished() const { return m_isFinished; }                                    ///< 完走したか
@@ -119,7 +125,8 @@ private:
 
     CarWheelAnimator m_animator; ///< 車輪の回転・ステアリング
 
-    RemotePrediction::Mode m_predictionMode = RemotePrediction::Mode::ArcCourse; ///< 表示に使う先読みの方式
+    RemotePrediction::Mode m_predictionMode = RemotePrediction::Mode::Physics; ///< 表示に使う先読みの方式
+    CarPhysicsParams m_carParams;                                              ///< 物理の先読みに使う車の性能
 
     Snapshot m_latest;                ///< 最後に届いた状態
     Motion m_render;                  ///< 表示中の動き

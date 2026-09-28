@@ -7,6 +7,12 @@ void RemoteCarSync::SetCarParams(const CarPhysicsParams& params)
 {
     m_carParams = params;
     m_predictionMeter.SetCarParams(params);
+
+    // 作成済みの車にも配る（表示と計測で同じ値を使う）
+    for (auto& [id, car] : m_cars)
+    {
+        car->SetCarParams(params);
+    }
 }
 
 void RemoteCarSync::Enqueue(const PacketCarUpdate& packet, std::chrono::steady_clock::time_point releaseTime)
@@ -96,6 +102,12 @@ void RemoteCarSync::DrawDebugGUI()
         m_predictionMode = RemotePrediction::Mode::ArcCourse;
         isModeChanged = true;
     }
+    ImGui::SameLine();
+    if (ImGui::RadioButton("物理（操作つき）##DisplayPrediction", m_predictionMode == RemotePrediction::Mode::Physics))
+    {
+        m_predictionMode = RemotePrediction::Mode::Physics;
+        isModeChanged = true;
+    }
     ImGui::TextDisabled("人工遅延を 200ms 以上にして切り替えると違いが分かります");
 
     if (isModeChanged)
@@ -119,6 +131,7 @@ NetworkCar& RemoteCarSync::FindOrCreateCar(uint8_t id, ID3D11Device* device, flo
     car->Init(device, id, allScale,
         parts.body, parts.wheelFL, parts.wheelFR, parts.wheelRL, parts.wheelRR);
     car->SetPredictionMode(m_predictionMode);
+    car->SetCarParams(m_carParams);
 
     return *m_cars.emplace(id, std::move(car)).first->second;
 }

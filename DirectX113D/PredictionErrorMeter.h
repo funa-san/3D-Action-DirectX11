@@ -86,10 +86,11 @@ private:
     {
         PREDICTOR_LINEAR,     ///< 速度のまま直線に進める
         PREDICTOR_ARC_YAW,    ///< 車の向きが変わる速さで、速度の向きを回す
-        PREDICTOR_ARC_COURSE, ///< 進む向きが変わる速さで、速度の向きを回す（今の表示）
-        PREDICTOR_PHYSICS,    ///< 最後の操作が続くとみなし、自車と同じ物理で進める
+        PREDICTOR_ARC_COURSE, ///< 進む向きが変わる速さで、速度の向きを回す
+        PREDICTOR_PHYSICS,    ///< 最後の操作が続くとみなし、自車と同じ物理で進める（今の表示）
         PREDICTOR_COUNT
     };
+
     static constexpr const char* PREDICTOR_LABELS[PREDICTOR_COUNT] = { "直線", "円弧(車の向き)", "円弧(進む向き)", "物理(操作つき)" }; ///< 画面表示用
     static constexpr const char* PREDICTOR_CSV_NAMES[PREDICTOR_COUNT] = { "linear", "arc_yaw", "arc_course", "physics" };          ///< CSV用
 

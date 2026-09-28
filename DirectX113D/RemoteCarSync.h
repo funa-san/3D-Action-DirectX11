@@ -104,9 +104,8 @@ private:
     std::queue<DelayedPacket<PacketCarUpdate>> m_delayedPackets; ///< 反映を待っているパケット
     PredictionErrorMeter m_predictionMeter;                      ///< 先読みがどれだけ外れたかを測る
     CarPhysicsParams m_carParams;                                ///< 先読みに使う車の性能
-
-    /// 表示に使う先読みの方式（計測で一番ずれが小さかった円弧を既定にする）
-    RemotePrediction::Mode m_predictionMode = RemotePrediction::Mode::ArcCourse;
+    /// 表示に使う先読みの方式（計測で一番ずれが小さかった物理を既定にする）
+    RemotePrediction::Mode m_predictionMode = RemotePrediction::Mode::Physics;
 
     /**
      * @brief その人の車を探し、いなければ作る

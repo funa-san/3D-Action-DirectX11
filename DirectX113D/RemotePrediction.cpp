@@ -180,10 +180,14 @@ namespace RemotePrediction
         return predicted;
     }
 
-    RemoteMotion Predict(Mode mode, const RemoteMotion& last, float ageSec)
+    RemoteMotion Predict(Mode mode, const RemoteMotion& last, float ageSec, const CarPhysicsParams& params)
     {
         switch (mode)
         {
+        case Mode::Physics:
+            // 最後の操作のまま自車と同じ物理で進める（計測では、前後と横を合わせたずれが円弧の約3割になった）
+            return PredictPhysics(last, ageSec, params);
+
         case Mode::ArcCourse:
             // 進む向きの変化で回す（計測では、ドリフト中の横のずれが直線の約1/4になった）
             return PredictArc(last, ageSec, last.courseRateDeg);
