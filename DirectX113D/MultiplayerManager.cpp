@@ -395,8 +395,8 @@ void MultiplayerManager::ReceiveUdp(float dt)
 
 void MultiplayerManager::QueueReceivedPackets()
 {
-    // 悪い回線の再現はここで行い、他車の処理には「いつ反映するか」だけを渡す
-    const auto releaseTime = std::chrono::steady_clock::now() + m_diagnostics.GetSimulatedLatency();
+    // 悪い回線の再現はここで行い、他車の処理にはいつ反映するかだけを渡す
+    const auto now = std::chrono::steady_clock::now();
     const uint8_t myId = GetMyClientId();
 
     for (const auto& pkt : m_received.carUpdates)
@@ -404,7 +404,7 @@ void MultiplayerManager::QueueReceivedPackets()
         if (pkt.header.clientId == myId) continue;
         if (m_diagnostics.ShouldDropPacket()) continue;
 
-        m_remoteCars.Enqueue(pkt, releaseTime);
+        m_remoteCars.Enqueue(pkt, now + m_diagnostics.NextPacketDelay());
     }
 }
 

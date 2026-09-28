@@ -36,8 +36,18 @@ public:
      */
     bool ShouldDropPacket();
 
+    /**
+     * @brief 1つのパケットに掛ける遅れを決める（人工遅延 ± 揺れ）
+     * @details 揺れがあるとパケットごとに遅れが違うので、後から送ったものが先に届くことがある
+     * @return 受信から反映までの遅れ（0 未満にはしない）
+     */
+    std::chrono::milliseconds NextPacketDelay();
+
     /// @brief 人工レイテンシの量
     std::chrono::milliseconds GetSimulatedLatency() const { return std::chrono::milliseconds(m_simulatedLatencyMs); }
+
+    /// @brief 人工遅延の揺れ幅(±ms)
+    int GetSimulatedJitterMs() const { return m_simulatedJitterMs; }
 
     /// @brief 人工パケットロスの割合(%)
     int GetSimulatedDropRate() const { return m_simulatedDropRate; }
@@ -81,6 +91,7 @@ private:
     // ---- 障害シミュレータ ----
     int  m_simulatedDropRate = 0;      ///< パケットロス率(%)
     int  m_simulatedLatencyMs = 0;     ///< 人工レイテンシ(ms)
+    int  m_simulatedJitterMs = 0;      ///< 人工遅延の揺れ幅(±ms)
     bool m_simulateDisconnect = false; ///< 切断テスト
     uint32_t m_disconnectStartMs = 0;  ///< 切断テストを始めた時刻
     bool m_showGhost = false;          ///< 補間前の座標を表示

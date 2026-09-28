@@ -346,19 +346,45 @@ void GameScene::UpdateTireSmoke(float dt)
         m_carController->GetVelocityZ() * 60.0f
     };
 
-    // 1秒あたりの発生数を滑りの強さで変える
-    constexpr float EMIT_PER_SEC = 70.0f;
-    m_smokeEmitAccumulator += EMIT_PER_SEC * intensity * dt;
+    const ParticleSystem::SmokeSettings& smoke = ParticleSystem::Instance().GetSmokeSettings();
+
+    // 1秒あたりの発生数を滑りの強さで変える（最大の量はデバッグUIで調整できる）
+    m_smokeEmitAccumulator += smoke.emitPerSec * intensity * dt;
+    if (m_smokeEmitAccumulator < 1.0f) return;
+
+    // 出す位置をずらす向きは、モデルの軸の向きに左右されないよう、物理の向きとワールドのタイヤ位置から作る
+    // 前: 物理と同じ向き（向き 0 度で +Z） / 外側: 後輪2つの中点から各タイヤへ向かう水平の向き
+    const DirectX::XMFLOAT3 rearLeft = GetPartWorldPos(*m_pTransRL);
+    const DirectX::XMFLOAT3 rearRight = GetPartWorldPos(*m_pTransRR);
+
+    float sinYaw = 0.0f, cosYaw = 1.0f;
+    DirectX::XMScalarSinCos(&sinYaw, &cosYaw, DirectX::XMConvertToRadians(m_renderOffset.rotY));
+    const DirectX::XMVECTOR forward = DirectX::XMVectorSet(sinYaw, 0.0f, cosYaw, 0.0f);
+    const DirectX::XMVECTOR leftward = DirectX::XMVector3Normalize(DirectX::XMVectorSet(
+        rearLeft.x - rearRight.x, 0.0f, rearLeft.z - rearRight.z, 0.0f));
+
+    // 3方向のずらしをまとめた量（外側だけは左右で向きが変わるので、ループの中で足す）
+    const DirectX::XMVECTOR commonOffset = DirectX::XMVectorAdd(
+        DirectX::XMVectorScale(forward, smoke.offsetForward),
+        DirectX::XMVectorSet(0.0f, smoke.offsetUp, 0.0f, 0.0f));
 
     while (m_smokeEmitAccumulator >= 1.0f)
     {
         m_smokeEmitAccumulator -= 1.0f;
 
         // 後輪2つから交互に出す
-        const TransformData& wheel = m_smokeEmitLeft ? *m_pTransRL : *m_pTransRR;
+        const bool isLeft = m_smokeEmitLeft;
         m_smokeEmitLeft = !m_smokeEmitLeft;
 
-        ParticleSystem::Instance().EmitTireSmoke(GetPartWorldPos(wheel), velocity, intensity);
+        const DirectX::XMFLOAT3& wheelPos = isLeft ? rearLeft : rearRight;
+        const DirectX::XMVECTOR outward = isLeft ? leftward : DirectX::XMVectorNegate(leftward);
+
+        DirectX::XMFLOAT3 emitPos;
+        DirectX::XMStoreFloat3(&emitPos, DirectX::XMVectorAdd(
+            DirectX::XMVectorAdd(DirectX::XMLoadFloat3(&wheelPos), commonOffset),
+            DirectX::XMVectorScale(outward, smoke.offsetOutward)));
+
+        ParticleSystem::Instance().EmitTireSmoke(emitPos, velocity, intensity);
     }
 }
 

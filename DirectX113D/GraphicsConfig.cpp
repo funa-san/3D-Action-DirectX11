@@ -1,6 +1,7 @@
 #include "GraphicsConfig.h"
 #include "LightingManager.h"
 #include "PostProcess.h"
+#include "ParticleSystem.h"
 
 #include <filesystem>
 #include <fstream>
@@ -52,6 +53,23 @@ void GraphicsConfig::Load(const std::string& path)
             if (p.contains("speedBlurScale"))      s.speedBlurScale = p["speedBlurScale"].get<float>();
             if (p.contains("blurInnerRadius"))     s.blurInnerRadius = p["blurInnerRadius"].get<float>();
             if (p.contains("chromaticAberration")) s.chromaticAberration = p["chromaticAberration"].get<float>();
+        }
+
+        if (j.contains("tireSmoke"))
+        {
+            const auto& t = j["tireSmoke"];
+            auto& s = ParticleSystem::Instance().GetSmokeSettings();
+
+            if (t.contains("emitPerSec"))    s.emitPerSec = t["emitPerSec"].get<float>();
+            if (t.contains("opacity"))       s.opacity = t["opacity"].get<float>();
+            if (t.contains("sizeScale"))     s.sizeScale = t["sizeScale"].get<float>();
+            if (t.contains("lifeScale"))     s.lifeScale = t["lifeScale"].get<float>();
+            if (t.contains("offsetOutward")) s.offsetOutward = t["offsetOutward"].get<float>();
+            if (t.contains("offsetForward")) s.offsetForward = t["offsetForward"].get<float>();
+            if (t.contains("offsetUp"))      s.offsetUp = t["offsetUp"].get<float>();
+            if (t.contains("spread"))        s.spread = t["spread"].get<float>();
+            if (t.contains("trailFactor"))   s.trailFactor = t["trailFactor"].get<float>();
+            if (t.contains("riseScale"))     s.riseScale = t["riseScale"].get<float>();
         }
 
         std::cout << "[Graphics] Config loaded: " << path << std::endl;
@@ -109,6 +127,21 @@ bool GraphicsConfig::Save(const std::string& path)
     }
 
     file << std::setw(4) << j << std::endl;
+
+    const auto& smoke = ParticleSystem::Instance().GetSmokeSettings();
+    j["tireSmoke"] = {
+        { "emitPerSec",    smoke.emitPerSec },
+        { "opacity",       smoke.opacity },
+        { "sizeScale",     smoke.sizeScale },
+        { "lifeScale",     smoke.lifeScale },
+        { "offsetOutward", smoke.offsetOutward },
+        { "offsetForward", smoke.offsetForward },
+        { "offsetUp",      smoke.offsetUp },
+        { "spread",        smoke.spread },
+        { "trailFactor",   smoke.trailFactor },
+        { "riseScale",     smoke.riseScale }
+    };
+
     std::cout << "[Graphics] Config saved: " << path << std::endl;
     return true;
 }

@@ -67,6 +67,7 @@ void NetworkCar::UpdateFromPacket(const PacketCarUpdate& packet, uint32_t packet
 
     m_latest.raceProgress = packet.raceProgress;
     m_latest.progressRate = progressRate;
+    m_latest.sequence = packet.sequence;
     m_latest.sendTimeMs = packet.sendTimeMs;
     m_latest.receivedLocalMs = nowLocalMs;
     m_latest.ageAtReceiveMs = packetAgeMs;

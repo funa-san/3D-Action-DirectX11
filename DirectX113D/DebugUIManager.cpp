@@ -8,6 +8,8 @@
 #include "LightingManager.h"
 #include "PostProcess.h"
 #include "GameSceneUI.h"
+#include "ParticleSystem.h"
+#include "GraphicsConfig.h"
 
 #include <imgui.h>
 
@@ -307,6 +309,18 @@ void DebugUIManager::DrawGraphicsTab()
         {
             pp->DrawDebugGUI();
         }
+    }
+
+    if (ImGui::CollapsingHeader("タイヤスモーク", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        ParticleSystem::Instance().DrawDebugGUI();
+    }
+
+    // スモークはレース中にしか見られないので、その場で保存できるようにする
+    ImGui::Spacing();
+    if (ImGui::Button("グラフィックの設定をJSONに保存", ImVec2(-1, 30)))
+    {
+        GraphicsConfig::Save("Asset/Config/graphics.json");
     }
 }
 

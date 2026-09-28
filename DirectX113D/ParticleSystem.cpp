@@ -7,6 +7,7 @@
 #include <d3dcompiler.h>
 #include <random>
 #include <vector>
+#include <imgui.h>
 
 #pragma comment(lib, "d3dcompiler.lib")
 
@@ -204,28 +205,31 @@ void ParticleSystem::EmitTireSmoke(const XMFLOAT3& pos, const XMFLOAT3& carVeloc
     p->active = true;
 
     // 発生位置を少しばらつかせて、一直線に並んで見えないようにする
+    const float spread = m_smokeSettings.spread;
     p->pos = {
-        pos.x + RandomRange(-8.0f, 8.0f),
-        pos.y + RandomRange(0.0f, 6.0f),
-        pos.z + RandomRange(-8.0f, 8.0f)
+        pos.x + RandomRange(-spread, spread),
+        pos.y + RandomRange(0.0f, spread * 0.75f),
+        pos.z + RandomRange(-spread, spread)
     };
 
-    // 車の進行と逆向きに少し流しつつ、上へ舞い上がらせる
+    // 車の進行と逆向きに流しつつ、上へ舞い上がらせる
+    const float trail = m_smokeSettings.trailFactor;
     p->velocity = {
-        -carVelocity.x * 0.25f + RandomRange(-6.0f, 6.0f),
-        RandomRange(8.0f, 20.0f),
-        -carVelocity.z * 0.25f + RandomRange(-6.0f, 6.0f)
+        -carVelocity.x * trail + RandomRange(-6.0f, 6.0f),
+        RandomRange(8.0f, 20.0f) * m_smokeSettings.riseScale,
+        -carVelocity.z * trail + RandomRange(-6.0f, 6.0f)
     };
 
-    p->lifeMax = RandomRange(0.5f, 0.9f);
+    // 残る時間は設定の倍率を掛ける（0 だと生まれた瞬間に消えるので下限を設ける）
+    p->lifeMax = (std::max)(RandomRange(0.5f, 0.9f) * m_smokeSettings.lifeScale, 0.05f);
     p->life = p->lifeMax;
 
     // 滑りが強いほど大きく濃い煙になる
-    p->startSize = RandomRange(18.0f, 30.0f) * (0.6f + 0.4f * intensity);
+    p->startSize = RandomRange(18.0f, 30.0f) * (0.6f + 0.4f * intensity) * m_smokeSettings.sizeScale;
     p->endSize = p->startSize * RandomRange(2.5f, 3.5f);
 
     const float gray = RandomRange(0.75f, 0.92f);
-    p->color = { gray, gray, gray, 0.45f * intensity };
+    p->color = { gray, gray, gray, m_smokeSettings.opacity * intensity };
 }
 
 void ParticleSystem::Update(float dt)
@@ -269,6 +273,46 @@ int ParticleSystem::GetActiveCount() const
         if (p.active) ++count;
     }
     return count;
+}
+
+void ParticleSystem::DrawDebugGUI()
+{
+    // 名前が切れないよう、スライダーは幅の55%にして残りを名前に使う
+    ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.55f);
+
+    ImGui::SeparatorText("量と見た目");
+    ImGui::SliderFloat("量（1秒あたり）##TireSmoke", &m_smokeSettings.emitPerSec, 0.0f, 300.0f, "%.0f 個");
+    ImGui::SliderFloat("濃さ##TireSmoke", &m_smokeSettings.opacity, 0.0f, 1.0f);
+    ImGui::SliderFloat("大きさ##TireSmoke", &m_smokeSettings.sizeScale, 0.3f, 3.0f, "%.2f 倍");
+    ImGui::SliderFloat("残る時間##TireSmoke", &m_smokeSettings.lifeScale, 0.3f, 3.0f, "%.2f 倍");
+
+    // 向きは車に合わせて回る（外側・前はタイヤと車の向きから求める）
+    ImGui::SeparatorText("出る位置（後輪からのずらし）");
+    ImGui::SliderFloat("外側へ##TireSmoke", &m_smokeSettings.offsetOutward, -60.0f, 60.0f, "%.0f");
+    ImGui::SliderFloat("前へ（－で後ろ）##TireSmoke", &m_smokeSettings.offsetForward, -100.0f, 100.0f, "%.0f");
+    ImGui::SliderFloat("上へ##TireSmoke", &m_smokeSettings.offsetUp, -20.0f, 60.0f, "%.0f");
+    ImGui::SliderFloat("ばらつき##TireSmoke", &m_smokeSettings.spread, 0.0f, 40.0f, "%.0f");
+
+    ImGui::SeparatorText("動き");
+    ImGui::SliderFloat("後ろへ流れる量##TireSmoke", &m_smokeSettings.trailFactor, 0.0f, 1.0f);
+    ImGui::SliderFloat("舞い上がる速さ##TireSmoke", &m_smokeSettings.riseScale, 0.0f, 3.0f, "%.2f 倍");
+
+    ImGui::PopItemWidth();
+
+    ImGui::Spacing();
+    if (ImGui::Button("既定に戻す##TireSmoke"))
+    {
+        m_smokeSettings = SmokeSettings{};
+    }
+
+    // 量と残る時間を上げるほど同時に存在する煙が増え、上限に達すると新しい煙が出なくなる
+    const int activeCount = GetActiveCount();
+    ImGui::Text("今の煙の数: %d / %d", activeCount, MAX_PARTICLES);
+    if (activeCount >= MAX_PARTICLES * 9 / 10)
+    {
+        ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.0f, 1.0f), "上限に近いので、これ以上増やしても煙は増えません");
+    }
+    ImGui::TextDisabled("量と濃さは滑りが最大の時の値です（弱い滑りでは少なく・薄くなります）");
 }
 
 void ParticleSystem::Draw(ID3D11DeviceContext* context, const XMMATRIX& view, const XMMATRIX& proj)

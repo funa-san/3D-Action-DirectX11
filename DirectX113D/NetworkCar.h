@@ -76,6 +76,18 @@ public:
      */
     void SetCarParams(const CarPhysicsParams& params) { m_carParams = params; }
 
+    /**
+     * @brief 最後に反映したものより新しいパケットか
+     * @details 揺れで順番が入れ替わった古いパケットを反映すると、車が過去の位置へ戻ってしまうため
+     * @param sequence パケットの連番
+     * @return まだ1つも届いていないか、連番が新しければ true
+     */
+    bool IsNewerThanLatest(uint32_t sequence) const
+    {
+        // 連番が一周して 0 に戻っても正しく比べられるよう、符号付きの差で判定する
+        return !m_hasReceivedPacket || static_cast<int32_t>(sequence - m_latest.sequence) > 0;
+    }
+
     float GetPosX() const { return m_render.posX; }                                     ///< 表示中の位置X
     float GetPosZ() const { return m_render.posZ; }                                     ///< 表示中の位置Z
     float GetRotY() const { return m_render.yawDeg; }                                   ///< 表示中の向き（度）
@@ -103,6 +115,7 @@ private:
         Motion motion;
         float raceProgress = 0.0f;    ///< 進行度
         float progressRate = 0.0f;    ///< 1秒あたりの進行度の増え方
+        uint32_t sequence = 0;        ///< 連番（順番の入れ替わりの検出用）
         uint32_t sendTimeMs = 0;      ///< 送信時刻（サーバー時計）
         uint32_t receivedLocalMs = 0; ///< 受信したローカル時刻
         uint32_t ageAtReceiveMs = 0;  ///< 受信した時点での遅れ

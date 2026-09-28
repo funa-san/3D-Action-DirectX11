@@ -28,15 +28,24 @@ void RemoteCarSync::ApplyDuePackets(const ClockSync& clockSync, const LobbyRoom&
     const uint32_t nowLocalMs = NetworkClock::NowMs();
     const uint32_t nowServerMs = clockSync.ToServerMs(nowLocalMs);
 
-    while (!m_delayedPackets.empty() && m_delayedPackets.front().releaseTime <= now)
+    while (!m_delayedPackets.empty() && m_delayedPackets.top().releaseTime <= now)
     {
-        const PacketCarUpdate packet = m_delayedPackets.front().packet;
+        const PacketCarUpdate packet = m_delayedPackets.top().packet;
         m_delayedPackets.pop();
 
         const uint8_t id = packet.header.clientId;
 
         // 退出した人の古い座標で車が復活しないよう、部屋にいないIDは無視する
         if (!room.Contains(id)) continue;
+
+        // 揺れで後から送ったものが先に反映されていたら、この古いパケットは捨てる
+        // （反映すると、車が一瞬過去の位置へ戻ってしまう）
+        const auto it = m_cars.find(id);
+        if (it != m_cars.end() && !it->second->IsNewerThanLatest(packet.sequence))
+        {
+            ++m_reorderedPacketCount;
+            continue;
+        }
 
         // 先読みの誤差を測る（サーバー時刻で比べるので、時計が合ってからだけ）
         if (clockSync.IsSynced())
@@ -78,6 +87,7 @@ void RemoteCarSync::Clear()
 {
     m_cars.clear();
     m_delayedPackets = {};
+    m_reorderedPacketCount = 0;
 
     // 計測の履歴はレースごとに捨てる（集計はリセットするまで残す）
     m_predictionMeter.ClearHistory();
@@ -118,7 +128,10 @@ void RemoteCarSync::DrawDebugGUI()
         }
     }
 
-    // 他車の先読みがどれだけ外れたか（表示の方式に関係なく、全方式を計測し続ける）
+    // 遅延の揺れを入れると増える
+    ImGui::Text("揺れで順番が入れ替わり、捨てたパケット: %d", m_reorderedPacketCount);
+
+    // 他車の先読みがどれだけ外れたか
     m_predictionMeter.DrawDebugGUI();
 }
 

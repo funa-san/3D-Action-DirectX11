@@ -1,7 +1,7 @@
 /**
  * @file RemoteCarSync.h
  * @brief 他車の同期（届いた状態の反映・先読みした表示・描画と、先読みのずれの計測）
- * @details 通信はしない。受信したパケットを反映時刻まで預かり、時刻が来たら NetworkCar へ渡す
+ * @details 通信はしない。受信したパケットを反映時刻まで預かり、時刻が来たら順番を確かめて NetworkCar へ渡す
  */
 #pragma once
 #include "NetworkPacket.h"
@@ -20,6 +20,7 @@
 #include <memory>
 #include <queue>
 #include <unordered_map>
+#include <vector>
 
  /// @brief 車体と各タイヤのベーストランスフォーム
 struct CarPartsTransforms
@@ -39,6 +40,16 @@ struct DelayedPacket
     std::chrono::steady_clock::time_point releaseTime; ///< 反映する時刻
 };
 
+/// @brief 反映時刻が早いものほど先に取り出すための比較（std::priority_queue 用）
+struct ReleasesLater
+{
+    template <typename T>
+    bool operator()(const DelayedPacket<T>& a, const DelayedPacket<T>& b) const
+    {
+        return a.releaseTime > b.releaseTime;
+    }
+};
+
 class RemoteCarSync
 {
 public:
@@ -53,7 +64,7 @@ public:
     /**
      * @brief 受信した状態を、反映する時刻を付けて預かる
      * @param packet 受信したパケット（自分のものと、捨てるものは呼び出し側で除く）
-     * @param releaseTime 反映する時刻（人工レイテンシを足した時刻）
+     * @param releaseTime 反映する時刻（人工遅延と揺れを足した時刻）
      */
     void Enqueue(const PacketCarUpdate& packet, std::chrono::steady_clock::time_point releaseTime);
 
@@ -100,10 +111,16 @@ public:
 private:
     static constexpr uint32_t MAX_TRUSTED_PACKET_AGE_MS = 1000; ///< これより古い送信時刻は時計のずれとみなす
 
-    CarMap m_cars;                                               ///< 他車
-    std::queue<DelayedPacket<PacketCarUpdate>> m_delayedPackets; ///< 反映を待っているパケット
-    PredictionErrorMeter m_predictionMeter;                      ///< 先読みがどれだけ外れたかを測る
-    CarPhysicsParams m_carParams;                                ///< 先読みに使う車の性能
+    using DelayedCarUpdate = DelayedPacket<PacketCarUpdate>;
+
+    CarMap m_cars; ///< 他車
+
+    /// 反映を待っているパケット（揺れで反映時刻が前後するので、届いた順ではなく反映時刻の早い順に取り出す）
+    std::priority_queue<DelayedCarUpdate, std::vector<DelayedCarUpdate>, ReleasesLater> m_delayedPackets;
+
+    int m_reorderedPacketCount = 0;         ///< 揺れで順番が入れ替わり、捨てた古いパケットの数
+    PredictionErrorMeter m_predictionMeter; ///< 先読みがどれだけ外れたかを測る
+    CarPhysicsParams m_carParams;           ///< 先読みに使う車の性能
     /// 表示に使う先読みの方式（計測で一番ずれが小さかった物理を既定にする）
     RemotePrediction::Mode m_predictionMode = RemotePrediction::Mode::Physics;
 

@@ -4,6 +4,7 @@
 #include "ClockSync.h"
 
 #include <imgui.h>
+#include <algorithm>
 
 void NetworkDiagnostics::UpdateBandwidth(float dt)
 {
@@ -40,15 +41,29 @@ bool NetworkDiagnostics::ShouldDropPacket()
     return m_dropDist(m_simRandomEngine) < m_simulatedDropRate;
 }
 
+std::chrono::milliseconds NetworkDiagnostics::NextPacketDelay()
+{
+    int delayMs = m_simulatedLatencyMs;
+
+    // 揺れ幅の中で一様に散らす（遅延より揺れが大きいと負になるので、0 で止める）
+    if (m_simulatedJitterMs > 0)
+    {
+        std::uniform_int_distribution<int> jitterDist(-m_simulatedJitterMs, m_simulatedJitterMs);
+        delayMs += jitterDist(m_simRandomEngine);
+    }
+    return std::chrono::milliseconds((std::max)(delayMs, 0));
+}
+
 void NetworkDiagnostics::DrawDebugGUI(NetworkManager& udpManager, float& sendRateHz, const ClockSync& clockSync)
 {
     const char* SEND_RATE_LABEL = "座標の送信レート";
     const char* DROP_RATE_LABEL = "パケットロス率 (%)";
     const char* LATENCY_LABEL = "人工遅延 (ms)";
+    const char* JITTER_LABEL = "遅延の揺れ (±ms)";
 
     // スライダーの右に出る名前のぶんだけ幅を空ける（一番長い名前に合わせる）
     float labelWidth = 0.0f;
-    for (const char* label : { SEND_RATE_LABEL, DROP_RATE_LABEL, LATENCY_LABEL })
+    for (const char* label : { SEND_RATE_LABEL, DROP_RATE_LABEL, LATENCY_LABEL, JITTER_LABEL })
     {
         const float width = ImGui::CalcTextSize(label).x;
         if (width > labelWidth) labelWidth = width;
@@ -91,6 +106,13 @@ void NetworkDiagnostics::DrawDebugGUI(NetworkManager& udpManager, float& sendRat
     ImGui::SeparatorText("悪い回線の再現");
     ImGui::SliderInt(DROP_RATE_LABEL, &m_simulatedDropRate, 0, 100);
     ImGui::SliderInt(LATENCY_LABEL, &m_simulatedLatencyMs, 0, 500);
+    ImGui::SliderInt(JITTER_LABEL, &m_simulatedJitterMs, 0, 200);
+
+    // 遅延と揺れは他車の座標だけに掛ける（Ping に片側だけ掛けると、時計合わせが遅延の半分ずれるため）
+    if (m_simulatedJitterMs > 0)
+    {
+        ImGui::TextDisabled("後から送ったパケットが先に届くことがあります（古い方は捨てます）");
+    }
 
     if (ImGui::Checkbox("切断テスト", &m_simulateDisconnect) && m_simulateDisconnect)
     {
