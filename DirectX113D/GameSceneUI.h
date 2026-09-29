@@ -23,7 +23,7 @@ private:
     std::unique_ptr<Sprite2D> m_rankSprite;      // 順位表示用の統合スプライト
 	std::unique_ptr<Sprite2D> m_countdownSprite; // カウントダウン用の統合スプライト
     std::unique_ptr<Sprite2D> m_goalSprite;      // GOAL画像用スプライト
-    std::unique_ptr<Sprite2D> m_selectUISprite;  //
+    std::unique_ptr<Sprite2D> m_selectUISprite;
     // ランキング用のスプライト
     std::unique_ptr<Sprite2D> m_playerUISprite;
     std::unique_ptr<Sprite2D> m_rankingBarSprite;
@@ -47,6 +47,7 @@ private:
     // ランキングアニメーション用のタイマー
     float m_rankingAnimTimer = 0.0f;
     bool m_wasRanking = false;
+    std::array<bool, 4> m_rankingSePlayed{}; ///< 各順位のバーのSEを鳴らしたか（ランキングに入るたびに戻す）
 
     const std::string m_uiConfigPath = "Asset/Config/gamescene_ui.json"; // 保存先
 

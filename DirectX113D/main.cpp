@@ -1,6 +1,14 @@
 #include <Windows.h>
 #include "Application.h"
 
+// GPUが2つあるノートPCで、内蔵GPUではなく性能の高いGPUを使うようドライバーに伝える
+// （実行ファイルがこの名前の値を公開していると、NVIDIA / AMD のドライバーが高性能側を選ぶ）
+extern "C"
+{
+	__declspec(dllexport) DWORD NvOptimusEnablement = 0x00000001;
+	__declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
+}
+
 int WINAPI WinMain(
 	_In_ HINSTANCE hInstance,
 	_In_opt_ HINSTANCE hPrevInstance,

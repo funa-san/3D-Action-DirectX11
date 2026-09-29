@@ -41,6 +41,10 @@ static_assert(sizeof(LightBufferData) % 16 == 0, "LightBufferData must be 16-byt
 class LightingManager
 {
 public:
+    /**
+     * @struct Settings
+     * @brief JSONへ保存する調整用パラメータ
+     */
     struct Settings
     {
         float timeOfDay = 0.0f;         ///< 0.0:昼 ～ 1.0:夜

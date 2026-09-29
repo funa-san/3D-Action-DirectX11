@@ -22,8 +22,9 @@ void NetworkCollisionManager::ResolveCollisions(CarController& localCar, const T
     const float halfLength = CarController::CAR_HALF_LENGTH;
     const float halfWidth = CarController::CAR_HALF_WIDTH;
 
+    // CreateOBB2D は「半分の幅・半分の長さ」を受け取る（2倍して渡すと車2台分の箱になる）
     const OBB2D myBox = CollisionDetector::CreateOBB2D(
-        localOffset.posX, localOffset.posZ, localOffset.rotY, halfWidth * 2.0f, halfLength * 2.0f);
+        localOffset.posX, localOffset.posZ, localOffset.rotY, halfWidth, halfLength);
 
     for (const auto& [id, car] : remoteCars)
     {
@@ -32,7 +33,7 @@ void NetworkCollisionManager::ResolveCollisions(CarController& localCar, const T
 
         const OBB2D otherBox = CollisionDetector::CreateOBB2D(
             car->GetPosX(), car->GetPosZ(), car->GetRotY(),
-            (halfWidth + REMOTE_BOX_MARGIN) * 2.0f, (halfLength + REMOTE_BOX_MARGIN) * 2.0f);
+            halfWidth + REMOTE_BOX_MARGIN, halfLength + REMOTE_BOX_MARGIN);
 
         if (!CollisionDetector::CheckOBBCollision(myBox, otherBox)) continue;
 

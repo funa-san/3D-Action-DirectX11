@@ -412,15 +412,16 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
 {
     SpriteManager::Instance().Begin();
 
-    m_gameUI->Draw(static_cast<int>(m_raceManager.GetState()));
-
+    // UIを使う処理は、すべて null の確認の内側に置く
     if (m_gameUI)
     {
+        const RaceState state = m_raceManager.GetState();
+
+        // スピード・ラップ・順位
+        m_gameUI->Draw(static_cast<int>(state));
+
         // カウントダウン
-        m_gameUI->DrawCountdown(
-            static_cast<int>(m_raceManager.GetState()),
-            m_raceManager.GetCountdownTimer()
-        );
+        m_gameUI->DrawCountdown(static_cast<int>(state), m_raceManager.GetCountdownTimer());
 
         // ゴール演出
         const float goalTimer = m_raceFlow.GetGoalAnimTimer();
@@ -429,11 +430,11 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
             m_gameUI->DrawGoal(goalTimer);
         }
 
-        if (m_raceManager.GetState() == RaceState::Ranking)
+        if (state == RaceState::Ranking)
         {
             m_gameUI->DrawRanking(m_raceManager.GetFinalRanking(), m_raceManager.GetFinalTimes());
         }
-        else if (m_raceManager.GetState() == RaceState::ResultSelect)
+        else if (state == RaceState::ResultSelect)
         {
             m_gameUI->DrawResultSelect(m_raceFlow.GetResultCursorIndex());
         }

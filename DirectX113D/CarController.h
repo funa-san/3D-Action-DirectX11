@@ -46,9 +46,9 @@ private:
     void UpdateSound(float dt);
 
 public:
-    static constexpr float CAR_HALF_LENGTH = 70.0f;
-    static constexpr float CAR_HALF_WIDTH = 35.0f;
-    static constexpr float BUMPER_OFFSET_Z = 70.0f;
+    static constexpr float CAR_HALF_LENGTH = 140.0f;
+    static constexpr float CAR_HALF_WIDTH = 70.0f;
+    static constexpr float BUMPER_OFFSET_Z = 140.0f;
 
     /**
      * @brief コントローラーの初期化とコンポーネントの生成を行う

@@ -117,10 +117,11 @@ void GameSceneUI::UpdateRankingTimer(float dt, bool isRanking)
         return;
     }
 
-    // ランキング画面に入った瞬間にタイマーを0にリセットする
+    // ランキング画面に入った瞬間に、タイマーとSEの記録を戻す
     if (isRanking && !m_wasRanking)
     {
         m_rankingAnimTimer = 0.0f;
+        m_rankingSePlayed.fill(false);
     }
 
     // ランキング画面中はずっとタイマーを進める
@@ -368,15 +369,6 @@ void GameSceneUI::DrawRanking(const std::array<int, 4>& finalRanking, const std:
 {
     if (!m_rankingBarSprite || !m_playerUISprite || !m_timeUISprite) return;
 
-    // ↓各順位のSEが鳴ったかどうかを記録する配列
-    static bool hasPlayedSE[4] = { false, false, false, false };
-
-    // ランキングアニメーションタイマーがリセットされたら、SE再生フラグもリセット
-    if (m_rankingAnimTimer == 0.0f)
-    {
-        for (int i = 0; i < 4; ++i) hasPlayedSE[i] = false;
-    }
-
     for (int i = 0; i < 4; ++i)
     {
         int playerIndex = finalRanking[i];
@@ -389,16 +381,16 @@ void GameSceneUI::DrawRanking(const std::array<int, 4>& finalRanking, const std:
         float duration = 0.6f; // 各バーの移動にかかる時間
 
         // スライドし始めた瞬間にSEを鳴らす
-        if (m_rankingAnimTimer >= delay && !hasPlayedSE[i])
+        if (m_rankingAnimTimer >= delay && !m_rankingSePlayed[i])
         {
             Sound::Instance().Play(SOUND_LABEL::RankingSE);
-            hasPlayedSE[i] = true;
+            m_rankingSePlayed[i] = true;
         }
 
         // アニメーションの進行割合を算出
         float t = std::clamp((m_rankingAnimTimer - delay) / duration, 0.0f, 1.0f);
 
-        // イージング 
+        // イージング
         float invT = 1.0f - t;
         t = 1.0f - (invT * invT * invT);
 
@@ -433,9 +425,9 @@ void GameSceneUI::DrawRanking(const std::array<int, 4>& finalRanking, const std:
         {
             int minutes = static_cast<int>(time) / 60;
             float seconds = std::fmod(time, 60.0f);
-            int ms = static_cast<int>(std::fmod(time, 1.0f) * 100.0f);
+            int centiseconds = static_cast<int>(std::fmod(time, 1.0f) * 100.0f); // 1/100秒
 
-            std::snprintf(timeStr, sizeof(timeStr), "%02d:%02d:%02d", minutes, static_cast<int>(seconds), ms);
+            std::snprintf(timeStr, sizeof(timeStr), "%02d:%02d:%02d", minutes, static_cast<int>(seconds), centiseconds);
         }
         else
         {
@@ -508,5 +500,6 @@ void GameSceneUI::ToggleRankingPreview()
     if (m_isTestRankingPlaying)
     {
         m_rankingAnimTimer = 0.0f;
+        m_rankingSePlayed.fill(false); // プレビューのたびにSEも最初から鳴らす
     }
 }
