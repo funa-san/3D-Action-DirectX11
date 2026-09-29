@@ -1,9 +1,18 @@
 {
     "lighting": {
-        "ambientScale": 0.7149999737739563,
-        "specularStrength": 0.6549999713897705,
-        "sunIntensityScale": 0.9670000076293945,
-        "timeOfDay": 0.0
+        "ambientScale": 1.1710000038146973,
+        "cloudCoverage": 0.46000000834465027,
+        "cloudDensity": 10.795000076293945,
+        "cloudSeed": 0.0,
+        "cloudSizeKm": 3.8239998817443848,
+        "cloudWindSpeed": 0.05999999865889549,
+        "cloudsEnabled": true,
+        "skyBrightness": 1.0980000495910645,
+        "skyHaze": 1.340000033378601,
+        "specularStrength": 0.7400000095367432,
+        "sunIntensityScale": 0.7730000019073486,
+        "timeOfDay": 0.0,
+        "useAtmosphereSky": true
     },
     "postProcess": {
         "bloomIntensity": 0.550000011920929,
