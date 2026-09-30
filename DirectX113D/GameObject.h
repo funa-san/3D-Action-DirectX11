@@ -3,7 +3,16 @@
 #include "Component.h"
 
 #include <DirectXMath.h>
+#include <memory>
+#include <type_traits>
+#include <utility>
+#include <vector>
 
+/**
+ * @class GameObject
+ * @brief 位置・回転・拡大率とモデルを持ち、コンポーネントを付けて機能を足す入れ物
+ * @details 付けたコンポーネントは、付けた順に FixedUpdate・Update・Draw が呼ばれる
+ */
 class GameObject
 {
 private:
@@ -23,34 +32,55 @@ private:
 
 	float m_alpha = 1.0f;
 
-	// コンポーネントを管理するリスト
-	std::vector<std::shared_ptr<Component>> m_components;
+	// 付いているコンポーネント（持ち主はこの GameObject だけ）
+	std::vector<std::unique_ptr<Component>> m_components;
 
 public:
 	GameObject(ModelType* type = nullptr);
 
-	// コンポーネントシステムのテンプレート関数
-	template<class T>
-	std::shared_ptr<T> AddComponent()
+	// コンポーネントが持ち主へのポインタを持つので、コピーで持ち主が増えないようにする
+	GameObject(const GameObject&) = delete;
+	GameObject& operator=(const GameObject&) = delete;
+
+	/**
+	 * @brief コンポーネントを作って付ける
+	 * @details 引数はそのままコンポーネントのコンストラクタに渡す（作った後に別の初期化関数を呼ばなくてよい）
+	 * @return 付けたコンポーネント（持ち主はこの GameObject なので、外で delete しない）
+	 */
+	template<class T, class... Args>
+	T* AddComponent(Args&&... args)
 	{
-		auto comp = std::make_shared<T>();
-		comp->SetOwner(this);
-		comp->Init();
-		m_components.push_back(comp);
-		return comp;
+		static_assert(std::is_base_of_v<Component, T>, "T must derive from Component.");
+
+		auto comp = std::make_unique<T>(std::forward<Args>(args)...);
+		T* added = comp.get();
+
+		Component* base = added;
+		base->SetOwner(this);
+		m_components.push_back(std::move(comp));
+
+		base->OnAttach();
+		return added;
 	}
 
+	/**
+	 * @brief 付いているコンポーネントを型で探す
+	 * @return 見つからなければ nullptr（持ち主はこの GameObject なので、外で delete しない）
+	 */
 	template<class T>
-	std::shared_ptr<T> GetComponent()
+	T* GetComponent() const
 	{
-		for (auto& comp : m_components)
+		for (const auto& comp : m_components)
 		{
-			auto castedComp = std::dynamic_pointer_cast<T>(comp);
-			if (castedComp) return castedComp;
+			if (T* found = dynamic_cast<T*>(comp.get())) return found;
 		}
 		return nullptr;
 	}
 
+	/// @brief 固定間隔（60Hz）の更新（付いているコンポーネントの FixedUpdate を呼ぶ）
+	void FixedUpdate(float stepSec);
+
+	/// @brief 毎フレームの更新（付いているコンポーネントの Update を呼ぶ）
 	void Update();
 
 	void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj);
@@ -77,4 +107,3 @@ public:
 	DirectX::XMFLOAT3 GetRot() const { return m_rot; }
 	DirectX::XMFLOAT3 GetScale() const { return m_scale; }
 };
-

@@ -11,7 +11,6 @@
 #include "CarFactory.h"
 #include "CarVisualComponent.h"
 #include "SkyBoxComponent.h"
-#include "ShowcaseCarComponent.h"
 #include "SpriteManager.h"
 #include "ICarInput.h"
 #include "TitleScene.h"
@@ -82,8 +81,7 @@ void GameScene::InitStage()
     auto skyObject = std::make_unique<GameObject>();
 
     // GameObjectにSkyBoxコンポーネントを取り付け、初期化する
-    auto skyComp = skyObject->AddComponent<SkyBoxComponent>();
-    skyComp->InitSkyBox(m_pDevice);
+    auto skyComp = skyObject->AddComponent<SkyBoxComponent>(m_pDevice);
 
     // リストに登録すれば Update と Draw が自動で呼ばれる
     m_gameObjects.push_back(std::move(skyObject));
@@ -158,8 +156,7 @@ void GameScene::InitPlayer()
 void GameScene::InitCamera()
 {
     m_cameraObject = std::make_unique<GameObject>();
-    m_cameraComp = m_cameraObject->AddComponent<CameraComponent>();
-    m_cameraComp->InitCamera(1280.0f, 720.0f);
+    m_cameraComp = m_cameraObject->AddComponent<CameraComponent>(1280.0f, 720.0f);
     m_cameraComp->GetDistance() = m_cameraDistance;
     m_cameraComp->GetHeight() = m_cameraHeight;
 
@@ -393,15 +390,16 @@ void GameScene::UpdateTireSmoke(float dt)
 // --------------------------------------------------------
 void GameScene::Draw(ID3D11DeviceContext* context)
 {
+    // 地面を先に描く
+    m_stageManager.Draw(context, m_view, m_proj);
+
+    // 空と自車
     for (auto& obj : m_gameObjects)
     {
         obj->Draw(context, m_view, m_proj);
     }
 
-    // 地面
-    m_stageManager.Draw(context, m_view, m_proj);
-
-    // 他車
+    // 他車（半透明のゴーストは空の後に描くので、空の上に正しく重なる）
     MultiplayerManager::Instance().Draw(context, m_view, m_proj);
 
     // パーティクルは半透明なので、不透明な物体をすべて描いた後に重ねる

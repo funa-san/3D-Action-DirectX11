@@ -1,9 +1,5 @@
 /**
  * @brief 車輪の回転・ステアリングの計算と、パーツの行列合成を担当するクラス
- * @details
- * 自車(CarVisualComponent)と他車(NetworkCar)がそれぞれ同じ計算を持っていたため、
- * 回転の向きや係数がズレて「他車だけタイヤが逆回転する」バグが発生していました。
- * 計算をこのクラス1つに集約し、ズレが構造的に起きないようにしています。
  */
 #pragma once
 #include "TransformData.h"
@@ -73,6 +69,18 @@ public:
      * @brief 指定した車輪へ適用するステアリング角（度）を返す（後輪は常に0）
      */
     float GetSteerAngle(Wheel wheel) const;
+
+    /**
+     * @brief パーツのローカル姿勢と車体のワールド姿勢を合成した行列を作る
+     * @param local パーツのローカル姿勢
+     * @param world 車体全体のワールド姿勢
+     * @param animRotXDeg ホイール回転（度）
+     * @param animRotYDeg ステアリング（度）
+     * @return パーツのワールド行列
+     */
+    static DirectX::XMMATRIX ComposePartMatrix(
+        const TransformData& local, const TransformData& world,
+        float animRotXDeg, float animRotYDeg);
 
     /**
      * @brief パーツのローカル姿勢と車体のワールド姿勢を合成し、GameObjectへ適用する

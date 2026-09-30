@@ -2,12 +2,20 @@
 
 GameObject::GameObject(ModelType* type) : m_ptype(type)
 {
-    m_pos   = { 0.0f, 0.0f, 0.0f };
-    m_rot   = { 0.0f, 0.0f, 0.0f };
+    m_pos = { 0.0f, 0.0f, 0.0f };
+    m_rot = { 0.0f, 0.0f, 0.0f };
     m_scale = { 1.0f, 1.0f, 1.0f };
 }
 
-void GameObject::Update() 
+void GameObject::FixedUpdate(float stepSec)
+{
+    for (auto& comp : m_components)
+    {
+        comp->FixedUpdate(stepSec);
+    }
+}
+
+void GameObject::Update()
 {
     for (auto& comp : m_components)
     {

@@ -60,4 +60,18 @@ public:
         std::map<std::string, TransformData>& outTransforms,
         TransformData* allOffset
     );
+
+    /**
+     * @brief 展示用の車（タイトル・ロビー）を1台作る
+     * @details 1台 = 1つの GameObject。「その場で回す部品」と「見た目の部品」を付ける
+     * @param device D3D11デバイス（モデルの読み込み用）
+     * @param allOffset 車全体の姿勢（向きと大きさだけ使う）
+     * @param partTransforms 名前ごとのパーツの姿勢（transform.json の中身）
+     * @return 作った車（持ち主は受け取った側）
+     */
+    static std::unique_ptr<GameObject> CreateShowroomCar(
+        ID3D11Device* device,
+        const TransformData& allOffset,
+        const std::map<std::string, TransformData>& partTransforms
+    );
 };

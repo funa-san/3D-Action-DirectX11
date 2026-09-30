@@ -65,12 +65,10 @@ float CarWheelAnimator::GetSteerAngle(Wheel wheel) const
     return (wheel == Wheel::FrontLeft || wheel == Wheel::FrontRight) ? m_steerAngle : 0.0f;
 }
 
-void CarWheelAnimator::ApplyPartTransform(GameObject* obj,
+DirectX::XMMATRIX CarWheelAnimator::ComposePartMatrix(
     const TransformData& local, const TransformData& world,
     float animRotXDeg, float animRotYDeg)
 {
-    if (!obj) return;
-
     using namespace DirectX;
 
     // パーツ自身のローカル行列
@@ -91,7 +89,18 @@ void CarWheelAnimator::ApplyPartTransform(GameObject* obj,
             XMConvertToRadians(world.rotZ)) *
         XMMatrixTranslation(world.posX, world.posY, world.posZ);
 
-    const XMMATRIX finalWorld = mLocal * mWorld;
+    return mLocal * mWorld;
+}
+
+void CarWheelAnimator::ApplyPartTransform(GameObject* obj,
+    const TransformData& local, const TransformData& world,
+    float animRotXDeg, float animRotYDeg)
+{
+    if (!obj) return;
+
+    using namespace DirectX;
+
+    const XMMATRIX finalWorld = ComposePartMatrix(local, world, animRotXDeg, animRotYDeg);
 
     XMVECTOR s, r, t;
     if (!XMMatrixDecompose(&s, &r, &t, finalWorld)) return;

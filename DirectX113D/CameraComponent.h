@@ -42,7 +42,13 @@ private:
     void ApplyView(const DirectX::XMFLOAT3& followPos);
 
 public:
-    void InitCamera(float width, float height);
+    /**
+     * @brief 透視投影の行列を作る
+     * @param width 画面の幅（縦横比に使う）
+     * @param height 画面の高さ
+     */
+    CameraComponent(float width, float height);
+
     void SetFollowTarget(GameObject* target, const float* baseRotY, const float* localRotY);
     void Update() override;
 
@@ -54,9 +60,13 @@ public:
     DirectX::XMMATRIX GetView() const { return m_view; }
     DirectX::XMMATRIX GetProj() const { return m_proj; }
     DirectX::XMFLOAT3& GetEye() { return m_eye; }
+    const DirectX::XMFLOAT3& GetEye() const { return m_eye; }
     DirectX::XMFLOAT3& GetTarget() { return m_target; }
+    const DirectX::XMFLOAT3& GetTarget() const { return m_target; }
     float& GetDistance() { return m_distance; }
+    float GetDistance() const { return m_distance; }
     float& GetHeight() { return m_height; }
+    float GetHeight() const { return m_height; }
     void SetView(DirectX::XMMATRIX view) { m_view = view; }
 
     // 演出モードの切り替え

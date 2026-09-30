@@ -25,7 +25,7 @@ class DebugUIManager
 private:
     ID3D11Device* m_pDevice = nullptr;
     std::shared_ptr<CarController> m_carController;
-    std::shared_ptr<CameraComponent> m_cameraComp;
+    CameraComponent* m_cameraComp = nullptr; ///< カメラ（持ち主はカメラの GameObject）
     TransformData* m_pAllOffset = nullptr;
     std::map<std::string, TransformData>* m_pObjectTransforms = nullptr;
     std::string m_savePath;
@@ -67,7 +67,7 @@ public:
     void Init(
         ID3D11Device* device,
         std::shared_ptr<CarController> carController,
-        std::shared_ptr<CameraComponent> cameraComp,
+        CameraComponent* cameraComp,
         TransformData* allOffset,
         std::map<std::string, TransformData>* objectTransforms,
         const std::string& savePath,

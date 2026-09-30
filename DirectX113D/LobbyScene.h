@@ -48,24 +48,15 @@ private:
 
     // TitleSceneから引き継いだ3Dデータ群
     GameObject* m_cameraObject = nullptr;
-    std::shared_ptr<CameraComponent> m_cameraComp;
+    CameraComponent* m_cameraComp = nullptr; ///< カメラ（持ち主はカメラの GameObject）
     GameObject* m_skyBoxObject = nullptr;
     std::unique_ptr<StageManager> m_stageManager;
 
-    GameObject* m_titleCar = nullptr;
-    GameObject* m_wheelFL = nullptr;
-    GameObject* m_wheelFR = nullptr;
-    GameObject* m_wheelRL = nullptr;
-    GameObject* m_wheelRR = nullptr;
+    GameObject* m_titleCar = nullptr; ///< 展示の車（車体とタイヤをまとめた1台）
 
     DirectX::XMMATRIX m_view;           // ビュー行列
     DirectX::XMMATRIX m_proj;           // プロジェクション行列
     std::map<std::string, TransformData> m_objectTransforms;
-    TransformData* m_pTransCar = nullptr;
-    TransformData* m_pTransFL = nullptr;
-    TransformData* m_pTransFR = nullptr;
-    TransformData* m_pTransRL = nullptr;
-    TransformData* m_pTransRR = nullptr;
     TransformData m_allOffset;
 
     // 通知（切断・入室拒否）の表示

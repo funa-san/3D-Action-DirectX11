@@ -27,7 +27,7 @@ namespace {
     constexpr float TARGET_HEIGHT_RATIO = 0.3f;
 }
 
-void CameraComponent::InitCamera(float width, float height)
+CameraComponent::CameraComponent(float width, float height)
 {
     m_eye = { 0.0f, 100.0f, -500.0f };
     m_target = { 0.0f, 0.0f, 0.0f };

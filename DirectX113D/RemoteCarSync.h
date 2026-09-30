@@ -12,6 +12,7 @@
 #include "RemotePrediction.h"
 #include "CarPhysics.h"
 #include "TransformData.h"
+#include "CarPartsTransforms.h"
 
 #include <d3d11.h>
 #include <DirectXMath.h>
@@ -21,16 +22,6 @@
 #include <queue>
 #include <unordered_map>
 #include <vector>
-
- /// @brief 車体と各タイヤのベーストランスフォーム
-struct CarPartsTransforms
-{
-    TransformData body;
-    TransformData wheelFL;
-    TransformData wheelFR;
-    TransformData wheelRL;
-    TransformData wheelRR;
-};
 
 /// @brief 人工レイテンシ用に反映時刻を付けたパケット
 template <typename T>

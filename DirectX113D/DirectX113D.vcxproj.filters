@@ -264,9 +264,6 @@
     <ClCompile Include="ICarInput.cpp">
       <Filter>ソース ファイル\Car</Filter>
     </ClCompile>
-    <ClCompile Include="ShowcaseCarComponent.cpp">
-      <Filter>ソース ファイル\Car</Filter>
-    </ClCompile>
     <ClCompile Include="RaceManager.cpp">
       <Filter>ソース ファイル\Race</Filter>
     </ClCompile>
@@ -355,6 +352,12 @@
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="EditorPanels.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="TurntableComponent.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="CarModelComponent.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
   </ItemGroup>
@@ -512,9 +515,6 @@
     <ClInclude Include="ICarInput.h">
       <Filter>ヘッダー ファイル\Car</Filter>
     </ClInclude>
-    <ClInclude Include="ShowcaseCarComponent.h">
-      <Filter>ヘッダー ファイル\Car</Filter>
-    </ClInclude>
     <ClInclude Include="RaceData.h">
       <Filter>ヘッダー ファイル\Race</Filter>
     </ClInclude>
@@ -615,6 +615,18 @@
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="JsonRead.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="CarPartsTransforms.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="CarMotion.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="CarModelComponent.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="TurntableComponent.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
   </ItemGroup>

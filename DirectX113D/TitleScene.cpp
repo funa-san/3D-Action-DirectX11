@@ -7,7 +7,8 @@
 #include "SpriteManager.h"
 #include "GameConfig.h"
 #include "SceneTransitionData.h"
-#include "ShowcaseCarComponent.h"
+#include "CarFactory.h"
+#include "TurntableComponent.h"
 #include "Sound.h"
 #include "TimeManager.h"
 #include "LightingManager.h"
@@ -28,7 +29,7 @@ void TitleScene::Init(ID3D11Device* device)
 
     // 背景(SkyBox)とマップ(StageManager)の初期化
     auto skyBox = std::make_unique<GameObject>();
-    skyBox->AddComponent<SkyBoxComponent>()->InitSkyBox(device);
+    skyBox->AddComponent<SkyBoxComponent>(device);
     m_skyBoxObject = skyBox.get(); // ポインタを保存
     m_gameObjects.push_back(std::move(skyBox)); // 実家へ登録
     m_stageManager = std::make_unique<StageManager>();
@@ -40,49 +41,13 @@ void TitleScene::Init(ID3D11Device* device)
     float dummyDist, dummyHeight;
     GameConfig::LoadTransformConfig("Asset/Config/transform.json", dummyEye, dummyTarget, dummyDist, dummyHeight, m_allOffset, m_objectTransforms);
 
-    // ロード直後に、mapのメモリアドレスを取得しておく（O(1)アクセスの準備）
-    m_pTransCar = &m_objectTransforms["Car"];
-    m_pTransFL = &m_objectTransforms["Wheel_FL"];
-    m_pTransFR = &m_objectTransforms["Wheel_FR"];
-    m_pTransRL = &m_objectTransforms["Wheel_RL"];
-    m_pTransRR = &m_objectTransforms["Wheel_RR"];
-
-    //  3Dモデルの初期化
-    ModelType* carModel = ModelFactory::Instance().GetType(device, "Asset/Model/Carbody.mymesh");
-    ModelType* wheelModel = ModelFactory::Instance().GetType(device, "Asset/Model/wheel.mymesh");
-
-    auto titleCar = std::make_unique<GameObject>(carModel);
+    // 展示の車（1台 = 1つの GameObject。組み立ては CarFactory に任せる）
+    auto titleCar = CarFactory::CreateShowroomCar(device, m_allOffset, m_objectTransforms);
     m_titleCar = titleCar.get();
-
-    auto showcaseComp = m_titleCar->AddComponent<ShowcaseCarComponent>();
-    showcaseComp->Setup(m_allOffset);
-    showcaseComp->AddPart(m_titleCar, *m_pTransCar);
-
     m_gameObjects.push_back(std::move(titleCar));
 
-    auto wheelFL = std::make_unique<GameObject>(wheelModel);
-    m_wheelFL = wheelFL.get();
-    showcaseComp->AddPart(m_wheelFL, *m_pTransFL); // タイヤを登録
-    m_gameObjects.push_back(std::move(wheelFL));
-
-    auto wheelFR = std::make_unique<GameObject>(wheelModel);
-    m_wheelFR = wheelFR.get();
-    showcaseComp->AddPart(m_wheelFR, *m_pTransFR); // タイヤを登録
-    m_gameObjects.push_back(std::move(wheelFR));
-
-    auto wheelRL = std::make_unique<GameObject>(wheelModel);
-    m_wheelRL = wheelRL.get();
-    showcaseComp->AddPart(m_wheelRL, *m_pTransRL); // タイヤを登録
-    m_gameObjects.push_back(std::move(wheelRL));
-
-    auto wheelRR = std::make_unique<GameObject>(wheelModel);
-    m_wheelRR = wheelRR.get();
-    showcaseComp->AddPart(m_wheelRR, *m_pTransRR); // タイヤを登録
-    m_gameObjects.push_back(std::move(wheelRR));
-
     auto cameraObj = std::make_unique<GameObject>();
-    m_cameraComp = cameraObj->AddComponent<CameraComponent>();
-    m_cameraComp->InitCamera(1280.0f, 720.0f);
+    m_cameraComp = cameraObj->AddComponent<CameraComponent>(1280.0f, 720.0f);
     m_cameraObject = cameraObj.get();
     m_gameObjects.push_back(std::move(cameraObj));
 
@@ -157,7 +122,7 @@ void TitleScene::Update()
         m_buttonPos.x -= m_transitionUiSpeed * dt; // 左へ動かす
 
         // 車を回転させる
-        auto showcaseComp = m_titleCar->GetComponent<ShowcaseCarComponent>();
+        auto showcaseComp = m_titleCar->GetComponent<TurntableComponent>();
         if (showcaseComp)
         {
             float currentSpeed = showcaseComp->GetSpinSpeed() + 1080.0f * dt;
@@ -179,10 +144,6 @@ void TitleScene::Update()
             data.stageManager = std::move(m_stageManager);
 
             data.titleCar = m_titleCar;
-            data.wheelFL = m_wheelFL;
-            data.wheelFR = m_wheelFR;
-            data.wheelRL = m_wheelRL;
-            data.wheelRR = m_wheelRR;
 
             data.objectTransforms = m_objectTransforms;
             data.allOffset = m_allOffset;
@@ -293,12 +254,14 @@ void TitleScene::Update()
 
 void TitleScene::Draw(ID3D11DeviceContext* context)
 {
-    // 3D描画（ポストプロセスの対象）
+    // 3D描画
+    m_stageManager->Draw(context, m_view, m_proj);
+
+    // 空と車
     for (auto& obj : m_gameObjects)
     {
         obj->Draw(context, m_view, m_proj);
     }
-    m_stageManager->Draw(context, m_view, m_proj);
 }
 
 void TitleScene::DrawUI(ID3D11DeviceContext* context)

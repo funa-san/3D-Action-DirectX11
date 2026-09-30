@@ -244,8 +244,7 @@ void StageEditorScene::Update()
 
 void StageEditorScene::Draw(ID3D11DeviceContext* context)
 {
-    // スカイドームを一番最初に描画する
-    m_pSkyBox->Draw(context, m_camera->GetView(), m_camera->GetProj());
+    // 空は一番最後に描く
 
     // 動的生成された道があれば描画
     if (m_dynamicRoadModel)
@@ -269,6 +268,9 @@ void StageEditorScene::Draw(ID3D11DeviceContext* context)
         }
     }
     m_stageManager.Draw(context, m_camera->GetView(), m_camera->GetProj(), &m_roadGenerator.GetCenterPoints());
+
+    // 空（描き終わった所は深度で弾かれる）
+    m_pSkyBox->Draw(context, m_camera->GetView(), m_camera->GetProj());
 }
 
 void StageEditorScene::UpdateCamera()

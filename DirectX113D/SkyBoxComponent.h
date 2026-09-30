@@ -1,7 +1,6 @@
 #pragma once
 #include "Component.h"
 #include "SkyBox.h"
-#include <memory>
 
 /**
  * @class SkyBoxComponent
@@ -11,23 +10,16 @@
 class SkyBoxComponent : public Component
 {
 private:
-    std::unique_ptr<SkyBox> m_skyBox; ///< 実際の描画処理を行うSkyBoxインスタンス
+    SkyBox m_skyBox; ///< 実際の描画処理を行うSkyBox
 
 public:
-    SkyBoxComponent()
-    {
-        m_skyBox = std::make_unique<SkyBox>();
-    }
-
-    virtual ~SkyBoxComponent() = default;
-
     /**
-     * @brief デバイスを受け取ってSkyBoxを初期化する
-     * @param device DirectX11デバイス
+     * @brief 空を描く準備をする
+     * @param device 空のキューブ・シェーダー・雲のノイズを作るのに使う
      */
-    void InitSkyBox(ID3D11Device* device)
+    explicit SkyBoxComponent(ID3D11Device* device)
     {
-        m_skyBox->Init(device);
+        m_skyBox.Init(device);
     }
 
     /**
@@ -38,6 +30,6 @@ public:
      */
     void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj) override
     {
-        m_skyBox->Draw(context, view, proj);
+        m_skyBox.Draw(context, view, proj);
     }
 };

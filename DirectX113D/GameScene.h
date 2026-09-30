@@ -65,7 +65,7 @@ private:
 
     // ---- カメラ ----
     std::unique_ptr<GameObject> m_cameraObject;
-    std::shared_ptr<CameraComponent> m_cameraComp;
+    CameraComponent* m_cameraComp = nullptr; ///< カメラ（持ち主はカメラの GameObject）
     DirectX::XMFLOAT3 m_cameraEye = { 0.0f, 10.0f, -500.0f };
     DirectX::XMFLOAT3 m_cameraTarget = { 0.0f, 0.0f, 0.0f };
     float m_cameraDistance = 400.0f; ///< JSONから読み込んだカメラ距離

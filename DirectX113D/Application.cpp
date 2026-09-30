@@ -115,6 +115,11 @@ bool Application::GameLoop()
     // シーンをオフスクリーンへ描画する（常に1280x720の内部解像度）
     m_sceneRT.Begin(m_pDeviceContext.Get(), CLEAR_COLOR);
 
+    // 前のフレームの2D描画（SpriteBatch）が残した設定を既定に戻す
+    m_pDeviceContext->OMSetDepthStencilState(nullptr, 0);
+    m_pDeviceContext->RSSetState(nullptr);
+    m_pDeviceContext->OMSetBlendState(nullptr, nullptr, 0xffffffff);
+
     LightingManager::Instance().Apply(m_pDeviceContext.Get());
     SceneManager::Instance().Draw(m_pDeviceContext.Get());
 
@@ -128,7 +133,6 @@ bool Application::GameLoop()
         m_pRenderTargetView.Get(), m_screenLayout);
 
     // UIはバックバッファ全体をビューポートにしてから描く
-    // （SpriteBatchはビューポートから射影行列を作るため、ここを揃える必要がある）
     D3D11_VIEWPORT fullVp = {};
     fullVp.Width = static_cast<float>(m_backBufferWidth);
     fullVp.Height = static_cast<float>(m_backBufferHeight);
@@ -138,7 +142,7 @@ bool Application::GameLoop()
 
     SceneManager::Instance().DrawUI(m_pDeviceContext.Get());
 
-    // ImGuiは最後にバックバッファへ直接描く（解像度に応じて自動で追従する）
+    // ImGuiは最後にバックバッファへ直接描く
     ImGui::Render();
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
 

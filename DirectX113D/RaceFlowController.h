@@ -23,7 +23,7 @@ public:
      */
     void Init(RaceManager* raceManager,
         std::shared_ptr<CarController> carController,
-        std::shared_ptr<CameraComponent> cameraComp,
+        CameraComponent* cameraComp,
         const TransformData* allOffset,
         ID3D11Device* device);
 
@@ -46,7 +46,7 @@ private:
 
     RaceManager* m_pRaceManager = nullptr;
     std::shared_ptr<CarController> m_carController;
-    std::shared_ptr<CameraComponent> m_cameraComp;
+    CameraComponent* m_cameraComp = nullptr; ///< カメラ（持ち主はカメラの GameObject）
     const TransformData* m_pAllOffset = nullptr;
     ID3D11Device* m_pDevice = nullptr;
 
