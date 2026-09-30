@@ -53,11 +53,10 @@ public:
         float specularStrength = 0.35f; ///< スペキュラの強さ
 
         // ---- 空（太陽の向きは上の光と同じものを使うので、空の太陽と光の向きが必ずそろう） ----
-        bool useAtmosphereSky = true;   ///< true: 大気散乱の式で空を描く / false: 写真（パノラマ画像）を貼る
         float skyBrightness = 1.0f;     ///< 空の明るさの倍率
         float skyHaze = 1.0f;           ///< もやの濃さの倍率（上げると白っぽく、太陽のまわりが明るくなる）
 
-        // ---- 雲（式で描く空のときだけ出る） ----
+        // ---- 雲 ----
         bool cloudsEnabled = true;      ///< 雲を出すか
         float cloudCoverage = 0.40f;    ///< 雲の量（0:晴れ ～ 1:くもり）
         float cloudSizeKm = 2.9f;       ///< 雲のかたまりの大きさの目安（km）

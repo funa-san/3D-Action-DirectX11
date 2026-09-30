@@ -83,7 +83,7 @@ void GameScene::InitStage()
 
     // GameObjectにSkyBoxコンポーネントを取り付け、初期化する
     auto skyComp = skyObject->AddComponent<SkyBoxComponent>();
-    skyComp->InitSkyBox(m_pDevice, L"Asset/Texture/Sky.dds");
+    skyComp->InitSkyBox(m_pDevice);
 
     // リストに登録すれば Update と Draw が自動で呼ばれる
     m_gameObjects.push_back(std::move(skyObject));

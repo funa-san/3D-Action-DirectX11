@@ -1,5 +1,6 @@
 #include "Sound.h"
 
+#include <algorithm>
 #include <iostream>
 
 #ifdef _XBOX //Big-Endian
@@ -19,100 +20,122 @@
 #define fourccDPDS 'sdpd'
 #endif
 
+namespace
+{
+    /// @brief 開いたファイルを、どの経路で抜けても閉じる
+    class FileHandle
+    {
+    public:
+        explicit FileHandle(HANDLE handle) : m_handle(handle) {}
+        ~FileHandle() { if (IsValid()) CloseHandle(m_handle); }
+
+        FileHandle(const FileHandle&) = delete;
+        FileHandle& operator=(const FileHandle&) = delete;
+
+        bool IsValid() const { return m_handle != INVALID_HANDLE_VALUE; }
+        HANDLE Get() const { return m_handle; }
+
+    private:
+        HANDLE m_handle;
+    };
+}
+
 //=============================================================================
 // 初期化
 //=============================================================================
 HRESULT Sound::Init()
 {
-	HRESULT hr;
+    // COM の初期化はここではしない（Application::Init が最初に行う）
+    // ここで初期化して失敗時に戻すと、同じ COM を使うテクスチャの読み込みまで壊れるため
+    HRESULT hr = XAudio2Create(&m_pXAudio2, 0);
+    if (FAILED(hr))
+    {
+        std::cout << "[Sound Error] Failed to create XAudio2. Sound is disabled." << std::endl;
+        Uninit();
+        return hr;
+    }
 
-	HANDLE hFile;
-	DWORD  dwChunkSize;
-	DWORD  dwChunkPosition;
-	DWORD  filetype;
+    // 音の出力先が無いPCではここで失敗する。音が出ないだけで、ゲームは続ける
+    hr = m_pXAudio2->CreateMasteringVoice(&m_pMasteringVoice);
+    if (FAILED(hr))
+    {
+        std::cout << "[Sound Error] No audio output device. Sound is disabled." << std::endl;
+        Uninit();
+        return hr;
+    }
 
-	// COMの初期化
-	hr = CoInitializeEx(NULL, COINIT_MULTITHREADED);
-	if (FAILED(hr)) {
-		CoUninitialize();
-		return -1;
-	}
+    // 1つ読めなくても、他の音は鳴らせるようにする（ボイスは鳴らす時に作る）
+    for (int i = 0; i < LABEL_COUNT; ++i)
+    {
+        LoadWave(i);
+    }
+    return S_OK;
+}
 
-	/**** Create XAudio2 ****/
-	hr = XAudio2Create(&m_pXAudio2, 0);
-	if (FAILED(hr)) {
-		CoUninitialize();
-		return -1;
-	}
+bool Sound::LoadWave(int index)
+{
+    const char* fileName = g_SoundParamList[index].filename;
+    const auto fail = [fileName](const char* reason)
+        {
+            std::cout << "[Sound Error] " << reason << ": " << fileName << std::endl;
+            return false;
+        };
 
-	/**** Create Mastering Voice ****/
-	hr = m_pXAudio2->CreateMasteringVoice(&m_pMasteringVoice);
-	if (FAILED(hr)) {
-		if (m_pXAudio2)	m_pXAudio2->Release();
-		CoUninitialize();
-		return -1;
-	}
+    FileHandle file(CreateFileA(fileName, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL));
+    if (!file.IsValid()) return fail("Failed to open file");
 
-	/**** Initalize Sound ****/
-	int maxCount = static_cast<int>(SOUND_LABEL_MAX);
-	for (int i = 0; i < maxCount; i++)
-	{
-		memset(&m_wfx[i], 0, sizeof(WAVEFORMATEXTENSIBLE));
-		memset(&m_buffer[i], 0, sizeof(XAUDIO2_BUFFER));
+    // チャンクの大きさがファイルより大きければ壊れている（そのまま確保するとメモリが足りずに落ちる）
+    const DWORD fileSize = GetFileSize(file.Get(), NULL);
+    const auto fitsInFile = [fileSize](DWORD position, DWORD size)
+        {
+            return static_cast<ULONGLONG>(position) + size <= fileSize;
+        };
 
-		// SoundData.h の設定テーブルからファイルパスを取得
-		hFile = CreateFileA(g_SoundParamList[i].filename, GENERIC_READ, FILE_SHARE_READ, NULL,
-			OPEN_EXISTING, 0, NULL);
+    DWORD chunkSize = 0;
+    DWORD chunkPosition = 0;
 
-		// 1つ読めなくても他の音は鳴らせるようにする。
-		// ここでreturnすると、ファイルが1つ欠けただけで全ての音が無音になる
-		if (hFile == INVALID_HANDLE_VALUE)
-		{
-			std::cout << "[Sound Error] Failed to open file: " << g_SoundParamList[i].filename << std::endl;
-			continue;
-		}
+    // RIFF の中身が WAVE か確かめる
+    DWORD fileType = 0;
+    if (FindChunk(file.Get(), fourccRIFF, chunkSize, chunkPosition) != S_OK
+        || ReadChunkData(file.Get(), &fileType, sizeof(DWORD), chunkPosition) != S_OK
+        || fileType != fourccWAVE)
+    {
+        return fail("Not a WAVE file");
+    }
 
-		if (SetFilePointer(hFile, 0, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER)
-		{
-			CloseHandle(hFile); // 早期離脱でもハンドルは必ず閉じる
-			continue;
-		}
+    // fmt の長さは形式によって違う（16〜40バイト）
+    // 入れ物より長い値をそのまま読むとメモリを壊すので、入る分だけ読む
+    if (FindChunk(file.Get(), fourccFMT, chunkSize, chunkPosition) != S_OK || !fitsInFile(chunkPosition, chunkSize))
+    {
+        return fail("Broken fmt chunk");
+    }
+    m_wfx[index] = {};
+    const DWORD formatSize = (std::min)(chunkSize, static_cast<DWORD>(sizeof(WAVEFORMATEXTENSIBLE)));
+    if (ReadChunkData(file.Get(), &m_wfx[index], formatSize, chunkPosition) != S_OK)
+    {
+        return fail("Broken fmt chunk");
+    }
 
-		// check the file type, should be fourccWAVE or 'XWMA'
-		FindChunk(hFile, fourccRIFF, dwChunkSize, dwChunkPosition);
-		ReadChunkData(hFile, &filetype, sizeof(DWORD), dwChunkPosition);
-		if (filetype != fourccWAVE)
-		{
-			CloseHandle(hFile);
-			continue;
-		}
+    // 音のデータ本体
+    if (FindChunk(file.Get(), fourccDATA, chunkSize, chunkPosition) != S_OK
+        || chunkSize == 0 || !fitsInFile(chunkPosition, chunkSize))
+    {
+        return fail("Broken data chunk");
+    }
+    m_DataBuffer[index].resize(chunkSize);
+    if (ReadChunkData(file.Get(), m_DataBuffer[index].data(), chunkSize, chunkPosition) != S_OK)
+    {
+        m_DataBuffer[index].clear();
+        return fail("Broken data chunk");
+    }
 
-		FindChunk(hFile, fourccFMT, dwChunkSize, dwChunkPosition);
-		ReadChunkData(hFile, &m_wfx[i], dwChunkSize, dwChunkPosition);
-
-		// fill out the audio data buffer with the contents of the fourccDATA chunk
-		FindChunk(hFile, fourccDATA, dwChunkSize, dwChunkPosition);
-		m_DataBuffer[i].resize(dwChunkSize);
-		ReadChunkData(hFile, m_DataBuffer[i].data(), dwChunkSize, dwChunkPosition);
-
-		CloseHandle(hFile);
-
-		// サブミットボイスで利用するサブミットバッファの設定
-		// pAudioDataはvectorの内部バッファを指すため、
-		// 以降このvectorをresizeするとポインタが無効になる点に注意
-		m_buffer[i].AudioBytes = dwChunkSize;
-		m_buffer[i].pAudioData = m_DataBuffer[i].data();
-		m_buffer[i].Flags = XAUDIO2_END_OF_STREAM;
-
-		if (g_SoundParamList[i].bLoop)
-			m_buffer[i].LoopCount = XAUDIO2_LOOP_INFINITE;
-		else
-			m_buffer[i].LoopCount = 0;
-
-		m_pXAudio2->CreateSourceVoice(&m_pSourceVoice[i], &(m_wfx[i].Format));
-	}
-
-	return hr;
+    // pAudioData は vector の中身を指すので、以降この vector の大きさを変えてはいけない
+    m_buffer[index] = {};
+    m_buffer[index].AudioBytes = chunkSize;
+    m_buffer[index].pAudioData = m_DataBuffer[index].data();
+    m_buffer[index].Flags = XAUDIO2_END_OF_STREAM;
+    m_buffer[index].LoopCount = g_SoundParamList[index].bLoop ? XAUDIO2_LOOP_INFINITE : 0;
+    return true;
 }
 
 //=============================================================================
@@ -120,30 +143,22 @@ HRESULT Sound::Init()
 //=============================================================================
 void Sound::Uninit(void)
 {
-	int maxCount = static_cast<int>(SOUND_LABEL_MAX);
-	for (int i = 0; i < maxCount; i++)
-	{
-		if (m_pSourceVoice[i])
-		{
-			m_pSourceVoice[i]->Stop(0);
-			m_pSourceVoice[i]->FlushSourceBuffers();
-			m_pSourceVoice[i]->DestroyVoice();
-			m_pSourceVoice[i] = nullptr;
-		}
-	}
+    for (int i = 0; i < LABEL_COUNT; ++i)
+    {
+        DestroySourceVoice(i);
+    }
 
-	if (m_pMasteringVoice) {
-		m_pMasteringVoice->DestroyVoice();
-		m_pMasteringVoice = nullptr;
-	}
+    if (m_pMasteringVoice)
+    {
+        m_pMasteringVoice->DestroyVoice();
+        m_pMasteringVoice = nullptr;
+    }
 
-	if (m_pXAudio2) {
-		m_pXAudio2->Release();
-		m_pXAudio2 = nullptr;
-	}
-
-	// COMの破棄
-	CoUninitialize();
+    if (m_pXAudio2)
+    {
+        m_pXAudio2->Release();
+        m_pXAudio2 = nullptr;
+    }
 }
 
 //=============================================================================
@@ -151,23 +166,28 @@ void Sound::Uninit(void)
 //=============================================================================
 void Sound::Play(SOUND_LABEL label)
 {
-	int index = static_cast<int>(label);
-	IXAudio2SourceVoice*& pSV = m_pSourceVoice[index];
+    const int index = static_cast<int>(label);
 
-	if (pSV != nullptr)
-	{
-		pSV->Stop(0);
-		pSV->FlushSourceBuffers();
-		pSV->DestroyVoice();
-		pSV = nullptr;
-	}
+    // 初期化や読み込みに失敗した音は鳴らさない（ここで止まるとゲームが落ちる）
+    if (!CanPlay(index)) return;
 
-	// ソースボイス作成
-	m_pXAudio2->CreateSourceVoice(&pSV, &(m_wfx[index].Format));
-	pSV->SubmitSourceBuffer(&(m_buffer[index]));
+    // 鳴っていれば止めて、最初から鳴らし直す
+    DestroySourceVoice(index);
 
-	// 再生
-	pSV->Start(0);
+    IXAudio2SourceVoice*& pSV = m_pSourceVoice[index];
+    if (FAILED(m_pXAudio2->CreateSourceVoice(&pSV, &m_wfx[index].Format)))
+    {
+        pSV = nullptr;
+        return;
+    }
+
+    if (FAILED(pSV->SubmitSourceBuffer(&m_buffer[index])))
+    {
+        DestroySourceVoice(index);
+        return;
+    }
+
+    pSV->Start(0);
 }
 
 //=============================================================================
@@ -175,13 +195,10 @@ void Sound::Play(SOUND_LABEL label)
 //=============================================================================
 void Sound::Stop(SOUND_LABEL label)
 {
-	int index = static_cast<int>(label);
-	if (m_pSourceVoice[index] == NULL) return;
+    const int index = static_cast<int>(label);
+    if (index < 0 || index >= LABEL_COUNT) return;
 
-	m_pSourceVoice[index]->Stop(0);
-	m_pSourceVoice[index]->FlushSourceBuffers();
-	m_pSourceVoice[index]->DestroyVoice();
-	m_pSourceVoice[index] = nullptr;
+    DestroySourceVoice(index);
 }
 
 //=============================================================================
@@ -189,23 +206,22 @@ void Sound::Stop(SOUND_LABEL label)
 //=============================================================================
 void Sound::Resume(SOUND_LABEL label)
 {
-	int index = static_cast<int>(label);
-	IXAudio2SourceVoice*& pSV = m_pSourceVoice[index];
-	if (pSV != nullptr)
-	{
-		pSV->Start(0);
-	}
+    if (IXAudio2SourceVoice* pSV = FindVoice(label))
+    {
+        pSV->Start(0);
+    }
 }
 
-bool Sound::IsPlaying(SOUND_LABEL label)
+bool Sound::IsPlaying(SOUND_LABEL label) const
 {
-	int index = static_cast<int>(label);
-	if (m_pSourceVoice[index] == nullptr) return false;
+    IXAudio2SourceVoice* pSV = FindVoice(label);
+    if (pSV == nullptr) return false;
 
-	XAUDIO2_VOICE_STATE state;
-	m_pSourceVoice[index]->GetState(&state);
-	// キューにバッファが残っていれば再生中とみなす
-	return state.BuffersQueued > 0;
+    XAUDIO2_VOICE_STATE state = {};
+    pSV->GetState(&state);
+
+    // キューにバッファが残っていれば再生中とみなす
+    return state.BuffersQueued > 0;
 }
 
 //=============================================================================
@@ -213,12 +229,38 @@ bool Sound::IsPlaying(SOUND_LABEL label)
 //=============================================================================
 void Sound::SetVolume(SOUND_LABEL label, float volume)
 {
-	int index = static_cast<int>(label);
-	if (m_pSourceVoice[index] != nullptr)
-	{
-		// XAudio2の機能を使ってボリュームを即座に変更する
-		m_pSourceVoice[index]->SetVolume(volume);
-	}
+    if (IXAudio2SourceVoice* pSV = FindVoice(label))
+    {
+        pSV->SetVolume(volume);
+    }
+}
+
+//=============================================================================
+// ボイスの管理
+//=============================================================================
+bool Sound::CanPlay(int index) const
+{
+    if (m_pXAudio2 == nullptr) return false;
+    if (index < 0 || index >= LABEL_COUNT) return false;
+    return !m_DataBuffer[index].empty();
+}
+
+IXAudio2SourceVoice* Sound::FindVoice(SOUND_LABEL label) const
+{
+    const int index = static_cast<int>(label);
+    if (index < 0 || index >= LABEL_COUNT) return nullptr;
+    return m_pSourceVoice[index];
+}
+
+void Sound::DestroySourceVoice(int index)
+{
+    IXAudio2SourceVoice*& pSV = m_pSourceVoice[index];
+    if (pSV == nullptr) return;
+
+    pSV->Stop(0);
+    pSV->FlushSourceBuffers();
+    pSV->DestroyVoice();
+    pSV = nullptr;
 }
 
 //=============================================================================
@@ -226,54 +268,51 @@ void Sound::SetVolume(SOUND_LABEL label, float volume)
 //=============================================================================
 HRESULT Sound::FindChunk(HANDLE hFile, DWORD fourcc, DWORD& dwChunkSize, DWORD& dwChunkDataPosition)
 {
-	HRESULT hr = S_OK;
-	if (INVALID_SET_FILE_POINTER == SetFilePointer(hFile, 0, NULL, FILE_BEGIN))
-		return HRESULT_FROM_WIN32(GetLastError());
-	DWORD dwChunkType;
-	DWORD dwChunkDataSize;
-	DWORD dwRIFFDataSize = 0;
-	DWORD dwFileType;
-	DWORD bytesRead = 0;
-	DWORD dwOffset = 0;
-	while (hr == S_OK)
-	{
-		DWORD dwRead;
-		if (0 == ReadFile(hFile, &dwChunkType, sizeof(DWORD), &dwRead, NULL))
-			hr = HRESULT_FROM_WIN32(GetLastError());
-		if (0 == ReadFile(hFile, &dwChunkDataSize, sizeof(DWORD), &dwRead, NULL))
-			hr = HRESULT_FROM_WIN32(GetLastError());
-		switch (dwChunkType)
-		{
-		case fourccRIFF:
-			dwRIFFDataSize = dwChunkDataSize;
-			dwChunkDataSize = 4;
-			if (0 == ReadFile(hFile, &dwFileType, sizeof(DWORD), &dwRead, NULL))
-				hr = HRESULT_FROM_WIN32(GetLastError());
-			break;
-		default:
-			if (INVALID_SET_FILE_POINTER == SetFilePointer(hFile, dwChunkDataSize, NULL, FILE_CURRENT))
-				return HRESULT_FROM_WIN32(GetLastError());
-		}
-		dwOffset += sizeof(DWORD) * 2;
-		if (dwChunkType == fourcc)
-		{
-			dwChunkSize = dwChunkDataSize;
-			dwChunkDataPosition = dwOffset;
-			return S_OK;
-		}
-		dwOffset += dwChunkDataSize;
-		if (bytesRead >= dwRIFFDataSize) return S_FALSE;
-	}
-	return S_OK;
+    if (SetFilePointer(hFile, 0, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER)
+        return HRESULT_FROM_WIN32(GetLastError());
+
+    DWORD offset = 0;
+    while (true)
+    {
+        DWORD chunkType = 0;
+        DWORD chunkDataSize = 0;
+        DWORD bytesRead = 0;
+
+        // ファイルの終わりまで読んでも見つからなければ諦める
+        // （以前はここを見ておらず、目的のチャンクが無いWAVで無限ループになっていた）
+        if (!ReadFile(hFile, &chunkType, sizeof(DWORD), &bytesRead, NULL) || bytesRead != sizeof(DWORD)) return S_FALSE;
+        if (!ReadFile(hFile, &chunkDataSize, sizeof(DWORD), &bytesRead, NULL) || bytesRead != sizeof(DWORD)) return S_FALSE;
+        offset += sizeof(DWORD) * 2;
+
+        // RIFF の中身は「種類(4バイト)＋子のチャンク」なので、種類の4バイトだけ進んで中へ入る
+        // それ以外のチャンクは中身を丸ごと飛ばす
+        if (chunkType == fourccRIFF)
+        {
+            chunkDataSize = sizeof(DWORD);
+        }
+
+        if (chunkType == fourcc)
+        {
+            dwChunkSize = chunkDataSize;
+            dwChunkDataPosition = offset;
+            return S_OK;
+        }
+
+        if (SetFilePointer(hFile, static_cast<LONG>(chunkDataSize), NULL, FILE_CURRENT) == INVALID_SET_FILE_POINTER)
+            return HRESULT_FROM_WIN32(GetLastError());
+        offset += chunkDataSize;
+    }
 }
 
 HRESULT Sound::ReadChunkData(HANDLE hFile, void* buffer, DWORD buffersize, DWORD bufferoffset)
 {
-	HRESULT hr = S_OK;
-	if (INVALID_SET_FILE_POINTER == SetFilePointer(hFile, bufferoffset, NULL, FILE_BEGIN))
-		return HRESULT_FROM_WIN32(GetLastError());
-	DWORD dwRead;
-	if (0 == ReadFile(hFile, buffer, buffersize, &dwRead, NULL))
-		hr = HRESULT_FROM_WIN32(GetLastError());
-	return hr;
+    if (SetFilePointer(hFile, static_cast<LONG>(bufferoffset), NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER)
+        return HRESULT_FROM_WIN32(GetLastError());
+
+    DWORD bytesRead = 0;
+    if (!ReadFile(hFile, buffer, buffersize, &bytesRead, NULL))
+        return HRESULT_FROM_WIN32(GetLastError());
+
+    // 途中でファイルが終わっていたら、壊れたファイルとして扱う
+    return (bytesRead == buffersize) ? S_OK : E_FAIL;
 }

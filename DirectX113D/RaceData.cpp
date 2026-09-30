@@ -2,15 +2,8 @@
 
 void RaceData::Init()
 {
-    m_currentLap = 0;
-    m_virtualLap = 0;
-    m_currentLapTime = 0.0f;
-    m_passedHalfway = false;
-    m_hasStartedRace = false;
-    m_currentPointIndex = 0;
-    m_currentRank = 1;
-    m_isFinished = false;
-    m_isInitializedProg = false;
+    // すべての項目を既定値に戻す（1つずつ書くと、項目を足した時に戻し忘れる）
+    *this = RaceData{};
 }
 
 

@@ -34,6 +34,9 @@ bool LobbyRoom::SetReady(uint8_t id, bool isReady)
 
 bool LobbyRoom::ToggleReady(uint8_t id)
 {
+    // 部屋にいない人の状態は作らない（SetReady と同じ決まり）
+    if (!Contains(id)) return false;
+
     bool& isReady = m_readyStates[id];
     isReady = !isReady;
     return isReady;

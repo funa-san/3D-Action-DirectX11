@@ -330,7 +330,7 @@ void LobbyScene::SetupShowroom(ID3D11Device* device)
 
     // スカイボックス
     auto skyBoxObj = std::make_unique<GameObject>();
-    skyBoxObj->AddComponent<SkyBoxComponent>()->InitSkyBox(device, L"Asset/Texture/Sky.dds");
+    skyBoxObj->AddComponent<SkyBoxComponent>()->InitSkyBox(device);
     m_skyBoxObject = skyBoxObj.get();
     m_gameObjects.push_back(std::move(skyBoxObj));
 

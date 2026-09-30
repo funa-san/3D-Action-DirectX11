@@ -385,9 +385,9 @@ void MultiplayerManager::ReceiveUdp(float dt)
     m_received.Clear();
     m_connection.ReceiveUdp(m_received);
 
+    // 帯域は届いたバイト数そのもので数える
     // 帯域の計測はロビーでもレース中でも毎フレーム行う
-    m_diagnostics.AddReceivedBytes(m_received.carUpdates.size() * sizeof(PacketCarUpdate));
-    m_diagnostics.AddReceivedBytes(m_received.pings.size() * sizeof(PacketPing));
+    m_diagnostics.AddReceivedBytes(m_received.receivedBytes);
     m_diagnostics.UpdateBandwidth(dt);
 
     for (const PacketPing& ping : m_received.pings)

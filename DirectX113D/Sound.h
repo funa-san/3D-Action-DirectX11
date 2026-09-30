@@ -1,6 +1,9 @@
 /**
  * @file Sound.h
  * @brief XAudio2を用いたサウンド再生・管理を行うシングルトンクラス
+ * @details
+ * 初期化やファイルの読み込みに失敗しても、その音が鳴らないだけでゲームは止めない。
+ * COM の初期化はアプリ（Application::Init）が行う（テクスチャの読み込みも COM を使うため）。
  */
 #pragma once
 #include <xaudio2.h>
@@ -15,12 +18,39 @@
   */
 class Sound {
 private:
+    static constexpr int LABEL_COUNT = static_cast<int>(SOUND_LABEL_MAX); ///< サウンドの数
+
     IXAudio2* m_pXAudio2 = nullptr;                        ///< XAudio2メインインターフェース
-    IXAudio2MasteringVoice* m_pMasteringVoice = nullptr;    ///< マスターボイス
-    IXAudio2SourceVoice* m_pSourceVoice[static_cast<int>(SOUND_LABEL_MAX)] = {};       ///< 各サウンドのソースボイス
-    WAVEFORMATEXTENSIBLE m_wfx[static_cast<int>(SOUND_LABEL_MAX)] = {};                ///< WAVフォーマット情報
-    XAUDIO2_BUFFER m_buffer[static_cast<int>(SOUND_LABEL_MAX)] = {};                   ///< オーディオバッファ
-    std::vector<BYTE> m_DataBuffer[static_cast<int>(SOUND_LABEL_MAX)];                 ///< 読み込んだ音声データの生バイナリ
+    IXAudio2MasteringVoice* m_pMasteringVoice = nullptr;   ///< マスターボイス
+    IXAudio2SourceVoice* m_pSourceVoice[LABEL_COUNT] = {}; ///< 各サウンドのソースボイス（鳴らしている間だけある）
+    WAVEFORMATEXTENSIBLE m_wfx[LABEL_COUNT] = {};          ///< WAVフォーマット情報
+    XAUDIO2_BUFFER m_buffer[LABEL_COUNT] = {};             ///< オーディオバッファ
+    std::vector<BYTE> m_DataBuffer[LABEL_COUNT];           ///< 読み込んだ音声データ（空なら読み込めていない）
+
+    /**
+     * @brief WAVファイルを1つ読み込み、再生用のバッファを用意する
+     * @param index 読み込むサウンドの番号
+     * @return 読み込めたら true
+     */
+    bool LoadWave(int index);
+
+    /**
+     * @brief 鳴らせる状態か（XAudio2 の初期化に成功し、そのファイルを読み込めているか）
+     * @param index サウンドの番号
+     */
+    bool CanPlay(int index) const;
+
+    /**
+     * @brief 今あるソースボイスを返す
+     * @return 番号が範囲外か、鳴らしていなければ nullptr
+     */
+    IXAudio2SourceVoice* FindVoice(SOUND_LABEL label) const;
+
+    /**
+     * @brief ソースボイスを止めて破棄する（無ければ何もしない）
+     * @param index サウンドの番号
+     */
+    void DestroySourceVoice(int index);
 
     HRESULT FindChunk(HANDLE hFile, DWORD fourcc, DWORD& dwChunkSize, DWORD& dwChunkDataPosition);
     HRESULT ReadChunkData(HANDLE hFile, void* buffer, DWORD buffersize, DWORD bufferoffset);
@@ -43,18 +73,19 @@ public:
     }
 
     /**
-     * @brief サウンドシステムの初期化および全サウンドファイルのロードを行う
+     * @brief XAudio2 の初期化と、全サウンドファイルの読み込みを行う
+     * @details COM はこれより前に初期化しておくこと。失敗しても、以後の Play などは何もしないだけで落ちない
      * @return HRESULT 処理結果 (S_OKで成功)
      */
     HRESULT Init(void);
 
     /**
-     * @brief サウンドシステムおよび全リソースの解放を行う
+     * @brief サウンドシステムおよび全リソースの解放を行う（初期化していなくても呼んでよい）
      */
     void Uninit(void);
 
     /**
-     * @brief 指定したサウンドを再生する
+     * @brief 指定したサウンドを最初から再生する
      * @param label 再生するサウンドのラベル
      */
     void Play(SOUND_LABEL label);
@@ -71,9 +102,9 @@ public:
      */
     void Resume(SOUND_LABEL label);
 
-    // 現在その音が鳴っているかを判定する
-    bool IsPlaying(SOUND_LABEL label);
+    /// @brief 現在その音が鳴っているか
+    bool IsPlaying(SOUND_LABEL label) const;
 
-    // 音量を変更する
+    /// @brief 音量を変更する（鳴らしていない音には何もしない）
     void SetVolume(SOUND_LABEL label, float volume);
 };

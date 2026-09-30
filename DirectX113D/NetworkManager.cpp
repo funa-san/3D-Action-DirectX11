@@ -72,6 +72,9 @@ void NetworkManager::Release()
     m_clientSequences.fill(0);
     m_hasSequence.fill(false);
 
+    // 順序逆転の再現で預かっていたパケットも捨てる（次のセッションに古い座標が混ざらないように）
+    m_hasHeldPkt = false;
+
     // トークンは入室ごとに変わるので、前回のものは捨てる
     m_sessionToken = NO_SESSION_TOKEN;
     m_corruptNextToken = false;
@@ -139,7 +142,9 @@ void NetworkManager::ReceivePackets(ReceivedPackets& out)
             break;
         }
 
+        // 帯域の計測用に、捨てるものも含めて届いたバイト数をすべて数える
         out.datagramCount++;
+        out.receivedBytes += static_cast<size_t>(bytesReceived);
         DispatchDatagram(buffer, static_cast<size_t>(bytesReceived), out);
     }
 }

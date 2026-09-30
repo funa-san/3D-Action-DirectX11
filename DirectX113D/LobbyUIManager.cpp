@@ -5,6 +5,7 @@
 #include "Sound.h"
 #include "TimeManager.h"
 #include "MathUtility.h"
+#include "JsonRead.h"
 
 #include <cmath>
 #include <imgui.h>
@@ -394,50 +395,36 @@ void LobbyUIManager::SaveConfig()
 
 void LobbyUIManager::LoadConfig()
 {
-    std::ifstream file(m_lobbyConfigPath);
-    if (!file.is_open()) return;
-
+    // ファイルが無い・壊れている時は、既定値のまま起動する
     json j;
-    try { file >> j; }
-    catch (...) { return; }
+    if (!JsonRead::LoadFile(m_lobbyConfigPath, j)) return;
 
-    if (j.contains("startPrompt")) {
-        m_startPromptPos = { j["startPrompt"]["pos"][0], j["startPrompt"]["pos"][1] };
-        m_startPromptScale = { j["startPrompt"]["scale"][0], j["startPrompt"]["scale"][1] };
-    }
-    if (j.contains("solo")) {
-        m_soloTargetPos = { j["solo"]["targetPos"][0], j["solo"]["targetPos"][1] };
-        m_soloScale = { j["solo"]["scale"][0], j["solo"]["scale"][1] };
-    }
-    if (j.contains("multi")) {
-        m_multiTargetPos = { j["multi"]["targetPos"][0], j["multi"]["targetPos"][1] };
-        m_multiScale = { j["multi"]["scale"][0], j["multi"]["scale"][1] };
-    }
-    if (j.contains("bars")) {
-        for (int i = 0; i < 4; ++i)
+    // 形の違う項目は読み飛ばす（手で書き換えたファイルでも落ちない）
+    const json& startPrompt = JsonRead::Child(j, "startPrompt");
+    JsonRead::Float2(JsonRead::Child(startPrompt, "pos"), m_startPromptPos);
+    JsonRead::Float2(JsonRead::Child(startPrompt, "scale"), m_startPromptScale);
+
+    const json& solo = JsonRead::Child(j, "solo");
+    JsonRead::Float2(JsonRead::Child(solo, "targetPos"), m_soloTargetPos);
+    JsonRead::Float2(JsonRead::Child(solo, "scale"), m_soloScale);
+
+    const json& multi = JsonRead::Child(j, "multi");
+    JsonRead::Float2(JsonRead::Child(multi, "targetPos"), m_multiTargetPos);
+    JsonRead::Float2(JsonRead::Child(multi, "scale"), m_multiScale);
+
+    const json& bars = JsonRead::Child(j, "bars");
+    for (size_t i = 0; i < m_playerBarTargetPos.size(); ++i)
+    {
+        if (JsonRead::Float2(JsonRead::Element(JsonRead::Child(bars, "pos"), i), m_playerBarTargetPos[i]))
         {
-            if (j["bars"].contains("pos") && j["bars"]["pos"].size() > i) {
-                m_playerBarTargetPos[i].x = j["bars"]["pos"][i][0];
-                m_playerBarTargetPos[i].y = j["bars"]["pos"][i][1];
-                if (m_playerBarTargetPos[i].x < 0.0f) m_playerBarTargetPos[i].x = 640.0f;
-            }
-
-            if (j["bars"].contains("waitTextOffset") && j["bars"]["waitTextOffset"].size() > i) {
-                m_waitTextOffset[i] = { j["bars"]["waitTextOffset"][i][0], j["bars"]["waitTextOffset"][i][1] };
-            }
-            if (j["bars"].contains("waitTextScale") && j["bars"]["waitTextScale"].size() > i) {
-                m_waitTextScale[i] = j["bars"]["waitTextScale"][i];
-            }
-
-            if (j["bars"].contains("readyTextOffset") && j["bars"]["readyTextOffset"].size() > i) {
-                m_readyTextOffset[i] = { j["bars"]["readyTextOffset"][i][0], j["bars"]["readyTextOffset"][i][1] };
-            }
-            if (j["bars"].contains("readyTextScale") && j["bars"]["readyTextScale"].size() > i) {
-                m_readyTextScale[i] = j["bars"]["readyTextScale"][i];
-            }
+            // 画面の左の外に置かれた値は使わず、中央に戻す
+            if (m_playerBarTargetPos[i].x < 0.0f) m_playerBarTargetPos[i].x = 640.0f;
         }
-        if (j["bars"].contains("scale")) {
-            m_playerBarScale = { j["bars"]["scale"][0], j["bars"]["scale"][1] };
-        }
+
+        JsonRead::Float2(JsonRead::Element(JsonRead::Child(bars, "waitTextOffset"), i), m_waitTextOffset[i]);
+        JsonRead::Float(JsonRead::Element(JsonRead::Child(bars, "waitTextScale"), i), m_waitTextScale[i]);
+        JsonRead::Float2(JsonRead::Element(JsonRead::Child(bars, "readyTextOffset"), i), m_readyTextOffset[i]);
+        JsonRead::Float(JsonRead::Element(JsonRead::Child(bars, "readyTextScale"), i), m_readyTextScale[i]);
     }
+    JsonRead::Float2(JsonRead::Child(bars, "scale"), m_playerBarScale);
 }

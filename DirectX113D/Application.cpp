@@ -10,15 +10,18 @@
 #include "ParticleSystem.h"
 #include "Input.h"
 #include "LogConsole.h"
+#include "StringUtility.h"
 
 #include <timeapi.h>
 #pragma comment(lib, "winmm.lib")
 
+#include <dxgi1_6.h>
+#pragma comment(lib, "dxgi.lib")
+
 #include <iostream>
 #include <imgui.h>
-#include <imgui_impl_win32.h> 
+#include <imgui_impl_win32.h>
 #include <imgui_impl_dx11.h>
-#include <dxgi.h>
 #include <filesystem>
 #include <string>
 
@@ -51,6 +54,35 @@ namespace
             if (io.Fonts->AddFontFromFileTTF(path.c_str(), FONT_SIZE) != nullptr) return true;
         }
         return false;
+    }
+
+    /**
+     * @brief 性能の高いGPUを Windows に聞いて選ぶ
+     * @details main.cpp の NvOptimusEnablement は、ドライバーが読んでくれないと効かない。
+     *          こちらは Windows の機能なので、GPUが2つあるノートPCでも確実に高性能な方を選べる
+     * @return 見つからなければ nullptr（その時は Windows が選ぶ既定のGPUを使う）
+     */
+    Microsoft::WRL::ComPtr<IDXGIAdapter1> FindHighPerformanceAdapter()
+    {
+        // IDXGIFactory6 は Windows 10 (1803) より前には無い。作れなければ既定のGPUに任せる
+        Microsoft::WRL::ComPtr<IDXGIFactory6> factory;
+        if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(factory.GetAddressOf())))) return nullptr;
+
+        Microsoft::WRL::ComPtr<IDXGIAdapter1> adapter;
+        for (UINT i = 0;
+            SUCCEEDED(factory->EnumAdapterByGpuPreference(
+                i, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, IID_PPV_ARGS(adapter.ReleaseAndGetAddressOf())));
+            ++i)
+        {
+            DXGI_ADAPTER_DESC1 desc = {};
+            if (FAILED(adapter->GetDesc1(&desc))) continue;
+
+            // CPUで描くソフトウェアのアダプター（Microsoft Basic Render Driver）は飛ばす
+            if (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) continue;
+
+            return adapter;
+        }
+        return nullptr;
     }
 }
 
@@ -151,20 +183,8 @@ void Application::UpdateScreenLayout(float reservedRightWidth)
     SpriteManager::Instance().SetScreenLayout(m_screenLayout);
 }
 
-void Application::Init(HINSTANCE hInst)
+bool Application::CreateDeviceAndSwapChain()
 {
-#ifdef _DEBUG
-    // std::cout のログを、ゲーム画面の下のコンソールにも出す（元のコンソールにもそのまま出る）
-    LogConsole::Instance().Install();
-#endif
-
-    // Sleepの精度を1msまで上げる（フレームリミッターの精度確保）
-    timeBeginPeriod(1);
-
-    m_window.Init(hInst);
-
-    UINT msaaQuality = 0;
-
     // スワップチェーンの基本設定
     DXGI_SWAP_CHAIN_DESC sd = {};
     sd.BufferCount = 1;
@@ -179,39 +199,112 @@ void Application::Init(HINSTANCE hInst)
     sd.SampleDesc.Quality = 0;
     sd.Windowed = TRUE;
 
-    // デバイスとスワップチェーンの同時作成
-    D3D11CreateDeviceAndSwapChain(
-        nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0,
-        D3D11_SDK_VERSION, &sd, m_pSwapChain.GetAddressOf(), m_pDevice.GetAddressOf(), nullptr, m_pDeviceContext.GetAddressOf()
-    );
+    // シェーダーは Shader Model 5.0 で書いているので、DirectX 11.0 の機能が使えるGPUだけを使う
+    const D3D_FEATURE_LEVEL featureLevels[] = { D3D_FEATURE_LEVEL_11_0 };
 
-    m_pDevice->CheckMultisampleQualityLevels(
-        DXGI_FORMAT_R8G8B8A8_UNORM,
-        4,
-        &msaaQuality
-    );
-
-    // DXGIが既定で持つAlt+Enterの排他的全画面切り替えを無効化する
-    // 排他的全画面はAlt+Tabが重く、ResizeBuffersの扱いも複雑になるため、
-    // 自前のボーダーレス全画面へ一本化する
-    Microsoft::WRL::ComPtr<IDXGIDevice> dxgiDevice;
-    if (SUCCEEDED(m_pDevice.As(&dxgiDevice)))
+    // 上から順に試す：性能の高いGPU → Windows が選ぶ既定のGPU → CPUで描くソフトウェア描画（WARP）
+    // （GPUを渡す時は、ドライバーの種類を UNKNOWN にする決まり）
+    struct Candidate
     {
-        Microsoft::WRL::ComPtr<IDXGIAdapter> adapter;
-        if (SUCCEEDED(dxgiDevice->GetAdapter(adapter.GetAddressOf())))
+        IDXGIAdapter* adapter;
+        D3D_DRIVER_TYPE driverType;
+    };
+    const Microsoft::WRL::ComPtr<IDXGIAdapter1> highPerformanceAdapter = FindHighPerformanceAdapter();
+    const Candidate candidates[] =
+    {
+        { highPerformanceAdapter.Get(), D3D_DRIVER_TYPE_UNKNOWN },
+        { nullptr,                      D3D_DRIVER_TYPE_HARDWARE },
+        { nullptr,                      D3D_DRIVER_TYPE_WARP },
+    };
+
+    HRESULT hr = E_FAIL;
+    for (const Candidate& candidate : candidates)
+    {
+        // 性能の高いGPUが見つからなかった時は、その候補を飛ばす
+        if (candidate.driverType == D3D_DRIVER_TYPE_UNKNOWN && candidate.adapter == nullptr) continue;
+
+        hr = D3D11CreateDeviceAndSwapChain(
+            candidate.adapter, candidate.driverType, nullptr, 0,
+            featureLevels, ARRAYSIZE(featureLevels), D3D11_SDK_VERSION,
+            &sd, m_pSwapChain.ReleaseAndGetAddressOf(), m_pDevice.ReleaseAndGetAddressOf(),
+            nullptr, m_pDeviceContext.ReleaseAndGetAddressOf());
+        if (SUCCEEDED(hr))
         {
-            Microsoft::WRL::ComPtr<IDXGIFactory> factory;
-            if (SUCCEEDED(adapter->GetParent(IID_PPV_ARGS(factory.GetAddressOf()))))
+            if (candidate.driverType == D3D_DRIVER_TYPE_WARP)
             {
-                factory->MakeWindowAssociation(m_window.GetWindowHandle(), DXGI_MWA_NO_ALT_ENTER);
+                std::cout << "[Render Warning] No usable GPU was found. Using the software renderer (WARP). It will be slow." << std::endl;
             }
+            break;
+        }
+    }
+
+    if (FAILED(hr))
+    {
+        std::cout << "[Fatal Error] Failed to create the Direct3D 11 device. Error: 0x"
+            << std::hex << static_cast<unsigned long>(hr) << std::dec << std::endl;
+        return false;
+    }
+
+    // 実際に使っているGPUの名前をログに出す（内蔵GPUで動いていないかをすぐ確かめられるように）
+    Microsoft::WRL::ComPtr<IDXGIDevice> dxgiDevice;
+    Microsoft::WRL::ComPtr<IDXGIAdapter> adapter;
+    if (SUCCEEDED(m_pDevice.As(&dxgiDevice)) && SUCCEEDED(dxgiDevice->GetAdapter(adapter.GetAddressOf())))
+    {
+        DXGI_ADAPTER_DESC desc = {};
+        if (SUCCEEDED(adapter->GetDesc(&desc)))
+        {
+            std::cout << "[Render] GPU: " << StringUtility::ToUtf8(desc.Description) << std::endl;
+        }
+
+        // DXGIが既定で持つAlt+Enterの排他的全画面切り替えを無効化する
+        // 排他的全画面はAlt+Tabが重く、ResizeBuffersの扱いも複雑になるため、
+        // 自前のボーダーレス全画面へ一本化する
+        Microsoft::WRL::ComPtr<IDXGIFactory> factory;
+        if (SUCCEEDED(adapter->GetParent(IID_PPV_ARGS(factory.GetAddressOf()))))
+        {
+            factory->MakeWindowAssociation(m_window.GetWindowHandle(), DXGI_MWA_NO_ALT_ENTER);
         }
     }
 
     // レンダーターゲットビューの生成
     Microsoft::WRL::ComPtr<ID3D11Texture2D> pBackBuffer;
-    m_pSwapChain->GetBuffer(0, IID_PPV_ARGS(&pBackBuffer));
-    m_pDevice->CreateRenderTargetView(pBackBuffer.Get(), nullptr, m_pRenderTargetView.GetAddressOf());
+    if (FAILED(m_pSwapChain->GetBuffer(0, IID_PPV_ARGS(pBackBuffer.GetAddressOf())))
+        || FAILED(m_pDevice->CreateRenderTargetView(pBackBuffer.Get(), nullptr, m_pRenderTargetView.GetAddressOf())))
+    {
+        std::cout << "[Fatal Error] Failed to create the back buffer view." << std::endl;
+        return false;
+    }
+    return true;
+}
+
+bool Application::Init(HINSTANCE hInst)
+{
+#ifdef _DEBUG
+    // std::cout のログを、ゲーム画面の下のコンソールにも出す（元のコンソールにもそのまま出る）
+    LogConsole::Instance().Install();
+#endif
+
+    // COM はテクスチャの読み込み(WIC)と音(XAudio2)の両方が使うので、アプリが最初に1回だけ初期化する
+    // （以前は Sound の中で初期化していたため、音の初期化に失敗するとテクスチャまで読めなくなっていた）
+    if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)))
+    {
+        std::cout << "[Fatal Error] Failed to initialize COM." << std::endl;
+        return false;
+    }
+    m_isComInitialized = true;
+
+    // Sleepの精度を1msまで上げる（フレームリミッターの精度確保）
+    timeBeginPeriod(1);
+    m_isTimerPeriodSet = true;
+
+    if (!m_window.Init(hInst))
+    {
+        std::cout << "[Fatal Error] Failed to create the window." << std::endl;
+        return false;
+    }
+
+    // デバイスが無いと何も描けないので、作れなければ起動をやめる
+    if (!CreateDeviceAndSwapChain()) return false;
 
     D3D11_VIEWPORT vp;
     vp.Width = 1280.0f;
@@ -240,7 +333,7 @@ void Application::Init(HINSTANCE hInst)
     // シーン共通の光源バッファを生成する
     LightingManager::Instance().Init(m_pDevice.Get());
 
-    // ポストプロセス用のオフスクリーン描画先を生成する（MSAAはバックバッファと揃える）
+    // ポストプロセス用のオフスクリーン描画先を生成する（4倍のMSAAで描き、Resolve で1枚にまとめてから使う）
     if (!m_sceneRT.Init(m_pDevice.Get(), 1280, 720, 4))
     {
         std::cout << "[Render Error] Failed to create the offscreen render target." << std::endl;
@@ -250,7 +343,7 @@ void Application::Init(HINSTANCE hInst)
         std::cout << "[Render Error] Failed to initialize post process." << std::endl;
     }
 
-    // サウンドシステム初期化
+    // サウンドシステム初期化（失敗しても音が出ないだけで、ゲームは続ける）
     Sound::Instance().Init();
 
     // 初期シーンのロード開始
@@ -270,6 +363,8 @@ void Application::Init(HINSTANCE hInst)
     {
         std::cout << "[Render Error] Failed to initialize particle system." << std::endl;
     }
+
+    return true;
 }
 
 void Application::Loop()
@@ -291,12 +386,11 @@ void Application::Loop()
 
 void Application::Terminate()
 {
-    // 二重解放を防ぐためのガード処理
-    static bool isTerminated = false;
-    if (isTerminated) return;
-    isTerminated = true;
+    // 二重に呼ばれても1回だけ行う
+    if (m_isTerminated) return;
+    m_isTerminated = true;
 
-    // ImGuiのリソース解放
+    // ImGuiのリソース解放（初期化の途中で失敗した時は、作れた所まで）
     if (ImGui::GetCurrentContext())
     {
         if (ImGui::GetIO().BackendRendererUserData != nullptr)
@@ -306,13 +400,25 @@ void Application::Terminate()
         }
         ImGui::DestroyContext();
     }
-    // サウンドシステム解放
+
+    // サウンドシステム解放（初期化に失敗していても安全に呼べる）
     Sound::Instance().Uninit();
 
     m_window.Terminate();
 
     // タイマー精度を元に戻す
-    timeEndPeriod(1);
+    if (m_isTimerPeriodSet)
+    {
+        timeEndPeriod(1);
+        m_isTimerPeriodSet = false;
+    }
+
+    // COM は音の片付けが済んでから戻す
+    if (m_isComInitialized)
+    {
+        CoUninitialize();
+        m_isComInitialized = false;
+    }
 
     // std::cout の出力先を元に戻す（この後に書かれたログも、元のコンソールへ出るように）
     LogConsole::Instance().Uninstall();

@@ -129,6 +129,7 @@
     <ClInclude Include="ICarInput.h" />
     <ClInclude Include="Input.h" />
     <ClInclude Include="IRaceVehicle.h" />
+    <ClInclude Include="JsonRead.h" />
     <ClInclude Include="LightingManager.h" />
     <ClInclude Include="LobbyRoom.h" />
     <ClInclude Include="LobbyScene.h" />
@@ -173,6 +174,7 @@
     <ClInclude Include="StageEditorUI.h" />
     <ClInclude Include="StageManager.h" />
     <ClInclude Include="StageObject.h" />
+    <ClInclude Include="StringUtility.h" />
     <ClInclude Include="TcpNetworkManager.h" />
     <ClInclude Include="TimeManager.h" />
     <ClInclude Include="TitleScene.h" />
@@ -312,6 +314,10 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
+    <None Include="Shader\Atmosphere.hlsli" />
+    <None Include="Shader\Clouds.hlsli" />
+    <None Include="Shader\SkyCommon.hlsli" />
+    <None Include="Shader\ToneMapping.hlsli" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>17.0</VCProjectVersion>

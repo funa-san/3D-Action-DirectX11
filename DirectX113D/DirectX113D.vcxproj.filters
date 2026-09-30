@@ -611,6 +611,12 @@
     <ClInclude Include="EditorPanels.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="StringUtility.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="JsonRead.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Shader\VertexShader.hlsl">
@@ -664,5 +670,17 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
+    <None Include="Shader\Clouds.hlsli">
+      <Filter>リソース ファイル</Filter>
+    </None>
+    <None Include="Shader\SkyCommon.hlsli">
+      <Filter>リソース ファイル</Filter>
+    </None>
+    <None Include="Shader\Atmosphere.hlsli">
+      <Filter>リソース ファイル</Filter>
+    </None>
+    <None Include="Shader\ToneMapping.hlsli">
+      <Filter>リソース ファイル</Filter>
+    </None>
   </ItemGroup>
 </Project>

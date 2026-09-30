@@ -28,17 +28,8 @@ struct PS_IN
     float2 uv : TEXCOORD0;
 };
 
-// ACESフィルミックトーンマップの近似式
-// 単純なclampと違い、明るい部分が白飛びせず滑らかに収束する
-float3 ACESFilmic(float3 x)
-{
-    const float a = 2.51f;
-    const float b = 0.03f;
-    const float c = 2.43f;
-    const float d = 0.59f;
-    const float e = 0.14f;
-    return saturate((x * (a * x + b)) / (x * (c * x + d) + e));
-}
+// ACES トーンマップ（空のシェーダーが打ち消す逆関数と同じ係数を使うため、共通のファイルに置いている）
+#include "ToneMapping.hlsli"
 
 /**
  * 中心から放射状に流れるブラー

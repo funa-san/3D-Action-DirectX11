@@ -1,8 +1,8 @@
 #include <Windows.h>
+#include <memory>
 #include "Application.h"
 
 // GPUが2つあるノートPCで、内蔵GPUではなく性能の高いGPUを使うようドライバーに伝える
-// （実行ファイルがこの名前の値を公開していると、NVIDIA / AMD のドライバーが高性能側を選ぶ）
 extern "C"
 {
 	__declspec(dllexport) DWORD NvOptimusEnablement = 0x00000001;
@@ -15,18 +15,24 @@ int WINAPI WinMain(
 	_In_ LPSTR lpCmdLine,
 	_In_ int nShowCmd)
 {
-	Application* application = new Application();
+	// delete を書き忘れても解放されるよう、unique_ptr で持つ
+	auto application = std::make_unique<Application>();
 
-	// アプリ初期化
-	application->Init(hInstance);
+	// 初期化に失敗したら、ループには入らない
+	const bool isInitialized = application->Init(hInstance);
+	if (isInitialized)
+	{
+		application->Loop();
+	}
 
-	// ループ : アプリメインの実装をかく
-	application->Loop();
-
-	// アプリ終了処理
+	// 途中で失敗していても、作れた分だけ片付ける
 	application->Terminate();
 
-	delete(application);
-
+	// 何も表示されずに終わると原因が分からないので、失敗したことだけは知らせる（詳しくはコンソールのログ）
+	if (!isInitialized)
+	{
+		MessageBoxW(nullptr, L"起動に失敗しました。コンソールのログを確認してください。", L"起動エラー", MB_OK | MB_ICONERROR);
+		return 1;
+	}
 	return 0;
 }

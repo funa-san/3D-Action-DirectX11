@@ -61,8 +61,10 @@ bool TcpNetworkManager::Connect(const std::string& ip, uint16_t port)
     // ノンブロッキング状態のため、接続要求を出して即座に処理が戻る
     connect(m_socket, (struct sockaddr*)&serverAddr, sizeof(serverAddr));
 
-    // ゲームのメインループを止めないために、
-    // select関数を用いて最大50ミリ秒だけ接続結果を待つ
+    // 接続の結果を select で最大 CONNECT_TIMEOUT_MS だけ待つ
+    // この間はゲームループが止まる（オンラインのボタンを押した時の1回だけなので許容している）
+    constexpr long CONNECT_TIMEOUT_MS = 1000;
+
     fd_set writeSet;
     FD_ZERO(&writeSet);
     FD_SET(m_socket, &writeSet);
@@ -72,10 +74,10 @@ bool TcpNetworkManager::Connect(const std::string& ip, uint16_t port)
     FD_SET(m_socket, &errorSet);
 
     timeval timeout;
-    timeout.tv_sec = 1;
-    timeout.tv_usec = 0;
+    timeout.tv_sec = CONNECT_TIMEOUT_MS / 1000;
+    timeout.tv_usec = (CONNECT_TIMEOUT_MS % 1000) * 1000;
 
-    int result = select(0, nullptr, &writeSet, &errorSet, &timeout);
+    const int result = select(0, nullptr, &writeSet, &errorSet, &timeout);
 
     // タイムアウト、またはエラーフラグが立った場合
     if (result <= 0 || FD_ISSET(m_socket, &errorSet))

@@ -26,7 +26,6 @@ void StageEditorScene::Init(ID3D11Device* device)
     // スカイボックスの初期化
     m_pSkyBox = std::make_unique<SkyBox>();
     m_pSkyBox->Init(device);
-    m_pSkyBox->LoadTexture(device, L"Asset/Texture/Sky.dds");
 
     // マップマネージャーの初期化
     std::vector<DirectX::XMFLOAT3> loadedPoints;

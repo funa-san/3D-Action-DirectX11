@@ -3,34 +3,37 @@
 #include "PostProcess.h"
 
 #include <algorithm>
-#include <iostream>
-#include <d3dcompiler.h>
-#include <DDSTextureLoader.h>
 #include <cmath>
+#include <cstddef>
+#include <iostream>
 #include <random>
 #include <vector>
+#include <d3dcompiler.h>
 
 #pragma comment(lib, "d3dcompiler.lib")
 
-/// @brief 空のシェーダーへ送る値（PS_SkyBox.hlsl の SkyBoxBuffer と同じ並び）
+/// @brief 空のシェーダーへ送る値（Shader/SkyCommon.hlsli の SkyBoxBuffer と同じ並び）
 struct SkyBoxBufferData {
     DirectX::XMMATRIX wvp;
+
     DirectX::XMFLOAT3 sunDir;      ///< 地面から太陽へ向かう向き
     float timeOfDay;               ///< 0:昼 ～ 1:夜
+
     float brightness;              ///< 空の明るさの倍率
     float haze;                    ///< もやの濃さの倍率
-    float useAtmosphere;           ///< 1: 式で描く 0: 写真を貼る
     float exposure;                ///< ポストプロセスの露出
     float toneMapCompensation;     ///< 1: 後段のトーンマップを打ち消す 0: 打ち消さない
+
+    DirectX::XMFLOAT3 cloudOffset; ///< 雲の模様のずらし量（ノイズの目の単位）
     float cloudCoverage;           ///< 雲の量（0 で雲なし）
+
     float cloudScale;              ///< 雲のノイズの細かさ（1km あたりの目の数）
     float cloudDensity;            ///< 雲の濃さ
-    DirectX::XMFLOAT3 cloudOffset; ///< 雲の模様のずらし量（ノイズの目の単位）
-    float padding;
+    float padding[2];
 };
-static_assert(sizeof(SkyBoxBufferData) % 16 == 0, "Constant buffer size must be a multiple of 16 bytes.");
-
-SkyBox::SkyBox() {}
+// HLSL は float3 を16バイトの区切りをまたいで置かないので、C++ 側もそれに合わせた並びになっているかを確かめる
+static_assert(sizeof(SkyBoxBufferData) == 128, "SkyBoxBufferData must match SkyBoxBuffer in SkyCommon.hlsli.");
+static_assert(offsetof(SkyBoxBufferData, cloudOffset) % 16 == 0, "cloudOffset must start at a 16-byte boundary.");
 
 void SkyBox::Init(ID3D11Device* device)
 {
@@ -75,13 +78,9 @@ void SkyBox::Init(ID3D11Device* device)
     cbd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
     device->CreateBuffer(&cbd, nullptr, m_pConstantBuffer.ReleaseAndGetAddressOf());
 
-    HRESULT hr;
-    ID3DBlob* pVSBlob = nullptr;
-    ID3DBlob* pPSBlob = nullptr;
-
-    // 頂点シェーダーの読み込み
-    hr = D3DReadFileToBlob(L"Asset/Shader/VS_SkyBox.cso", &pVSBlob);
-    if (FAILED(hr))
+    // 頂点シェーダーの読み込み（途中で抜けても解放されるよう、ComPtr で持つ）
+    Microsoft::WRL::ComPtr<ID3DBlob> pVSBlob;
+    if (FAILED(D3DReadFileToBlob(L"Asset/Shader/VS_SkyBox.cso", pVSBlob.GetAddressOf())))
     {
         std::cout << "[SkyBox Error] Failed to load VS_SkyBox.cso" << std::endl;
         return;
@@ -93,17 +92,15 @@ void SkyBox::Init(ID3D11Device* device)
         { "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 }
     };
     device->CreateInputLayout(layout, 1, pVSBlob->GetBufferPointer(), pVSBlob->GetBufferSize(), m_pInputLayout.ReleaseAndGetAddressOf());
-    pVSBlob->Release(); // 使い終わったので解放
 
     // ピクセルシェーダーの読み込み
-    hr = D3DReadFileToBlob(L"Asset/Shader/PS_SkyBox.cso", &pPSBlob);
-    if (FAILED(hr))
+    Microsoft::WRL::ComPtr<ID3DBlob> pPSBlob;
+    if (FAILED(D3DReadFileToBlob(L"Asset/Shader/PS_SkyBox.cso", pPSBlob.GetAddressOf())))
     {
         std::cout << "[SkyBox Error] Failed to load PS_SkyBox.cso" << std::endl;
         return;
     }
     device->CreatePixelShader(pPSBlob->GetBufferPointer(), pPSBlob->GetBufferSize(), nullptr, m_pPixelShader.ReleaseAndGetAddressOf());
-    pPSBlob->Release(); // 使い終わったので解放
 
     // ラスタライザステートの作成
     D3D11_RASTERIZER_DESC rsDesc = {};
@@ -118,28 +115,6 @@ void SkyBox::Init(ID3D11Device* device)
     dsDesc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO; // 深度値の上書きを防ぐ
     dsDesc.DepthFunc = D3D11_COMPARISON_LESS_EQUAL;     // 深度値が「1.0」のときも描画するように設定
     device->CreateDepthStencilState(&dsDesc, m_pDepthStencilState.ReleaseAndGetAddressOf());
-
-    // サンプラーステートの作成
-    D3D11_SAMPLER_DESC samplerDesc = {};
-    samplerDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
-
-    // U方向(横)はパノラマが繋がるようにWRAP（ループ）させる
-    samplerDesc.AddressU = D3D11_TEXTURE_ADDRESS_WRAP;
-
-    // V(縦)とW(奥)は極部分がおかしくならないようCLAMPのままにする
-    samplerDesc.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
-    samplerDesc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
-
-    samplerDesc.ComparisonFunc = D3D11_COMPARISON_NEVER;
-    samplerDesc.MinLOD = 0;
-    samplerDesc.MaxLOD = D3D11_FLOAT32_MAX;
-
-    hr = device->CreateSamplerState(&samplerDesc, m_pSampler.ReleaseAndGetAddressOf());
-    if (FAILED(hr))
-    {
-        std::cout << "[SkyBox Error] Failed to create the sampler state." << std::endl;
-        return;
-    }
 
     // 雲のノイズ用の乱数テクスチャ（失敗しても空は描けるので、雲が出ないだけにする）
     if (!CreateCloudNoise(device))
@@ -203,11 +178,6 @@ bool SkyBox::CreateCloudNoise(ID3D11Device* device)
     return SUCCEEDED(device->CreateSamplerState(&samplerDesc, m_pNoiseSampler.ReleaseAndGetAddressOf()));
 }
 
-void SkyBox::Update(float time)
-{
-    m_time = time;
-}
-
 void SkyBox::Draw(ID3D11DeviceContext* context, const DirectX::XMMATRIX& view, const DirectX::XMMATRIX& proj)
 {
     if (!m_pConstantBuffer || !m_pVertexShader || !m_pPixelShader) return;
@@ -250,24 +220,24 @@ void SkyBox::Draw(ID3D11DeviceContext* context, const DirectX::XMMATRIX& view, c
     data->timeOfDay = settings.timeOfDay;
     data->brightness = settings.skyBrightness;
     data->haze = settings.skyHaze;
-    data->useAtmosphere = settings.useAtmosphereSky ? 1.0f : 0.0f;
     data->exposure = isToneMapped ? (std::max)(postProcess->GetSettings().exposure, 0.01f) : 1.0f;
     data->toneMapCompensation = isToneMapped ? 1.0f : 0.0f;
+    data->cloudOffset = cloudOffset;
     data->cloudCoverage = showClouds ? settings.cloudCoverage : 0.0f;
     data->cloudScale = cloudScale;
     data->cloudDensity = settings.cloudDensity;
-    data->cloudOffset = cloudOffset;
-    data->padding = 0.0f;
+    data->padding[0] = 0.0f;
+    data->padding[1] = 0.0f;
     context->Unmap(m_pConstantBuffer.Get(), 0);
 
     context->RSSetState(m_pRasterizerState.Get());
     context->OMSetDepthStencilState(m_pDepthStencilState.Get(), 0);
 
-    // t0/s0: 写真の空、t1/s1: 雲のノイズ
-    ID3D11ShaderResourceView* srvs[2] = { m_pTextureRV.Get(), m_pNoiseSRV.Get() };
-    ID3D11SamplerState* samplers[2] = { m_pSampler.Get(), m_pNoiseSampler.Get() };
-    context->PSSetShaderResources(0, 2, srvs);
-    context->PSSetSamplers(0, 2, samplers);
+    // t0/s0: 雲のノイズ
+    ID3D11ShaderResourceView* pNoiseSRV = m_pNoiseSRV.Get();
+    ID3D11SamplerState* pNoiseSampler = m_pNoiseSampler.Get();
+    context->PSSetShaderResources(0, 1, &pNoiseSRV);
+    context->PSSetSamplers(0, 1, &pNoiseSampler);
 
     ID3D11Buffer* pVB = m_pVertexBuffer.Get();
     ID3D11Buffer* pCB = m_pConstantBuffer.Get();
@@ -289,9 +259,4 @@ void SkyBox::Draw(ID3D11DeviceContext* context, const DirectX::XMMATRIX& view, c
     // ステートを既定へ戻す
     context->RSSetState(nullptr);
     context->OMSetDepthStencilState(nullptr, 0);
-}
-
-void SkyBox::LoadTexture(ID3D11Device* device, const std::wstring& fileName)
-{
-    DirectX::CreateDDSTextureFromFile(device, fileName.c_str(), nullptr, m_pTextureRV.ReleaseAndGetAddressOf());
 }

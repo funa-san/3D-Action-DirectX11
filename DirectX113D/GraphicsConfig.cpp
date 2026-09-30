@@ -34,7 +34,6 @@ void GraphicsConfig::Load(const std::string& path)
             if (l.contains("sunIntensityScale")) s.sunIntensityScale = l["sunIntensityScale"].get<float>();
             if (l.contains("ambientScale"))      s.ambientScale = l["ambientScale"].get<float>();
             if (l.contains("specularStrength"))  s.specularStrength = l["specularStrength"].get<float>();
-            if (l.contains("useAtmosphereSky"))  s.useAtmosphereSky = l["useAtmosphereSky"].get<bool>();
             if (l.contains("skyBrightness"))     s.skyBrightness = l["skyBrightness"].get<float>();
             if (l.contains("skyHaze"))           s.skyHaze = l["skyHaze"].get<float>();
             if (l.contains("cloudsEnabled"))     s.cloudsEnabled = l["cloudsEnabled"].get<bool>();
@@ -62,6 +61,7 @@ void GraphicsConfig::Load(const std::string& path)
             if (p.contains("speedBlurScale"))      s.speedBlurScale = p["speedBlurScale"].get<float>();
             if (p.contains("blurInnerRadius"))     s.blurInnerRadius = p["blurInnerRadius"].get<float>();
             if (p.contains("chromaticAberration")) s.chromaticAberration = p["chromaticAberration"].get<float>();
+            if (p.contains("gradeStrength"))       s.gradeStrength = p["gradeStrength"].get<float>();
         }
 
         if (j.contains("tireSmoke"))
@@ -107,15 +107,16 @@ bool GraphicsConfig::Save(const std::string& path)
         return false;
     }
 
-    const auto& l = LightingManager::Instance().GetSettings();
-
+    // すべての項目を j に入れ終わってから、最後に1回だけ書き出す
+    // （以前は書き出しの後にスモークを足していたため、スモークの設定がファイルに残っていなかった）
     json j;
+
+    const auto& l = LightingManager::Instance().GetSettings();
     j["lighting"] = {
      { "timeOfDay",         l.timeOfDay },
      { "sunIntensityScale", l.sunIntensityScale },
      { "ambientScale",      l.ambientScale },
      { "specularStrength",  l.specularStrength },
-     { "useAtmosphereSky",  l.useAtmosphereSky },
      { "skyBrightness",     l.skyBrightness },
      { "skyHaze",           l.skyHaze },
      { "cloudsEnabled",     l.cloudsEnabled },
@@ -141,10 +142,9 @@ bool GraphicsConfig::Save(const std::string& path)
             { "speedBlurScale",      p.speedBlurScale },
             { "blurInnerRadius",     p.blurInnerRadius },
             { "chromaticAberration", p.chromaticAberration },
+            { "gradeStrength",       p.gradeStrength },
         };
     }
-
-    file << std::setw(4) << j << std::endl;
 
     const auto& smoke = ParticleSystem::Instance().GetSmokeSettings();
     j["tireSmoke"] = {
@@ -159,6 +159,8 @@ bool GraphicsConfig::Save(const std::string& path)
         { "trailFactor",   smoke.trailFactor },
         { "riseScale",     smoke.riseScale }
     };
+
+    file << std::setw(4) << j << std::endl;
 
     std::cout << "[Graphics] Config saved: " << path << std::endl;
     return true;

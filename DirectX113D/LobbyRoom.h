@@ -40,7 +40,7 @@ public:
     /**
      * @brief 準備状態を反転する
      * @param id 参加者のID
-     * @return 反転した後の状態
+     * @return 反転した後の状態（部屋にいない人なら何もせず false）
      */
     bool ToggleReady(uint8_t id);
 

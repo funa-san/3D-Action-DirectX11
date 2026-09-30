@@ -1,12 +1,41 @@
 #include "GameConfig.h"
+#include "JsonRead.h"
+
 #include <nlohmann/json.hpp>
 #include <fstream>
 #include <iomanip>
+#include <iostream>
 
 using json = nlohmann::json;
 
+namespace
+{
+    /**
+     * @brief {"pos":[x,y,z], "rot":[x,y,z], "scale":n} を読む
+     * @details 読めない項目は元の値のまま残す
+     */
+    void ReadTransform(const json& node, TransformData& out)
+    {
+        DirectX::XMFLOAT3 pos = { out.posX, out.posY, out.posZ };
+        JsonRead::Float3(JsonRead::Child(node, "pos"), pos);
+        out.posX = pos.x;
+        out.posY = pos.y;
+        out.posZ = pos.z;
+
+        DirectX::XMFLOAT3 rot = { out.rotX, out.rotY, out.rotZ };
+        JsonRead::Float3(JsonRead::Child(node, "rot"), rot);
+        out.rotX = rot.x;
+        out.rotY = rot.y;
+        out.rotZ = rot.z;
+
+        JsonRead::Float(JsonRead::Child(node, "scale"), out.scale);
+    }
+}
+
 void GameConfig::SaveTransformConfig(const std::string& savePath, const std::shared_ptr<CameraComponent>& camera, const TransformData& allOffset, const std::map<std::string, TransformData>& objectTransforms)
 {
+    if (!camera) return;
+
     json j;
 
     j["camera"] = {
@@ -32,59 +61,44 @@ void GameConfig::SaveTransformConfig(const std::string& savePath, const std::sha
     };
 
     std::ofstream file(savePath);
-    if (file.is_open()) file << std::setw(4) << j << std::endl;
+    if (!file.is_open())
+    {
+        std::cout << "[Config Error] Failed to write " << savePath << std::endl;
+        return;
+    }
+    file << std::setw(4) << j << std::endl;
 }
 
 bool GameConfig::LoadTransformConfig(const std::string& savePath, DirectX::XMFLOAT3& outCamEye, DirectX::XMFLOAT3& outCamTarget, float& outCamDist, float& outCamHeight, TransformData& outAllOffset, std::map<std::string, TransformData>& outObjTransforms)
 {
-    std::ifstream file(savePath);
-    if (!file.is_open()) return false;
-
     json j;
-    try { file >> j; }
-    catch (...) { return false; }
+    if (!JsonRead::LoadFile(savePath, j) || !j.is_object()) return false;
 
-    if (!j.is_object()) return false;
+    // 形の違う項目は読み飛ばして、既定値のまま残す（手で書き換えたファイルでも落ちない）
+    const json& camera = JsonRead::Child(j, "camera");
+    JsonRead::Float3(JsonRead::Child(camera, "eye"), outCamEye);
+    JsonRead::Float3(JsonRead::Child(camera, "target"), outCamTarget);
+    JsonRead::Float(JsonRead::Child(camera, "distance"), outCamDist);
+    JsonRead::Float(JsonRead::Child(camera, "height"), outCamHeight);
 
-    if (j.contains("camera"))
+    ReadTransform(JsonRead::Child(j, "all_offset"), outAllOffset);
+
+    // それ以外の項目は、名前ごとの車の部品の姿勢
+    for (auto& [name, node] : j.items())
     {
-        auto& c = j["camera"];
-        outCamEye = { c["eye"][0].get<float>(), c["eye"][1].get<float>(), c["eye"][2].get<float>() };
-        outCamTarget = { c["target"][0].get<float>(), c["target"][1].get<float>(), c["target"][2].get<float>() };
-        if (c.contains("distance")) outCamDist = c["distance"].get<float>();
-        if (c.contains("height"))   outCamHeight = c["height"].get<float>();
-    }
-
-    if (j.contains("all_offset")) {
-        auto& a = j["all_offset"];
-        outAllOffset.posX = a["pos"][0]; outAllOffset.posY = a["pos"][1]; outAllOffset.posZ = a["pos"][2];
-        outAllOffset.rotX = a["rot"][0]; outAllOffset.rotY = a["rot"][1]; outAllOffset.rotZ = a["rot"][2];
-        outAllOffset.scale = a["scale"];
-    }
-
-    for (auto& [name, data] : j.items()) {
-        if (name == "camera" || name == "all_offset") continue;
-        outObjTransforms[name].posX = data["pos"][0]; outObjTransforms[name].posY = data["pos"][1]; outObjTransforms[name].posZ = data["pos"][2];
-        outObjTransforms[name].rotX = data["rot"][0]; outObjTransforms[name].rotY = data["rot"][1]; outObjTransforms[name].rotZ = data["rot"][2];
-        outObjTransforms[name].scale = data["scale"];
+        if (name == "camera" || name == "all_offset" || !node.is_object()) continue;
+        ReadTransform(node, outObjTransforms[name]);
     }
     return true;
 }
 
 bool GameConfig::LoadTitleConfig(const std::string& savePath, DirectX::XMFLOAT3& outCamEye, DirectX::XMFLOAT3& outCamTarget)
 {
-    std::ifstream file(savePath);
-    if (!file.is_open()) return false;
-
     json j;
-    try { file >> j; }
-    catch (...) { return false; }
+    if (!JsonRead::LoadFile(savePath, j)) return false;
 
-    if (j.contains("camera")) {
-        auto& c = j["camera"];
-        outCamEye = { c["eye"][0].get<float>(), c["eye"][1].get<float>(), c["eye"][2].get<float>() };
-        outCamTarget = { c["target"][0].get<float>(), c["target"][1].get<float>(), c["target"][2].get<float>() };
-        return true;
-    }
-    return false;
+    const json& camera = JsonRead::Child(j, "camera");
+    const bool hasEye = JsonRead::Float3(JsonRead::Child(camera, "eye"), outCamEye);
+    const bool hasTarget = JsonRead::Float3(JsonRead::Child(camera, "target"), outCamTarget);
+    return hasEye && hasTarget;
 }

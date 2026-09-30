@@ -4,7 +4,7 @@
 class Window
 {
 private:
-	WNDCLASS m_wc;
+	WNDCLASS m_wc = {};
 	HWND     m_hWindow = nullptr;
 	SIZE     m_sizeWindow;
 	MSG      m_msg = {};

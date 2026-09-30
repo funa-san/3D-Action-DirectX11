@@ -13,6 +13,7 @@
 #include "LightingManager.h"
 #include "PostProcess.h"
 #include "GraphicsConfig.h"
+#include "JsonRead.h"
 
 #include <algorithm>
 #include <imgui.h>
@@ -27,7 +28,7 @@ void TitleScene::Init(ID3D11Device* device)
 
     // 背景(SkyBox)とマップ(StageManager)の初期化
     auto skyBox = std::make_unique<GameObject>();
-    skyBox->AddComponent<SkyBoxComponent>()->InitSkyBox(device, L"Asset/Texture/Sky.dds");
+    skyBox->AddComponent<SkyBoxComponent>()->InitSkyBox(device);
     m_skyBoxObject = skyBox.get(); // ポインタを保存
     m_gameObjects.push_back(std::move(skyBox)); // 実家へ登録
     m_stageManager = std::make_unique<StageManager>();
@@ -336,35 +337,23 @@ void TitleScene::SaveConfig()
     }
 }
 
-// 追加：JSONからのロード処理 
+// JSONからのロード処理
 void TitleScene::LoadConfig()
 {
-    std::ifstream file(m_titleConfigPath);
-    if (!file.is_open()) return; // ファイルがなければ何もしない（デフォルト値が使われる）
-
+    // ファイルが無い・壊れている時は、既定値のまま起動する
     json j;
-    try {
-        file >> j;
-    }
-    catch (...) {
-        return; // パースエラー時も安全にスルー
-    }
+    if (!JsonRead::LoadFile(m_titleConfigPath, j)) return;
 
-    // カメラの復元
-    if (j.contains("camera")) {
-        m_cameraComp->GetEye() = { j["camera"]["eye"][0], j["camera"]["eye"][1], j["camera"]["eye"][2] };
-        m_cameraComp->GetTarget() = { j["camera"]["target"][0], j["camera"]["target"][1], j["camera"]["target"][2] };
-    }
+    // 形の違う項目は読み飛ばす（手で書き換えたファイルでも落ちない）
+    const json& camera = JsonRead::Child(j, "camera");
+    JsonRead::Float3(JsonRead::Child(camera, "eye"), m_cameraComp->GetEye());
+    JsonRead::Float3(JsonRead::Child(camera, "target"), m_cameraComp->GetTarget());
 
-    // ロゴの復元
-    if (j.contains("logo")) {
-        m_logoPos = { j["logo"]["pos"][0], j["logo"]["pos"][1] };
-        m_logoScale = { j["logo"]["scale"][0], j["logo"]["scale"][1] };
-    }
+    const json& logo = JsonRead::Child(j, "logo");
+    JsonRead::Float2(JsonRead::Child(logo, "pos"), m_logoPos);
+    JsonRead::Float2(JsonRead::Child(logo, "scale"), m_logoScale);
 
-    // ボタンの復元
-    if (j.contains("button")) {
-        m_buttonPos = { j["button"]["pos"][0], j["button"]["pos"][1] };
-        m_buttonScale = { j["button"]["scale"][0], j["button"]["scale"][1] };
-    }
+    const json& button = JsonRead::Child(j, "button");
+    JsonRead::Float2(JsonRead::Child(button, "pos"), m_buttonPos);
+    JsonRead::Float2(JsonRead::Child(button, "scale"), m_buttonScale);
 }

@@ -110,32 +110,24 @@ void LightingManager::DrawDebugGUI()
 
     // 空の太陽は、上の光と同じ向きに出る
     ImGui::SeparatorText("空");
-    ImGui::Checkbox("式で空を描く（大気散乱）", &m_settings.useAtmosphereSky);
-    if (m_settings.useAtmosphereSky)
-    {
-        ImGui::SliderFloat("空の明るさ", &m_settings.skyBrightness, 0.3f, 3.0f);
-        ImGui::SliderFloat("もやの濃さ", &m_settings.skyHaze, 0.0f, 4.0f);
+    ImGui::SliderFloat("空の明るさ", &m_settings.skyBrightness, 0.3f, 3.0f);
+    ImGui::SliderFloat("もやの濃さ", &m_settings.skyHaze, 0.0f, 4.0f);
 
-        ImGui::SeparatorText("雲");
-        ImGui::Checkbox("雲を出す", &m_settings.cloudsEnabled);
-        if (m_settings.cloudsEnabled)
+    ImGui::SeparatorText("雲");
+    ImGui::Checkbox("雲を出す", &m_settings.cloudsEnabled);
+    if (m_settings.cloudsEnabled)
+    {
+        ImGui::SliderFloat("雲の量", &m_settings.cloudCoverage, 0.0f, 1.0f);
+        ImGui::SliderFloat("雲の大きさ (km)", &m_settings.cloudSizeKm, 1.0f, 8.0f);
+        ImGui::SliderFloat("雲の濃さ", &m_settings.cloudDensity, 10.0f, 150.0f);
+        ImGui::SliderFloat("流れる速さ (km/秒)", &m_settings.cloudWindSpeed, 0.0f, 0.2f, "%.3f");
+
+        // 模様を大きくずらすだけで、別の形の雲になる
+        if (ImGui::Button("別の雲にする"))
         {
-            ImGui::SliderFloat("雲の量", &m_settings.cloudCoverage, 0.0f, 1.0f);
-            ImGui::SliderFloat("雲の大きさ (km)", &m_settings.cloudSizeKm, 1.0f, 8.0f);
-            ImGui::SliderFloat("雲の濃さ", &m_settings.cloudDensity, 10.0f, 150.0f);
-            ImGui::SliderFloat("流れる速さ (km/秒)", &m_settings.cloudWindSpeed, 0.0f, 0.2f, "%.3f");
-
-            // 模様を大きくずらすだけで、別の形の雲になる
-            if (ImGui::Button("別の雲にする"))
-            {
-                static std::mt19937 random{ std::random_device{}() };
-                m_settings.cloudSeed = std::uniform_real_distribution<float>(0.0f, 256.0f)(random);
-            }
+            static std::mt19937 random{ std::random_device{}() };
+            m_settings.cloudSeed = std::uniform_real_distribution<float>(0.0f, 256.0f)(random);
         }
-    }
-    else
-    {
-        ImGui::TextDisabled("写真の空を表示中（比べる用）");
     }
 
     ImGui::PopItemWidth();

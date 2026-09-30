@@ -30,6 +30,7 @@ struct ReceivedPackets
     std::vector<PacketCarUpdate> carUpdates; ///< 順序検証に合格した座標更新
     std::vector<PacketPing>      pings;      ///< Pingの応答
     int datagramCount = 0;                   ///< 届いたデータグラムの総数（生存確認用）
+    size_t receivedBytes = 0;                ///< 届いたバイト数の合計（捨てたものも含む。帯域の計測用）
 
     /// @brief 確保済みの領域を残したまま空にする（毎フレーム使い回すため）
     void Clear()
@@ -37,6 +38,7 @@ struct ReceivedPackets
         carUpdates.clear();
         pings.clear();
         datagramCount = 0;
+        receivedBytes = 0;
     }
 };
 
@@ -98,7 +100,12 @@ public:
     void Release();
 
     // --- 順序検証の動作確認用（デバッグUIからのみ使用する） ---
-    void SetOutOfOrderSimulation(bool enabled) { m_simOutOfOrder = enabled; }
+    void SetOutOfOrderSimulation(bool enabled) 
+    {
+        // 切った時は、預かり中の1件を捨てる
+        m_simOutOfOrder = enabled; 
+        if (!enabled) m_hasHeldPkt = false;
+    }
     bool IsOutOfOrderSimulation() const { return m_simOutOfOrder; }
     int  GetDiscardedPacketCount() const { return m_discardedOldPackets; }
     void ResetDiscardedPacketCount() { m_discardedOldPackets = 0; }
