@@ -1,20 +1,21 @@
 /**
  * @file RemoteCarSync.h
- * @brief 他車の同期（届いた状態の反映・先読みした表示・描画と、先読みのずれの計測）
+ * @brief 他車の同期
  * @details
- * 通信はしない。受信したパケットを反映時刻まで預かり、時刻が来たら NetworkCar へ渡す。
+ * 通信はしない。受信したパケットを反映時刻まで預かり、時刻が来たら他車のRemoteCarDriveへ渡す。
+ * 他車は自車と同じく「動かす部品＋見た目の部品」の1つの GameObject で、作り方は CarFactory が決める。
  * 遅れて届いた古いパケットを捨てる判定は、反映する直前のここだけで行う
- * （本物の回線の入れ替わりも、揺れの再現による入れ替わりも、同じ1か所で捨てる）
  */
 #pragma once
 #include "NetworkPacket.h"
-#include "NetworkCar.h"
+#include "GameObject.h"
+#include "RemoteCarDrive.h"
+#include "CarModelComponent.h"
 #include "ClockSync.h"
 #include "LobbyRoom.h"
 #include "PredictionErrorMeter.h"
 #include "RemotePrediction.h"
 #include "CarPhysics.h"
-#include "TransformData.h"
 #include "CarPartsTransforms.h"
 
 #include <d3d11.h>
@@ -29,7 +30,15 @@
 class RemoteCarSync
 {
 public:
-    using CarMap = std::unordered_map<uint8_t, std::unique_ptr<NetworkCar>>; ///< IDごとの他車
+    /// @brief 他車1台（持ち主は object。drive と model は object に付いた部品を指すだけ）
+    struct RemoteCar
+    {
+        std::unique_ptr<GameObject> object; ///< 車本体
+        RemoteCarDrive* drive = nullptr;    ///< 動かす部品（受信と先読み）
+        CarModelComponent* model = nullptr; ///< 見た目の部品（車体と4つのタイヤ）
+    };
+
+    using CarMap = std::unordered_map<uint8_t, RemoteCar>; ///< IDごとの他車
 
     /**
      * @brief 先読みに使う車の性能を設定する
@@ -59,10 +68,11 @@ public:
         ID3D11Device* device, float allScale, const CarPartsTransforms& parts);
 
     /**
-     * @brief 他車の先読みと補正を進める
-     * @param dt デルタタイム（車輪のアニメーション用）
+     * @brief 他車を描く時刻の姿勢にして、タイヤの動きを進める（物理の後に毎フレーム呼ぶ）
+     * @details 自車は補間で「今 − 1ステップ」を描いているので、他車も同じ時刻で描く
+     * @param frameNowMs このフレームの現在時刻
      */
-    void Update(float dt);
+    void UpdateDisplay(uint32_t frameNowMs);
 
     /**
      * @brief 他車を描画する
@@ -88,6 +98,8 @@ public:
 
 private:
     static constexpr uint32_t MAX_TRUSTED_PACKET_AGE_MS = 1000; ///< これより古い送信時刻は時計のずれとみなす
+    static constexpr float FINISHED_ALPHA = 0.2f;               ///< ゴールした車の不透明度（すり抜けることが見て分かるように）
+    static constexpr float GHOST_ALPHA = 0.3f;                  ///< 届いたままの位置に描く車の不透明度
 
     /// @brief 反映する時刻を付けて預かっているパケット
     struct DelayedCarUpdate
@@ -120,8 +132,10 @@ private:
     int m_stalePacketCount = 0;             ///< 新しいものより後に反映の番が来て、捨てた古いパケットの数
     PredictionErrorMeter m_predictionMeter; ///< 先読みがどれだけ外れたかを測る
     CarPhysicsParams m_carParams;           ///< 先読みに使う車の性能
-    /// 表示に使う先読みの方式（計測で一番ずれが小さかった物理を既定にする）
+    /// 表示に使う先読みの方式
     RemotePrediction::Mode m_predictionMode = RemotePrediction::Mode::Physics;
+    /// 他車を自車と同じ時刻で描くか（切ると「今」で描く。デバッグUIで違いを見せるため）
+    bool m_isAlignedWithLocalCar = true;
 
     /**
      * @brief その人の車を探し、いなければ作る
@@ -129,9 +143,9 @@ private:
      * @param device 他車モデルの生成に使う
      * @param allScale 車全体の拡大率
      * @param parts 車パーツの基準姿勢
-     * @return その人の車
+     * @return その人の車の、動かす部品
      */
-    NetworkCar& FindOrCreateCar(uint8_t id, ID3D11Device* device, float allScale, const CarPartsTransforms& parts);
+    RemoteCarDrive& FindOrCreateCar(uint8_t id, ID3D11Device* device, float allScale, const CarPartsTransforms& parts);
 
     /**
      * @brief パケットが送信されてから今までの時間を求める

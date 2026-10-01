@@ -1,6 +1,9 @@
 #include "RemoteCarSync.h"
+#include "CarFactory.h"
+#include "FixedStepTimer.h"
 #include "NetworkClock.h"
 
+#include <cmath>
 #include <imgui.h>
 
 void RemoteCarSync::SetCarParams(const CarPhysicsParams& params)
@@ -11,7 +14,7 @@ void RemoteCarSync::SetCarParams(const CarPhysicsParams& params)
     // 作成済みの車にも配る（表示と計測で同じ値を使う）
     for (auto& [id, car] : m_cars)
     {
-        car->SetCarParams(params);
+        car.drive->SetCarParams(params);
     }
 }
 
@@ -43,7 +46,7 @@ void RemoteCarSync::ApplyDuePackets(const ClockSync& clockSync, const LobbyRoom&
         // 回線での入れ替わりも揺れの再現による入れ替わりも、新旧の判定はここだけで行う
         // （反映すると、車が一瞬過去の位置へ戻ってしまう）
         const auto it = m_cars.find(id);
-        if (it != m_cars.end() && !it->second->IsNewerThanLatest(packet.sequence))
+        if (it != m_cars.end() && !it->second.drive->IsNewerThanLatest(packet.sequence))
         {
             ++m_stalePacketCount;
             continue;
@@ -55,18 +58,24 @@ void RemoteCarSync::ApplyDuePackets(const ClockSync& clockSync, const LobbyRoom&
             m_predictionMeter.OnPacket(id, RemotePrediction::FromPacket(packet), packet.sendTimeMs, nowServerMs, conditions);
         }
 
-        NetworkCar& car = FindOrCreateCar(id, device, allScale, parts);
-        car.UpdateFromPacket(packet, GetPacketAgeMs(packet, clockSync, nowServerMs), nowLocalMs);
+        RemoteCarDrive& drive = FindOrCreateCar(id, device, allScale, parts);
+        drive.ApplyPacket(packet, GetPacketAgeMs(packet, clockSync, nowServerMs), nowLocalMs);
     }
 }
 
-void RemoteCarSync::Update(float dt)
+void RemoteCarSync::UpdateDisplay(uint32_t frameNowMs)
 {
-    const uint32_t nowLocalMs = NetworkClock::NowMs();
+    // 自車は補間で、いつもちょうど1ステップ前を描いている。他車を「今」で描くと、
+    // 並んで走っていても他車だけ「速さ × 1ステップ」前に見える（最高速で約57.5＝車長の約1/5）
+    const uint32_t displayMs = m_isAlignedWithLocalCar
+        ? FixedStepTimer::GetRenderTimeMs(frameNowMs)
+        : frameNowMs;
 
     for (auto& [id, car] : m_cars)
     {
-        car->Update(dt, nowLocalMs);
+        // 動かす部品が描く時刻の姿勢を決めてから、見た目の部品がタイヤを動かす
+        car.drive->UpdateDisplay(displayMs);
+        car.object->Update();
     }
 }
 
@@ -74,8 +83,17 @@ void RemoteCarSync::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, D
 {
     for (auto& [id, car] : m_cars)
     {
-        if (showGhost) car->DrawGhost(context, view, proj);
-        car->Draw(context, view, proj);
+        // 通信が途絶えた車は描かない
+        if (car.drive->IsTimeout()) continue;
+
+        // 届いたままの位置（遅延ぶん後ろに見える）を半透明で描く
+        if (showGhost && !car.drive->IsFinished())
+        {
+            car.model->DrawPose(context, view, proj, car.drive->GetReceivedPose(), GHOST_ALPHA);
+        }
+
+        car.model->SetAlpha(car.drive->IsFinished() ? FINISHED_ALPHA : 1.0f);
+        car.object->Draw(context, view, proj);
     }
 }
 
@@ -126,29 +144,42 @@ void RemoteCarSync::DrawDebugGUI()
     {
         for (auto& [id, car] : m_cars)
         {
-            car->SetPredictionMode(m_predictionMode);
+            car.drive->SetPredictionMode(m_predictionMode);
         }
     }
 
     // 遅延の揺れを入れると増える（揺れが 0 の時に増えたら、本物の回線で順番が入れ替わっている）
     ImGui::Text("遅れて届き、捨てた古いパケット: %d", m_stalePacketCount);
 
+    // ---- 他車を描く時刻 ----
+    // 走っている他車を見ながら切り替えると、他車が1ステップぶんの距離だけ前後に動く
+    ImGui::Spacing();
+    ImGui::SeparatorText("他車を描く時刻");
+    ImGui::Checkbox("自車と同じ時刻で描く（今 − 1ステップ）", &m_isAlignedWithLocalCar);
+    ImGui::TextDisabled("切ると「今」で描くので、他車だけ下の距離ぶん前に見えます");
+    for (const auto& [id, car] : m_cars)
+    {
+        // 速度は 1/60秒あたりの移動量なので、そのまま1ステップぶんの距離になる
+        const float stepDistance = std::hypot(car.drive->GetVelX(), car.drive->GetVelZ());
+        ImGui::Text("ID %d: 1ステップぶんの距離 %.1f", static_cast<int>(id), stepDistance);
+    }
+
     // 他車の先読みがどれだけ外れたか
     m_predictionMeter.DrawDebugGUI();
 }
 
-NetworkCar& RemoteCarSync::FindOrCreateCar(uint8_t id, ID3D11Device* device, float allScale, const CarPartsTransforms& parts)
+RemoteCarDrive& RemoteCarSync::FindOrCreateCar(uint8_t id, ID3D11Device* device, float allScale, const CarPartsTransforms& parts)
 {
     const auto it = m_cars.find(id);
-    if (it != m_cars.end()) return *it->second;
+    if (it != m_cars.end()) return *it->second.drive;
 
-    auto car = std::make_unique<NetworkCar>();
-    car->Init(device, id, allScale,
-        parts.body, parts.wheelFL, parts.wheelFR, parts.wheelRL, parts.wheelRR);
-    car->SetPredictionMode(m_predictionMode);
-    car->SetCarParams(m_carParams);
+    // 組み合わせ（受信して動かす部品＋見た目の部品）は CarFactory が決める
+    RemoteCar car;
+    car.object = CarFactory::CreateRemoteCar(device, id, allScale, parts, m_carParams, m_predictionMode);
+    car.drive = car.object->GetComponent<RemoteCarDrive>();
+    car.model = car.object->GetComponent<CarModelComponent>();
 
-    return *m_cars.emplace(id, std::move(car)).first->second;
+    return *m_cars.emplace(id, std::move(car)).first->second.drive;
 }
 
 uint32_t RemoteCarSync::GetPacketAgeMs(const PacketCarUpdate& packet, const ClockSync& clockSync, uint32_t nowServerMs)

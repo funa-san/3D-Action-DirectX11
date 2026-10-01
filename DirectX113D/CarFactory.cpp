@@ -3,6 +3,7 @@
 #include "CarController.h"
 #include "CarModelComponent.h"
 #include "CarPartsTransforms.h"
+#include "RemoteCarDrive.h"
 #include "TurntableComponent.h"
 
 #include <initializer_list>
@@ -43,6 +44,25 @@ std::unique_ptr<GameObject> CarFactory::CreatePlayerCar(
             DirectX::XMConvertToRadians(pose->rotY),
             DirectX::XMConvertToRadians(pose->rotZ));
     }
+    return car;
+}
+
+std::unique_ptr<GameObject> CarFactory::CreateRemoteCar(
+    ID3D11Device* device,
+    uint8_t clientId,
+    float allScale,
+    const CarPartsTransforms& parts,
+    const CarPhysicsParams& carParams,
+    RemotePrediction::Mode predictionMode)
+{
+    ModelType* bodyModel = ModelFactory::Instance().GetType(device, CAR_BODY_MODEL_PATH);
+    ModelType* wheelModel = ModelFactory::Instance().GetType(device, CAR_WHEEL_MODEL_PATH);
+
+    // 動かす部品と、見た目の部品を付ける
+    // 先に動かす部品を付ける
+    auto car = std::make_unique<GameObject>();
+    car->AddComponent<RemoteCarDrive>(clientId, allScale, carParams, predictionMode);
+    car->AddComponent<CarModelComponent>(bodyModel, wheelModel, parts);
     return car;
 }
 

@@ -12,7 +12,7 @@
 #include "CameraComponent.h"
 #include "SkyBox.h"
 #include "MultiplayerManager.h"
-#include "NetworkCollisionManager.h"
+#include "RemoteCarCollision.h"
 #include "TransformData.h"
 #include "DebugUIManager.h"
 #include "RaceManager.h"
@@ -107,17 +107,22 @@ private:
      */
     void UpdateRace(float dt);
 
-    /// @brief 自車の状態を送り、他車を受信して「今」の位置へ進める
+    /// @brief 自車の状態を送り、他車の状態を受信して反映する
     void UpdateNetwork();
 
     /**
      * @brief 自車の物理と他車との衝突を固定60Hzで進める
      * @param dt フレームの経過時間
+     * @param frameNowMs このフレームの現在時刻（各ステップの時刻を決める）
      */
-    void UpdatePhysics(float dt);
+    void UpdatePhysics(float dt, uint32_t frameNowMs);
 
-    /// @brief 物理ステップの間を補間した姿勢で、見た目を更新する
-    void UpdateVisuals();
+    /**
+     * @brief 物理ステップの間を補間した姿勢で、見た目を更新する
+     * @details 自車も他車も「今 − 1ステップ」の時刻で描く（そろえないと、他車との並びがずれる）
+     * @param frameNowMs このフレームの現在時刻
+     */
+    void UpdateVisuals(uint32_t frameNowMs);
 
     /// @brief カメラの追従とUIの数値を更新する
     void UpdateCameraAndUI();

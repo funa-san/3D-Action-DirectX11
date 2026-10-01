@@ -131,6 +131,13 @@ public:
      */
     int GetRaceSlot(uint8_t id) const { return m_room.GetRaceSlot(id); }
 
+    /**
+     * @brief 他車を描く時刻の姿勢にする（レース中に毎フレーム、物理の後に呼ぶ）
+     * @details 自車の表示と同じ時刻にそろえる。時刻の決め方は RemoteCarSync::UpdateDisplay
+     * @param frameNowMs このフレームの現在時刻
+     */
+    void UpdateRemoteCars(uint32_t frameNowMs) { m_remoteCars.UpdateDisplay(frameNowMs); }
+
     /// @brief 他車を描画する
     void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj);
 

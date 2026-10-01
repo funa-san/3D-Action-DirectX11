@@ -153,9 +153,6 @@
     <ClCompile Include="..\imgui\imgui_widgets.cpp">
       <Filter>ImGui</Filter>
     </ClCompile>
-    <ClCompile Include="GameScene.cpp">
-      <Filter>ソース ファイル\Scene</Filter>
-    </ClCompile>
     <ClCompile Include="TitleScene.cpp">
       <Filter>ソース ファイル\Scene</Filter>
     </ClCompile>
@@ -303,12 +300,6 @@
     <ClCompile Include="NetworkConfig.cpp">
       <Filter>ソース ファイル\Network\Session</Filter>
     </ClCompile>
-    <ClCompile Include="NetworkCar.cpp">
-      <Filter>ソース ファイル\Network\Sync</Filter>
-    </ClCompile>
-    <ClCompile Include="NetworkCollisionManager.cpp">
-      <Filter>ソース ファイル\Network\Sync</Filter>
-    </ClCompile>
     <ClCompile Include="NetworkDiagnostics.cpp">
       <Filter>ソース ファイル\Network\Debug</Filter>
     </ClCompile>
@@ -355,6 +346,15 @@
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="CarModelComponent.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="RemoteCarDrive.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="GameScene.cpp">
+      <Filter>ソース ファイル\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="RemoteCarCollision.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
   </ItemGroup>
@@ -551,14 +551,8 @@
     <ClInclude Include="NetworkConfig.h">
       <Filter>ヘッダー ファイル\Network\Session</Filter>
     </ClInclude>
-    <ClInclude Include="NetworkCar.h">
-      <Filter>ヘッダー ファイル\Network\Sync</Filter>
-    </ClInclude>
     <ClInclude Include="NetworkDiagnostics.h">
       <Filter>ヘッダー ファイル\Network\Debug</Filter>
-    </ClInclude>
-    <ClInclude Include="NetworkCollisionManager.h">
-      <Filter>ヘッダー ファイル\Network\Sync</Filter>
     </ClInclude>
     <ClInclude Include="StageEditorScene.h">
       <Filter>ヘッダー ファイル\Editor</Filter>
@@ -621,6 +615,12 @@
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="TurntableComponent.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="RemoteCarDrive.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="RemoteCarCollision.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
   </ItemGroup>

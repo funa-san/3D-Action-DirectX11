@@ -5,8 +5,6 @@
 #include "TransformData.h"
 #include <DirectXMath.h>
 
-class GameObject;
-
 class CarWheelAnimator
 {
 public:
@@ -79,22 +77,6 @@ public:
      * @return パーツのワールド行列
      */
     static DirectX::XMMATRIX ComposePartMatrix(
-        const TransformData& local, const TransformData& world,
-        float animRotXDeg, float animRotYDeg);
-
-    /**
-     * @brief パーツのローカル姿勢と車体のワールド姿勢を合成し、GameObjectへ適用する
-     * @details
-     * 合成行列から取り出したクォータニオンをそのまま渡します。
-     * オイラー角を単純加算すると回転の合成にならず、
-     * 車体の向きによって前輪の傾き方が変わってしまいます。
-     * @param obj 適用先のGameObject
-     * @param local パーツのローカル姿勢
-     * @param world 車体全体のワールド姿勢
-     * @param animRotXDeg ホイール回転（度）
-     * @param animRotYDeg ステアリング（度）
-     */
-    static void ApplyPartTransform(GameObject* obj,
         const TransformData& local, const TransformData& world,
         float animRotXDeg, float animRotYDeg);
 };

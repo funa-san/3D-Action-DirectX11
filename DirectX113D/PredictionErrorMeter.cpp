@@ -70,7 +70,7 @@ void PredictionErrorMeter::OnPacket(uint8_t clientId, const RemoteMotion& actual
 {
     History& history = m_histories[clientId];
 
-    // 向きが変わる速さは、直前に届いたものとの差から求める（NetworkCar と同じ計算）
+    // 向きが変わる速さは、直前に届いたものとの差から求める
     Entry current;
     current.motion = actual;
     current.sendServerMs = sendServerMs;

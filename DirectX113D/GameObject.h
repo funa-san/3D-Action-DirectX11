@@ -24,10 +24,6 @@ private:
 	DirectX::XMFLOAT3 m_rot;
 	DirectX::XMFLOAT3 m_scale;
 
-	// 合成済みの回転をそのまま受け取るためのクォータニオン
-	DirectX::XMFLOAT4 m_rotQuat = { 0.0f, 0.0f, 0.0f, 1.0f };
-	bool m_useQuaternion = false;
-
 	DirectX::XMFLOAT2 m_uvScale = { 1.0f, 1.0f };
 
 	float m_alpha = 1.0f;
@@ -44,8 +40,8 @@ public:
 
 	/**
 	 * @brief コンポーネントを作って付ける
-	 * @details 引数はそのままコンポーネントのコンストラクタに渡す（作った後に別の初期化関数を呼ばなくてよい）
-	 * @return 付けたコンポーネント（持ち主はこの GameObject なので、外で delete しない）
+	 * @details 引数はそのままコンポーネントのコンストラクタに渡す
+	 * @return 付けたコンポーネント
 	 */
 	template<class T, class... Args>
 	T* AddComponent(Args&&... args)
@@ -77,7 +73,7 @@ public:
 		return nullptr;
 	}
 
-	/// @brief 固定間隔（60Hz）の更新（付いているコンポーネントの FixedUpdate を呼ぶ）
+	/// @brief 60Hzの更新（付いているコンポーネントの FixedUpdate を呼ぶ）
 	void FixedUpdate(const FixedStepInfo& step);
 
 	/// @brief 毎フレームの更新（付いているコンポーネントの Update を呼ぶ）
@@ -91,13 +87,6 @@ public:
 	void SetScale(float x, float y, float z);
 	void SetUVScale(float u, float v) { m_uvScale = { u, v }; }
 	void SetAlpha(float alpha) { m_alpha = alpha; }
-
-	/**
-	 * @brief 合成済みの回転をクォータニオンで直接指定する
-	 * @details
-	 * SetRot（オイラー角）を後から呼べば、そちらが優先されます。
-	 */
-	void SetRotQuaternion(const DirectX::XMFLOAT4& q);
 
 	DirectX::XMFLOAT2 GetUVScale() const { return m_uvScale; }
 

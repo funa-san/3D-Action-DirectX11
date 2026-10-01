@@ -249,15 +249,16 @@ void DebugUIManager::DrawNetworkTab()
         const auto& networkCars = m_multiplayerManager->GetNetworkCars();
         if (ImGui::TreeNode("Remote Vehicles", "接続中の車 (%zu 台)", networkCars.size()))
         {
-            for (const auto& [id, carPtr] : networkCars)
+            for (const auto& [id, remote] : networkCars)
             {
                 if (ImGui::TreeNode((void*)(intptr_t)id, "プレイヤー ID %d", id))
                 {
-                    ImGui::Text("位置: (%.1f, %.1f)", carPtr->GetPosX(), carPtr->GetPosZ());
-                    ImGui::Text("速度: (%.2f, %.2f) /フレーム", carPtr->GetVelX(), carPtr->GetVelZ());
-                    ImGui::Text("届いた時の古さ: %u ms", carPtr->GetLastPacketAgeMs());
-                    ImGui::Text("進行度: %.2f 周", carPtr->GetRaceProgress());
-                    ImGui::Text("ゴール: %s", carPtr->IsFinished() ? "済み" : "まだ");
+                    const RemoteCarDrive& car = *remote.drive;
+                    ImGui::Text("位置: (%.1f, %.1f)", car.GetPosX(), car.GetPosZ());
+                    ImGui::Text("速度: (%.2f, %.2f) /フレーム", car.GetVelX(), car.GetVelZ());
+                    ImGui::Text("届いた時の古さ: %u ms", car.GetLastPacketAgeMs());
+                    ImGui::Text("進行度: %.2f 周", car.GetRaceProgress());
+                    ImGui::Text("ゴール: %s", car.IsFinished() ? "済み" : "まだ");
                     ImGui::TreePop();
                 }
             }

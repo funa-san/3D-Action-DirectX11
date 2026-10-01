@@ -173,7 +173,7 @@ void RaceManager::CalculateRankings()
         for (const auto& [id, car] : net.GetNetworkCars())
         {
             if (vehicleCount >= static_cast<int>(vehicles.size())) break;
-            vehicles[vehicleCount++] = car.get();
+            vehicles[vehicleCount++] = car.drive;
         }
     }
 
@@ -270,7 +270,7 @@ bool RaceManager::IsAnyoneFinished() const
 
     for (const auto& [id, car] : MultiplayerManager::Instance().GetNetworkCars())
     {
-        if (car->IsFinished()) return true;
+        if (car.drive->IsFinished()) return true;
     }
     return false;
 }

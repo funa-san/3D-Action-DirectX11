@@ -1,5 +1,4 @@
 #include "CarWheelAnimator.h"
-#include "GameObject.h"
 #include "MathUtility.h"
 
 #include <cmath>
@@ -90,30 +89,4 @@ DirectX::XMMATRIX CarWheelAnimator::ComposePartMatrix(
         XMMatrixTranslation(world.posX, world.posY, world.posZ);
 
     return mLocal * mWorld;
-}
-
-void CarWheelAnimator::ApplyPartTransform(GameObject* obj,
-    const TransformData& local, const TransformData& world,
-    float animRotXDeg, float animRotYDeg)
-{
-    if (!obj) return;
-
-    using namespace DirectX;
-
-    const XMMATRIX finalWorld = ComposePartMatrix(local, world, animRotXDeg, animRotYDeg);
-
-    XMVECTOR s, r, t;
-    if (!XMMatrixDecompose(&s, &r, &t, finalWorld)) return;
-
-    XMFLOAT3 fPos, fScale;
-    XMFLOAT4 fRot;
-    XMStoreFloat3(&fPos, t);
-    XMStoreFloat3(&fScale, s);
-    XMStoreFloat4(&fRot, r);
-
-    obj->SetPos(fPos.x, fPos.y, fPos.z);
-    obj->SetScale(fScale.x, fScale.y, fScale.z);
-
-    // 分解して得た回転をそのまま渡す
-    obj->SetRotQuaternion(fRot);
 }

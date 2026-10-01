@@ -59,10 +59,10 @@
     <ClCompile Include="ModelFactory.cpp" />
     <ClCompile Include="ModelType.cpp" />
     <ClCompile Include="MultiplayerManager.cpp" />
-    <ClCompile Include="NetworkCar.cpp" />
-    <ClCompile Include="NetworkCollisionManager.cpp" />
     <ClCompile Include="NetworkConfig.cpp" />
     <ClCompile Include="NetworkDiagnostics.cpp" />
+    <ClCompile Include="RemoteCarCollision.cpp" />
+    <ClCompile Include="RemoteCarDrive.cpp" />
     <ClCompile Include="UdpConnection.cpp" />
     <ClCompile Include="NetworkNoticeUI.cpp" />
     <ClCompile Include="ParticleSystem.cpp" />
@@ -142,11 +142,11 @@
     <ClInclude Include="ModelFactory.h" />
     <ClInclude Include="ModelType.h" />
     <ClInclude Include="MultiplayerManager.h" />
-    <ClInclude Include="NetworkCar.h" />
     <ClInclude Include="NetworkClock.h" />
-    <ClInclude Include="NetworkCollisionManager.h" />
     <ClInclude Include="NetworkConfig.h" />
     <ClInclude Include="NetworkDiagnostics.h" />
+    <ClInclude Include="RemoteCarCollision.h" />
+    <ClInclude Include="RemoteCarDrive.h" />
     <ClInclude Include="UdpConnection.h" />
     <ClInclude Include="NetworkNoticeUI.h" />
     <ClInclude Include="ParticleSystem.h" />

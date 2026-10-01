@@ -60,12 +60,15 @@ void GameScene::Update()
 
     const float dt = TimeManager::Instance().GetDeltaTime();
 
-    // 通信を物理より先に回し、衝突判定で他車の最新の位置を使う
-    // 表示の補間は物理の後
+    // このフレームの時刻は1回だけ読む（物理のステップの時刻と、表示の時刻を同じ基準で決める）
+    const uint32_t frameNowMs = NetworkClock::NowMs();
+
+    // 通信を物理より先に回し、衝突判定で他車の最新の状態を使う
+    // 表示は物理の後（自車も他車も「今 − 1ステップ」の時刻にそろえる）
     UpdateRace(dt);
     UpdateNetwork();
-    UpdatePhysics(dt);
-    UpdateVisuals();
+    UpdatePhysics(dt, frameNowMs);
+    UpdateVisuals(frameNowMs);
     UpdateCameraAndUI();
     UpdateTireSmoke(dt);
     ParticleSystem::Instance().Update(dt);
@@ -194,11 +197,10 @@ void GameScene::UpdateNetwork()
     MultiplayerManager::Instance().SyncGameState(m_pDevice, local, parts);
 }
 
-void GameScene::UpdatePhysics(float dt)
+void GameScene::UpdatePhysics(float dt, uint32_t frameNowMs)
 {
     if (!m_carController) return;
 
-    const uint32_t frameNowMs = NetworkClock::NowMs();
     const int stepCount = m_fixedStep.Advance(dt);
     const auto& net = MultiplayerManager::Instance();
 
@@ -209,22 +211,26 @@ void GameScene::UpdatePhysics(float dt)
         m_playerCarObject->FixedUpdate(step);
 
         // 衝突も同じ間隔で解決する（フレームレートで押し戻し量が変わらないように）
+        // 他車はこのステップの時刻まで先読みし直して判定する（自車と同じ時刻の位置どうしで比べる）
         // 他車との押し合いは、自車の部品ではなくシーンが順番を決めて行う
         if (net.IsOnlineMode())
         {
-            NetworkCollisionManager::ResolveCollisions(
-                *m_carController, m_allOffset, net.GetNetworkCars(), FixedStepTimer::STEP_SEC);
+            RemoteCarCollision::Resolve(*m_carController, m_allOffset, net.GetNetworkCars(), step);
         }
     }
 }
 
-void GameScene::UpdateVisuals()
+void GameScene::UpdateVisuals(uint32_t frameNowMs)
 {
     // 物理は60Hz、描画はフレームごとなので、2つのステップの間のどこを描くかを自車に伝える
+    // 混ぜた結果は、いつも「今 − 1ステップ」の時刻になる（FixedStepTimer::GetRenderTimeMs）
     if (m_carController)
     {
         m_carController->SetRenderAlpha(m_fixedStep.GetAlpha());
     }
+
+    // 他車も自車と同じ時刻で描く（そろえないと、並んで走っていても他車だけ前に見える）
+    MultiplayerManager::Instance().UpdateRemoteCars(frameNowMs);
 
     for (auto& obj : m_gameObjects)
     {

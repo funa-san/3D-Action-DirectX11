@@ -1,68 +1,56 @@
 /**
- * @file NetworkCar.h
- * @brief 他プレイヤーの車を表示する
+ * @file RemoteCarDrive.h
+ * @brief 他プレイヤーの車を動かす部品（届いた状態から、指定した時刻の姿勢を先読みする）
  * @details
- * 届いた状態を「送信から今までの時間」ぶん先読みし、Ping に関係なく「今」の位置に表示する。
+ * 他車はこの部品＋見た目の部品の1つの GameObject。
+ * 届いた状態を送信から指定した時刻までの時間ぶん先読みし、Ping に関係なくその時刻の位置にする。
  * 先読みは、最後に届いた操作が続くとみなして自車と同じ物理で進める（計測で一番ずれが小さかった方式）。
  * 新しい状態が届いたら Projective Velocity Blending で位置と速度を滑らかに寄せる。
- * 先読みの計算そのものは RemotePrediction にあり、誤差の計測でも同じ計算を使う。
+ * 時刻は自分で時計を読まず、すべて外から受け取る（表示・当たり判定で別の時刻を聞けるように）。
  */
 #pragma once
-#include <memory>
 #include <cstdint>
-#include <d3d11.h>
-#include <DirectXMath.h>
 
+#include "Component.h"
+#include "CarMotion.h"
+#include "IRaceVehicle.h"
 #include "NetworkPacket.h"
 #include "TransformData.h"
-#include "IRaceVehicle.h"
-#include "CarWheelAnimator.h"
 #include "RemotePrediction.h"
+#include "CarPhysics.h"
 
-class GameObject;
-
-class NetworkCar : public IRaceVehicle
+class RemoteCarDrive : public Component, public ICarMotionSource, public IRaceVehicle
 {
 public:
-    NetworkCar();
-    ~NetworkCar();
-
     /**
-     * @brief モデルを読み込んで初期化する
-     * @param device D3D11デバイス
      * @param clientId 持ち主のID
      * @param allScale 車全体の拡大率
-     * @param carTransform 車体の基準姿勢
-     * @param wheelFL 左前輪の基準姿勢
-     * @param wheelFR 右前輪の基準姿勢
-     * @param wheelRL 左後輪の基準姿勢
-     * @param wheelRR 右後輪の基準姿勢
+     * @param carParams 物理の先読みに使う車の性能（全員が同じ car_physics.json を読む）
+     * @param predictionMode 表示に使う先読みの方式
      */
-    void Init(ID3D11Device* device, uint8_t clientId, float allScale,
-        const TransformData& carTransform,
-        const TransformData& wheelFL, const TransformData& wheelFR,
-        const TransformData& wheelRL, const TransformData& wheelRR);
+    RemoteCarDrive(uint8_t clientId, float allScale,
+        const CarPhysicsParams& carParams, RemotePrediction::Mode predictionMode);
 
     /**
      * @brief 届いた状態を反映する
-     * @param packet 順序検証に合格したパケット
+     * @param packet 届いたパケット（古いものは呼び出し側で捨ててある）
      * @param packetAgeMs 送信されてから今までの時間（不明なら 0）
-     * @param nowLocalMs 現在のローカル時刻
+     * @param nowLocalMs 受け取ったローカル時刻
      */
-    void UpdateFromPacket(const PacketCarUpdate& packet, uint32_t packetAgeMs, uint32_t nowLocalMs);
+    void ApplyPacket(const PacketCarUpdate& packet, uint32_t packetAgeMs, uint32_t nowLocalMs);
 
     /**
-     * @brief 表示する位置と進行度を「今」に合わせて進める
-     * @param dt デルタタイム（車輪のアニメーション用）
-     * @param nowLocalMs 現在のローカル時刻
+     * @brief 表示する姿勢と進行度を、指定した時刻に合わせる（毎フレーム呼ぶ）
+     * @param displayLocalMs 描く時刻（自車の表示と同じ時刻にすると、並びが正しくなる）
      */
-    void Update(float dt, uint32_t nowLocalMs);
+    void UpdateDisplay(uint32_t displayLocalMs);
 
-    /// @brief 車を描画する
-    void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj);
-
-    /// @brief 届いたままの位置を半透明で描画する（遅延補正の確認用）
-    void DrawGhost(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj);
+    /**
+     * @brief 指定した時刻の動きを求める（表示と同じ計算。当たり判定で、物理のステップの時刻を聞くのに使う）
+     * @param localMs 知りたい時刻（最後に受け取った時刻より前でもいい。その時は少し巻き戻した位置になる）
+     * @return その時刻の位置・速度（秒速）・向き
+     */
+    RemoteMotion GetMotionAt(uint32_t localMs) const { return ComputeRenderMotion(localMs); }
 
     /**
      * @brief 先読みの方式を切り替える（デバッグUIで見え方を比べるため）
@@ -72,7 +60,7 @@ public:
 
     /**
      * @brief 物理の先読みに使う車の性能を設定する
-     * @param params 車の性能（全員が同じ car_physics.json を読む）
+     * @param params 車の性能
      */
     void SetCarParams(const CarPhysicsParams& params) { m_carParams = params; }
 
@@ -88,13 +76,18 @@ public:
         return !m_hasReceivedPacket || static_cast<int32_t>(sequence - m_latest.sequence) > 0;
     }
 
+    /// @brief 表示に使う姿勢・速さ・ハンドルの角度（同じ GameObject の見た目の部品が読む）
+    CarMotionState GetMotionState() const override;
+
+    /// @brief 届いたままの姿勢（遅延ぶん後ろにある。ゴーストの表示用）
+    TransformData GetReceivedPose() const { return MakeWorldTransform(m_latest.motion); }
+
     float GetPosX() const { return m_render.posX; }                                     ///< 表示中の位置X
     float GetPosZ() const { return m_render.posZ; }                                     ///< 表示中の位置Z
     float GetRotY() const { return m_render.yawDeg; }                                   ///< 表示中の向き（度）
     float GetVelX() const { return m_render.velX / RemotePrediction::FRAMES_PER_SEC; }  ///< 速度X（1/60秒あたり）
     float GetVelZ() const { return m_render.velZ / RemotePrediction::FRAMES_PER_SEC; }  ///< 速度Z（1/60秒あたり）
     uint32_t GetLastPacketAgeMs() const { return m_latest.ageAtReceiveMs; }             ///< 最後のパケットが届いた時点の遅れ
-    uint8_t GetClientId() const { return m_clientId; }                                  ///< 持ち主のID
     bool IsFinished() const { return m_isFinished; }                                    ///< 完走したか
     bool IsTimeout() const { return m_secondsSinceReceive > TIMEOUT_SEC; }              ///< 通信が途絶えているか
 
@@ -122,21 +115,7 @@ private:
     };
 
     uint8_t m_clientId = 0;
-
-    std::unique_ptr<GameObject> m_bodyObj;
-    std::unique_ptr<GameObject> m_wheelFL;
-    std::unique_ptr<GameObject> m_wheelFR;
-    std::unique_ptr<GameObject> m_wheelRL;
-    std::unique_ptr<GameObject> m_wheelRR;
-
     float m_allScale = 1.0f;
-    TransformData m_baseCar;
-    TransformData m_baseFL;
-    TransformData m_baseFR;
-    TransformData m_baseRL;
-    TransformData m_baseRR;
-
-    CarWheelAnimator m_animator; ///< 車輪の回転・ステアリング
 
     RemotePrediction::Mode m_predictionMode = RemotePrediction::Mode::Physics; ///< 表示に使う先読みの方式
     CarPhysicsParams m_carParams;                                              ///< 物理の先読みに使う車の性能
@@ -149,16 +128,14 @@ private:
 
     float m_rotX = 0.0f;              ///< 車体の傾きX（届いた値をそのまま使う）
     float m_rotZ = 0.0f;              ///< 車体の傾きZ
-    float m_steerAngle = 0.0f;        ///< ステアリング角
+    float m_steerAngle = 0.0f;        ///< 前輪の目標の角度（度）
     bool m_isHandbrake = false;       ///< サイドブレーキ中か
     bool m_isFinished = false;        ///< 完走したか
     bool m_hasReceivedPacket = false; ///< 1回でも届いたか
     float m_secondsSinceReceive = 0.0f;
 
-    float GetAgeSec(uint32_t nowLocalMs) const;                   ///< 送信されてから今までの時間
-    Motion PredictLatest(uint32_t nowLocalMs) const;              ///< 最後に届いた状態から「今」を予測する
-    Motion ComputeRenderMotion(uint32_t nowLocalMs) const;        ///< 補正を反映した表示用の動きを求める
+    float GetAgeSec(uint32_t localMs) const;                      ///< 送信されてから指定した時刻までの時間（負もある）
+    Motion PredictLatest(uint32_t localMs) const;                 ///< 最後に届いた状態から、指定した時刻を予測する
+    Motion ComputeRenderMotion(uint32_t localMs) const;           ///< 補正を反映した、指定した時刻の動きを求める
     TransformData MakeWorldTransform(const Motion& motion) const; ///< 車体のワールド姿勢を作る
-    void ApplyAllParts(const TransformData& world);               ///< 全パーツの行列を更新する
-    void DrawAllParts(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj, float alpha); ///< 全パーツを描画する
 };

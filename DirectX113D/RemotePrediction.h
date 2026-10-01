@@ -1,7 +1,7 @@
 /**
  * @file RemotePrediction.h
  * @brief 他車の先読み（届いた状態から「今」の動きを求める計算）
- * @details 描画から切り離した計算だけの関数群。表示（NetworkCar）と誤差の計測で同じ計算を使う
+* @details 描画から切り離した計算だけの関数群。表示（RemoteCarDrive）と誤差の計測で同じ計算を使う
  */
 #pragma once
 #include <cstdint>

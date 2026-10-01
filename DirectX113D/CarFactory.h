@@ -3,17 +3,24 @@
  * @brief 車両の生成と依存関係の構築を担当するファクトリークラス
  * @details
  * オブジェクトの生成と使用を分離するFactoryパターンを採用しています。
- * どの車も「1台 = 1つの GameObject」で、見た目の部品（CarModelComponent）は共通。
+ * どの車も1台 = 1つの GameObjectで、CarModelComponentは共通。
  * 違うのは「動かす部品」だけなので、その組み合わせをここで決めます。
+ * - 自車　　：CarController（入力と物理）
+ * - 他車　　：RemoteCarDrive（受信した状態の先読み）
+ * - 展示の車：TurntableComponent（その場で回す）
  */
 #pragma once
 #include <d3d11.h>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <string>
 
 #include "GameObject.h"
 #include "TransformData.h"
+#include "CarPartsTransforms.h"
+#include "CarPhysics.h"
+#include "RemotePrediction.h"
 
 class CarFactory
 {
@@ -30,6 +37,26 @@ public:
         ID3D11Device* device,
         TransformData* pose,
         std::map<std::string, TransformData>& partTransforms
+    );
+
+    /**
+     * @brief 他プレイヤーの車を1台作る
+     * @details 動かす部品（RemoteCarDrive：受信した状態の先読み）と、見た目の部品を付ける
+     * @param device D3D11デバイス（モデルの読み込み用）
+     * @param clientId 持ち主のID
+     * @param allScale 車全体の拡大率（自車と同じ大きさにする）
+     * @param parts 車体と各タイヤの、車の中での姿勢
+     * @param carParams 物理の先読みに使う車の性能
+     * @param predictionMode 表示に使う先読みの方式
+     * @return 作った車（持ち主は受け取った側）
+     */
+    static std::unique_ptr<GameObject> CreateRemoteCar(
+        ID3D11Device* device,
+        uint8_t clientId,
+        float allScale,
+        const CarPartsTransforms& parts,
+        const CarPhysicsParams& carParams,
+        RemotePrediction::Mode predictionMode
     );
 
     /**

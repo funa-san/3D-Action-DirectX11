@@ -269,13 +269,9 @@ void MultiplayerManager::SyncGameState(ID3D11Device* device, const LocalCarSnaps
 
     const float dt = TimeManager::Instance().GetDeltaTime();
 
-    // 切断テスト中は送受信を止め、他車の予測移動だけを進める
+    // 切断テスト中は送受信を止める（他車の先読みは、物理の後の UpdateRemoteCars で進み続ける）
     // 10秒以上続けるとサーバーから切断され、本物の切断と同じ流れを確認できる
-    if (m_diagnostics.IsSimulatingDisconnect())
-    {
-        m_remoteCars.Update(dt);
-        return;
-    }
+    if (m_diagnostics.IsSimulatingDisconnect()) return;
 
     UpdateConnection();
     if (!IsOnlineMode()) return;
@@ -293,10 +289,9 @@ void MultiplayerManager::SyncGameState(ID3D11Device* device, const LocalCarSnaps
     ReceiveUdp(dt);
     QueueReceivedPackets();
 
-    // 反映時刻が来た他車の状態を適用し、全員を「今」まで先読みする
+    // 反映時刻が来た他車の状態を適用する（描く時刻の姿勢にするのは、物理の後の UpdateRemoteCars）
     m_remoteCars.ApplyDuePackets(m_connection.GetClock(), m_room, GetMeasureConditions(),
         device, local.transform.scale, baseTransforms);
-    m_remoteCars.Update(dt);
 }
 
 void MultiplayerManager::NotifyLoadComplete()

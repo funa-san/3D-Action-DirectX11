@@ -12,6 +12,20 @@ public:
     static constexpr float STEP_SEC = 1.0f / 60.0f; ///< 1ステップの時間
     static constexpr int MAX_STEPS_PER_FRAME = 5;   ///< 1フレームで回す上限（処理落ちが連鎖しないように）
 
+    /// 1ステップの時間をミリ秒に丸めたもの（17。本当は 16.67 なので、ずれは最高速でも 1 くらい）
+    static constexpr uint32_t STEP_MS = static_cast<uint32_t>(STEP_SEC * 1000.0f + 0.5f);
+
+    /**
+     * @brief 補間した表示が表している時刻を求める
+     * @details
+     * 表示は「1つ前のステップ」と「最新のステップ」を、余りの時間の割合で混ぜている。
+     * 最新のステップは「今 − 余り」の時刻なので、混ぜた結果は余りに関係なく、いつも「今 − 1ステップ」になる。
+     * 他車もこの時刻で描くと、自車との並びが正しくなる
+     * @param frameNowMs このフレームの現在時刻
+     * @return 表示が表している時刻
+     */
+    static uint32_t GetRenderTimeMs(uint32_t frameNowMs) { return frameNowMs - STEP_MS; }
+
     /**
      * @brief フレームの経過時間を足し、今回回すステップ数を返す
      * @param dt フレームの経過時間（秒）
