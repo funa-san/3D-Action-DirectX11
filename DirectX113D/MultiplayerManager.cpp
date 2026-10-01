@@ -131,7 +131,8 @@ void MultiplayerManager::OnCountdownPacket(const std::vector<char>& packetData)
     if (clock.IsSynced())
     {
         // サーバー時刻を自分の時計に直す（届くまでの遅延に関係なく、全員が同じ瞬間にGO）
-        m_goLocalMs = clock.ToLocalMs(countdown.goServerTimeMs);
+        // 1回だけ変換する時刻なので、寄せている途中の時差ではなく、一番正しい推定をそのまま使う
+        m_goLocalMs = clock.ToLocalMsUnsmoothed(countdown.goServerTimeMs);
     }
     else
     {

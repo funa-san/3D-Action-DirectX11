@@ -121,17 +121,22 @@ void ServerConnection::OnJoinRejected(JoinRejectReason reason)
 void ServerConnection::ReceiveUdp(ReceivedPackets& out)
 {
     m_udp.ReceivePackets(out);
-    if (out.datagramCount == 0) return;
 
-    // UDPが届いていればサーバーは生きている
     const uint32_t now = NetworkClock::NowMs();
-    m_lastServerResponseMs = now;
-
-    // 往復したPingから、サーバーとの時差を求める
-    for (const PacketPing& ping : out.pings)
+    if (out.datagramCount > 0)
     {
-        m_clockSync.AddSample(ping, now);
+        // UDPが届いていればサーバーは生きている
+        m_lastServerResponseMs = now;
+
+        // 往復したPingから、サーバーとの時差を求める
+        for (const PacketPing& ping : out.pings)
+        {
+            m_clockSync.AddSample(ping, now);
+        }
     }
+
+    // 使う時差を、求めた時差へ少しずつ寄せる（何も届かなかったフレームも進める）
+    m_clockSync.Update(now);
 }
 
 bool ServerConnection::SendPingIfDue()

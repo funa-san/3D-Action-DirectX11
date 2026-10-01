@@ -75,7 +75,17 @@ void NetworkDiagnostics::DrawDebugGUI(int malformedPacketCount, const ClockSync&
     if (clockSync.IsSynced())
     {
         ImGui::Text("サーバーとの時差: %d ms", clockSync.GetOffsetMs());
+
+        // 最小RTTのサンプルが入れ替わると、求めた時差が飛ぶ。使う時差は少しずつ寄せる
+        const int32_t remainingMs = clockSync.GetTargetOffsetMs() - clockSync.GetOffsetMs();
+        if (remainingMs != 0)
+        {
+            ImGui::SameLine();
+            ImGui::TextDisabled("（あと %+d ms 寄せる）", remainingMs);
+        }
         ImGui::Text("最小 RTT: %u ms（%d 回分から）", clockSync.GetBestRttMs(), clockSync.GetSampleCount());
+        ImGui::Text("求めた時差が一度に飛んだ量: 最大 %d ms", clockSync.GetMaxTargetJumpMs());
+        ImGui::TextDisabled("そのまま使うと、この分だけ他車の先読みの時間が一気に変わり、車が跳ねます");
     }
     else
     {
