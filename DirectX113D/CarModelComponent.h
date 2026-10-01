@@ -44,7 +44,7 @@ public:
     /// @brief 不透明度を変える（ゴールした他車を薄くする時など）
     void SetAlpha(float alpha) { m_alpha = alpha; }
 
-    /// @brief タイヤの回転とハンドルの角度を進める
+    /// @brief タイヤの回転とハンドルの角度を進め、描く姿勢を GameObject の位置と向きにも写す
     void Update() override;
 
     /// @brief 動かす部品が決めた姿勢で描く

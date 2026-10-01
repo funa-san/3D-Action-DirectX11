@@ -30,10 +30,7 @@ private:
     // 演出モードかどうかのフラグ
     bool m_isCinematicMode = false;
 
-    // --- 追従対象のデータへのポインタ ---
-    GameObject* m_followTarget = nullptr;
-    const float* m_pBaseRotY = nullptr;
-    const float* m_pLocalRotY = nullptr;
+    GameObject* m_followTarget = nullptr; ///< 追う GameObject（位置と向きを読む）
 
     /**
      * @brief 現在のヨーと距離から、視点・注視点・ビュー行列を組み立てる
@@ -49,7 +46,12 @@ public:
      */
     CameraComponent(float width, float height);
 
-    void SetFollowTarget(GameObject* target, const float* baseRotY, const float* localRotY);
+    /**
+    * @brief 追う GameObject を決める
+    * @param target 追う相手（その位置と、Y軸の向きを追う）
+    */
+    void SetFollowTarget(GameObject* target);
+
     void Update() override;
 
     /**

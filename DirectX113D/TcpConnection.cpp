@@ -1,19 +1,19 @@
-#include "TcpNetworkManager.h"
+#include "TcpConnection.h"
 #include "NetworkPacket.h"
 
-TcpNetworkManager::TcpNetworkManager()
+TcpConnection::TcpConnection()
     : m_socket(INVALID_SOCKET), m_isConnected(false)
 {
     // TCPの受信バッファを事前に十分なサイズで確保しておく
     m_recvBuffer.reserve(4096);
 }
 
-TcpNetworkManager::~TcpNetworkManager()
+TcpConnection::~TcpConnection()
 {
     Disconnect();
 }
 
-bool TcpNetworkManager::Connect(const std::string& ip, uint16_t port)
+bool TcpConnection::Connect(const std::string& ip, uint16_t port)
 {
     // Winsockの初期化はRAIIオブジェクトに任せる
     // 接続に失敗してもデストラクタ側で確実に解放されるため、参照カウントが残らない
@@ -92,7 +92,7 @@ bool TcpNetworkManager::Connect(const std::string& ip, uint16_t port)
     return true;
 }
 
-void TcpNetworkManager::Disconnect()
+void TcpConnection::Disconnect()
 {
     // 接続状態に関わらず、確保済みのリソースはすべて解放する
     if (m_socket != INVALID_SOCKET)
@@ -117,7 +117,7 @@ void TcpNetworkManager::Disconnect()
     m_winsock.Shutdown();
 }
 
-std::vector<std::vector<char>> TcpNetworkManager::ReceivePackets()
+std::vector<std::vector<char>> TcpConnection::ReceivePackets()
 {
     std::vector<std::vector<char>> completePackets;
     if (!m_isConnected || m_socket == INVALID_SOCKET) return completePackets;
@@ -134,7 +134,7 @@ std::vector<std::vector<char>> TcpNetworkManager::ReceivePackets()
     return completePackets;
 }
 
-bool TcpNetworkManager::ReceiveIntoBuffer()
+bool TcpConnection::ReceiveIntoBuffer()
 {
     char tempBuf[RECV_CHUNK_SIZE];
 
@@ -170,7 +170,7 @@ bool TcpNetworkManager::ReceiveIntoBuffer()
     }
 }
 
-void TcpNetworkManager::ExtractCompletePackets(std::vector<std::vector<char>>& outPackets)
+void TcpConnection::ExtractCompletePackets(std::vector<std::vector<char>>& outPackets)
 {
     size_t readOffset = 0;
 
@@ -214,7 +214,7 @@ void TcpNetworkManager::ExtractCompletePackets(std::vector<std::vector<char>>& o
     }
 }
 
-bool TcpNetworkManager::EnqueueAndFlush(const char* data, size_t size)
+bool TcpConnection::EnqueueAndFlush(const char* data, size_t size)
 {
     if (!m_isConnected || m_socket == INVALID_SOCKET) return false;
 
@@ -232,7 +232,7 @@ bool TcpNetworkManager::EnqueueAndFlush(const char* data, size_t size)
     return FlushSendBuffer();
 }
 
-bool TcpNetworkManager::FlushSendBuffer()
+bool TcpConnection::FlushSendBuffer()
 {
     if (!m_isConnected || m_socket == INVALID_SOCKET) return false;
     if (m_sendBuffer.empty()) return true;

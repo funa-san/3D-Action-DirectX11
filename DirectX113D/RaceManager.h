@@ -37,7 +37,7 @@ public:
      * @param carController 自車
      * @param allOffset 自車のワールド姿勢
      */
-    void Init(StageManager* stageManager, std::shared_ptr<CarController> carController, TransformData* allOffset);
+    void Init(StageManager* stageManager, CarController* carController, TransformData* allOffset);
 
     /// @brief 周回・ゴール・順位を1フレーム分更新する
     void Update();
@@ -71,7 +71,7 @@ private:
     static constexpr float RANKING_DISPLAY_SEC = 10.0f; ///< 結果を表示する時間
 
     StageManager* m_pStageManager = nullptr;
-    std::shared_ptr<CarController> m_carController;
+    CarController* m_carController = nullptr; ///< 自車を動かす部品（持ち主は自車の GameObject）
     TransformData* m_pAllOffset = nullptr;
 
     RaceState m_currentState = RaceState::WaitSync;

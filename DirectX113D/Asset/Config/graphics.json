@@ -11,8 +11,7 @@
         "skyHaze": 1.340000033378601,
         "specularStrength": 0.7400000095367432,
         "sunIntensityScale": 0.7730000019073486,
-        "timeOfDay": 0.0,
-        "useAtmosphereSky": true
+        "timeOfDay": 0.0
     },
     "postProcess": {
         "bloomIntensity": 0.550000011920929,
@@ -33,7 +32,7 @@
         "lifeScale": 1.0,
         "offsetForward": 0.0,
         "offsetOutward": 0.0,
-        "offsetUp": -13.0,
+        "offsetUp": -20.0,
         "opacity": 0.375,
         "riseScale": 1.4700000286102295,
         "sizeScale": 2.0299999713897705,

@@ -1,8 +1,11 @@
 #include "CarFactory.h"
 #include "ModelFactory.h"
+#include "CarController.h"
 #include "CarModelComponent.h"
 #include "CarPartsTransforms.h"
 #include "TurntableComponent.h"
+
+#include <initializer_list>
 
 namespace
 {
@@ -11,55 +14,36 @@ namespace
     constexpr const char* CAR_WHEEL_MODEL_PATH = "Asset/Model/wheel.mymesh";
 }
 
-
-PlayerCarParts CarFactory::CreatePlayerCar(
+std::unique_ptr<GameObject> CarFactory::CreatePlayerCar(
     ID3D11Device* device,
-    std::vector<std::unique_ptr<GameObject>>& outGameObjects,
-    std::map<std::string, TransformData>& outTransforms,
-    TransformData* allOffset)
+    TransformData* pose,
+    std::map<std::string, TransformData>& partTransforms)
 {
-    // 描画用（DirectX）の3Dモデルデータの生成と登録
-    ModelType* playerCar = ModelFactory::Instance().GetType(device, CAR_BODY_MODEL_PATH);
+    ModelType* bodyModel = ModelFactory::Instance().GetType(device, CAR_BODY_MODEL_PATH);
     ModelType* wheelModel = ModelFactory::Instance().GetType(device, CAR_WHEEL_MODEL_PATH);
 
-    // 車体の生成
-    outGameObjects.push_back(std::make_unique<GameObject>(playerCar));
-    if (outTransforms.find("Car") == outTransforms.end()) {
-        outTransforms["Car"] = TransformData();
+    // 保存した時にパーツの項目が必ず書かれるよう、無いパーツは既定の姿勢で足しておく
+    for (const char* name : { CarPartNames::BODY, CarPartNames::WHEEL_FL, CarPartNames::WHEEL_FR,
+                              CarPartNames::WHEEL_RL, CarPartNames::WHEEL_RR })
+    {
+        partTransforms.try_emplace(name);
     }
 
-    // 4つのホイールを生成
-    std::string wheelNames[] = { "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR" };
-    for (int i = 0; i < 4; i++) {
-        outGameObjects.push_back(std::make_unique<GameObject>(wheelModel));
-        if (outTransforms.find(wheelNames[i]) == outTransforms.end()) {
-            outTransforms[wheelNames[i]] = TransformData();
-        }
+    // 動かす部品（入力と物理）と、見た目の部品を付ける
+    auto car = std::make_unique<GameObject>();
+    car->AddComponent<CarController>(pose);
+    car->AddComponent<CarModelComponent>(bodyModel, wheelModel, MakeCarPartsTransforms(partTransforms));
+
+    // 最初のフレームから、カメラなど GameObject を見る部品が正しい位置を読めるようにする
+    if (pose)
+    {
+        car->SetPos(pose->posX, pose->posY, pose->posZ);
+        car->SetRot(
+            DirectX::XMConvertToRadians(pose->rotX),
+            DirectX::XMConvertToRadians(pose->rotY),
+            DirectX::XMConvertToRadians(pose->rotZ));
     }
-
-    // 生成した5つのパーツを名前付きでまとめる
-    // インデックス計算をこの関数の内側だけに閉じ込めるのが目的
-    const size_t baseIdx = outGameObjects.size() - 5;
-
-    PlayerCarParts parts;
-    parts.body = outGameObjects[baseIdx + 0].get();
-    parts.wheelFL = outGameObjects[baseIdx + 1].get();
-    parts.wheelFR = outGameObjects[baseIdx + 2].get();
-    parts.wheelRL = outGameObjects[baseIdx + 3].get();
-    parts.wheelRR = outGameObjects[baseIdx + 4].get();
-
-    // std::map は要素を追加してもポインタが無効化されないため参照を保持
-    parts.bodyTransform = &outTransforms["Car"];
-    parts.wheelFLTransform = &outTransforms["Wheel_FL"];
-    parts.wheelFRTransform = &outTransforms["Wheel_FR"];
-    parts.wheelRLTransform = &outTransforms["Wheel_RL"];
-    parts.wheelRRTransform = &outTransforms["Wheel_RR"];
-
-    // コントローラーの作成と依存性の注入
-    parts.controller = std::make_shared<CarController>();
-    parts.controller->Init(allOffset);
-
-    return parts;
+    return car;
 }
 
 std::unique_ptr<GameObject> CarFactory::CreateShowroomCar(

@@ -78,7 +78,7 @@ public:
 	}
 
 	/// @brief 固定間隔（60Hz）の更新（付いているコンポーネントの FixedUpdate を呼ぶ）
-	void FixedUpdate(float stepSec);
+	void FixedUpdate(const FixedStepInfo& step);
 
 	/// @brief 毎フレームの更新（付いているコンポーネントの Update を呼ぶ）
 	void Update();

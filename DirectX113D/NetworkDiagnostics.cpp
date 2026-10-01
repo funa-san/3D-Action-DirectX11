@@ -1,5 +1,5 @@
 #include "NetworkDiagnostics.h"
-#include "NetworkManager.h"
+#include "NetworkPacket.h"
 #include "NetworkClock.h"
 #include "ClockSync.h"
 
@@ -54,7 +54,7 @@ std::chrono::milliseconds NetworkDiagnostics::NextPacketDelay()
     return std::chrono::milliseconds((std::max)(delayMs, 0));
 }
 
-void NetworkDiagnostics::DrawDebugGUI(NetworkManager& udpManager, float& sendRateHz, const ClockSync& clockSync)
+void NetworkDiagnostics::DrawDebugGUI(int malformedPacketCount, float& sendRateHz, const ClockSync& clockSync)
 {
     const char* SEND_RATE_LABEL = "座標の送信レート";
     const char* DROP_RATE_LABEL = "パケットロス率 (%)";
@@ -109,6 +109,7 @@ void NetworkDiagnostics::DrawDebugGUI(NetworkManager& udpManager, float& sendRat
     ImGui::SliderInt(JITTER_LABEL, &m_simulatedJitterMs, 0, 200);
 
     // 遅延と揺れは他車の座標だけに掛ける（Ping に片側だけ掛けると、時計合わせが遅延の半分ずれるため）
+    // 揺れを入れると順番の入れ替わりも起きるので、古いパケットを捨てる判定の確認もこれで行う
     if (m_simulatedJitterMs > 0)
     {
         ImGui::TextDisabled("後から送ったパケットが先に届くことがあります（古い方は捨てます）");
@@ -129,22 +130,11 @@ void NetworkDiagnostics::DrawDebugGUI(NetworkManager& udpManager, float& sendRat
 
     ImGui::Checkbox("届いたままの位置を表示（ゴースト）", &m_showGhost);
 
-    // ---- 順序検証 ----
+    // ---- 受信の検証 ----
+    // 遅れて届いて捨てた古いパケットの数は、他車の表示の欄に出す（新旧の判定は反映する直前に1回だけ行う）
     ImGui::Spacing();
-    ImGui::SeparatorText("順番の入れ替わりテスト");
-
-    bool simOutOfOrder = udpManager.IsOutOfOrderSimulation();
-    if (ImGui::Checkbox("パケットの順番を入れ替える", &simOutOfOrder))
-    {
-        udpManager.SetOutOfOrderSimulation(simOutOfOrder);
-    }
-
-    ImGui::Text("捨てた古いパケット: %d", udpManager.GetDiscardedPacketCount());
-    ImGui::Text("壊れていたパケット: %d", udpManager.GetMalformedPacketCount());
-    if (ImGui::Button("数をリセット"))
-    {
-        udpManager.ResetDiscardedPacketCount();
-    }
+    ImGui::SeparatorText("受信の検証");
+    ImGui::Text("壊れていたパケット: %d", malformedPacketCount);
 
     // ---- 帯域 ----
     ImGui::Spacing();

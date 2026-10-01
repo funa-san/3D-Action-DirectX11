@@ -1,5 +1,6 @@
 #pragma once
 #include "Component.h"
+#include "CarMotion.h"
 #include "GameObject.h"
 #include "TransformData.h"
 #include "RaceData.h"
@@ -12,11 +13,13 @@
 
 /**
  * @class CarController
- * @brief 自車の状態管理と各コンポーネントへの処理委譲を行うメインクラス
- * @details Fat Controllerを避けるため、実際の物理演算は CarPhysics に、
- * 描画計算は CarVisualComponent に委譲し、本クラスは進行役に徹します。
+ * @brief 自車を「入力と物理」で動かすコンポーネント（自車の GameObject に付ける）
+ * @details
+ * 物理演算は CarPhysics に任せ、このクラスは入力・物理・レースの記録の進行役に徹する。
+ * 見た目は同じ GameObject に付いた CarModelComponent が、ICarMotionSource を通して姿勢を読んで描く。
+ * 物理は固定間隔（FixedUpdate）で進め、描く姿勢は直前のステップとの間を補間して渡す。
  */
-class CarController : public Component, public IRaceVehicle
+class CarController : public Component, public ICarMotionSource, public IRaceVehicle
 {
 private:
     // 多段ヒット防止の残り無敵時間
@@ -30,7 +33,9 @@ private:
     std::unique_ptr<ICarInput> m_inputStrategy;
     std::unique_ptr<CarPhysics> m_physics;
 
-    TransformData* m_pAllOffset = nullptr;
+    TransformData* m_pAllOffset = nullptr; ///< 物理が動かす姿勢（判定・通信はこちらを使う）
+    TransformData m_prevPose;              ///< 直前の物理ステップの姿勢（描く姿勢の補間の起点）
+    float m_renderAlpha = 1.0f;            ///< 直前のステップから今のステップまでの、どこを描くか（0〜1）
 
     CarInputState m_currentInput;
 
@@ -51,10 +56,10 @@ public:
     static constexpr float BUMPER_OFFSET_Z = 140.0f;
 
     /**
-     * @brief コントローラーの初期化とコンポーネントの生成を行う
-     * @param allOffset 車両のルートとなるトランスフォームデータ
+     * @brief 物理・入力・レースの記録を準備する
+     * @param pose 物理が動かす姿勢（持ち主はシーン。スタート位置に置いてから渡す）
      */
-    void Init(TransformData* allOffset);
+    explicit CarController(TransformData* pose);
 
     /**
      * @brief 操作戦略（プレイヤー操作/AI操作）を動的に切り替える
@@ -69,11 +74,23 @@ public:
     const RaceData& GetRaceData() const { return m_raceData; }
 
     /**
-     * @brief 入力と物理を1ステップ進める（固定間隔で呼ぶ）
-     * @param stepSec 1ステップの時間（秒）
-     * @param stepTimeMs このステップが表す時刻（ゴールの補間と送信時刻に使う）
+     * @brief 入力と物理を1ステップ進める（固定間隔で呼ばれる）
+     * @param step 1ステップの時間と、このステップが表す時刻（ゴールの補間と送信時刻に使う）
      */
-    void FixedUpdate(float stepSec, uint32_t stepTimeMs);
+    void FixedUpdate(const FixedStepInfo& step) override;
+
+    /**
+     * @brief 描く姿勢を、直前のステップと今のステップの間のどこにするかを決める
+     * @param alpha 0 で直前のステップ、1 で今のステップ（FixedStepTimer::GetAlpha の値）
+     */
+    void SetRenderAlpha(float alpha) { m_renderAlpha = alpha; }
+
+    /// @brief 描く姿勢（2つの物理ステップの間を補間したもの）
+    TransformData GetRenderPose() const;
+
+    /// @brief 見た目の部品へ渡す状態（ICarMotionSource の実装）
+    CarMotionState GetMotionState() const override;
+
     void DrawDebugGUI();
 
     void SaveConfig() { if (m_physics) m_physics->SaveConfig("Asset/Config/car_physics.json"); }
@@ -119,7 +136,7 @@ public:
     float GetForwardSpeed() const { return m_physics ? m_physics->GetForwardSpeed() : 0.0f; }
     float GetVelocityX() const { return m_physics ? m_physics->GetVelocityX() : 0.0f; }
     float GetVelocityZ() const { return m_physics ? m_physics->GetVelocityZ() : 0.0f; }
-    
+
     /**
      * @brief 車体の向きに沿って前進している速さを返す（バック中・停止中は0）
      */

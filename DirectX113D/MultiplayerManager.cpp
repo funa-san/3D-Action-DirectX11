@@ -196,10 +196,8 @@ void MultiplayerManager::RemovePlayerFromRoom(uint8_t id)
     m_room.RemovePlayer(id);
 
     // 車と計測の履歴を捨てる（遅れて届いたUDPで復活しないよう、反映の時にも部屋にいるかを確認している）
+    // 連番は車が持っているので一緒に消える（同じIDが次の試合で別の人に割り当てられても、古い連番で弾かれない）
     m_remoteCars.RemoveCar(id);
-
-    // 同じIDが次の試合で別の人に割り当てられても、古い連番で弾かれないようにする
-    m_connection.ForgetClient(id);
 
     std::cout << "[Network] Player " << static_cast<int>(id) << " left." << std::endl;
 }
@@ -427,7 +425,7 @@ void MultiplayerManager::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX vi
 
 void MultiplayerManager::DrawDebugGUI()
 {
-    m_diagnostics.DrawDebugGUI(m_connection.GetUdpForDebug(), m_sendRateHz, m_connection.GetClock());
+    m_diagnostics.DrawDebugGUI(m_connection.GetMalformedPacketCount(), m_sendRateHz, m_connection.GetClock());
 
     // 他車の表示に使う先読みの切り替えと、先読みのずれの計測
     m_remoteCars.DrawDebugGUI();
@@ -521,7 +519,7 @@ void MultiplayerManager::DebugSendCarUpdateWithWrongToken()
     }
 
     // 中身は本物のまま、トークンだけ違うものにする（同じ回線の他人が、このIDを名乗った場合の再現）
-    m_connection.GetUdpForDebug().CorruptNextSessionTokenForTest();
+    m_connection.CorruptNextUdpTokenForTest();
     m_connection.SendUdp(m_lastSentCarUpdate);
     std::cout << "[Debug] Sent a car update with a wrong session token." << std::endl;
 }

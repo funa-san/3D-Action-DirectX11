@@ -7,11 +7,11 @@ GameObject::GameObject(ModelType* type) : m_ptype(type)
     m_scale = { 1.0f, 1.0f, 1.0f };
 }
 
-void GameObject::FixedUpdate(float stepSec)
+void GameObject::FixedUpdate(const FixedStepInfo& step)
 {
     for (auto& comp : m_components)
     {
-        comp->FixedUpdate(stepSec);
+        comp->FixedUpdate(step);
     }
 }
 

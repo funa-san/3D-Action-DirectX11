@@ -14,8 +14,16 @@
 #pragma once
 #include <d3d11.h>
 #include <DirectXMath.h>
+#include <cstdint>
 
 class GameObject;
+
+/// @brief 固定間隔（60Hz）の1ステップの情報
+struct FixedStepInfo
+{
+    float sec = 0.0f;    ///< 1ステップの時間（秒）
+    uint32_t timeMs = 0; ///< このステップが表す時刻（ローカル時計。通信で送る状態の時刻に使う）
+};
 
 class Component
 {
@@ -35,9 +43,9 @@ public:
     /**
      * @brief 固定間隔（60Hz）で呼ばれる更新
      * @details 物理など、フレームレートで結果が変わってはいけない処理はここに書く
-     * @param stepSec 1ステップの時間（秒）
+     * @param step 1ステップの時間と、そのステップが表す時刻
      */
-    virtual void FixedUpdate(float stepSec) {}
+    virtual void FixedUpdate(const FixedStepInfo& step) {}
 
     /// @brief 毎フレーム呼ばれる更新（見た目・カメラなど）
     virtual void Update() {}

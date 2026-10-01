@@ -1,7 +1,10 @@
 /**
  * @file RemoteCarSync.h
  * @brief 他車の同期（届いた状態の反映・先読みした表示・描画と、先読みのずれの計測）
- * @details 通信はしない。受信したパケットを反映時刻まで預かり、時刻が来たら順番を確かめて NetworkCar へ渡す
+ * @details
+ * 通信はしない。受信したパケットを反映時刻まで預かり、時刻が来たら NetworkCar へ渡す。
+ * 遅れて届いた古いパケットを捨てる判定は、反映する直前のここだけで行う
+ * （本物の回線の入れ替わりも、揺れの再現による入れ替わりも、同じ1か所で捨てる）
  */
 #pragma once
 #include "NetworkPacket.h"
@@ -23,24 +26,6 @@
 #include <unordered_map>
 #include <vector>
 
-/// @brief 人工レイテンシ用に反映時刻を付けたパケット
-template <typename T>
-struct DelayedPacket
-{
-    T packet;                                          ///< パケット本体
-    std::chrono::steady_clock::time_point releaseTime; ///< 反映する時刻
-};
-
-/// @brief 反映時刻が早いものほど先に取り出すための比較（std::priority_queue 用）
-struct ReleasesLater
-{
-    template <typename T>
-    bool operator()(const DelayedPacket<T>& a, const DelayedPacket<T>& b) const
-    {
-        return a.releaseTime > b.releaseTime;
-    }
-};
-
 class RemoteCarSync
 {
 public:
@@ -61,6 +46,7 @@ public:
 
     /**
      * @brief 反映時刻が来たパケットを他車へ適用する（初めて届いた車はここで作る）
+     * @details その車に反映済みのものより古いパケットは、ここで捨てる
      * @param clockSync 時計合わせ（送信からの経過時間と、ずれの計測に使う）
      * @param room 部屋（退出した人の車を、遅れて届いたパケットで復活させないため）
      * @param conditions ずれの計測と一緒に残す条件
@@ -86,6 +72,7 @@ public:
 
     /**
      * @brief 退出した人の車と、計測の履歴を捨てる
+     * @details 連番も車と一緒に消えるので、同じIDが次の試合で別の人に割り当てられても古い連番で弾かれない
      * @param id 退出した人のID
      */
     void RemoveCar(uint8_t id);
@@ -102,14 +89,35 @@ public:
 private:
     static constexpr uint32_t MAX_TRUSTED_PACKET_AGE_MS = 1000; ///< これより古い送信時刻は時計のずれとみなす
 
-    using DelayedCarUpdate = DelayedPacket<PacketCarUpdate>;
+    /// @brief 反映する時刻を付けて預かっているパケット
+    struct DelayedCarUpdate
+    {
+        PacketCarUpdate packet;                            ///< パケット本体
+        std::chrono::steady_clock::time_point releaseTime; ///< 反映する時刻
+        uint64_t arrivalOrder = 0;                         ///< 届いた順の番号（反映時刻が同じ時の順番に使う）
+    };
+
+    /**
+     * @brief 反映時刻が早いものほど先に取り出す（std::priority_queue 用）
+     * @details priority_queue は同じ値どうしの順番を保たない。
+     * 揺れが 0 だと同じフレームに届いた分が同じ反映時刻になるので、届いた順の番号で決める
+     */
+    struct ReleasesLater
+    {
+        bool operator()(const DelayedCarUpdate& a, const DelayedCarUpdate& b) const
+        {
+            if (a.releaseTime != b.releaseTime) return a.releaseTime > b.releaseTime;
+            return a.arrivalOrder > b.arrivalOrder;
+        }
+    };
 
     CarMap m_cars; ///< 他車
 
     /// 反映を待っているパケット（揺れで反映時刻が前後するので、届いた順ではなく反映時刻の早い順に取り出す）
     std::priority_queue<DelayedCarUpdate, std::vector<DelayedCarUpdate>, ReleasesLater> m_delayedPackets;
+    uint64_t m_nextArrivalOrder = 0; ///< 次に預かるパケットに付ける番号
 
-    int m_reorderedPacketCount = 0;         ///< 揺れで順番が入れ替わり、捨てた古いパケットの数
+    int m_stalePacketCount = 0;             ///< 新しいものより後に反映の番が来て、捨てた古いパケットの数
     PredictionErrorMeter m_predictionMeter; ///< 先読みがどれだけ外れたかを測る
     CarPhysicsParams m_carParams;           ///< 先読みに使う車の性能
     /// 表示に使う先読みの方式（計測で一番ずれが小さかった物理を既定にする）

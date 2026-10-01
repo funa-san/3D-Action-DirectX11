@@ -27,6 +27,14 @@ void CarModelComponent::Update()
     const CarMotionState state = motion->GetMotionState();
     m_animator.Update(TimeManager::Instance().GetDeltaTime(),
         state.velocityX, state.velocityZ, state.pose.rotY, state.steerDeg, state.isHandbrake);
+
+    // 描く姿勢を GameObject の位置と向きにも写す
+    const TransformData& pose = state.pose;
+    m_owner->SetPos(pose.posX, pose.posY, pose.posZ);
+    m_owner->SetRot(
+        DirectX::XMConvertToRadians(pose.rotX),
+        DirectX::XMConvertToRadians(pose.rotY),
+        DirectX::XMConvertToRadians(pose.rotZ));
 }
 
 void CarModelComponent::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj)

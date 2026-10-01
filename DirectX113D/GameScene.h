@@ -60,8 +60,8 @@ private:
     static constexpr float MAX_SPEED_KMH = 220.0f;     ///< 速度表示の上限
     static constexpr float ACCELERATION_CURVE = 0.04f; ///< 速度表示の立ち上がり
 
-    std::shared_ptr<CarController> m_carController; ///< 自車
-    GameObject* m_playerCarObject = nullptr;        ///< 自車の車体（カメラの追従先）
+    CarController* m_carController = nullptr; ///< 自車を動かす部品（持ち主は自車の GameObject）
+    GameObject* m_playerCarObject = nullptr;  ///< 自車（1台 = 1つの GameObject。カメラの追従先）
 
     // ---- カメラ ----
     std::unique_ptr<GameObject> m_cameraObject;
@@ -75,16 +75,7 @@ private:
     const std::string m_savePath = "Asset/Config/transform.json";
     std::map<std::string, TransformData> m_objectTransforms; ///< 車パーツの基準姿勢
     TransformData m_allOffset;         ///< 物理が動かす自車の姿勢（判定・通信はこちらを使う）
-    TransformData m_prevPhysicsOffset; ///< 直前の物理ステップの姿勢（補間の起点）
-    TransformData m_renderOffset;      ///< 表示用の姿勢（2つの物理ステップの間を補間したもの）
     FixedStepTimer m_fixedStep;        ///< 物理を固定間隔で回すタイマー
-
-    // std::map は要素を追加してもポインタが無効にならないので、Init時にアドレスを控えておく
-    TransformData* m_pTransCar = nullptr;
-    TransformData* m_pTransFL = nullptr;
-    TransformData* m_pTransFR = nullptr;
-    TransformData* m_pTransRL = nullptr;
-    TransformData* m_pTransRR = nullptr;
 
     // ---- オブジェクト ----
     std::vector<std::unique_ptr<GameObject>> m_gameObjects;
@@ -138,9 +129,10 @@ private:
     void UpdateTireSmoke(float dt);
 
     /**
-     * @brief パーツのワールド座標を求める（表示用の姿勢を使う）
-     * @param localTransform パーツのローカル姿勢
-     * @return ワールド座標
-     */
-    DirectX::XMFLOAT3 GetPartWorldPos(const TransformData& localTransform) const;
+      * @brief パーツのワールド座標を求める
+      * @param localTransform パーツのローカル姿勢
+      * @param carPose 車全体の姿勢（表示用の姿勢を渡す）
+      * @return ワールド座標
+      */
+    DirectX::XMFLOAT3 GetPartWorldPos(const TransformData& localTransform, const TransformData& carPose) const;
 };

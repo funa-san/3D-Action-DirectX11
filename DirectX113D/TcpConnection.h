@@ -18,7 +18,7 @@
 
 #pragma comment(lib, "ws2_32.lib")
 
-class TcpNetworkManager
+class TcpConnection
 {
 private:
     // 1回のrecvで読み込むチャンクサイズ
@@ -78,8 +78,8 @@ private:
     bool FlushSendBuffer();
 
 public:
-    TcpNetworkManager();
-    ~TcpNetworkManager();
+    TcpConnection();
+    ~TcpConnection();
 
     /**
      * @brief サーバーへTCP接続を行う

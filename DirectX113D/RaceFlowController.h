@@ -22,7 +22,7 @@ public:
      * @details CarController と CameraComponent の生成後に呼ぶ
      */
     void Init(RaceManager* raceManager,
-        std::shared_ptr<CarController> carController,
+        CarController* carController,
         CameraComponent* cameraComp,
         const TransformData* allOffset,
         ID3D11Device* device);
@@ -45,7 +45,7 @@ private:
     static constexpr uint32_t OFFLINE_START_DELAY_MS = 6000; ///< ソロ時のGOまで（導入3秒 + 3,2,1 の3秒）
 
     RaceManager* m_pRaceManager = nullptr;
-    std::shared_ptr<CarController> m_carController;
+    CarController* m_carController = nullptr; ///< 自車を動かす部品（持ち主は自車の GameObject）
     CameraComponent* m_cameraComp = nullptr; ///< カメラ（持ち主はカメラの GameObject）
     const TransformData* m_pAllOffset = nullptr;
     ID3D11Device* m_pDevice = nullptr;

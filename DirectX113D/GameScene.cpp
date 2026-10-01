@@ -1,7 +1,6 @@
 #include "GameScene.h"
 #include "TimeManager.h"
 #include "GameConfig.h"
-#include "NetworkManager.h"
 #include "NetworkClock.h"
 #include "SceneManager.h"
 #include "ModelFactory.h"
@@ -9,7 +8,7 @@
 #include "StageEditorScene.h"
 #include "CarController.h"
 #include "CarFactory.h"
-#include "CarVisualComponent.h"
+#include "CarPartsTransforms.h"
 #include "SkyBoxComponent.h"
 #include "SpriteManager.h"
 #include "ICarInput.h"
@@ -61,9 +60,8 @@ void GameScene::Update()
 
     const float dt = TimeManager::Instance().GetDeltaTime();
 
-    // 順番に意味がある
-    // ・通信を物理より先に回し、衝突判定で他車の最新の位置を使う
-    // ・表示の補間は物理の後（今回のステップ結果を使う）
+    // 通信を物理より先に回し、衝突判定で他車の最新の位置を使う
+    // 表示の補間は物理の後
     UpdateRace(dt);
     UpdateNetwork();
     UpdatePhysics(dt);
@@ -118,57 +116,19 @@ void GameScene::InitPlayer()
     m_allOffset.posZ = startPos.z;
     m_allOffset.rotY = startRot.y;
 
-    // 補間の起点と表示用も同じ姿勢から始める（最初のフレームで車が飛ばないように）
-    m_prevPhysicsOffset = m_allOffset;
-    m_renderOffset = m_allOffset;
-
-    // 車の生成（物理は m_allOffset を動かす）
-    PlayerCarParts carParts = CarFactory::CreatePlayerCar(m_pDevice, m_gameObjects, m_objectTransforms, &m_allOffset);
-
-    m_carController = carParts.controller;
-    m_playerCarObject = carParts.body;
-
-    // 毎フレームの文字列検索を避けるため、姿勢データのアドレスを控えておく
-    m_pTransCar = carParts.bodyTransform;
-    m_pTransFL = carParts.wheelFLTransform;
-    m_pTransFR = carParts.wheelFRTransform;
-    m_pTransRL = carParts.wheelRLTransform;
-    m_pTransRR = carParts.wheelRRTransform;
+    // 自車（1台 = 1つの GameObject。動かす部品と見た目の部品を付けたものを CarFactory が作る）
+    // 物理は m_allOffset を動かすので、スタート位置に置いてから渡す
+    auto playerCar = CarFactory::CreatePlayerCar(m_pDevice, &m_allOffset, m_objectTransforms);
+    m_playerCarObject = playerCar.get();
+    m_carController = playerCar->GetComponent<CarController>();
+    m_gameObjects.push_back(std::move(playerCar));
 
     // ゲーム開始時の位置を「過去の座標」としてセットしておく
     m_carController->SetOldPos(startPos);
     m_carController->SetOldBumperPos(m_carController->GetFrontBumperPos());
 
-    // 見た目は補間した表示用の姿勢で描く
-    auto visualComp = carParts.body->AddComponent<CarVisualComponent>();
-    visualComp->SetupVisuals(&m_renderOffset, m_carController);
-
-    visualComp->AddTarget(CarPartType::Body, carParts.body, carParts.bodyTransform);
-    visualComp->AddTarget(CarPartType::WheelFL, carParts.wheelFL, carParts.wheelFLTransform);
-    visualComp->AddTarget(CarPartType::WheelFR, carParts.wheelFR, carParts.wheelFRTransform);
-    visualComp->AddTarget(CarPartType::WheelRL, carParts.wheelRL, carParts.wheelRLTransform);
-    visualComp->AddTarget(CarPartType::WheelRR, carParts.wheelRR, carParts.wheelRRTransform);
-
     // レースの判定は物理側の姿勢で行う
     m_raceManager.Init(&m_stageManager, m_carController, &m_allOffset);
-}
-
-void GameScene::InitCamera()
-{
-    m_cameraObject = std::make_unique<GameObject>();
-    m_cameraComp = m_cameraObject->AddComponent<CameraComponent>(1280.0f, 720.0f);
-    m_cameraComp->GetDistance() = m_cameraDistance;
-    m_cameraComp->GetHeight() = m_cameraHeight;
-
-    // カメラは見た目と同じ、補間した表示用の向きを追う（物理側を追うとカクつく）
-    if (m_playerCarObject != nullptr)
-    {
-        m_cameraComp->SetFollowTarget(m_playerCarObject, &m_renderOffset.rotY, &m_pTransCar->rotY);
-    }
-
-    // JSONから読み込んだ値をカメラに反映
-    m_cameraComp->GetEye() = m_cameraEye;
-    m_cameraComp->GetTarget() = m_cameraTarget;
 }
 
 void GameScene::InitUI()
@@ -181,6 +141,24 @@ void GameScene::InitUI()
         &m_objectTransforms, m_savePath, &MultiplayerManager::Instance(), m_gameUI.get());
 
     Sound::Instance().Stop(SOUND_LABEL::TitleBGM);
+}
+
+void GameScene::InitCamera()
+{
+    m_cameraObject = std::make_unique<GameObject>();
+    m_cameraComp = m_cameraObject->AddComponent<CameraComponent>(1280.0f, 720.0f);
+    m_cameraComp->GetDistance() = m_cameraDistance;
+    m_cameraComp->GetHeight() = m_cameraHeight;
+
+    // カメラは自車の GameObject を追う（見た目の部品が、補間した表示用の姿勢を書き込んでいる）
+    if (m_playerCarObject != nullptr)
+    {
+        m_cameraComp->SetFollowTarget(m_playerCarObject);
+    }
+
+    // JSONから読み込んだ値をカメラに反映
+    m_cameraComp->GetEye() = m_cameraEye;
+    m_cameraComp->GetTarget() = m_cameraTarget;
 }
 
 // --------------------------------------------------------
@@ -200,12 +178,7 @@ void GameScene::UpdateNetwork()
     if (!m_carController) return;
 
     // 車パーツの基準姿勢（他車モデルの生成に使う）
-    CarPartsTransforms parts;
-    parts.body = *m_pTransCar;
-    parts.wheelFL = *m_pTransFL;
-    parts.wheelFR = *m_pTransFR;
-    parts.wheelRL = *m_pTransRL;
-    parts.wheelRR = *m_pTransRR;
+    const CarPartsTransforms parts = MakeCarPartsTransforms(m_objectTransforms);
 
     // 自車の状態を1つにまとめてネットワーク層へ渡す（物理側の姿勢と、それを計算した時刻・操作）
     LocalCarSnapshot local;
@@ -231,13 +204,12 @@ void GameScene::UpdatePhysics(float dt)
 
     for (int i = 0; i < stepCount; ++i)
     {
-        // 補間の起点として、このステップの前の姿勢を残す
-        m_prevPhysicsOffset = m_allOffset;
-
-        const uint32_t stepTimeMs = m_fixedStep.GetStepTimeMs(frameNowMs, i, stepCount);
-        m_carController->FixedUpdate(FixedStepTimer::STEP_SEC, stepTimeMs);
+        // 自車を1ステップ進める（付いている部品の FixedUpdate が呼ばれる。補間の起点も部品が残す）
+        const FixedStepInfo step = { FixedStepTimer::STEP_SEC, m_fixedStep.GetStepTimeMs(frameNowMs, i, stepCount) };
+        m_playerCarObject->FixedUpdate(step);
 
         // 衝突も同じ間隔で解決する（フレームレートで押し戻し量が変わらないように）
+        // 他車との押し合いは、自車の部品ではなくシーンが順番を決めて行う
         if (net.IsOnlineMode())
         {
             NetworkCollisionManager::ResolveCollisions(
@@ -248,8 +220,11 @@ void GameScene::UpdatePhysics(float dt)
 
 void GameScene::UpdateVisuals()
 {
-    // 物理は60Hz、描画はフレームごとなので、2つのステップの間を補間して表示する
-    m_renderOffset = MathUtility::LerpTransform(m_prevPhysicsOffset, m_allOffset, m_fixedStep.GetAlpha());
+    // 物理は60Hz、描画はフレームごとなので、2つのステップの間のどこを描くかを自車に伝える
+    if (m_carController)
+    {
+        m_carController->SetRenderAlpha(m_fixedStep.GetAlpha());
+    }
 
     for (auto& obj : m_gameObjects)
     {
@@ -310,19 +285,19 @@ void GameScene::UpdateCameraAndUI()
 #endif
 }
 
-DirectX::XMFLOAT3 GameScene::GetPartWorldPos(const TransformData& localTransform) const
+DirectX::XMFLOAT3 GameScene::GetPartWorldPos(const TransformData& localTransform, const TransformData& carPose) const
 {
-    // CarVisualComponent と同じ合成順・同じ表示用の姿勢にして、見えているタイヤ位置と一致させる
+    // 見た目の部品（CarModelComponent）と同じ合成順・同じ表示用の姿勢にして、見えているタイヤ位置と一致させる
     const DirectX::XMMATRIX mLocal =
         DirectX::XMMatrixTranslation(localTransform.posX, localTransform.posY, localTransform.posZ);
 
     const DirectX::XMMATRIX mAll =
-        DirectX::XMMatrixScaling(m_renderOffset.scale, m_renderOffset.scale, m_renderOffset.scale) *
+        DirectX::XMMatrixScaling(carPose.scale, carPose.scale, carPose.scale) *
         DirectX::XMMatrixRotationRollPitchYaw(
-            DirectX::XMConvertToRadians(m_renderOffset.rotX),
-            DirectX::XMConvertToRadians(m_renderOffset.rotY),
-            DirectX::XMConvertToRadians(m_renderOffset.rotZ)) *
-        DirectX::XMMatrixTranslation(m_renderOffset.posX, m_renderOffset.posY, m_renderOffset.posZ);
+            DirectX::XMConvertToRadians(carPose.rotX),
+            DirectX::XMConvertToRadians(carPose.rotY),
+            DirectX::XMConvertToRadians(carPose.rotZ)) *
+        DirectX::XMMatrixTranslation(carPose.posX, carPose.posY, carPose.posZ);
 
     DirectX::XMFLOAT3 result;
     DirectX::XMStoreFloat3(&result, (mLocal * mAll).r[3]);
@@ -351,11 +326,13 @@ void GameScene::UpdateTireSmoke(float dt)
 
     // 出す位置をずらす向きは、モデルの軸の向きに左右されないよう、物理の向きとワールドのタイヤ位置から作る
     // 前: 物理と同じ向き（向き 0 度で +Z） / 外側: 後輪2つの中点から各タイヤへ向かう水平の向き
-    const DirectX::XMFLOAT3 rearLeft = GetPartWorldPos(*m_pTransRL);
-    const DirectX::XMFLOAT3 rearRight = GetPartWorldPos(*m_pTransRR);
+    const TransformData carPose = m_carController->GetRenderPose();
+    const CarPartsTransforms parts = MakeCarPartsTransforms(m_objectTransforms);
+    const DirectX::XMFLOAT3 rearLeft = GetPartWorldPos(parts.wheelRL, carPose);
+    const DirectX::XMFLOAT3 rearRight = GetPartWorldPos(parts.wheelRR, carPose);
 
     float sinYaw = 0.0f, cosYaw = 1.0f;
-    DirectX::XMScalarSinCos(&sinYaw, &cosYaw, DirectX::XMConvertToRadians(m_renderOffset.rotY));
+    DirectX::XMScalarSinCos(&sinYaw, &cosYaw, DirectX::XMConvertToRadians(carPose.rotY));
     const DirectX::XMVECTOR forward = DirectX::XMVectorSet(sinYaw, 0.0f, cosYaw, 0.0f);
     const DirectX::XMVECTOR leftward = DirectX::XMVector3Normalize(DirectX::XMVectorSet(
         rearLeft.x - rearRight.x, 0.0f, rearLeft.z - rearRight.z, 0.0f));

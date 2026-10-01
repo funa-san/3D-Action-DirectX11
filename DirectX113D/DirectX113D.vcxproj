@@ -29,7 +29,6 @@
     <ClCompile Include="Application.cpp" />
     <ClCompile Include="CarModelComponent.cpp" />
     <ClCompile Include="CarPhysics.cpp" />
-    <ClCompile Include="CarVisualComponent.cpp" />
     <ClCompile Include="CarWheelAnimator.cpp" />
     <ClCompile Include="ClockSync.cpp" />
     <ClCompile Include="DebugUIManager.cpp" />
@@ -64,7 +63,7 @@
     <ClCompile Include="NetworkCollisionManager.cpp" />
     <ClCompile Include="NetworkConfig.cpp" />
     <ClCompile Include="NetworkDiagnostics.cpp" />
-    <ClCompile Include="NetworkManager.cpp" />
+    <ClCompile Include="UdpConnection.cpp" />
     <ClCompile Include="NetworkNoticeUI.cpp" />
     <ClCompile Include="ParticleSystem.cpp" />
     <ClCompile Include="PostProcess.cpp" />
@@ -89,7 +88,7 @@
     <ClCompile Include="StageEditorUI.cpp" />
     <ClCompile Include="StageManager.cpp" />
     <ClCompile Include="StageObject.cpp" />
-    <ClCompile Include="TcpNetworkManager.cpp" />
+    <ClCompile Include="TcpConnection.cpp" />
     <ClCompile Include="TimeManager.cpp" />
     <ClCompile Include="TitleScene.cpp" />
     <ClCompile Include="TurntableComponent.cpp" />
@@ -111,7 +110,6 @@
     <ClInclude Include="CarMotion.h" />
     <ClInclude Include="CarPartsTransforms.h" />
     <ClInclude Include="CarPhysics.h" />
-    <ClInclude Include="CarVisualComponent.h" />
     <ClInclude Include="CarWheelAnimator.h" />
     <ClInclude Include="ClockSync.h" />
     <ClInclude Include="DebugUIManager.h" />
@@ -149,7 +147,7 @@
     <ClInclude Include="NetworkCollisionManager.h" />
     <ClInclude Include="NetworkConfig.h" />
     <ClInclude Include="NetworkDiagnostics.h" />
-    <ClInclude Include="NetworkManager.h" />
+    <ClInclude Include="UdpConnection.h" />
     <ClInclude Include="NetworkNoticeUI.h" />
     <ClInclude Include="ParticleSystem.h" />
     <ClInclude Include="PostProcess.h" />
@@ -178,7 +176,7 @@
     <ClInclude Include="StageManager.h" />
     <ClInclude Include="StageObject.h" />
     <ClInclude Include="StringUtility.h" />
-    <ClInclude Include="TcpNetworkManager.h" />
+    <ClInclude Include="TcpConnection.h" />
     <ClInclude Include="TimeManager.h" />
     <ClInclude Include="TitleScene.h" />
     <ClInclude Include="TransformData.h" />

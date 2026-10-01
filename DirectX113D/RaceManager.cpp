@@ -9,7 +9,7 @@
 
 #include <algorithm>
 
-void RaceManager::Init(StageManager* stageManager, std::shared_ptr<CarController> carController, TransformData* allOffset)
+void RaceManager::Init(StageManager* stageManager, CarController* carController, TransformData* allOffset)
 {
     m_pStageManager = stageManager;
     m_carController = carController;
@@ -165,7 +165,7 @@ void RaceManager::CalculateRankings()
     // 自車と他車を区別せず並べる（最大4台なのでヒープ確保しない）
     std::array<const IRaceVehicle*, 4> vehicles{};
     int vehicleCount = 0;
-    vehicles[vehicleCount++] = m_carController.get();
+    vehicles[vehicleCount++] = m_carController;
 
     const auto& net = MultiplayerManager::Instance();
     if (net.IsOnlineMode())

@@ -17,7 +17,7 @@
 #include <cmath>
 
 void RaceFlowController::Init(RaceManager* raceManager,
-    std::shared_ptr<CarController> carController,
+    CarController* carController,
     CameraComponent* cameraComp,
     const TransformData* allOffset,
     ID3D11Device* device)

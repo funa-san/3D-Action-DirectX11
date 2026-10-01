@@ -15,7 +15,7 @@
 
 void DebugUIManager::Init(
     ID3D11Device* device,
-    std::shared_ptr<CarController> carController,
+    CarController* carController,
     CameraComponent* cameraComp,
     TransformData* allOffset,
     std::map<std::string, TransformData>* objectTransforms,

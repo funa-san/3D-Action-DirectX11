@@ -8,7 +8,6 @@
 #include <cstdint>
 #include <random>
 
-class NetworkManager;
 class ClockSync;
 
 class NetworkDiagnostics
@@ -63,11 +62,11 @@ public:
 
     /**
      * @brief デバッグ用GUIを描画する
-     * @param udpManager 順序検証カウンタの表示に使う
+     * @param malformedPacketCount サイズが合わずに捨てたUDPパケットの数
      * @param sendRateHz 座標の送信レート（スライダーで書き換える）
      * @param clockSync 時計合わせの状態表示に使う
      */
-    void DrawDebugGUI(NetworkManager& udpManager, float& sendRateHz, const ClockSync& clockSync);
+    void DrawDebugGUI(int malformedPacketCount, float& sendRateHz, const ClockSync& clockSync);
 
 private:
     static constexpr float BANDWIDTH_SAMPLE_SEC = 0.1f; ///< 帯域の集計間隔

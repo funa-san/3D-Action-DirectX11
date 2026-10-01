@@ -2,14 +2,18 @@
 #include "MultiplayerManager.h"
 #include "Sound.h"
 #include "NetworkClock.h"
+#include "MathUtility.h"
+#include "CarWheelAnimator.h"
 
 #include <imgui.h>
 #include <cmath>
 #include <algorithm>
 
-void CarController::Init(TransformData* allOffset)
+CarController::CarController(TransformData* pose)
+    : m_pAllOffset(pose)
 {
-    m_pAllOffset = allOffset;
+    // 最初のフレームで車が飛ばないよう、補間の起点も今の姿勢から始める
+    if (m_pAllOffset) m_prevPose = *m_pAllOffset;
 
     m_raceData.Init();
 
@@ -24,9 +28,12 @@ void CarController::Init(TransformData* allOffset)
     LoadConfig();
 }
 
-void CarController::FixedUpdate(float stepSec, uint32_t stepTimeMs)
+void CarController::FixedUpdate(const FixedStepInfo& step)
 {
-    UpdateInvincibleTimer(stepSec);
+    // 描く姿勢の補間の起点として、このステップの前の姿勢を残す
+    if (m_pAllOffset) m_prevPose = *m_pAllOffset;
+
+    UpdateInvincibleTimer(step.sec);
 
     // 操作できる時だけ入力を受け付ける
     if (m_inputStrategy && m_isControlEnabled)
@@ -41,14 +48,35 @@ void CarController::FixedUpdate(float stepSec, uint32_t stepTimeMs)
 
     if (m_physics)
     {
-        m_physics->Update(stepSec, m_currentInput, m_pAllOffset, m_isOnRoad);
+        m_physics->Update(step.sec, m_currentInput, m_pAllOffset, m_isOnRoad);
 
         // この位置が表す時刻を残す（ゴールの瞬間の補間と、送信時刻に使う）
-        m_physicsTimeMs = stepTimeMs;
+        m_physicsTimeMs = step.timeMs;
     }
 
-    UpdateSound(stepSec);
+    UpdateSound(step.sec);
 }
+
+TransformData CarController::GetRenderPose() const
+{
+    if (!m_pAllOffset) return TransformData{};
+
+    // 物理は60Hz、描画はフレームごとなので、2つのステップの間を補間して描く
+    return MathUtility::LerpTransform(m_prevPose, *m_pAllOffset, m_renderAlpha);
+}
+
+CarMotionState CarController::GetMotionState() const
+{
+    // 物理で確定した入力を使う（ここで入力を読み直すと、操作不可の間もタイヤが動いてしまう）
+    CarMotionState state;
+    state.pose = GetRenderPose();
+    state.velocityX = GetVelocityX();
+    state.velocityZ = GetVelocityZ();
+    state.steerDeg = CarWheelAnimator::ToSteerDeg(m_currentInput.turn);
+    state.isHandbrake = m_currentInput.handbrake;
+    return state;
+}
+
 
 void CarController::UpdateSound(float dt)
 {

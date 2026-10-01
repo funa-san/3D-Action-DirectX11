@@ -6,8 +6,8 @@
  * 入室の許可・拒否だけは接続そのものの状態なので、窓口から知らせてもらう
  */
 #pragma once
-#include "NetworkManager.h"
-#include "TcpNetworkManager.h"
+#include "UdpConnection.h"
+#include "TcpConnection.h"
 #include "NetworkConfig.h"
 #include "NetworkPacket.h"
 #include "ClockSync.h"
@@ -97,28 +97,25 @@ public:
     template <typename T>
     void SendTcp(const T& packet) { m_tcp.SendPacket(packet); }
 
-    /**
-     * @brief 退出した人の連番を忘れる（同じIDが次の試合で別の人に割り当てられても、古い連番で弾かれないように）
-     * @param id 退出した人のID
-     */
-    void ForgetClient(uint8_t id) { m_udp.ResetClientSequence(id); }
-
     bool IsOnline() const { return m_state == ConnectionState::Online; } ///< 接続中か
     ConnectionState GetState() const { return m_state; }                 ///< 接続状態
     JoinRejectReason GetRejectReason() const { return m_rejectReason; }  ///< 入室を断られた理由
     uint8_t GetMyClientId() const { return m_myClientId; }               ///< 自分のID
     const ClockSync& GetClock() const { return m_clockSync; }            ///< サーバーとの時計合わせ
 
-    /// @brief UDPの受信部（デバッグUIで、順序の入れ替わりテストと捨てたパケット数を扱うため）
-    NetworkManager& GetUdpForDebug() { return m_udp; }
+    /// @brief サイズが合わずに捨てたUDPパケットの数（デバッグUIの表示用）
+    int GetMalformedPacketCount() const { return m_udp.GetMalformedPacketCount(); }
+
+    /// @brief 不正対策の確認用に、次に送るUDPだけ違うトークンにする（デバッグUIからのみ使用する）
+    void CorruptNextUdpTokenForTest() { m_udp.CorruptNextSessionTokenForTest(); }
 
 private:
     static constexpr uint32_t HEARTBEAT_INTERVAL_MS = 1000;  ///< 生存確認の間隔
     static constexpr uint32_t CONNECTION_TIMEOUT_MS = 10000; ///< 無応答で切断とみなす時間
 
-    NetworkManager m_udp;
-    TcpNetworkManager m_tcp;
-    ClockSync m_clockSync;
+    UdpConnection m_udp;   ///< 座標とPing（届かなくてもいい・速さが大事なもの）
+    TcpConnection m_tcp;   ///< 入室・準備・GOの時刻・着順（確実に届けたいもの）
+    ClockSync m_clockSync; ///< サーバーとの時計合わせ
 
     ConnectionState m_state = ConnectionState::Offline;
     JoinRejectReason m_rejectReason = JoinRejectReason::RoomFull;

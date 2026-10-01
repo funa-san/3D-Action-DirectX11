@@ -252,9 +252,6 @@
     <ClCompile Include="CarController.cpp">
       <Filter>ソース ファイル\Car</Filter>
     </ClCompile>
-    <ClCompile Include="CarVisualComponent.cpp">
-      <Filter>ソース ファイル\Car</Filter>
-    </ClCompile>
     <ClCompile Include="CarPhysics.cpp">
       <Filter>ソース ファイル\Car</Filter>
     </ClCompile>
@@ -288,10 +285,10 @@
     <ClCompile Include="NetworkNoticeUI.cpp">
       <Filter>ソース ファイル\UI</Filter>
     </ClCompile>
-    <ClCompile Include="NetworkManager.cpp">
+    <ClCompile Include="UdpConnection.cpp">
       <Filter>ソース ファイル\Network\Transport</Filter>
     </ClCompile>
-    <ClCompile Include="TcpNetworkManager.cpp">
+    <ClCompile Include="TcpConnection.cpp">
       <Filter>ソース ファイル\Network\Transport</Filter>
     </ClCompile>
     <ClCompile Include="WinsockScope.cpp">
@@ -500,9 +497,6 @@
     <ClInclude Include="CarController.h">
       <Filter>ヘッダー ファイル\Car</Filter>
     </ClInclude>
-    <ClInclude Include="CarVisualComponent.h">
-      <Filter>ヘッダー ファイル\Car</Filter>
-    </ClInclude>
     <ClInclude Include="CarPhysics.h">
       <Filter>ヘッダー ファイル\Car</Filter>
     </ClInclude>
@@ -539,10 +533,10 @@
     <ClInclude Include="NetworkNoticeUI.h">
       <Filter>ヘッダー ファイル\UI</Filter>
     </ClInclude>
-    <ClInclude Include="NetworkManager.h">
+    <ClInclude Include="UdpConnection.h">
       <Filter>ヘッダー ファイル\Network\Transport</Filter>
     </ClInclude>
-    <ClInclude Include="TcpNetworkManager.h">
+    <ClInclude Include="TcpConnection.h">
       <Filter>ヘッダー ファイル\Network\Transport</Filter>
     </ClInclude>
     <ClInclude Include="MultiplayerManager.h">

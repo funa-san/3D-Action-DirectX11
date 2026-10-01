@@ -17,7 +17,8 @@ void RemoteCarSync::SetCarParams(const CarPhysicsParams& params)
 
 void RemoteCarSync::Enqueue(const PacketCarUpdate& packet, std::chrono::steady_clock::time_point releaseTime)
 {
-    m_delayedPackets.push({ packet, releaseTime });
+    // 届いた順の番号も付ける（反映時刻が同じなら、届いた順に反映する）
+    m_delayedPackets.push({ packet, releaseTime, m_nextArrivalOrder++ });
 }
 
 void RemoteCarSync::ApplyDuePackets(const ClockSync& clockSync, const LobbyRoom& room,
@@ -38,12 +39,13 @@ void RemoteCarSync::ApplyDuePackets(const ClockSync& clockSync, const LobbyRoom&
         // 退出した人の古い座標で車が復活しないよう、部屋にいないIDは無視する
         if (!room.Contains(id)) continue;
 
-        // 揺れで後から送ったものが先に反映されていたら、この古いパケットは捨てる
+        // 後から送ったものが先に反映されていたら、この古いパケットは捨てる（同じものが2回届いた時も）
+        // 回線での入れ替わりも揺れの再現による入れ替わりも、新旧の判定はここだけで行う
         // （反映すると、車が一瞬過去の位置へ戻ってしまう）
         const auto it = m_cars.find(id);
         if (it != m_cars.end() && !it->second->IsNewerThanLatest(packet.sequence))
         {
-            ++m_reorderedPacketCount;
+            ++m_stalePacketCount;
             continue;
         }
 
@@ -87,7 +89,7 @@ void RemoteCarSync::Clear()
 {
     m_cars.clear();
     m_delayedPackets = {};
-    m_reorderedPacketCount = 0;
+    m_stalePacketCount = 0;
 
     // 計測の履歴はレースごとに捨てる（集計はリセットするまで残す）
     m_predictionMeter.ClearHistory();
@@ -128,8 +130,8 @@ void RemoteCarSync::DrawDebugGUI()
         }
     }
 
-    // 遅延の揺れを入れると増える
-    ImGui::Text("揺れで順番が入れ替わり、捨てたパケット: %d", m_reorderedPacketCount);
+    // 遅延の揺れを入れると増える（揺れが 0 の時に増えたら、本物の回線で順番が入れ替わっている）
+    ImGui::Text("遅れて届き、捨てた古いパケット: %d", m_stalePacketCount);
 
     // 他車の先読みがどれだけ外れたか
     m_predictionMeter.DrawDebugGUI();
