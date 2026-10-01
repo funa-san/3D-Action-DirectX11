@@ -196,6 +196,14 @@ void GameScene::UpdatePhysics(float dt, uint32_t frameNowMs)
     const int stepCount = m_fixedStep.Advance(dt);
     const auto& net = MultiplayerManager::Instance();
 
+    // GO の前は、GO の時刻にステップの刻みをそろえ続ける（どの端末も、ちょうど GO から始まるステップで動き出す）
+    // カウントダウン中で車は止まっているので、刻みをずらしても見た目は変わらない。処理落ちしても次のフレームでそろい直す
+    if (const std::optional<uint32_t> goMs = m_raceFlow.GetGoLocalTime();
+        goMs && static_cast<int32_t>(*goMs - frameNowMs) > 0)
+    {
+        m_fixedStep.AlignTo(frameNowMs, *goMs);
+    }
+
     for (int i = 0; i < stepCount; ++i)
     {
         // 自車を1ステップ進める（付いている部品の FixedUpdate が呼ばれる。補間の起点も部品が残す）
@@ -203,8 +211,6 @@ void GameScene::UpdatePhysics(float dt, uint32_t frameNowMs)
         m_playerCarObject->FixedUpdate(step);
 
         // 衝突も同じ間隔で解決する（フレームレートで押し戻し量が変わらないように）
-        // 他車はこのステップの時刻まで先読みし直して判定する（自車と同じ時刻の位置どうしで比べる）
-        // 他車との押し合いは、自車の部品ではなくシーンが順番を決めて行う
         if (net.IsOnlineMode())
         {
             RemoteCarCollision::Resolve(*m_carController, m_allOffset, net.GetNetworkCars(), step);

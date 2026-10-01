@@ -4,10 +4,13 @@
 #include "NetworkClock.h"
 #include "MathUtility.h"
 #include "CarWheelAnimator.h"
+#include "FixedStepTimer.h"
 
 #include <imgui.h>
 #include <cmath>
+#include <cstdio>
 #include <algorithm>
+#include <iostream>
 
 CarController::CarController(TransformData* pose)
     : m_pAllOffset(pose)
@@ -35,8 +38,10 @@ void CarController::FixedUpdate(const FixedStepInfo& step)
 
     UpdateInvincibleTimer(step.sec);
 
-    // 操作できる時だけ入力を受け付ける
-    if (m_inputStrategy && m_isControlEnabled)
+    // 操作は、GO の時刻から始まるステップから受け付ける
+    // （フレームの区切りで決めると、FPS によってステップ1〜2個ぶん早く・遅く動き出してしまう）
+    const bool isAfterStart = IsStepAfterControlStart(step);
+    if (m_inputStrategy && m_isControlEnabled && isAfterStart)
     {
         m_currentInput = m_inputStrategy->GetInput(m_pAllOffset);
     }
@@ -44,6 +49,18 @@ void CarController::FixedUpdate(const FixedStepInfo& step)
     {
         // カウントダウン中などは入力をゼロにする
         m_currentInput = CarInputState();
+    }
+
+    // 動き出したステップが GO からどれだけずれていたかを1回だけ出す（どの端末も 0 前後になるのが正しい）
+    if (isAfterStart && !m_hasLoggedControlStart)
+    {
+        m_hasLoggedControlStart = true;
+
+        const float stepStartSinceGoMs =
+            static_cast<float>(static_cast<int32_t>(step.timeMs - *m_controlStartMs)) - step.sec * 1000.0f;
+        char text[32];
+        std::snprintf(text, sizeof(text), "%+.1f", stepStartSinceGoMs);
+        std::cout << "[Race] Input started at GO " << text << " ms" << std::endl;
     }
 
     if (m_physics)
@@ -55,6 +72,18 @@ void CarController::FixedUpdate(const FixedStepInfo& step)
     }
 
     UpdateSound(step.sec);
+}
+
+bool CarController::IsStepAfterControlStart(const FixedStepInfo& step) const
+{
+    if (!m_controlStartMs) return false;
+
+    // このステップが始まる時刻と GO の差（32bit の時刻は一周するので、引き算してから符号付きにする）
+    const int32_t stepStartSinceGoMs =
+        static_cast<int32_t>(step.timeMs - *m_controlStartMs) - static_cast<int32_t>(FixedStepTimer::STEP_MS);
+
+    // GO から始まるステップは、丸めのずれで −1〜0 ms になる。1つ前のステップは約 −17 ms なので、半ステップで分ける
+    return stepStartSinceGoMs >= -static_cast<int32_t>(FixedStepTimer::STEP_MS / 2);
 }
 
 TransformData CarController::GetRenderPose() const

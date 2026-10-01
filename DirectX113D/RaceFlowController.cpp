@@ -131,6 +131,9 @@ bool RaceFlowController::TryResolveGoTime()
 
     // レースタイムもGOの時刻から数える
     m_pRaceManager->SetRaceStartTime(m_goLocalMs);
+
+    // 操作も、GOの時刻から始まる物理のステップから効かせる（フレームの区切りで決めない）
+    m_carController->SetControlStartTime(m_goLocalMs);
     return true;
 }
 

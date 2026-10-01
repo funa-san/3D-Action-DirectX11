@@ -45,6 +45,16 @@ public:
      */
     uint32_t GetStepTimeMs(uint32_t frameNowMs, int stepIndex, int stepCount) const;
 
+    /**
+     * @brief ステップの刻みを、指定した時刻にそろえる（その時刻にちょうどステップが来るようにする）
+     * @details
+     * 余りの時間だけを変えるので、ずれるのは1ステップ未満。車が止まっている間（GO までのカウントダウン中）に呼ぶ。
+     * 全員が GO の時刻にそろえると、FPS やフレームの区切りに関係なく、同じ時刻のステップから動き出せる
+     * @param frameNowMs このフレームの現在時刻
+     * @param anchorMs そろえたい時刻
+     */
+    void AlignTo(uint32_t frameNowMs, uint32_t anchorMs);
+
 private:
     static constexpr float TIME_EPSILON_SEC = 0.00001f; ///< 浮動小数の誤差の吸収
 

@@ -9,6 +9,7 @@
 #include <d3d11.h>
 #include <cstdint>
 #include <memory>
+#include <optional>
 
 class CarController;
 class CameraComponent;
@@ -38,6 +39,15 @@ public:
 
     /// @brief リザルトの選択位置（UI用）
     int GetResultCursorIndex() const { return m_resultCursorIndex; }
+
+    /**
+     * @brief GOのローカル時刻（物理のステップの刻みを GO にそろえるのに使う）
+     * @return まだ決まっていなければ nullopt
+     */
+    std::optional<uint32_t> GetGoLocalTime() const
+    {
+        return m_hasGoTime ? std::optional<uint32_t>(m_goLocalMs) : std::nullopt;
+    }
 
 private:
     static constexpr float COUNTDOWN_SEC = 3.0f;             ///< 3,2,1 の長さ

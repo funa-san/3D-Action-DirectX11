@@ -10,6 +10,7 @@
 
 #include <memory>
 #include <array>
+#include <optional>
 
 /**
  * @class CarController
@@ -39,8 +40,10 @@ private:
 
     CarInputState m_currentInput;
 
-    bool m_isControlEnabled = false; ///< プレイヤーの操作を受け付けるかどうかのフラグ
-    uint32_t m_physicsTimeMs = 0;    ///< 今の位置を計算した時刻（ゴールした瞬間の補間に使う）
+    bool m_isControlEnabled = false;          ///< プレイヤーの操作を受け付けるかどうかのフラグ
+    std::optional<uint32_t> m_controlStartMs; ///< 操作が効き始める時刻（GO）。まだ決まっていなければ空
+    bool m_hasLoggedControlStart = false;     ///< 動き出したステップの時刻をログに出したか
+    uint32_t m_physicsTimeMs = 0;             ///< 今の位置を計算した時刻（ゴールした瞬間の補間に使う）
 
     // サウンドの音量を滑らかに変化させるための変数
     float m_accelVolume = 0.0f;
@@ -50,6 +53,15 @@ private:
 
     void UpdateSound(float dt);
 
+    /**
+     * @brief このステップで操作を受け付けるか（GO の時刻から始まるステップか）
+     * @details
+     * ステップは「1ステップ前からこの時刻まで」を進めるので、始まりの時刻が GO 以降なら受け付ける。
+     * 刻みは GO にそろえてあるが、ms に丸める分の 1〜2ms のずれがあるので、半ステップの幅で見分ける
+     * @param step このステップの時間と、表す時刻
+     * @return 受け付けるなら true
+     */
+    bool IsStepAfterControlStart(const FixedStepInfo& step) const;
 public:
     static constexpr float CAR_HALF_LENGTH = 140.0f;
     static constexpr float CAR_HALF_WIDTH = 70.0f;
@@ -161,4 +173,11 @@ public:
     bool IsHandbrake() const { return m_currentInput.handbrake; }
     void SetControlEnabled(bool enabled) { m_isControlEnabled = enabled; }
     bool IsControlEnabled() const { return m_isControlEnabled; }
+
+    /**
+     * @brief 操作が効き始める時刻を決める（GO の時刻）
+     * @details フレームの区切りではなく、物理のステップの時刻で判定する（FPS に関係なく、全員同じ時刻から動き出す）
+     * @param localMs GO のローカル時刻
+     */
+    void SetControlStartTime(uint32_t localMs) { m_controlStartMs = localMs; }
 };
