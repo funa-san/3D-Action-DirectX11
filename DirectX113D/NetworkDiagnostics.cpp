@@ -54,39 +54,20 @@ std::chrono::milliseconds NetworkDiagnostics::NextPacketDelay()
     return std::chrono::milliseconds((std::max)(delayMs, 0));
 }
 
-void NetworkDiagnostics::DrawDebugGUI(int malformedPacketCount, float& sendRateHz, const ClockSync& clockSync)
+void NetworkDiagnostics::DrawDebugGUI(int malformedPacketCount, const ClockSync& clockSync)
 {
-    const char* SEND_RATE_LABEL = "座標の送信レート";
     const char* DROP_RATE_LABEL = "パケットロス率 (%)";
     const char* LATENCY_LABEL = "人工遅延 (ms)";
     const char* JITTER_LABEL = "遅延の揺れ (±ms)";
 
     // スライダーの右に出る名前のぶんだけ幅を空ける（一番長い名前に合わせる）
     float labelWidth = 0.0f;
-    for (const char* label : { SEND_RATE_LABEL, DROP_RATE_LABEL, LATENCY_LABEL, JITTER_LABEL })
+    for (const char* label : { DROP_RATE_LABEL, LATENCY_LABEL, JITTER_LABEL })
     {
         const float width = ImGui::CalcTextSize(label).x;
         if (width > labelWidth) labelWidth = width;
     }
     ImGui::PushItemWidth(-(labelWidth + ImGui::GetStyle().ItemInnerSpacing.x));
-
-    // ---- 送信レート ----
-    ImGui::SeparatorText("送信レート");
-    ImGui::SliderFloat(SEND_RATE_LABEL, &sendRateHz, MIN_SEND_RATE_HZ, MAX_SEND_RATE_HZ, "%.0f Hz");
-
-    const float theoreticalKbps = (sendRateHz * static_cast<float>(sizeof(PacketCarUpdate))) / 1024.0f;
-    ImGui::Text("理論値: %.2f KB/s（%d バイト × %.0f Hz）",
-        theoreticalKbps, static_cast<int>(sizeof(PacketCarUpdate)), sendRateHz);
-
-    if (ImGui::SmallButton("60Hz")) sendRateHz = 60.0f;
-    ImGui::SameLine();
-    if (ImGui::SmallButton("30Hz")) sendRateHz = 30.0f;
-    ImGui::SameLine();
-    if (ImGui::SmallButton("20Hz")) sendRateHz = 20.0f;
-    ImGui::SameLine();
-    if (ImGui::SmallButton("10Hz")) sendRateHz = 10.0f;
-    ImGui::SameLine();
-    if (ImGui::SmallButton("5Hz"))  sendRateHz = 5.0f;
 
     // ---- 時計合わせ ----
     ImGui::Spacing();

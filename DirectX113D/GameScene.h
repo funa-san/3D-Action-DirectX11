@@ -101,14 +101,18 @@ private:
     void InitUI();     ///< 2D UIとデバッグUIを準備する
 
     // ---- 更新 ----
+    // 1フレームの流れ：スタートの進行 → 受信 → 物理 → 周回・順位の判定 → 送信 → 表示
+    // それぞれがすぐ結果を使えるように並べている
+
     /**
-     * @brief 周回判定とレース進行を更新する
+     * @brief スタートの演出・GO・ゴールの演出・結果の画面を進める（物理の前）
+     * @details GO で操作を受け付け始めるので、そのフレームの物理から操作が効くように物理の前に置く
      * @param dt フレームの経過時間
      */
-    void UpdateRace(float dt);
+    void UpdateRaceFlow(float dt);
 
-    /// @brief 自車の状態を送り、他車の状態を受信して反映する
-    void UpdateNetwork();
+    /// @brief 他車の状態を受信して反映する（物理の前。衝突判定で他車の最新の状態を使う）
+    void ReceiveNetwork();
 
     /**
      * @brief 自車の物理と他車との衝突を固定60Hzで進める
@@ -116,6 +120,12 @@ private:
      * @param frameNowMs このフレームの現在時刻（各ステップの時刻を決める）
      */
     void UpdatePhysics(float dt, uint32_t frameNowMs);
+
+    /// @brief 周回・ゴール・順位を判定する（物理の後。このフレームの物理の結果で判定する）
+    void UpdateRaceJudge();
+
+    /// @brief 自車の状態を送る（周回の判定の後。位置と進行度を同じ物理の結果からそろえて送る）
+    void SendLocalCar();
 
     /**
      * @brief 物理ステップの間を補間した姿勢で、見た目を更新する

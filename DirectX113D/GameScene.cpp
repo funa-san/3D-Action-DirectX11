@@ -63,11 +63,15 @@ void GameScene::Update()
     // このフレームの時刻は1回だけ読む（物理のステップの時刻と、表示の時刻を同じ基準で決める）
     const uint32_t frameNowMs = NetworkClock::NowMs();
 
-    // 通信を物理より先に回し、衝突判定で他車の最新の状態を使う
-    // 表示は物理の後（自車も他車も「今 − 1ステップ」の時刻にそろえる）
-    UpdateRace(dt);
-    UpdateNetwork();
+    // 1フレームの流れ
+    // ・受信は物理の前：衝突判定で他車の最新の状態を使う
+    // ・判定と送信は物理の後：できたての状態と、それで求めた進行度をそろえて送る
+    // ・表示は最後：自車も他車も「今 − 1ステップ」の時刻にそろえる
+    UpdateRaceFlow(dt);
+    ReceiveNetwork();
     UpdatePhysics(dt, frameNowMs);
+    UpdateRaceJudge();
+    SendLocalCar();
     UpdateVisuals(frameNowMs);
     UpdateCameraAndUI();
     UpdateTireSmoke(dt);
@@ -167,34 +171,22 @@ void GameScene::InitCamera()
 // --------------------------------------------------------
 // 更新
 // --------------------------------------------------------
-void GameScene::UpdateRace(float dt)
+void GameScene::UpdateRaceFlow(float dt)
 {
     if (!m_carController) return;
 
-    m_raceManager.Update();
-    m_stageManager.Update();
+    // スタートの演出・GO・ゴールの演出・結果の画面（時刻と入力で進む）
     m_raceFlow.Update(dt);
 }
 
-void GameScene::UpdateNetwork()
+void GameScene::ReceiveNetwork()
 {
     if (!m_carController) return;
 
     // 車パーツの基準姿勢（他車モデルの生成に使う）
     const CarPartsTransforms parts = MakeCarPartsTransforms(m_objectTransforms);
 
-    // 自車の状態を1つにまとめてネットワーク層へ渡す（物理側の姿勢と、それを計算した時刻・操作）
-    LocalCarSnapshot local;
-    local.transform = m_allOffset;
-    local.stateTimeMs = m_carController->GetPhysicsTimeMs();
-    local.velX = m_carController->GetVelocityX();
-    local.velZ = m_carController->GetVelocityZ();
-    local.input = m_carController->GetCurrentInput();
-    local.isOnRoad = m_raceManager.GetIsOnRoad();
-    local.isFinished = m_carController->GetRaceData().IsFinished();
-    local.raceProgress = m_carController->GetRaceProgress();
-
-    MultiplayerManager::Instance().SyncGameState(m_pDevice, local, parts);
+    MultiplayerManager::Instance().ReceiveGameState(m_pDevice, m_allOffset.scale, parts);
 }
 
 void GameScene::UpdatePhysics(float dt, uint32_t frameNowMs)
@@ -218,6 +210,35 @@ void GameScene::UpdatePhysics(float dt, uint32_t frameNowMs)
             RemoteCarCollision::Resolve(*m_carController, m_allOffset, net.GetNetworkCars(), step);
         }
     }
+}
+
+void GameScene::UpdateRaceJudge()
+{
+    if (!m_carController) return;
+
+    // 周回・ゴール・順位は、このフレームの物理の結果で判定する
+    // （ここで求めた進行度をすぐ後で送るので、送る位置と進行度が同じ時刻のものになる）
+    m_raceManager.Update();
+    m_stageManager.Update();
+}
+
+void GameScene::SendLocalCar()
+{
+    if (!m_carController) return;
+
+    // 自車の状態を1つにまとめてネットワーク層へ渡す（物理の直後なので、できたての状態）
+    // 送るかどうか（決まった間隔か、操作が変わったか）はネットワーク層が決める
+    LocalCarSnapshot local;
+    local.transform = m_allOffset;
+    local.stateTimeMs = m_carController->GetPhysicsTimeMs();
+    local.velX = m_carController->GetVelocityX();
+    local.velZ = m_carController->GetVelocityZ();
+    local.input = m_carController->GetCurrentInput();
+    local.isOnRoad = m_raceManager.GetIsOnRoad();
+    local.isFinished = m_carController->GetRaceData().IsFinished();
+    local.raceProgress = m_carController->GetRaceProgress();
+
+    MultiplayerManager::Instance().SendLocalCar(local);
 }
 
 void GameScene::UpdateVisuals(uint32_t frameNowMs)

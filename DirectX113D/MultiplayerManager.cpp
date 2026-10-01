@@ -263,11 +263,9 @@ int MultiplayerManager::GetMyGridIndex() const
 // ============================================================
 // レース同期
 // ============================================================
-void MultiplayerManager::SyncGameState(ID3D11Device* device, const LocalCarSnapshot& local, const CarPartsTransforms& baseTransforms)
+void MultiplayerManager::ReceiveGameState(ID3D11Device* device, float allScale, const CarPartsTransforms& baseTransforms)
 {
     if (!IsOnlineMode()) return;
-
-    const float dt = TimeManager::Instance().GetDeltaTime();
 
     // 切断テスト中は送受信を止める（他車の先読みは、物理の後の UpdateRemoteCars で進み続ける）
     // 10秒以上続けるとサーバーから切断され、本物の切断と同じ流れを確認できる
@@ -276,22 +274,28 @@ void MultiplayerManager::SyncGameState(ID3D11Device* device, const LocalCarSnaps
     UpdateConnection();
     if (!IsOnlineMode()) return;
 
-    // 送信レートを描画レートから切り離す
-    const float sendInterval = 1.0f / std::max(m_sendRateHz, 1.0f);
-    m_sendTimer += dt;
-    if (m_sendTimer >= sendInterval)
-    {
-        m_sendTimer = std::fmod(m_sendTimer, sendInterval);
-        SendLocalCarState(local);
-    }
-
     SendPingIfDue();
-    ReceiveUdp(dt);
+    ReceiveUdp(TimeManager::Instance().GetDeltaTime());
     QueueReceivedPackets();
 
     // 反映時刻が来た他車の状態を適用する（描く時刻の姿勢にするのは、物理の後の UpdateRemoteCars）
     m_remoteCars.ApplyDuePackets(m_connection.GetClock(), m_room, GetMeasureConditions(),
-        device, local.transform.scale, baseTransforms);
+        device, allScale, baseTransforms);
+}
+
+void MultiplayerManager::SendLocalCar(const LocalCarSnapshot& local)
+{
+    if (!IsOnlineMode() || m_diagnostics.IsSimulatingDisconnect()) return;
+
+    // 物理がまだ一度も進んでいなければ、送る状態がない（最初のフレームは0ステップのことがある）
+    if (local.stateTimeMs == 0) return;
+
+    // 送るかどうかは、物理のステップの時刻と操作の変化で決める（フレームの数では決めない）
+    const CarSendScheduler::Reason reason = m_sendScheduler.Decide(local.stateTimeMs, local.input);
+    if (reason == CarSendScheduler::Reason::None) return;
+
+    SendLocalCarState(local);
+    m_sendScheduler.OnSent(local.stateTimeMs, local.input, reason, NetworkClock::NowMs());
 }
 
 void MultiplayerManager::NotifyLoadComplete()
@@ -322,7 +326,8 @@ void MultiplayerManager::ClearRaceSyncState()
     // 他車・預かり中のパケット・計測の履歴を捨てる（計測の集計はリセットするまで残す）
     m_remoteCars.Clear();
 
-    m_sendTimer = 0.0f;
+    // 次のレースの最初の状態は、間隔を待たずに送る
+    m_sendScheduler.Reset();
     m_hasGoTime = false;
     m_hasReportedFinish = false;
     m_raceResult.reset();
@@ -420,7 +425,12 @@ void MultiplayerManager::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX vi
 
 void MultiplayerManager::DrawDebugGUI()
 {
-    m_diagnostics.DrawDebugGUI(m_connection.GetMalformedPacketCount(), m_sendRateHz, m_connection.GetClock());
+    // 座標をいつ送るか（決まった間隔・操作が変わったらすぐ送る）と、送った回数・古さ
+    m_sendScheduler.DrawDebugGUI();
+
+    // 時計合わせ・悪い回線の再現・受信の検証・通信量
+    ImGui::Spacing();
+    m_diagnostics.DrawDebugGUI(m_connection.GetMalformedPacketCount(), m_connection.GetClock());
 
     // 他車の表示に使う先読みの切り替えと、先読みのずれの計測
     m_remoteCars.DrawDebugGUI();

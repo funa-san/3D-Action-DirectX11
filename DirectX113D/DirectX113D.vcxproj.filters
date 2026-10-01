@@ -357,6 +357,9 @@
     <ClCompile Include="RemoteCarCollision.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="CarSendScheduler.cpp">
+      <Filter>ソース ファイル\Network</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\imgui\imconfig.h">
@@ -622,6 +625,9 @@
     </ClInclude>
     <ClInclude Include="RemoteCarCollision.h">
       <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="CarSendScheduler.h">
+      <Filter>ヘッダー ファイル\Network</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

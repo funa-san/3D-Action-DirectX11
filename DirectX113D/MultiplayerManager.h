@@ -6,6 +6,7 @@
  * - ServerConnection : 接続・入室・生存確認・時計合わせ
  * - LobbyRoom        : 部屋の参加者・準備状態・レースの並び順
  * - RemoteCarSync    : 他車の反映・表示と、先読みのずれの計測
+ * - CarSendScheduler : 自車の状態をいつ送るか（決まった間隔と、操作が変わった瞬間）
  * このクラスに残るのは、TCPの振り分け・レースの進行（開始・GOの時刻・ゴール報告・着順）・自車の送信。
  * 接続とロビーはTCP、座標同期はUDP。入室・開始・GOの時刻・着順はサーバーが決める
  */
@@ -17,6 +18,7 @@
 #include "ICarInput.h"
 #include "LobbyRoom.h"
 #include "RemoteCarSync.h"
+#include "CarSendScheduler.h"
 
 #include <d3d11.h>
 #include <cstdint>
@@ -94,12 +96,21 @@ public:
 
     // ---- レース ----
     /**
-     * @brief 自車の送信と他車の受信・更新を行う（レース中に毎フレーム呼ぶ）
+     * @brief 他車の状態を受信して反映する（レース中に毎フレーム、物理の前に呼ぶ）
+     * @details 物理の前に呼ぶと、衝突判定で他車の最新の状態を使える
      * @param device 他車モデルの生成に使う
-     * @param local 自車の状態
+     * @param allScale 車全体の拡大率（他車を自車と同じ大きさにする）
      * @param baseTransforms 車パーツの基準姿勢
      */
-    void SyncGameState(ID3D11Device* device, const LocalCarSnapshot& local, const CarPartsTransforms& baseTransforms);
+    void ReceiveGameState(ID3D11Device* device, float allScale, const CarPartsTransforms& baseTransforms);
+
+    /**
+     * @brief 自車の状態を、送る時なら送る（レース中に毎フレーム、物理と周回の判定の後に呼ぶ）
+     * @details 物理の直後に呼ぶと、できたての状態を送れる（物理の前だと1フレーム分古くなる）。
+     * 送るかどうかは CarSendScheduler が決める
+     * @param local 自車の状態（位置と進行度は、同じ物理の結果から求めたもの）
+     */
+    void SendLocalCar(const LocalCarSnapshot& local);
 
     /// @brief レース画面の読み込み完了を伝える（GameScene の初期化後に呼ぶ）
     void NotifyLoadComplete();
@@ -144,7 +155,6 @@ public:
     // ---- デバッグ ----
     void DrawDebugGUI();                                                              ///< 通信デバッグUIを描画する
     float GetCurrentPing() const { return m_diagnostics.GetCurrentPing(); }           ///< 最新のRTT(ms)
-    float GetSendRateHz() const { return m_sendRateHz; }                              ///< 座標の送信レート
     const float* GetPingHistory() const { return m_diagnostics.GetPingHistory(); }    ///< RTTの履歴
     int GetPingHistoryOffset() const { return m_diagnostics.GetPingHistoryOffset(); } ///< 履歴の書き込み位置
 
@@ -162,8 +172,7 @@ private:
 
     // ---- レース ----
     ReceivedPackets m_received;                   ///< 毎フレーム使い回す受信結果
-    float m_sendRateHz = 30.0f;                   ///< 座標の送信レート（ドリフト中の向きの変化を追えるよう30Hz）
-    float m_sendTimer = 0.0f;
+    CarSendScheduler m_sendScheduler;             ///< 自車の状態をいつ送るか
     bool m_hasGoTime = false;                     ///< GOの時刻が届いたか
     uint32_t m_goLocalMs = 0;                     ///< GOのローカル時刻
     bool m_hasReportedFinish = false;             ///< ゴールを報告したか

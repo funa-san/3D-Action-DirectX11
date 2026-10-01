@@ -13,9 +13,7 @@ class ClockSync;
 class NetworkDiagnostics
 {
 public:
-    static constexpr int HISTORY_SIZE = 90;          ///< グラフのサンプル数
-    static constexpr float MIN_SEND_RATE_HZ = 1.0f;  ///< 送信レートの下限
-    static constexpr float MAX_SEND_RATE_HZ = 60.0f; ///< 送信レートの上限
+    static constexpr int HISTORY_SIZE = 90; ///< グラフのサンプル数
 
     void AddSentBytes(size_t bytes) { m_txBytesAcc += static_cast<float>(bytes); }     ///< 送信バイト数を加算する
     void AddReceivedBytes(size_t bytes) { m_rxBytesAcc += static_cast<float>(bytes); } ///< 受信バイト数を加算する
@@ -62,11 +60,11 @@ public:
 
     /**
      * @brief デバッグ用GUIを描画する
+     * @details 座標の送信の設定は CarSendScheduler が表示する
      * @param malformedPacketCount サイズが合わずに捨てたUDPパケットの数
-     * @param sendRateHz 座標の送信レート（スライダーで書き換える）
      * @param clockSync 時計合わせの状態表示に使う
      */
-    void DrawDebugGUI(int malformedPacketCount, float& sendRateHz, const ClockSync& clockSync);
+    void DrawDebugGUI(int malformedPacketCount, const ClockSync& clockSync);
 
 private:
     static constexpr float BANDWIDTH_SAMPLE_SEC = 0.1f; ///< 帯域の集計間隔
