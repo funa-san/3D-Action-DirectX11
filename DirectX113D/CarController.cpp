@@ -1,5 +1,4 @@
 #include "CarController.h"
-#include "Sound.h"
 #include "NetworkClock.h"
 #include "MathUtility.h"
 #include "CarWheelAnimator.h"
@@ -70,8 +69,6 @@ void CarController::FixedUpdate(const FixedStepInfo& step)
         // この位置が表す時刻を残す（ゴールの瞬間の補間と、送信時刻に使う）
         m_physicsTimeMs = step.timeMs;
     }
-
-    UpdateSound(step.sec);
 }
 
 bool CarController::IsStepAfterControlStart(const FixedStepInfo& step) const
@@ -104,65 +101,6 @@ CarMotionState CarController::GetMotionState() const
     state.steerDeg = CarWheelAnimator::ToSteerDeg(m_currentInput.turn);
     state.isHandbrake = m_currentInput.handbrake;
     return state;
-}
-
-
-void CarController::UpdateSound(float dt)
-{
-    // 最初の1回だけ再生を開始
-    if (!m_isEngineSoundStarted)
-    {
-        Sound::Instance().Play(SOUND_LABEL::AcceleratorSE);
-        Sound::Instance().Play(SOUND_LABEL::CurveSE);
-
-        // 初期音量はゼロにしておく
-        Sound::Instance().SetVolume(SOUND_LABEL::AcceleratorSE, 0.0f);
-        Sound::Instance().SetVolume(SOUND_LABEL::CurveSE, 0.0f);
-
-        m_isEngineSoundStarted = true;
-    }
-
-    // プレイヤーが操作可能な時だけ音を鳴らす
-    if (m_isControlEnabled && !m_raceData.IsFinished())
-    {
-        // アクセル音
-        if (m_currentInput.accel < -0.1f) 
-        {
-            m_accelVolume += dt * 3.0f; // 踏んだらすぐ鳴る
-        }
-        else {
-            m_accelVolume -= dt * 2.0f; // 離したら少しずつ余韻を残して消える
-        }
-
-        bool isSpeedEnough = (std::abs(GetForwardSpeed()) > 5.0f);
-        bool isSteering = (std::abs(m_currentInput.turn) > 0.05f);
-
-        // ドリフト中か
-        bool isDrifting = isSpeedEnough && isSteering && m_currentInput.handbrake;
-
-        // ドリフト中だけカーブ音
-        if (isDrifting)
-        {
-            m_curveVolume += dt * 10.0f;
-        }
-        else
-        {
-            m_curveVolume -= dt * 6.0f;
-        }
-    }
-    else
-    {
-        m_accelVolume -= dt * 5.0f;
-        m_curveVolume -= dt * 5.0f;
-    }
-
-    // ボリュームを 0.0f ～ 1.0f に制限
-    m_accelVolume = std::clamp(m_accelVolume, 0.0f, 1.0f);
-    m_curveVolume = std::clamp(m_curveVolume, 0.0f, 1.0f);
-
-    // 実際の音量に適用 (全体的に音が大きすぎないように最大音量を調整)
-    Sound::Instance().SetVolume(SOUND_LABEL::AcceleratorSE, m_accelVolume * 0.6f);
-    Sound::Instance().SetVolume(SOUND_LABEL::CurveSE, m_curveVolume * 1.0f);
 }
 
 DirectX::XMFLOAT3 CarController::GetFrontBumperPos() const

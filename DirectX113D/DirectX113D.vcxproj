@@ -30,6 +30,7 @@
     <ClCompile Include="CarModelComponent.cpp" />
     <ClCompile Include="CarPhysics.cpp" />
     <ClCompile Include="CarSendScheduler.cpp" />
+    <ClCompile Include="CarSoundComponent.cpp" />
     <ClCompile Include="CarWheelAnimator.cpp" />
     <ClCompile Include="ClockSync.cpp" />
     <ClCompile Include="DebugUIManager.cpp" />
@@ -112,6 +113,7 @@
     <ClInclude Include="CarPartsTransforms.h" />
     <ClInclude Include="CarPhysics.h" />
     <ClInclude Include="CarSendScheduler.h" />
+    <ClInclude Include="CarSoundComponent.h" />
     <ClInclude Include="CarWheelAnimator.h" />
     <ClInclude Include="ClockSync.h" />
     <ClInclude Include="DebugUIManager.h" />

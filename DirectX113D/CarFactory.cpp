@@ -1,6 +1,7 @@
 #include "CarFactory.h"
 #include "ModelFactory.h"
 #include "CarController.h"
+#include "CarSoundComponent.h"
 #include "CarModelComponent.h"
 #include "CarPartsTransforms.h"
 #include "RemoteCarDrive.h"
@@ -31,9 +32,10 @@ std::unique_ptr<GameObject> CarFactory::CreatePlayerCar(
         partTransforms.try_emplace(name);
     }
 
-    // 動かす部品（入力と物理）と、見た目の部品を付ける
+    // 動かす部品（入力と物理）、音の部品、見た目の部品を付ける
     auto car = std::make_unique<GameObject>();
-    car->AddComponent<CarController>(pose, clientId);
+    const CarController* controller = car->AddComponent<CarController>(pose, clientId);
+    car->AddComponent<CarSoundComponent>(controller);
     car->AddComponent<CarModelComponent>(bodyModel, wheelModel, MakeCarPartsTransforms(partTransforms));
 
     // 最初のフレームから、カメラなど GameObject を見る部品が正しい位置を読めるようにする

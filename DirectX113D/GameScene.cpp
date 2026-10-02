@@ -328,13 +328,12 @@ void GameScene::UpdateCameraAndUI()
     }
 
     // 速度に応じた演出量をポストプロセスへ渡す
-    if (auto* pp = PostProcessAccess::Get())
+    if (auto* pp = PostProcessAccess::Get(); pp && m_carController)
     {
-        // car_physics.json の max_speed(57.5) を上限として正規化する
-        constexpr float MAX_SPEED = 57.5f;
-        // バック中は速度演出を出さない
+        // 車の最高速（car_physics.json の max_speed）を 1 として渡す。バック中は速度演出を出さない
+        const float maxSpeed = m_carController->GetMaxSpeed();
         const float speed = m_carController->GetForwardDriveSpeed();
-        pp->SetSpeed(speed / MAX_SPEED);
+        pp->SetSpeed(maxSpeed > 0.0f ? speed / maxSpeed : 0.0f);
     }
 
 #ifdef _DEBUG

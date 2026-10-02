@@ -5,7 +5,7 @@
  * オブジェクトの生成と使用を分離するFactoryパターンを採用しています。
  * どの車も1台 = 1つの GameObjectで、CarModelComponentは共通。
  * 違うのは「動かす部品」だけなので、その組み合わせをここで決めます。
- * - 自車　　：CarController（入力と物理）
+ * - 自車　　：CarController（入力と物理）＋ CarSoundComponent（走行音）
  * - 他車　　：RemoteCarDrive（受信した状態の先読み）
  * - 展示の車：TurntableComponent（その場で回す）
  */
@@ -27,7 +27,7 @@ class CarFactory
 public:
     /**
      * @brief プレイヤーが操作する車を1台作る
-     * @details 動かす部品（CarController：入力と物理）と、見た目の部品を付ける
+     * @details 動かす部品（CarController：入力と物理）、音の部品（CarSoundComponent）、見た目の部品を付ける
      * @param device D3D11デバイス（モデルの読み込み用）
      * @param pose 物理が動かす姿勢
      * @param partTransforms 名前ごとのパーツの姿勢

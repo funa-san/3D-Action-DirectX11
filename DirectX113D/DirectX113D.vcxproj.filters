@@ -360,6 +360,9 @@
     <ClCompile Include="CarSendScheduler.cpp">
       <Filter>ソース ファイル\Network</Filter>
     </ClCompile>
+    <ClCompile Include="CarSoundComponent.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\imgui\imconfig.h">
@@ -628,6 +631,9 @@
     </ClInclude>
     <ClInclude Include="CarSendScheduler.h">
       <Filter>ヘッダー ファイル\Network</Filter>
+    </ClInclude>
+    <ClInclude Include="CarSoundComponent.h">
+      <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

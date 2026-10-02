@@ -18,6 +18,7 @@
  * @details
  * 物理演算は CarPhysics に任せ、このクラスは入力・物理・レースの記録の進行役に徹する。
  * 見た目は同じ GameObject に付いた CarModelComponent が、ICarMotionSource を通して姿勢を読んで描く。
+ * 音は CarSoundComponent が、このクラスの状態を読んで鳴らす。
  * 物理は固定間隔（FixedUpdate）で進め、描く姿勢は直前のステップとの間を補間して渡す。
  */
 class CarController : public Component, public ICarMotionSource, public IRaceVehicle
@@ -46,14 +47,6 @@ private:
     std::optional<uint32_t> m_controlStartMs; ///< 操作が効き始める時刻（GO）。まだ決まっていなければ空
     bool m_hasLoggedControlStart = false;     ///< 動き出したステップの時刻をログに出したか
     uint32_t m_physicsTimeMs = 0;             ///< 今の位置を計算した時刻（ゴールした瞬間の補間に使う）
-
-    // サウンドの音量を滑らかに変化させるための変数
-    float m_accelVolume = 0.0f;
-    float m_curveVolume = 0.0f;
-    // 音がスタートしたかどうかを記録するフラグ
-    bool m_isEngineSoundStarted = false;
-
-    void UpdateSound(float dt);
 
     /**
      * @brief このステップで操作を受け付けるか（GO の時刻から始まるステップか）
@@ -152,6 +145,7 @@ public:
     float GetForwardSpeed() const { return m_physics ? m_physics->GetForwardSpeed() : 0.0f; }
     float GetVelocityX() const { return m_physics ? m_physics->GetVelocityX() : 0.0f; }
     float GetVelocityZ() const { return m_physics ? m_physics->GetVelocityZ() : 0.0f; }
+    float GetMaxSpeed() const { return m_physics ? m_physics->GetParams().maxSpeed : 0.0f; } ///< 最高速
 
     /**
      * @brief 車体の向きに沿って前進している速さを返す（バック中・停止中は0）
