@@ -70,7 +70,7 @@ void GameScene::Update()
     UpdateRaceFlow(dt);
     ReceiveNetwork();
     UpdatePhysics(dt, frameNowMs);
-    UpdateRaceJudge();
+    UpdateRaceJudge(dt);
     SendLocalCar();
     UpdateVisuals(frameNowMs);
     UpdateCameraAndUI();
@@ -125,17 +125,19 @@ void GameScene::InitPlayer()
 
     // 自車（1台 = 1つの GameObject。動かす部品と見た目の部品を付けたものを CarFactory が作る）
     // 物理は m_allOffset を動かすので、スタート位置に置いてから渡す
-    auto playerCar = CarFactory::CreatePlayerCar(m_pDevice, &m_allOffset, m_objectTransforms);
+    auto playerCar = CarFactory::CreatePlayerCar(
+        m_pDevice, &m_allOffset, m_objectTransforms, MultiplayerManager::Instance().GetMyClientId());
     m_playerCarObject = playerCar.get();
     m_carController = playerCar->GetComponent<CarController>();
     m_gameObjects.push_back(std::move(playerCar));
 
-    // ゲーム開始時の位置を「過去の座標」としてセットしておく
+    // ゲーム開始時の位置を過去の座標としてセットしておく
     m_carController->SetOldPos(startPos);
     m_carController->SetOldBumperPos(m_carController->GetFrontBumperPos());
 
-    // レースの判定は物理側の姿勢で行う
-    m_raceManager.Init(&m_stageManager, m_carController, &m_allOffset);
+    // レースの判定は物理側の姿勢で行う。サーバーの着順を何Pで出すかは、開始時点の並びから求める
+    m_raceManager.Init(&m_stageManager, m_carController, &m_allOffset,
+        [](uint8_t clientId) { return MultiplayerManager::Instance().GetRaceSlot(clientId); });
 }
 
 void GameScene::InitUI()
@@ -218,13 +220,35 @@ void GameScene::UpdatePhysics(float dt, uint32_t frameNowMs)
     }
 }
 
-void GameScene::UpdateRaceJudge()
+void GameScene::UpdateRaceJudge(float dt)
 {
     if (!m_carController) return;
 
+    // 他車とサーバーの結果は、通信の窓口からここで集めて渡す（RaceManager は通信を知らない）
+    const auto& net = MultiplayerManager::Instance();
+    const bool isOnline = net.IsOnlineMode();
+
+    std::array<const IRaceVehicle*, RaceManager::MAX_OTHER_CARS> otherCars{};
+    size_t otherCount = 0;
+    if (isOnline)
+    {
+        for (const auto& [id, car] : net.GetNetworkCars())
+        {
+            if (otherCount >= otherCars.size()) break;
+            otherCars[otherCount++] = car.drive;
+        }
+    }
+
+    const auto& serverResult = net.GetRaceResult();
+
+    RaceJudgeInput input;
+    input.dt = dt;
+    input.isOnline = isOnline;
+    input.otherCars = std::span<const IRaceVehicle* const>(otherCars.data(), otherCount);
+    input.serverResult = serverResult ? &*serverResult : nullptr;
+
     // 周回・ゴール・順位は、このフレームの物理の結果で判定する
-    // （ここで求めた進行度をすぐ後で送るので、送る位置と進行度が同じ時刻のものになる）
-    m_raceManager.Update();
+    m_raceManager.Update(input);
     m_stageManager.Update();
 }
 

@@ -121,8 +121,11 @@ private:
      */
     void UpdatePhysics(float dt, uint32_t frameNowMs);
 
-    /// @brief 周回・ゴール・順位を判定する（物理の後。このフレームの物理の結果で判定する）
-    void UpdateRaceJudge();
+    /**
+    * @brief 周回・ゴール・順位を判定する（物理の後。このフレームの物理の結果で判定する）
+    * @param dt フレームの経過時間
+    */
+    void UpdateRaceJudge(float dt);
 
     /// @brief 自車の状態を送る（周回の判定の後。位置と進行度を同じ物理の結果からそろえて送る）
     void SendLocalCar();

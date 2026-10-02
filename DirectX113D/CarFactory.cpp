@@ -18,7 +18,8 @@ namespace
 std::unique_ptr<GameObject> CarFactory::CreatePlayerCar(
     ID3D11Device* device,
     TransformData* pose,
-    std::map<std::string, TransformData>& partTransforms)
+    std::map<std::string, TransformData>& partTransforms,
+    uint8_t clientId)
 {
     ModelType* bodyModel = ModelFactory::Instance().GetType(device, CAR_BODY_MODEL_PATH);
     ModelType* wheelModel = ModelFactory::Instance().GetType(device, CAR_WHEEL_MODEL_PATH);
@@ -32,7 +33,7 @@ std::unique_ptr<GameObject> CarFactory::CreatePlayerCar(
 
     // 動かす部品（入力と物理）と、見た目の部品を付ける
     auto car = std::make_unique<GameObject>();
-    car->AddComponent<CarController>(pose);
+    car->AddComponent<CarController>(pose, clientId);
     car->AddComponent<CarModelComponent>(bodyModel, wheelModel, MakeCarPartsTransforms(partTransforms));
 
     // 最初のフレームから、カメラなど GameObject を見る部品が正しい位置を読めるようにする

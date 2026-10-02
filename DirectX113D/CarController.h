@@ -38,6 +38,8 @@ private:
     TransformData m_prevPose;              ///< 直前の物理ステップの姿勢（描く姿勢の補間の起点）
     float m_renderAlpha = 1.0f;            ///< 直前のステップから今のステップまでの、どこを描くか（0〜1）
 
+    uint8_t m_clientId = 0; ///< 持ち主のID（同じ進行度の時に順位を決めるのに使う）
+
     CarInputState m_currentInput;
 
     bool m_isControlEnabled = false;          ///< プレイヤーの操作を受け付けるかどうかのフラグ
@@ -70,8 +72,9 @@ public:
     /**
      * @brief 物理・入力・レースの記録を準備する
      * @param pose 物理が動かす姿勢（持ち主はシーン。スタート位置に置いてから渡す）
+     * @param clientId 持ち主のID（通信の窓口に聞きに行かずに済むよう、作る時にもらう）
      */
-    explicit CarController(TransformData* pose);
+    CarController(TransformData* pose, uint8_t clientId);
 
     /**
      * @brief 操作戦略（プレイヤー操作/AI操作）を動的に切り替える
@@ -142,7 +145,8 @@ public:
 
     // --- IRaceVehicle の実装 ---
     float GetRaceProgress() const override { return m_raceData.GetTotalProgress(); } ///< スタートからの進行度
-    uint8_t GetId() const override;                                                  ///< 自分のID
+    uint8_t GetId() const override { return m_clientId; }                            ///< 自分のID
+    bool IsFinished() const override { return m_raceData.IsFinished(); }             ///< 完走したか
 
     // --- 外部取得用ゲッター ---
     float GetForwardSpeed() const { return m_physics ? m_physics->GetForwardSpeed() : 0.0f; }

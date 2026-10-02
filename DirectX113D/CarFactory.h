@@ -29,14 +29,16 @@ public:
      * @brief プレイヤーが操作する車を1台作る
      * @details 動かす部品（CarController：入力と物理）と、見た目の部品を付ける
      * @param device D3D11デバイス（モデルの読み込み用）
-     * @param pose 物理が動かす姿勢（持ち主は呼び出し側。スタート位置に置いてから渡す）
-     * @param partTransforms 名前ごとのパーツの姿勢（無いパーツは既定の姿勢で足す。保存した時に項目が残るように）
+     * @param pose 物理が動かす姿勢
+     * @param partTransforms 名前ごとのパーツの姿勢
+     * @param clientId 自分のID（順位の決め方に使う）
      * @return 作った車（持ち主は受け取った側）
      */
     static std::unique_ptr<GameObject> CreatePlayerCar(
         ID3D11Device* device,
         TransformData* pose,
-        std::map<std::string, TransformData>& partTransforms
+        std::map<std::string, TransformData>& partTransforms,
+        uint8_t clientId
     );
 
     /**

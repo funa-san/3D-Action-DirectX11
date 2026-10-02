@@ -88,12 +88,12 @@ public:
     float GetVelX() const { return m_render.velX / RemotePrediction::FRAMES_PER_SEC; }  ///< 速度X（1/60秒あたり）
     float GetVelZ() const { return m_render.velZ / RemotePrediction::FRAMES_PER_SEC; }  ///< 速度Z（1/60秒あたり）
     uint32_t GetLastPacketAgeMs() const { return m_latest.ageAtReceiveMs; }             ///< 最後のパケットが届いた時点の遅れ
-    bool IsFinished() const { return m_isFinished; }                                    ///< 完走したか
     bool IsTimeout() const { return m_secondsSinceReceive > TIMEOUT_SEC; }              ///< 通信が途絶えているか
 
     // ---- IRaceVehicle ----
     float GetRaceProgress() const override { return m_renderProgress; } ///< 表示中の進行度（先読み済み）
     uint8_t GetId() const override { return m_clientId; }               ///< 持ち主のID
+    bool IsFinished() const override { return m_isFinished; }           ///< 完走したか
 
 private:
     static constexpr float BLEND_SEC = 0.1f;        ///< 新しい状態へ寄せきるまでの時間

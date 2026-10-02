@@ -1,5 +1,4 @@
 #include "CarController.h"
-#include "MultiplayerManager.h"
 #include "Sound.h"
 #include "NetworkClock.h"
 #include "MathUtility.h"
@@ -12,8 +11,9 @@
 #include <algorithm>
 #include <iostream>
 
-CarController::CarController(TransformData* pose)
+CarController::CarController(TransformData* pose, uint8_t clientId)
     : m_pAllOffset(pose)
+    , m_clientId(clientId)
 {
     // 最初のフレームで車が飛ばないよう、補間の起点も今の姿勢から始める
     if (m_pAllOffset) m_prevPose = *m_pAllOffset;
@@ -210,11 +210,6 @@ std::array<DirectX::XMFLOAT3, 4> CarController::GetCarCorners() const
     corners[3] = { cx - fl + rl, cy, cz - fz + rz }; // 右後
 
     return corners;
-}
-
-uint8_t CarController::GetId() const
-{
-    return MultiplayerManager::Instance().GetMyClientId();
 }
 
 void CarController::DrawDebugGUI()
