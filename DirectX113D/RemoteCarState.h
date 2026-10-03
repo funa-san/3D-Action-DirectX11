@@ -15,6 +15,7 @@ struct RemoteCarState
     float raceProgress = 0.0f;     ///< スタートからの進行度
     bool isFinished = false;       ///< 完走したか
 
+    uint32_t receivedLocalMs = 0;  ///< 受け取ったローカル時刻
     uint32_t stateServerMs = 0;    ///< この状態を計算した時刻（サーバー時計）
     uint32_t receivedServerMs = 0; ///< 受け取った時刻（サーバー時計）
     uint32_t ageMs = 0;            ///< 計算されてから受け取るまでの時間（時計が合っていない・信用できない時は 0）

@@ -65,6 +65,7 @@
     <ClCompile Include="NetworkDiagnostics.cpp" />
     <ClCompile Include="RemoteCarCollision.cpp" />
     <ClCompile Include="RemoteCarDrive.cpp" />
+    <ClCompile Include="RemoteCarManager.cpp" />
     <ClCompile Include="UdpConnection.cpp" />
     <ClCompile Include="NetworkNoticeUI.cpp" />
     <ClCompile Include="ParticleSystem.cpp" />
@@ -151,6 +152,7 @@
     <ClInclude Include="NetworkDiagnostics.h" />
     <ClInclude Include="RemoteCarCollision.h" />
     <ClInclude Include="RemoteCarDrive.h" />
+    <ClInclude Include="RemoteCarManager.h" />
     <ClInclude Include="RemoteCarState.h" />
     <ClInclude Include="UdpConnection.h" />
     <ClInclude Include="NetworkNoticeUI.h" />

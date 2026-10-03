@@ -5,10 +5,11 @@
  * 外からはこのクラスだけを使う。中身は担当ごとのクラスに任せ、届いたものを振り分ける。
  * - ServerConnection : 接続・入室・生存確認・時計合わせ
  * - LobbyRoom        : 部屋の参加者・準備状態・レースの並び順
- * - RemoteCarSync    : 他車の反映・表示と、先読みのずれの計測
+ * - RemoteCarSync    : 他車の受信（届いた状態を、古いものを除いてゲームの型に直す）
  * - CarSendScheduler : 自車の状態をいつ送るか（決まった間隔と、操作が変わった瞬間）
  * このクラスに残るのは、TCPの振り分け・レースの進行（開始・GOの時刻・ゴール報告・着順）・自車の送信。
- * 接続とロビーはTCP、座標同期はUDP。入室・開始・GOの時刻・着順はサーバーが決める
+ * 接続とロビーはTCP、座標同期はUDP。入室・開始・GOの時刻・着順はサーバーが決める。
+ * 描画は知らない。他車の GameObject と表示はゲーム側（RemoteCarManager）が持つ
  */
 #pragma once
 #include "ServerConnection.h"
@@ -18,12 +19,10 @@
 #include "ICarInput.h"
 #include "LobbyRoom.h"
 #include "RemoteCarSync.h"
+#include "RemoteCarState.h"
 #include "CarSendScheduler.h"
 
-#include <d3d11.h>
 #include <cstdint>
-#include <optional>
-#include <vector>
 
  /// @brief 1フレーム分の自車の状態
 struct LocalCarSnapshot
@@ -95,14 +94,14 @@ public:
     uint8_t GetMyClientId() const { return m_connection.GetMyClientId(); }                  ///< 自分のID
 
     // ---- レース ----
-    /**
-     * @brief 他車の状態を受信して反映する（レース中に毎フレーム、物理の前に呼ぶ）
-     * @details 物理の前に呼ぶと、衝突判定で他車の最新の状態を使える
-     * @param device 他車モデルの生成に使う
-     * @param allScale 車全体の拡大率（他車を自車と同じ大きさにする）
-     * @param baseTransforms 車パーツの基準姿勢
+       /**
+     * @brief 受信して、反映時刻が来た他車の状態を取り出す（レース中に毎フレーム、物理の前に呼ぶ）
+     * @details 取り出した状態は GetArrivedCarStates で読む。物理の前に呼ぶと、衝突判定で他車の最新の状態を使える
      */
-    void ReceiveGameState(ID3D11Device* device, float allScale, const CarPartsTransforms& baseTransforms);
+    void ReceiveGameState();
+
+    /// @brief このフレームに届いた他車の状態（ReceiveGameState で入れ替わる）
+    const std::vector<RemoteCarState>& GetArrivedCarStates() const { return m_arrivedCarStates; }
 
     /**
      * @brief 自車の状態を、送る時なら送る（レース中に毎フレーム、物理と周回の判定の後に呼ぶ）
@@ -130,9 +129,6 @@ public:
     /// @brief サーバーが確定した着順（まだ届いていなければ空）
     const std::optional<PacketRaceResult>& GetRaceResult() const { return m_raceResult; }
 
-    /// @brief 他車の一覧
-    const RemoteCarSync::CarMap& GetNetworkCars() const { return m_remoteCars.GetCars(); }
-
     /// @brief 自分のスタートグリッド番号（0〜3）
     int GetMyGridIndex() const;
 
@@ -142,17 +138,10 @@ public:
      */
     int GetRaceSlot(uint8_t id) const { return m_room.GetRaceSlot(id); }
 
-    /**
-     * @brief 他車を描く時刻の姿勢にする（レース中に毎フレーム、物理の後に呼ぶ）
-     * @details 自車の表示と同じ時刻にそろえる。時刻の決め方は RemoteCarSync::UpdateDisplay
-     * @param frameNowMs このフレームの現在時刻
-     */
-    void UpdateRemoteCars(uint32_t frameNowMs) { m_remoteCars.UpdateDisplay(frameNowMs); }
-
-    /// @brief 他車を描画する
-    void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj);
-
     // ---- デバッグ ----
+    /// @brief 通信の計測と悪い回線の再現（ゲーム側が、計測の条件とゴーストの表示を読む）
+    const NetworkDiagnostics& GetDiagnostics() const { return m_diagnostics; }
+
     void DrawDebugGUI();                                                              ///< 通信デバッグUIを描画する
     float GetCurrentPing() const { return m_diagnostics.GetCurrentPing(); }           ///< 最新のRTT(ms)
     const float* GetPingHistory() const { return m_diagnostics.GetPingHistory(); }    ///< RTTの履歴
@@ -165,7 +154,8 @@ private:
     NetworkDiagnostics m_diagnostics; ///< 通信の計測と、悪い回線の再現
     NetworkConfig m_config;           ///< 接続先と人数の設定
     LobbyRoom m_room;                 ///< 部屋の参加者・準備状態・レースの並び順（サーバーの通知の写し）
-    RemoteCarSync m_remoteCars;       ///< 他車の反映・表示と、先読みのずれの計測
+    RemoteCarSync m_remoteCars;       ///< 他車の受信（古いものを除いて、ゲームの型に直す）
+    std::vector<RemoteCarState> m_arrivedCarStates; ///< このフレームに届いた他車の状態
 
     // ---- ロビー ----
     uint32_t m_lastStartRequestMs = 0; ///< 最後に開始を要求した時刻
@@ -202,9 +192,6 @@ private:
     // ---- レース同期 ----
     void ClearRaceSyncState();                             ///< レースごとの同期状態を破棄する
     void SendLocalCarState(const LocalCarSnapshot& local); ///< 自車の状態を送る
-
-    /// @brief 先読みのずれと一緒に残す条件（この端末に掛けている悪い回線の再現）
-    PredictionErrorMeter::Conditions GetMeasureConditions() const;
 
 #ifdef _DEBUG
     /**

@@ -45,6 +45,11 @@ void GameScene::Init(ID3D11Device* device)
     InitCamera();
     InitUI();
 
+    // 他車の先読みに使う車の性能（全員が同じファイルを読むので、送り手の車と同じ値になる）
+    CarPhysicsParams remoteCarParams;
+    CarPhysics::LoadParams(CarPhysics::CONFIG_PATH, remoteCarParams);
+    m_remoteCars.SetCarParams(remoteCarParams);
+
     // 車とカメラの生成後に行う
     m_raceFlow.Init(&m_raceManager, m_carController, m_cameraComp, &m_allOffset, m_pDevice);
 
@@ -147,7 +152,7 @@ void GameScene::InitUI()
 
     // デバッグUIに監視対象を渡す
     m_debugUIManager.Init(m_pDevice, m_carController, m_cameraComp, &m_allOffset,
-        &m_objectTransforms, m_savePath, &MultiplayerManager::Instance(), m_gameUI.get());
+        &m_objectTransforms, m_savePath, &MultiplayerManager::Instance(), &m_remoteCars, m_gameUI.get());
 
     Sound::Instance().Stop(SOUND_LABEL::TitleBGM);
 }
@@ -181,14 +186,42 @@ void GameScene::UpdateRaceFlow(float dt)
     m_raceFlow.Update(dt);
 }
 
+namespace
+{
+    /// @brief 先読みのずれと一緒に残す条件（この端末に掛けている悪い回線の再現）
+    PredictionErrorMeter::Conditions MakeMeasureConditions(const NetworkDiagnostics& diagnostics)
+    {
+        PredictionErrorMeter::Conditions conditions;
+        conditions.simulatedLatencyMs = static_cast<int>(diagnostics.GetSimulatedLatency().count());
+        conditions.simulatedDropRate = diagnostics.GetSimulatedDropRate();
+        conditions.simulatedJitterMs = diagnostics.GetSimulatedJitterMs();
+        return conditions;
+    }
+}
+
 void GameScene::ReceiveNetwork()
 {
     if (!m_carController) return;
 
-    // 車パーツの基準姿勢（他車モデルの生成に使う）
-    const CarPartsTransforms parts = MakeCarPartsTransforms(m_objectTransforms);
+    auto& net = MultiplayerManager::Instance();
 
-    MultiplayerManager::Instance().ReceiveGameState(m_pDevice, m_allOffset.scale, parts);
+    // 接続していなければ他車はいない（切断した時もここで消える）
+    if (!net.IsOnlineMode())
+    {
+        m_remoteCars.Clear();
+        return;
+    }
+
+    // 通信の層は、届いた状態をゲームの型に直して渡すだけ。車を作る・動かす・描くのはゲーム側
+    net.ReceiveGameState();
+
+    // 部屋から抜けた人の車は消す
+    m_remoteCars.RemoveCarsNotIn(net.GetPlayersInRoom());
+
+    // 届いた状態を他車へ反映する（初めて届いた人の車はここで作る。パーツの姿勢は他車モデルの生成に使う）
+    const CarPartsTransforms parts = MakeCarPartsTransforms(m_objectTransforms);
+    m_remoteCars.ApplyStates(net.GetArrivedCarStates(), MakeMeasureConditions(net.GetDiagnostics()),
+        m_pDevice, m_allOffset.scale, parts);
 }
 
 void GameScene::UpdatePhysics(float dt, uint32_t frameNowMs)
@@ -196,7 +229,6 @@ void GameScene::UpdatePhysics(float dt, uint32_t frameNowMs)
     if (!m_carController) return;
 
     const int stepCount = m_fixedStep.Advance(dt);
-    const auto& net = MultiplayerManager::Instance();
 
     // GO の前は、GO の時刻にステップの刻みをそろえ続ける（どの端末も、ちょうど GO から始まるステップで動き出す）
     // カウントダウン中で車は止まっているので、刻みをずらしても見た目は変わらない。処理落ちしても次のフレームでそろい直す
@@ -212,11 +244,8 @@ void GameScene::UpdatePhysics(float dt, uint32_t frameNowMs)
         const FixedStepInfo step = { FixedStepTimer::STEP_SEC, m_fixedStep.GetStepTimeMs(frameNowMs, i, stepCount) };
         m_playerCarObject->FixedUpdate(step);
 
-        // 衝突も同じ間隔で解決する（フレームレートで押し戻し量が変わらないように）
-        if (net.IsOnlineMode())
-        {
-            RemoteCarCollision::Resolve(*m_carController, m_allOffset, net.GetNetworkCars(), step);
-        }
+        // 衝突も同じ間隔で解決する（フレームレートで押し戻し量が変わらないように。ソロでは他車がいないので何もしない）
+        RemoteCarCollision::Resolve(*m_carController, m_allOffset, m_remoteCars.GetCars(), step);
     }
 }
 
@@ -230,13 +259,10 @@ void GameScene::UpdateRaceJudge(float dt)
 
     std::array<const IRaceVehicle*, RaceManager::MAX_OTHER_CARS> otherCars{};
     size_t otherCount = 0;
-    if (isOnline)
+    for (const auto& [id, car] : m_remoteCars.GetCars())
     {
-        for (const auto& [id, car] : net.GetNetworkCars())
-        {
-            if (otherCount >= otherCars.size()) break;
-            otherCars[otherCount++] = car.drive;
-        }
+        if (otherCount >= otherCars.size()) break;
+        otherCars[otherCount++] = car.drive;
     }
 
     const auto& serverResult = net.GetRaceResult();
@@ -281,7 +307,7 @@ void GameScene::UpdateVisuals(uint32_t frameNowMs)
     }
 
     // 他車も自車と同じ時刻で描く（そろえないと、並んで走っていても他車だけ前に見える）
-    MultiplayerManager::Instance().UpdateRemoteCars(frameNowMs);
+    m_remoteCars.UpdateDisplay(frameNowMs);
 
     for (auto& obj : m_gameObjects)
     {
@@ -433,7 +459,7 @@ void GameScene::Draw(ID3D11DeviceContext* context)
     }
 
     // 他車（半透明のゴーストは空の後に描くので、空の上に正しく重なる）
-    MultiplayerManager::Instance().Draw(context, m_view, m_proj);
+    m_remoteCars.Draw(context, m_view, m_proj, MultiplayerManager::Instance().GetDiagnostics().IsGhostVisible());
 
     // パーティクルは半透明なので、不透明な物体をすべて描いた後に重ねる
     ParticleSystem::Instance().Draw(context, m_view, m_proj);

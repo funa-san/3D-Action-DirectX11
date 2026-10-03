@@ -11,12 +11,6 @@
 void MultiplayerManager::Init()
 {
     m_config = NetworkConfig::LoadOrDefault("Asset/Config/network.json");
-
-    // 他車の先読みに使う車の性能（全員が同じファイルを読むので、送り手の車と同じ値になる）
-    CarPhysicsParams carParams;
-    CarPhysics::LoadParams(CarPhysics::CONFIG_PATH, carParams);
-    m_remoteCars.SetCarParams(carParams);
-
     // 希望するIDを決める（衝突したらサーバーが振り直す）
     m_connection.GenerateClientId();
 }
@@ -196,8 +190,8 @@ void MultiplayerManager::RemovePlayerFromRoom(uint8_t id)
 {
     m_room.RemovePlayer(id);
 
-    // 車と計測の履歴を捨てる（遅れて届いたUDPで復活しないよう、反映の時にも部屋にいるかを確認している）
-    // 連番は車が持っているので一緒に消える（同じIDが次の試合で別の人に割り当てられても、古い連番で弾かれない）
+    // その人の連番を忘れる（同じIDが次の試合で別の人に割り当てられても、古い連番で弾かれない）
+    // 車はゲーム側が部屋の一覧を見て消す。遅れて届いたUDPで復活しないよう、渡す時にも部屋にいるかを確認している
     m_remoteCars.RemoveCar(id);
 
     std::cout << "[Network] Player " << static_cast<int>(id) << " left." << std::endl;
@@ -264,11 +258,14 @@ int MultiplayerManager::GetMyGridIndex() const
 // ============================================================
 // レース同期
 // ============================================================
-void MultiplayerManager::ReceiveGameState(ID3D11Device* device, float allScale, const CarPartsTransforms& baseTransforms)
+void MultiplayerManager::ReceiveGameState()
 {
+    // 前のフレームの分を残さない（同じ状態を2回反映しないように）
+    m_arrivedCarStates.clear();
+
     if (!IsOnlineMode()) return;
 
-    // 切断テスト中は送受信を止める（他車の先読みは、物理の後の UpdateRemoteCars で進み続ける）
+    // 切断テスト中は送受信を止める（他車の先読みは、ゲーム側で進み続ける）
     // 10秒以上続けるとサーバーから切断され、本物の切断と同じ流れを確認できる
     if (m_diagnostics.IsSimulatingDisconnect()) return;
 
@@ -279,9 +276,8 @@ void MultiplayerManager::ReceiveGameState(ID3D11Device* device, float allScale, 
     ReceiveUdp(TimeManager::Instance().GetDeltaTime());
     QueueReceivedPackets();
 
-    // 反映時刻が来た他車の状態を適用する（描く時刻の姿勢にするのは、物理の後の UpdateRemoteCars）
-    m_remoteCars.ApplyDuePackets(m_connection.GetClock(), m_room, GetMeasureConditions(),
-        device, allScale, baseTransforms);
+    // 反映時刻が来た他車の状態を、ゲームの型に直して取り出す（反映と表示はゲーム側）
+    m_remoteCars.TakeDueStates(m_connection.GetClock(), m_room, m_arrivedCarStates);
 }
 
 void MultiplayerManager::SendLocalCar(const LocalCarSnapshot& local)
@@ -324,8 +320,9 @@ std::optional<uint32_t> MultiplayerManager::GetGoLocalTime() const
 
 void MultiplayerManager::ClearRaceSyncState()
 {
-    // 他車・預かり中のパケット・計測の履歴を捨てる（計測の集計はリセットするまで残す）
+    // 預かり中のパケットと連番を捨てる（他車の車そのものは、ゲーム側が接続の状態を見て消す）
     m_remoteCars.Clear();
+    m_arrivedCarStates.clear();
 
     // 次のレースの最初の状態は、間隔を待たずに送る
     m_sendScheduler.Reset();
@@ -410,20 +407,6 @@ void MultiplayerManager::QueueReceivedPackets()
     }
 }
 
-PredictionErrorMeter::Conditions MultiplayerManager::GetMeasureConditions() const
-{
-    PredictionErrorMeter::Conditions conditions;
-    conditions.simulatedLatencyMs = static_cast<int>(m_diagnostics.GetSimulatedLatency().count());
-    conditions.simulatedDropRate = m_diagnostics.GetSimulatedDropRate();
-    conditions.simulatedJitterMs = m_diagnostics.GetSimulatedJitterMs();
-    return conditions;
-}
-
-void MultiplayerManager::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj)
-{
-    m_remoteCars.Draw(context, view, proj, m_diagnostics.IsGhostVisible());
-}
-
 void MultiplayerManager::DrawDebugGUI()
 {
     // 座標をいつ送るか（決まった間隔・操作が変わったらすぐ送る）と、送った回数・古さ
@@ -433,7 +416,7 @@ void MultiplayerManager::DrawDebugGUI()
     ImGui::Spacing();
     m_diagnostics.DrawDebugGUI(m_connection.GetMalformedPacketCount(), m_connection.GetClock());
 
-    // 他車の表示に使う先読みの切り替えと、先読みのずれの計測
+    // 他車の受信（捨てた古いパケットの数）。先読みの切り替えと計測はゲーム側（RemoteCarManager）
     m_remoteCars.DrawDebugGUI();
 
 #ifdef _DEBUG

@@ -9,7 +9,7 @@
 #pragma once
 #include "TransformData.h"
 #include "Component.h"
-#include "RemoteCarSync.h"
+#include "RemoteCarManager.h"
 
 class CarController;
 
@@ -27,5 +27,5 @@ namespace RemoteCarCollision
      * @param step このステップの時間と、表す時刻
      */
     void Resolve(CarController& localCar, const TransformData& localPose,
-        const RemoteCarSync::CarMap& remoteCars, const FixedStepInfo& step);
+        const RemoteCarManager::CarMap& remoteCars, const FixedStepInfo& step);
 }

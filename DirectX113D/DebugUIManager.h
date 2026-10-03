@@ -18,6 +18,7 @@
 class CarController;
 class CameraComponent;
 class MultiplayerManager;
+class RemoteCarManager;
 class GameSceneUI;
 
 class DebugUIManager
@@ -30,6 +31,7 @@ private:
     std::map<std::string, TransformData>* m_pObjectTransforms = nullptr;
     std::string m_savePath;
     MultiplayerManager* m_multiplayerManager = nullptr;
+    RemoteCarManager* m_remoteCars = nullptr; ///< 他車（持ち主はシーン）
 
     // UI配置の調整パネル（ウィンドウはこのクラスが持ち、中身は専用クラスが描く）
     GameSceneUI* m_gameUI = nullptr;
@@ -72,6 +74,7 @@ public:
         std::map<std::string, TransformData>* objectTransforms,
         const std::string& savePath,
         MultiplayerManager* multiplayerManager,
+        RemoteCarManager* remoteCars,
         GameSceneUI* gameUI
     );
 

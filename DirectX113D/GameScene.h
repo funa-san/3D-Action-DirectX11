@@ -12,6 +12,7 @@
 #include "CameraComponent.h"
 #include "SkyBox.h"
 #include "MultiplayerManager.h"
+#include "RemoteCarManager.h"
 #include "RemoteCarCollision.h"
 #include "TransformData.h"
 #include "DebugUIManager.h"
@@ -79,6 +80,7 @@ private:
 
     // ---- オブジェクト ----
     std::vector<std::unique_ptr<GameObject>> m_gameObjects;
+    RemoteCarManager m_remoteCars; ///< 他車（届いた状態を反映して描く。通信の層からはゲームの型だけを受け取る）
     StageManager m_stageManager;
 
     DirectX::XMMATRIX m_view;

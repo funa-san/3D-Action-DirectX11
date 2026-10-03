@@ -2,6 +2,7 @@
 #include "CarController.h"
 #include "CameraComponent.h"
 #include "MultiplayerManager.h"
+#include "RemoteCarManager.h"
 #include "GameConfig.h"
 #include "SceneManager.h"
 #include "StageEditorScene.h"
@@ -21,6 +22,7 @@ void DebugUIManager::Init(
     std::map<std::string, TransformData>* objectTransforms,
     const std::string& savePath,
     MultiplayerManager* multiplayerManager,
+    RemoteCarManager* remoteCars,
     GameSceneUI* gameUI)
 {
     m_pDevice = device;
@@ -30,6 +32,7 @@ void DebugUIManager::Init(
     m_pObjectTransforms = objectTransforms;
     m_savePath = savePath;
     m_multiplayerManager = multiplayerManager;
+    m_remoteCars = remoteCars;
     m_gameUI = gameUI;
 }
 
@@ -224,8 +227,14 @@ void DebugUIManager::DrawNetworkTab()
 
         ImGui::Spacing();
 
-        // 送信レート・時計合わせ・悪い回線の再現・先読み・計測・不正対策の確認
+        // 送信レート・時計合わせ・悪い回線の再現・受信・不正対策の確認（通信の層）
         m_multiplayerManager->DrawDebugGUI();
+
+        // 他車の先読みの切り替え・描く時刻・先読みのずれの計測（ゲーム側）
+        if (m_remoteCars)
+        {
+            m_remoteCars->DrawDebugGUI();
+        }
 
         ImGui::Spacing();
         const float currentPing = m_multiplayerManager->GetCurrentPing();
@@ -246,7 +255,8 @@ void DebugUIManager::DrawNetworkTab()
         ImGui::SeparatorText("他車");
 
         // 接続中の他車一覧
-        const auto& networkCars = m_multiplayerManager->GetNetworkCars();
+        static const RemoteCarManager::CarMap s_noCars;
+        const RemoteCarManager::CarMap& networkCars = m_remoteCars ? m_remoteCars->GetCars() : s_noCars;
         if (ImGui::TreeNode("Remote Vehicles", "接続中の車 (%zu 台)", networkCars.size()))
         {
             for (const auto& [id, remote] : networkCars)

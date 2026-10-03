@@ -13,7 +13,7 @@ namespace
 }
 
 void RemoteCarCollision::Resolve(CarController& localCar, const TransformData& localPose,
-    const RemoteCarSync::CarMap& remoteCars, const FixedStepInfo& step)
+    const RemoteCarManager::CarMap& remoteCars, const FixedStepInfo& step)
 {
     // ゴールした車はすり抜ける
     if (localCar.GetRaceData().IsFinished()) return;
