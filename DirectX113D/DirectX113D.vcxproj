@@ -108,6 +108,7 @@
     <ClInclude Include="..\imgui\imstb_textedit.h" />
     <ClInclude Include="..\imgui\imstb_truetype.h" />
     <ClInclude Include="..\Shared\NetworkPacket.h" />
+    <ClInclude Include="..\Shared\RaceRules.h" />
     <ClInclude Include="Application.h" />
     <ClInclude Include="CarModelComponent.h" />
     <ClInclude Include="CarMotion.h" />
@@ -150,6 +151,7 @@
     <ClInclude Include="NetworkClock.h" />
     <ClInclude Include="NetworkConfig.h" />
     <ClInclude Include="NetworkDiagnostics.h" />
+    <ClInclude Include="RaceResult.h" />
     <ClInclude Include="RemoteCarCollision.h" />
     <ClInclude Include="RemoteCarDrive.h" />
     <ClInclude Include="RemoteCarManager.h" />

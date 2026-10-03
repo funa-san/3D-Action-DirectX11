@@ -220,25 +220,25 @@ void RaceManager::UpdateOfflineFinish(float dt)
     EnterRanking();
 }
 
-void RaceManager::ApplyRaceResult(const PacketRaceResult& result)
+void RaceManager::ApplyRaceResult(const RaceResult& result)
 {
     m_finalRanking.fill(-1);
     m_finalTimes.fill(-1.0f);
 
     int rank = 0;
 
-    for (int i = 0; i < result.entryCount && rank < static_cast<int>(m_finalRanking.size()); ++i)
+    for (const RaceResult::Entry& entry : result.entries)
     {
-        const RaceResultEntry entry = result.entries[i];
+        if (rank >= static_cast<int>(m_finalRanking.size())) break;
 
         // 何Pかは開始時点の並びで決める（途中で誰かが抜けてもずれない）
         const int slot = m_findRaceSlot ? m_findRaceSlot(entry.clientId) : -1;
         if (slot < 0) continue;
 
         m_finalRanking[rank] = slot;
-        if (entry.finishTimeMs != DNF_TIME_MS)
+        if (entry.finishTimeMs)
         {
-            m_finalTimes[rank] = static_cast<float>(entry.finishTimeMs) / 1000.0f;
+            m_finalTimes[rank] = static_cast<float>(*entry.finishTimeMs) / 1000.0f;
         }
         ++rank;
     }

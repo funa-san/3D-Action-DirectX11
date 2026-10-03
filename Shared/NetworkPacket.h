@@ -10,6 +10,7 @@
 #include <cstring>
 #include <cstddef>
 #include <type_traits>
+#include "RaceRules.h"
 
  /// @brief 通信仕様のバージョン（パケット定義を変えたら上げる）
 constexpr uint8_t PROTOCOL_VERSION = 9;
@@ -22,9 +23,6 @@ constexpr int MAX_RESULT_ENTRIES = 4;
 
 /// @brief 未完走を表すゴールタイム
 constexpr uint32_t DNF_TIME_MS = 0xFFFFFFFF;
-
-/// @brief レースの周回数（進行度がこの値に届いたらゴール。サーバーも同じ値で確かめる）
-constexpr int RACE_LAP_COUNT = 3;
 
 /// @brief 操作量（-1〜1）を1バイトで送るときの目盛りの数
 constexpr float INPUT_AXIS_SCALE = 127.0f;

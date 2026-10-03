@@ -12,7 +12,8 @@
 #include <functional>
 #include <span>
 #include <DirectXMath.h>
-#include "NetworkPacket.h"
+#include "RaceRules.h"
+#include "RaceResult.h"
 
 class CarController;
 class IRaceVehicle;
@@ -37,7 +38,7 @@ struct RaceJudgeInput
     float dt = 0.0f;                                ///< フレームの経過時間
     bool isOnline = false;                          ///< オンライン対戦中か（途中で切れたら、ソロと同じ終わり方になる）
     std::span<const IRaceVehicle* const> otherCars; ///< 他車（オンラインの時だけ）
-    const PacketRaceResult* serverResult = nullptr; ///< サーバーが決めた着順（届くまでは null）
+    const RaceResult* serverResult = nullptr;       ///< サーバーが決めた着順（届くまでは null）
 };
 
 class RaceManager
@@ -138,7 +139,7 @@ private:
     void CalculateRankings(std::span<const IRaceVehicle* const> others);        ///< 進行度から今の順位を求める
     void UpdateOnlineFinish(const RaceJudgeInput& input);                       ///< オンライン: サーバーの結果を待って表示する
     void UpdateOfflineFinish(float dt);                                         ///< ソロ: ゴールから少し待って結果を出す
-    void ApplyRaceResult(const PacketRaceResult& result);                       ///< サーバーの着順を表示用の配列に移す
+    void ApplyRaceResult(const RaceResult& result);                             ///< サーバーの着順を表示用の配列に移す
     void EnterRanking();                                                        ///< 結果表示へ進む
     bool IsAnyoneFinished(std::span<const IRaceVehicle* const> others) const;   ///< 誰かがゴールしたか
 };

@@ -140,12 +140,27 @@ void MultiplayerManager::OnCountdownPacket(const std::vector<char>& packetData)
 
 void MultiplayerManager::OnRaceResultPacket(const std::vector<char>& packetData)
 {
-    PacketRaceResult result;
-    if (!TryParsePacket(packetData.data(), packetData.size(), result)) return;
-    if (result.entryCount > MAX_RESULT_ENTRIES) return;
+    PacketRaceResult packet;
+    if (!TryParsePacket(packetData.data(), packetData.size(), packet)) return;
+    if (packet.entryCount > MAX_RESULT_ENTRIES) return;
 
-    m_raceResult = result;
-    std::cout << "[Network] Race result received (" << static_cast<int>(result.entryCount) << " players)." << std::endl;
+    // ゲームの型に直す（未完走の DNF_TIME_MS は、値が無いことで表す）
+    RaceResult result;
+    for (int i = 0; i < packet.entryCount; ++i)
+    {
+        const RaceResultEntry entry = packet.entries[i];
+
+        RaceResult::Entry converted;
+        converted.clientId = entry.clientId;
+        if (entry.finishTimeMs != DNF_TIME_MS)
+        {
+            converted.finishTimeMs = entry.finishTimeMs;
+        }
+        result.entries.push_back(converted);
+    }
+
+    m_raceResult = std::move(result);
+    std::cout << "[Network] Race result received (" << static_cast<int>(packet.entryCount) << " players)." << std::endl;
 }
 
 void MultiplayerManager::OnRaceStarted()

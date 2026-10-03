@@ -20,9 +20,12 @@
 #include "LobbyRoom.h"
 #include "RemoteCarSync.h"
 #include "RemoteCarState.h"
+#include "RaceResult.h"
 #include "CarSendScheduler.h"
 
 #include <cstdint>
+#include <optional>
+#include <vector>
 
  /// @brief 1フレーム分の自車の状態
 struct LocalCarSnapshot
@@ -127,7 +130,7 @@ public:
     void ReportFinish(uint32_t raceTimeMs);
 
     /// @brief サーバーが確定した着順（まだ届いていなければ空）
-    const std::optional<PacketRaceResult>& GetRaceResult() const { return m_raceResult; }
+    const std::optional<RaceResult>& GetRaceResult() const { return m_raceResult; }
 
     /// @brief 自分のスタートグリッド番号（0〜3）
     int GetMyGridIndex() const;
@@ -166,7 +169,7 @@ private:
     bool m_hasGoTime = false;                     ///< GOの時刻が届いたか
     uint32_t m_goLocalMs = 0;                     ///< GOのローカル時刻
     bool m_hasReportedFinish = false;             ///< ゴールを報告したか
-    std::optional<PacketRaceResult> m_raceResult; ///< サーバーが確定した着順
+    std::optional<RaceResult> m_raceResult;       ///< サーバーが確定した着順（ゲームの型に直したもの）
 
     /// 最後に送った自車の状態（デバッグの改ざんテストで、本物をもとに1か所だけ変えて送るため）
     PacketCarUpdate m_lastSentCarUpdate{};

@@ -121,9 +121,6 @@
     <Filter Include="ヘッダー ファイル\Network\Session">
       <UniqueIdentifier>{f4e93242-8a82-4996-8e33-5a14b0503014}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ヘッダー ファイル\Network\Sync">
-      <UniqueIdentifier>{3ceb948b-f51e-433b-8a36-a9a0b50c0500}</UniqueIdentifier>
-    </Filter>
     <Filter Include="ヘッダー ファイル\Network\Debug">
       <UniqueIdentifier>{7e02dd58-618f-49be-8812-0fb906f891f5}</UniqueIdentifier>
     </Filter>
@@ -643,6 +640,12 @@
     </ClInclude>
     <ClInclude Include="RemoteCarManager.h">
       <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="RaceResult.h">
+      <Filter>ヘッダー ファイル\Race</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Shared\RaceRules.h">
+      <Filter>ヘッダー ファイル\Network</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
