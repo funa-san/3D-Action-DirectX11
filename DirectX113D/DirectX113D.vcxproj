@@ -151,6 +151,7 @@
     <ClInclude Include="NetworkDiagnostics.h" />
     <ClInclude Include="RemoteCarCollision.h" />
     <ClInclude Include="RemoteCarDrive.h" />
+    <ClInclude Include="RemoteCarState.h" />
     <ClInclude Include="UdpConnection.h" />
     <ClInclude Include="NetworkNoticeUI.h" />
     <ClInclude Include="ParticleSystem.h" />

@@ -11,12 +11,12 @@ class GameObject;
 class CameraComponent : public Component
 {
 private:
-    DirectX::XMFLOAT3 m_eye;    // カメラの現在位置（視点）
-    DirectX::XMFLOAT3 m_target; // 注視点の現在位置
-    DirectX::XMMATRIX m_view = DirectX::XMMatrixIdentity();  // ビュー行列
-    DirectX::XMMATRIX m_proj = DirectX::XMMatrixIdentity();  // プロジェクション行列
+    DirectX::XMFLOAT3 m_eye;    ///< カメラの現在位置（視点）
+    DirectX::XMFLOAT3 m_target; ///< 注視点の現在位置
+    DirectX::XMMATRIX m_view = DirectX::XMMatrixIdentity();  ///< ビュー行列
+    DirectX::XMMATRIX m_proj = DirectX::XMMatrixIdentity();  ///< プロジェクション行列
 
-    float m_distance = 600.0f;  // 停止時の基準距離（JSONとデバッグUIから調整する）
+    float m_distance = 600.0f;  ///< 停止時の基準距離（JSONとデバッグUIから調整する）
     float m_height = 200.0f;
     float m_currentYaw = 0.0f;
 

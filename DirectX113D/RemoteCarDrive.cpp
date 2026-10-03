@@ -27,9 +27,9 @@ RemoteCarDrive::RemoteCarDrive(uint8_t clientId, float allScale,
 {
 }
 
-void RemoteCarDrive::ApplyPacket(const PacketCarUpdate& packet, uint32_t packetAgeMs, uint32_t nowLocalMs)
+void RemoteCarDrive::ApplyState(const RemoteCarState& state, uint32_t nowLocalMs)
 {
-    const Motion received = RemotePrediction::FromPacket(packet);
+    const Motion& received = state.motion;
 
     // 受け取った瞬間に見せていた動き（補正の起点にする）。最新の状態を書き換える前に求める
     const Motion current = m_hasReceivedPacket ? ComputeRenderMotion(nowLocalMs) : Motion{};
@@ -40,14 +40,14 @@ void RemoteCarDrive::ApplyPacket(const PacketCarUpdate& packet, uint32_t packetA
 
     if (m_hasReceivedPacket)
     {
-        // 送信時刻の差から、車の向き・進む向き・進行度が変わる速さを求める
-        const uint32_t intervalMs = packet.sendTimeMs - m_latest.sendTimeMs;
+        // 状態の時刻の差から、車の向き・進む向き・進行度が変わる速さを求める
+        const uint32_t intervalMs = state.stateServerMs - m_latest.sendTimeMs;
         yawRateDeg = RemotePrediction::EstimateYawRateDeg(m_latest.motion.yawDeg, received.yawDeg, intervalMs);
         courseRateDeg = RemotePrediction::EstimateCourseRateDeg(m_latest.motion, received, intervalMs);
         if (RemotePrediction::IsRateIntervalValid(intervalMs))
         {
             const float intervalSec = static_cast<float>(intervalMs) / 1000.0f;
-            progressRate = (packet.raceProgress - m_latest.raceProgress) / intervalSec;
+            progressRate = (state.raceProgress - m_latest.raceProgress) / intervalSec;
         }
     }
 
@@ -56,20 +56,19 @@ void RemoteCarDrive::ApplyPacket(const PacketCarUpdate& packet, uint32_t packetA
     m_latest.motion.yawRateDeg = yawRateDeg;
     m_latest.motion.courseRateDeg = courseRateDeg;
 
-    m_latest.raceProgress = packet.raceProgress;
+    m_latest.raceProgress = state.raceProgress;
     m_latest.progressRate = progressRate;
-    m_latest.sequence = packet.sequence;
-    m_latest.sendTimeMs = packet.sendTimeMs;
+    m_latest.sendTimeMs = state.stateServerMs;
     m_latest.receivedLocalMs = nowLocalMs;
-    m_latest.ageAtReceiveMs = packetAgeMs;
+    m_latest.ageAtReceiveMs = state.ageMs;
 
-    m_rotX = packet.rotX;
-    m_rotZ = packet.rotZ;
+    m_rotX = state.rotX;
+    m_rotZ = state.rotZ;
 
     // 前輪の角度は、自車と同じ換算で操作から作る
     m_steerAngle = CarWheelAnimator::ToSteerDeg(received.input.turn);
     m_isHandbrake = received.input.handbrake;
-    m_isFinished = (packet.flags.isFinished == 1);
+    m_isFinished = state.isFinished;
     m_secondsSinceReceive = 0.0f;
 
     // 受け取った時刻から、見せていた動きを新しい状態へ寄せ始める
@@ -84,7 +83,7 @@ void RemoteCarDrive::ApplyPacket(const PacketCarUpdate& packet, uint32_t packetA
     {
         m_blendStart = predicted;
         m_render = predicted;
-        m_renderProgress = packet.raceProgress;
+        m_renderProgress = state.raceProgress;
     }
 
     m_hasReceivedPacket = true;

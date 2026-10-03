@@ -7,6 +7,7 @@
  * 先読みは、最後に届いた操作が続くとみなして自車と同じ物理で進める（計測で一番ずれが小さかった方式）。
  * 新しい状態が届いたら Projective Velocity Blending で位置と速度を滑らかに寄せる。
  * 時刻は自分で時計を読まず、すべて外から受け取る（表示・当たり判定で別の時刻を聞けるように）。
+ * パケットの形は知らない。通信の層が直した RemoteCarState だけを読む。
  */
 #pragma once
 #include <cstdint>
@@ -14,7 +15,7 @@
 #include "Component.h"
 #include "CarMotion.h"
 #include "IRaceVehicle.h"
-#include "NetworkPacket.h"
+#include "RemoteCarState.h"
 #include "TransformData.h"
 #include "RemotePrediction.h"
 #include "CarPhysics.h"
@@ -33,11 +34,10 @@ public:
 
     /**
      * @brief 届いた状態を反映する
-     * @param packet 届いたパケット（古いものは呼び出し側で捨ててある）
-     * @param packetAgeMs 送信されてから今までの時間（不明なら 0）
+     * @param state 届いた状態（古いものは通信の層で捨ててある）
      * @param nowLocalMs 受け取ったローカル時刻
      */
-    void ApplyPacket(const PacketCarUpdate& packet, uint32_t packetAgeMs, uint32_t nowLocalMs);
+    void ApplyState(const RemoteCarState& state, uint32_t nowLocalMs);
 
     /**
      * @brief 表示する姿勢と進行度を、指定した時刻に合わせる（毎フレーム呼ぶ）
@@ -63,18 +63,6 @@ public:
      * @param params 車の性能
      */
     void SetCarParams(const CarPhysicsParams& params) { m_carParams = params; }
-
-    /**
-     * @brief 最後に反映したものより新しいパケットか
-     * @details 揺れで順番が入れ替わった古いパケットを反映すると、車が過去の位置へ戻ってしまうため
-     * @param sequence パケットの連番
-     * @return まだ1つも届いていないか、連番が新しければ true
-     */
-    bool IsNewerThanLatest(uint32_t sequence) const
-    {
-        // 連番が一周して 0 に戻っても正しく比べられるよう、符号付きの差で判定する
-        return !m_hasReceivedPacket || static_cast<int32_t>(sequence - m_latest.sequence) > 0;
-    }
 
     /// @brief 表示に使う姿勢・速さ・ハンドルの角度（同じ GameObject の見た目の部品が読む）
     CarMotionState GetMotionState() const override;
@@ -108,8 +96,7 @@ private:
         Motion motion;
         float raceProgress = 0.0f;    ///< 進行度
         float progressRate = 0.0f;    ///< 1秒あたりの進行度の増え方
-        uint32_t sequence = 0;        ///< 連番（順番の入れ替わりの検出用）
-        uint32_t sendTimeMs = 0;      ///< 送信時刻（サーバー時計）
+        uint32_t sendTimeMs = 0;      ///< この状態を計算した時刻（サーバー時計）
         uint32_t receivedLocalMs = 0; ///< 受信したローカル時刻
         uint32_t ageAtReceiveMs = 0;  ///< 受信した時点での遅れ
     };

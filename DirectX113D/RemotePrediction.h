@@ -8,8 +8,6 @@
 #include "ICarInput.h"
 #include "CarPhysics.h"
 
-struct PacketCarUpdate;
-
 /// @brief 位置・速度・向きと、その時の操作をまとめた動き
 struct RemoteMotion
 {
@@ -40,13 +38,6 @@ namespace RemotePrediction
         ArcCourse, ///< 進む向きが変わる速さで、速度の向きを回しながら進める
         Physics,   ///< 最後に届いた操作が続くとみなし、自車と同じ物理で進める
     };
-
-    /**
-     * @brief パケットから動きと操作を取り出す（向きが変わる速さは含まない）
-     * @param packet 届いたパケット
-     * @return 速度を秒あたりに直した動き
-     */
-    RemoteMotion FromPacket(const PacketCarUpdate& packet);
 
     /**
      * @brief 変化の速さを求めてよい送信間隔か

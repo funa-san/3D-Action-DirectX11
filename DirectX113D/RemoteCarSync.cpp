@@ -42,24 +42,25 @@ void RemoteCarSync::ApplyDuePackets(const ClockSync& clockSync, const LobbyRoom&
         // 退出した人の古い座標で車が復活しないよう、部屋にいないIDは無視する
         if (!room.Contains(id)) continue;
 
-        // 後から送ったものが先に反映されていたら、この古いパケットは捨てる（同じものが2回届いた時も）
-        // 回線での入れ替わりも揺れの再現による入れ替わりも、新旧の判定はここだけで行う
-        // （反映すると、車が一瞬過去の位置へ戻ってしまう）
-        const auto it = m_cars.find(id);
-        if (it != m_cars.end() && !it->second.drive->IsNewerThanLatest(packet.sequence))
+        // 後から送ったものが先に反映されていたら、この古いパケットは捨てる
+        if (!IsNewerThanLatest(id, packet.sequence))
         {
             ++m_stalePacketCount;
             continue;
         }
+        m_latestSequences[id] = packet.sequence;
+
+        // ゲームの型に直す（ここから先はパケットの形を知らない）
+        const RemoteCarState state = ToRemoteCarState(packet, clockSync, nowServerMs);
 
         // 先読みの誤差を測る（サーバー時刻で比べるので、時計が合ってからだけ）
-        if (clockSync.IsSynced())
+        if (state.isClockSynced)
         {
-            m_predictionMeter.OnPacket(id, RemotePrediction::FromPacket(packet), packet.sendTimeMs, nowServerMs, conditions);
+            m_predictionMeter.OnPacket(id, state.motion, state.stateServerMs, state.receivedServerMs, conditions);
         }
 
         RemoteCarDrive& drive = FindOrCreateCar(id, device, allScale, parts);
-        drive.ApplyPacket(packet, GetPacketAgeMs(packet, clockSync, nowServerMs), nowLocalMs);
+        drive.ApplyState(state, nowLocalMs);
     }
 }
 
@@ -100,12 +101,14 @@ void RemoteCarSync::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, D
 void RemoteCarSync::RemoveCar(uint8_t id)
 {
     m_cars.erase(id);
+    m_latestSequences.erase(id);
     m_predictionMeter.RemoveCar(id);
 }
 
 void RemoteCarSync::Clear()
 {
     m_cars.clear();
+    m_latestSequences.clear();
     m_delayedPackets = {};
     m_stalePacketCount = 0;
 
@@ -180,6 +183,46 @@ RemoteCarDrive& RemoteCarSync::FindOrCreateCar(uint8_t id, ID3D11Device* device,
     car.model = car.object->GetComponent<CarModelComponent>();
 
     return *m_cars.emplace(id, std::move(car)).first->second.drive;
+}
+
+bool RemoteCarSync::IsNewerThanLatest(uint8_t id, uint32_t sequence) const
+{
+    const auto it = m_latestSequences.find(id);
+    if (it == m_latestSequences.end()) return true;
+
+    // 連番が一周して 0 に戻っても正しく比べられるよう、符号付きの差で判定する
+    return static_cast<int32_t>(sequence - it->second) > 0;
+}
+
+RemoteCarState RemoteCarSync::ToRemoteCarState(const PacketCarUpdate& packet, const ClockSync& clockSync, uint32_t nowServerMs)
+{
+    RemoteCarState state;
+    state.clientId = packet.header.clientId;
+
+    // 速度は 1/60秒あたりで届くので、秒あたりに直す
+    state.motion.posX = packet.posX;
+    state.motion.posY = packet.posY;
+    state.motion.posZ = packet.posZ;
+    state.motion.velX = packet.velX * RemotePrediction::FRAMES_PER_SEC;
+    state.motion.velZ = packet.velZ * RemotePrediction::FRAMES_PER_SEC;
+    state.motion.yawDeg = packet.rotY;
+
+    // 操作は、送り手の CarPhysics に渡されたものと同じ形に戻す
+    state.motion.input.accel = DecodeInputAxis(packet.accelInput);
+    state.motion.input.turn = DecodeInputAxis(packet.turnInput);
+    state.motion.input.handbrake = (packet.flags.isHandbrake == 1);
+    state.motion.isOnRoad = (packet.flags.isOnRoad == 1);
+
+    state.rotX = packet.rotX;
+    state.rotZ = packet.rotZ;
+    state.raceProgress = packet.raceProgress;
+    state.isFinished = (packet.flags.isFinished == 1);
+
+    state.stateServerMs = packet.sendTimeMs;
+    state.receivedServerMs = nowServerMs;
+    state.ageMs = GetPacketAgeMs(packet, clockSync, nowServerMs);
+    state.isClockSynced = clockSync.IsSynced();
+    return state;
 }
 
 uint32_t RemoteCarSync::GetPacketAgeMs(const PacketCarUpdate& packet, const ClockSync& clockSync, uint32_t nowServerMs)

@@ -2,12 +2,14 @@
  * @file RemoteCarSync.h
  * @brief 他車の同期
  * @details
- * 通信はしない。受信したパケットを反映時刻まで預かり、時刻が来たら他車のRemoteCarDriveへ渡す。
+ * 通信はしない。受信したパケットを反映時刻まで預かり、時刻が来たら RemoteCarState（ゲームの型）に直して
+ * 他車の RemoteCarDrive へ渡す。パケットの形を知っているのは、受け取る側ではここまで。
  * 他車は自車と同じく「動かす部品＋見た目の部品」の1つの GameObject で、作り方は CarFactory が決める。
- * 遅れて届いた古いパケットを捨てる判定は、反映する直前のここだけで行う
+ * 遅れて届いた古いパケットを捨てる判定は、反映する直前のここだけで行う（連番もここで覚える）
  */
 #pragma once
 #include "NetworkPacket.h"
+#include "RemoteCarState.h"
 #include "GameObject.h"
 #include "RemoteCarDrive.h"
 #include "CarModelComponent.h"
@@ -124,6 +126,7 @@ private:
     };
 
     CarMap m_cars; ///< 他車
+    std::unordered_map<uint8_t, uint32_t> m_latestSequences; ///< IDごとの、最後に反映した連番（古いパケットを捨てる判定に使う）
 
     /// 反映を待っているパケット（揺れで反映時刻が前後するので、届いた順ではなく反映時刻の早い順に取り出す）
     std::priority_queue<DelayedCarUpdate, std::vector<DelayedCarUpdate>, ReleasesLater> m_delayedPackets;
@@ -146,6 +149,24 @@ private:
      * @return その人の車の、動かす部品
      */
     RemoteCarDrive& FindOrCreateCar(uint8_t id, ID3D11Device* device, float allScale, const CarPartsTransforms& parts);
+
+    /**
+     * @brief 最後に反映したものより新しいパケットか
+     * @details 揺れで順番が入れ替わった古いパケットを反映すると、車が過去の位置へ戻ってしまうため
+     * @param id 持ち主のID
+     * @param sequence パケットの連番
+     * @return その人のパケットがまだ1つも反映されていないか、連番が新しければ true
+     */
+    bool IsNewerThanLatest(uint8_t id, uint32_t sequence) const;
+
+    /**
+     * @brief パケットをゲームの型に直す（パケットの形を知っているのはここだけ）
+     * @param packet 届いたパケット
+     * @param clockSync 時計合わせ
+     * @param nowServerMs 現在のサーバー時刻
+     * @return 届いた状態
+     */
+    static RemoteCarState ToRemoteCarState(const PacketCarUpdate& packet, const ClockSync& clockSync, uint32_t nowServerMs);
 
     /**
      * @brief パケットが送信されてから今までの時間を求める
