@@ -17,6 +17,9 @@ CarSendScheduler::Reason CarSendScheduler::Decide(uint32_t stateTimeMs, const Ca
     // 受け手の先読みが外れ始めるのは操作が変わった時なので、間隔を待たずに送る
     if (m_sendOnInputChange && IsInputChanged(input)) return Reason::InputChanged;
 
+    // 操作の変化を伝えたパケットが落ちても、1ステップ後のこれで届く（同じ操作を、次の状態と一緒にもう1回送る）
+    if (m_hasPendingResend) return Reason::Redundant;
+
     // 決まった間隔が来たら送る（ステップの時刻で数えるので、FPS で間隔が変わらない）
     // 半ステップの余裕を見る（30Hz なら、16ms と 17ms が混ざっても2ステップごとに送れる）
     const uint32_t elapsedMs = stateTimeMs - m_lastSentStateMs;
@@ -31,8 +34,12 @@ void CarSendScheduler::OnSent(uint32_t stateTimeMs, const CarInputState& input, 
     m_lastSentStateMs = stateTimeMs;
     m_lastSentInput = input;
 
+    // 操作の変化を送った直後だけ、次のステップでもう1回送る（もう1回送った後や、間隔で送った後は送らない）
+    m_hasPendingResend = m_resendAfterInputChange && (reason == Reason::InputChanged);
+
     // ---- 計測 ----
     if (reason == Reason::InputChanged) ++m_inputSends;
+    else if (reason == Reason::Redundant) ++m_redundantSends;
     else ++m_intervalSends;
 
     // 物理が計算してから送るまでの時間（受け手はこの分も先読みすることになる）
@@ -41,16 +48,18 @@ void CarSendScheduler::OnSent(uint32_t stateTimeMs, const CarInputState& input, 
     // 1秒ごとに表示用の値を確定する
     if (nowMs - m_windowStartMs >= STATS_WINDOW_MS)
     {
-        const int sendCount = m_intervalSends + m_inputSends;
+        const int sendCount = m_intervalSends + m_inputSends + m_redundantSends;
         const float windowSec = static_cast<float>(nowMs - m_windowStartMs) / 1000.0f;
 
         m_intervalSendsPerSec = static_cast<int>(std::lround(m_intervalSends / windowSec));
         m_inputSendsPerSec = static_cast<int>(std::lround(m_inputSends / windowSec));
+        m_redundantSendsPerSec = static_cast<int>(std::lround(m_redundantSends / windowSec));
         m_averageStalenessMs = static_cast<float>(m_stalenessSumMs) / static_cast<float>(sendCount);
 
         m_windowStartMs = nowMs;
         m_intervalSends = 0;
         m_inputSends = 0;
+        m_redundantSends = 0;
         m_stalenessSumMs = 0;
     }
 }
@@ -60,6 +69,7 @@ void CarSendScheduler::Reset()
     m_hasSent = false;
     m_lastSentStateMs = 0;
     m_lastSentInput = CarInputState();
+    m_hasPendingResend = false;
 }
 
 void CarSendScheduler::DrawDebugGUI()
@@ -81,9 +91,15 @@ void CarSendScheduler::DrawDebugGUI()
     ImGui::Checkbox("操作が変わったらすぐ送る", &m_sendOnInputChange);
     ImGui::TextDisabled("切ると決まった間隔だけで送ります（先読みのずれの計測で比べる用）");
 
+    // 操作の変化を伝えたパケットが落ちた時に、次の決まった間隔（30Hz なら最大33ms）まで待たずに済む
+    ImGui::Checkbox("操作の変化は、次のステップでもう1回送る", &m_resendAfterInputChange);
+    ImGui::TextDisabled("パケットロスの再現と一緒に使うと、切った時との違いが分かります");
+
     // 実際に送った回数（操作の変化で送った分は、決まった間隔に上乗せされる。上限は物理と同じ60回）
-    ImGui::Text("送った回数: 間隔 %d 回/秒 ＋ 操作の変化 %d 回/秒", m_intervalSendsPerSec, m_inputSendsPerSec);
-    const float actualKbps = static_cast<float>((m_intervalSendsPerSec + m_inputSendsPerSec) * sizeof(PacketCarUpdate)) / 1024.0f;
+    ImGui::Text("送った回数: 間隔 %d ＋ 操作の変化 %d ＋ もう1回 %d 回/秒",
+        m_intervalSendsPerSec, m_inputSendsPerSec, m_redundantSendsPerSec);
+    const int sendsPerSec = m_intervalSendsPerSec + m_inputSendsPerSec + m_redundantSendsPerSec;
+    const float actualKbps = static_cast<float>(sendsPerSec * sizeof(PacketCarUpdate)) / 1024.0f;
     ImGui::Text("座標の通信量: %.2f KB/s（%d バイト × 回数）", actualKbps, static_cast<int>(sizeof(PacketCarUpdate)));
 
     // 物理の直後に送っているので、1フレームより短くなる（物理の前に送ると1フレーム分多くなる）

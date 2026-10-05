@@ -12,6 +12,7 @@
 #include "MatchRoom.h"
 #include "ClientIdAllocator.h"
 #include "GameStateValidator.h"
+#include "ClockRateMonitor.h"
 
 class GameServer
 {
@@ -39,6 +40,7 @@ private:
     static constexpr uint64_t JOIN_TIMEOUT_MS = 5000;        ///< Joinを待つ上限
     static constexpr size_t MAX_CONNECTIONS = 16;            ///< 同時接続数の上限（select の監視上限対策）
     static constexpr int MAX_DATAGRAMS_PER_TICK = 256;       ///< 1回で読むUDPの上限
+    static constexpr uint64_t CLOCK_LOG_INTERVAL_MS = 10000; ///< 時計の進む速さをログに出す間隔
 
     uint16_t m_port = 0;
     bool m_isWinsockStarted = false;
@@ -53,10 +55,12 @@ private:
 
     ClientIdAllocator m_idAllocator;
     GameStateValidator m_stateValidator;
+    ClockRateMonitor m_clockMonitor; ///< 時計の進む速さ（スピードハックを見つける）
 
     uint64_t m_lastHeartbeatMs = 0;
     uint64_t m_lastSpoofLogMs = 0;
     uint64_t m_lastCheatLogMs = 0;
+    uint64_t m_lastClockLogMs = 0;
 
     bool SetupSockets(uint16_t port); ///< UDP/TCPソケットを作る
     void Cleanup();                   ///< すべてのソケットを閉じる
@@ -81,6 +85,7 @@ private:
     void RemoveClosedSessions();                        ///< 切断予約されたセッションを消す
     void OnSessionClosed(const TcpSession& session);    ///< 切断した人を部屋から外して通知する
     void LogIfReturnedToLobby(MatchPhase before) const; ///< ロビーに戻ったらログを出す
+    void LogClockRates(uint64_t nowMs);                 ///< 各クライアントの時計の進む速さをログに出す（ずれが大きければ警告）
 
     /// @brief IDから入室済みのセッションを探す
     TcpSession* FindSessionById(uint8_t id);

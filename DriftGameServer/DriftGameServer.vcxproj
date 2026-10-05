@@ -144,6 +144,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="ClientIdAllocator.cpp" />
+    <ClCompile Include="ClockRateMonitor.cpp" />
     <ClCompile Include="GameServer.cpp" />
     <ClCompile Include="GameStateValidator.cpp" />
     <ClCompile Include="main.cpp" />
@@ -152,6 +153,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ClientIdAllocator.h" />
+    <ClInclude Include="ClockRateMonitor.h" />
     <ClInclude Include="GameServer.h" />
     <ClInclude Include="GameStateValidator.h" />
     <ClInclude Include="MatchRoom.h" />

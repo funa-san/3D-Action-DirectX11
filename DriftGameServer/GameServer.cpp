@@ -1,6 +1,8 @@
 #include "GameServer.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
 #include <iostream>
 #include <string>
 #include <random>
@@ -208,6 +210,7 @@ void GameServer::Run()
         }
 
         UpdateConnections(nowMs);
+        LogClockRates(nowMs);
         RemoveClosedSessions();
         UpdateRaceStart(nowMs);
         UpdateRaceResult(nowMs);
@@ -519,6 +522,10 @@ void GameServer::HandleDatagram(const char* data, int size, const sockaddr_in& f
     {
         PacketPing ping;
         TryParsePacket(data, static_cast<size_t>(size), ping);
+
+        // クライアントが送った時刻と受け取った時刻を並べ、その PC の時計の進む速さを測る
+        m_clockMonitor.OnPing(header.clientId, ping.clientTimeMs, nowMs);
+
         ping.serverTimeMs = static_cast<uint32_t>(nowMs);
 
         // サーバーから出すパケットにはトークンを載せない
@@ -686,6 +693,7 @@ void GameServer::OnSessionClosed(const TcpSession& session)
 
     m_udpClientActive[id] = false;
     m_stateValidator.ResetClient(id);
+    m_clockMonitor.ResetClient(id);
 
     // 残った全員に通知し、その人の車や参加枠を片付けさせる
     BroadcastTcp(MakeHeader<PacketHeader>(PacketType::Leave, id));
@@ -696,6 +704,35 @@ void GameServer::LogIfReturnedToLobby(MatchPhase before) const
     if (before == MatchPhase::InRace && m_room.GetPhase() == MatchPhase::Lobby)
     {
         std::cout << "[Match] Everyone is back in the lobby. Accepting new players.\n";
+    }
+}
+
+void GameServer::LogClockRates(uint64_t nowMs)
+{
+    if (nowMs - m_lastClockLogMs < CLOCK_LOG_INTERVAL_MS) return;
+    m_lastClockLogMs = nowMs;
+
+    for (const auto& session : m_tcpClients)
+    {
+        if (!session->IsJoined() || session->ShouldClose()) continue;
+
+        // 測り始めて間もない人は、まだ出さない（遅れの揺れで値がぶれるため）
+        const std::optional<double> rateError = m_clockMonitor.GetRateError(session->GetId());
+        if (!rateError) continue;
+
+        // std::cout の書式（fixed など）は後のログにも残るので、文字列にしてから出す
+        char text[128];
+        if (std::abs(*rateError) > ClockRateMonitor::SUSPICIOUS_RATE)
+        {
+            std::snprintf(text, sizeof(text), "[Anti-Cheat] Client ID %d: clock runs %+.2f%%. Possible speed hack.",
+                static_cast<int>(session->GetId()), *rateError * 100.0);
+        }
+        else
+        {
+            std::snprintf(text, sizeof(text), "[Clock] Client ID %d: clock rate %+.0f ppm.",
+                static_cast<int>(session->GetId()), *rateError * 1000000.0);
+        }
+        std::cout << text << "\n";
     }
 }
 
