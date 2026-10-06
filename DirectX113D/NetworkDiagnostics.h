@@ -29,6 +29,10 @@ public:
 
     /**
      * @brief パケットロスを再現するか判定する
+     * @details
+     * 連続ロスの長さが1なら、1つずつ独立に落とす。
+     * 2以上なら Gilbert-Elliott モデルで「届く状態」と「落ちる状態」を行き来し、
+     * 落ちる状態に入るとしばらく続けて落とす（実際の回線では、混雑や電波の切れ目でまとめて落ちる）
      * @return 捨てるべきなら true
      */
     bool ShouldDropPacket();
@@ -48,6 +52,9 @@ public:
 
     /// @brief 人工パケットロスの割合(%)
     int GetSimulatedDropRate() const { return m_simulatedDropRate; }
+
+    /// @brief 続けて落とすパケットの数の平均
+    int GetSimulatedBurstLength() const { return m_simulatedBurstLength; }
 
     bool IsSimulatingDisconnect() const { return m_simulateDisconnect; } ///< 切断テスト中か
     /// @brief 切断テストを止める（新しい接続を始める時に呼ぶ）
@@ -69,6 +76,7 @@ public:
 private:
     static constexpr float BANDWIDTH_SAMPLE_SEC = 0.1f; ///< 帯域の集計間隔
     static constexpr uint32_t MAX_VALID_RTT_MS = 5000;  ///< これを超えるRTTは記録しない
+    static constexpr int MAX_BURST_LENGTH = 10;         ///< 連続ロスの長さの上限（スライダーの右端）
 
     // ---- Ping ----
     float m_currentPing = 0.0f;
@@ -87,12 +95,31 @@ private:
 
     // ---- 障害シミュレータ ----
     int  m_simulatedDropRate = 0;      ///< パケットロス率(%)
+    int  m_simulatedBurstLength = 1;   ///< 続けて落とすパケットの数の平均（1 なら独立に落とす）
     int  m_simulatedLatencyMs = 0;     ///< 人工レイテンシ(ms)
     int  m_simulatedJitterMs = 0;      ///< 人工遅延の揺れ幅(±ms)
     bool m_simulateDisconnect = false; ///< 切断テスト
     uint32_t m_disconnectStartMs = 0;  ///< 切断テストを始めた時刻
     bool m_showGhost = false;          ///< 補間前の座標を表示
 
+    // ---- 再現したロスの記録（設定どおりに落ちているかを画面で確かめる） ----
+    bool m_isInLossBurst = false; ///< いま「落ちる状態」か
+    int  m_lossJudged = 0;        ///< 判定したパケットの数
+    int  m_lossDropped = 0;       ///< そのうち落とした数
+    int  m_lossRunCount = 0;      ///< 落としたかたまりの数（平均で何個続けて落ちたかを出すのに使う）
+    int  m_currentLossRun = 0;    ///< いま続けて落としている数
+    int  m_longestLossRun = 0;    ///< 続けて落とした数の最大
+
     std::mt19937 m_simRandomEngine{ std::random_device{}() }; ///< シミュレーション専用の乱数
     std::uniform_int_distribution<int> m_dropDist{ 0, 99 };
+    std::uniform_real_distribution<double> m_chanceDist{ 0.0, 1.0 }; ///< 状態を切り替えるかの判定
+
+    /**
+     * @brief 1つのパケットの判定結果を記録する
+     * @param isDropped 落としたか
+     */
+    void RecordLossResult(bool isDropped);
+
+    /// @brief ロスの記録を消す（設定を変えた時）
+    void ResetLossStats();
 };
