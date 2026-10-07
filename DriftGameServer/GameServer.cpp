@@ -55,9 +55,10 @@ namespace
     {
         switch (reason)
         {
-        case JoinRejectReason::RoomFull:        return "room is full";
-        case JoinRejectReason::RaceInProgress:  return "race in progress";
-        case JoinRejectReason::VersionMismatch: return "protocol version mismatch";
+        case JoinRejectReason::RoomFull:            return "room is full";
+        case JoinRejectReason::RaceInProgress:      return "race in progress";
+        case JoinRejectReason::VersionMismatch:     return "protocol version mismatch";
+        case JoinRejectReason::CarSettingsMismatch: return "car settings mismatch";
         }
         return "unknown";
     }
@@ -345,8 +346,16 @@ void GameServer::HandleJoinPacket(TcpSession& session, const std::vector<char>& 
     }
 
     JoinRejectReason reason;
-    if (!m_room.CanJoin(reason))
+    if (!m_room.CanJoin(join.carParamsHash, reason))
     {
+        // 車の設定の食い違いは、どの値どうしが違ったかを残す（直す時に、どちらの PC のファイルかが分かる）
+        if (reason == JoinRejectReason::CarSettingsMismatch)
+        {
+            char text[96];
+            std::snprintf(text, sizeof(text), "[Match] Car settings differ (room: %08X, client: %08X).\n",
+                m_room.GetCarParamsHash(), join.carParamsHash);
+            std::cout << text;
+        }
         RejectJoin(session, reason);
         return;
     }
@@ -379,7 +388,15 @@ void GameServer::HandleJoinPacket(TcpSession& session, const std::vector<char>& 
             member.isReady ? ReadyState::Ready : ReadyState::NotReady });
     }
 
-    m_room.AddMember(finalId);
+    m_room.AddMember(finalId, join.carParamsHash);
+
+    // 最初の1人の車の性能が、この部屋の基準になる
+    if (m_room.GetMembers().size() == 1)
+    {
+        char text[80];
+        std::snprintf(text, sizeof(text), "[Match] Car settings of this room: %08X.\n", m_room.GetCarParamsHash());
+        std::cout << text;
+    }
 
     // 既存プレイヤーの「後」に送ることで、本人のリストが「既存…→自分」の順になる
     // トークンはTCPで本人にだけ渡す（他の人には教えない）

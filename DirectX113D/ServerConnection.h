@@ -38,9 +38,10 @@ public:
     /**
      * @brief サーバーへ接続して入室を要求する
      * @param config 接続先
+     * @param carParamsHash 車の性能のハッシュ（Join に入れて送る。中身は知らず、数として運ぶだけ）
      * @return 接続できたら true（入室の可否は後から届く）
      */
-    bool Connect(const NetworkConfig& config);
+    bool Connect(const NetworkConfig& config, uint32_t carParamsHash);
 
     /// @brief 切断してオフラインに戻す
     void Disconnect();

@@ -8,6 +8,7 @@
 #include "ModelFactory.h"
 #include "SkyBoxComponent.h"
 #include "CarFactory.h"
+#include "CarPhysics.h"
 #include "TurntableComponent.h"
 #include "Sound.h"
 #include "TimeManager.h"
@@ -212,8 +213,13 @@ void LobbyScene::ProcessModeSelectLogic()
         }
         else // マルチモード
         {
+            // レースで使うのと同じファイルから車の性能を読み、そのハッシュを入室の時に送る
+            // （他車の外挿は全員が同じ性能で走る前提なので、違う人はサーバーが部屋に入れない）
+            CarPhysicsParams carParams;
+            CarPhysics::LoadParams(CarPhysics::CONFIG_PATH, carParams);
+
             // 接続できた場合のみ待機画面へ進む（入室の可否はこの後サーバーから届く）
-            if (MultiplayerManager::Instance().StartOnline())
+            if (MultiplayerManager::Instance().StartOnline(CarPhysics::HashParams(carParams)))
             {
                 m_isReady = true;
                 m_state = LobbyState::TransitionToMulti;

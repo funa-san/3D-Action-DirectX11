@@ -1,6 +1,7 @@
 #include "ServerConnection.h"
 #include "NetworkClock.h"
 
+#include <cstdio>
 #include <iostream>
 #include <random>
 #include <ctime>
@@ -23,7 +24,7 @@ void ServerConnection::GenerateClientId()
     std::cout << "[Network] My Generated Client ID: " << static_cast<int>(m_myClientId) << std::endl;
 }
 
-bool ServerConnection::Connect(const NetworkConfig& config)
+bool ServerConnection::Connect(const NetworkConfig& config, uint32_t carParamsHash)
 {
     if (!m_udp.Init(config.serverIp, config.serverPort))
     {
@@ -48,7 +49,11 @@ bool ServerConnection::Connect(const NetworkConfig& config)
     m_lastHeartbeatSentMs = now;
     m_lastPingSentMs = 0;
 
-    m_tcp.SendPacket(PacketJoin{ MakeHeader<PacketJoin>(PacketType::Join, m_myClientId), PROTOCOL_VERSION });
+    // 車の性能のハッシュも一緒に送る（部屋の人と違えば、サーバーが入室を断る）
+    char hashText[16];
+    std::snprintf(hashText, sizeof(hashText), "%08X", carParamsHash);
+    std::cout << "[Network] Car settings hash: " << hashText << std::endl;
+    m_tcp.SendPacket(PacketJoin{ MakeHeader<PacketJoin>(PacketType::Join, m_myClientId), PROTOCOL_VERSION, carParamsHash });
     return true;
 }
 

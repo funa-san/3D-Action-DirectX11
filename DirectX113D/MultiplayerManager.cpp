@@ -18,11 +18,11 @@ void MultiplayerManager::Init()
 // ============================================================
 // 接続
 // ============================================================
-bool MultiplayerManager::StartOnline()
+bool MultiplayerManager::StartOnline(uint32_t carParamsHash)
 {
     if (IsOnlineMode()) return true;
 
-    if (!m_connection.Connect(m_config)) return false;
+    if (!m_connection.Connect(m_config, carParamsHash)) return false;
 
     // 前の部屋とレースの状態を捨てる（入室の結果は、この後サーバーから届く）
     ResetLobbyState();

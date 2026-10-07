@@ -1,5 +1,6 @@
 #include "CarPhysics.h"
 #include <cmath>
+#include <cstring>
 #include <fstream>
 #include <iomanip>
 #include <nlohmann/json.hpp>
@@ -148,6 +149,36 @@ bool CarPhysics::LoadParams(const std::string& filePath, CarPhysicsParams& param
     read("handbrake_friction", params.handbrakeFriction);
     read("drift_oversteer", params.driftOversteer);
     return true;
+}
+
+uint32_t CarPhysics::HashParams(const CarPhysicsParams& params)
+{
+    // 1バイトずつ混ぜて掛けるだけの軽いハッシュ。暗号用ではなく、設定の食い違いを見つけるためのもの
+    constexpr uint32_t FNV_OFFSET_BASIS = 2166136261u;
+    constexpr uint32_t FNV_PRIME = 16777619u;
+
+    uint32_t hash = FNV_OFFSET_BASIS;
+
+    // 構造体を丸ごと読むとパディングまで混ざりうるので、値を1つずつ決まった順に足す
+    const auto add = [&hash](float value)
+        {
+            uint32_t bits = 0;
+            std::memcpy(&bits, &value, sizeof(bits));
+            for (int i = 0; i < 4; ++i)
+            {
+                hash ^= (bits >> (i * 8)) & 0xFFu;
+                hash *= FNV_PRIME;
+            }
+        };
+
+    add(params.acceleration);
+    add(params.maxSpeed);
+    add(params.turnSpeed);
+    add(params.normalFriction);
+    add(params.driftFriction);
+    add(params.handbrakeFriction);
+    add(params.driftOversteer);
+    return hash;
 }
 
 void CarPhysics::SaveConfig(const std::string& filePath) const

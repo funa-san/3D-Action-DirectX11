@@ -4,7 +4,7 @@
 #include <array>
 #include <cmath>
 
-bool MatchRoom::CanJoin(JoinRejectReason& outReason) const
+bool MatchRoom::CanJoin(uint32_t carParamsHash, JoinRejectReason& outReason) const
 {
     // レース中は途中参加も再入室も受け付けない
     if (m_phase != MatchPhase::Lobby)
@@ -19,11 +19,22 @@ bool MatchRoom::CanJoin(JoinRejectReason& outReason) const
         return false;
     }
 
+    // 他車の外挿は「全員が同じ車の性能で走る」前提なので、部屋の人と違う設定では入れない
+    // （car_physics.json を書き換えて性能を上げた人も入れない。ただしハッシュそのものを偽る相手は防げない）
+    if (!m_members.empty() && carParamsHash != m_carParamsHash)
+    {
+        outReason = JoinRejectReason::CarSettingsMismatch;
+        return false;
+    }
+
     return true;
 }
 
-void MatchRoom::AddMember(uint8_t id)
+void MatchRoom::AddMember(uint8_t id, uint32_t carParamsHash)
 {
+    // 部屋が空の時に入った人（ホスト）の車の性能を、この部屋の基準にする
+    if (m_members.empty()) m_carParamsHash = carParamsHash;
+
     Member member;
     member.id = id;
     m_members.push_back(member);

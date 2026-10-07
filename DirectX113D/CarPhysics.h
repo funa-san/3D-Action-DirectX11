@@ -1,8 +1,10 @@
 #pragma once
 #include "TransformData.h"
 #include "ICarInput.h"
+
 #include <DirectXMath.h>
 #include <cmath>
+#include <cstdint>
 #include <string>
 
 /**
@@ -71,6 +73,17 @@ public:
      * @return 読めたら true
      */
     static bool LoadParams(const std::string& filePath, CarPhysicsParams& params);
+
+    /**
+     * @brief 車の性能からハッシュを作る
+     * @details
+     * 他車のデッドレコニングは、相手も同じ性能で走る前提で同じ式を回す。
+     * 入室の時にこの値を比べ、全員が同じ性能かをサーバーで確かめるのに使う。
+     * ファイルの文字ではなく読んだ値から作るので、改行コードや書き方が違っても同じになる
+     * @param params 車の性能
+     * @return 値が同じなら、どの PC でも同じになる数
+     */
+    static uint32_t HashParams(const CarPhysicsParams& params);
 
     void Init();
     void LoadConfig(const std::string& filePath) { LoadParams(filePath, m_params); }

@@ -44,14 +44,23 @@ public:
     };
 
     /**
-     * @brief 入室できるか判定する
-     * @param outReason できない場合の理由
-     * @return 入室できるなら true
-     */
-    bool CanJoin(JoinRejectReason& outReason) const;
+    * @brief 入室できるか判定する
+    * @param carParamsHash 入りたい人の車の性能のハッシュ
+    * @param outReason できない場合の理由
+    * @return 入室できるなら true
+    */
+    bool CanJoin(uint32_t carParamsHash, JoinRejectReason& outReason) const;
 
-    /// @brief 参加者を末尾に追加する
-    void AddMember(uint8_t id);
+    /**
+     * @brief 参加者を末尾に追加する
+     * @details 部屋が空の時に入った人（ホスト）の車の性能を、この部屋の基準にする
+     * @param id 参加者のID
+     * @param carParamsHash 車の性能のハッシュ
+     */
+    void AddMember(uint8_t id, uint32_t carParamsHash);
+
+    /// @brief この部屋の車の性能のハッシュ（部屋が空の時に入った人の値。ログに使う）
+    uint32_t GetCarParamsHash() const { return m_carParamsHash; }
 
     /// @brief 参加者を取り除く
     void RemoveMember(uint8_t id);
@@ -120,6 +129,7 @@ public:
 private:
     std::vector<Member> m_members;
     MatchPhase m_phase = MatchPhase::Lobby;
+    uint32_t m_carParamsHash = 0;      ///< この部屋の車の性能のハッシュ（部屋が空の時に入った人の値）
     uint64_t m_raceStartedMs = 0;      ///< 開始を決めた時刻
     uint64_t m_goTimeMs = 0;           ///< GOのサーバー時刻
     bool m_isCountdownStarted = false; ///< カウントダウンを送ったか

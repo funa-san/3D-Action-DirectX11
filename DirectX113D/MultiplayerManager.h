@@ -58,9 +58,10 @@ public:
     // ---- 接続 ----
     /**
      * @brief サーバーへ接続して入室を要求する
+     * @param carParamsHash 車の性能のハッシュ（CarPhysics::HashParams。全員が同じ性能かをサーバーが確かめる）
      * @return 接続できたら true（入室の可否は後から届く）
      */
-    bool StartOnline();
+    bool StartOnline(uint32_t carParamsHash);
 
     /// @brief 切断してオフラインに戻す
     void LeaveOnline();
