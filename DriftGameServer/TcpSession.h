@@ -48,6 +48,13 @@ public:
     bool ShouldClose() const { return m_shouldClose; }
 
     // --- 受信 ---
+    /**
+     * @brief OS に届いている分を読み切り、受信バッファに足す
+     * @param nowMs 受け取った時刻（生存確認に使う）
+     * @throws std::runtime_error 相手が切断した・読み込みに失敗した・受信バッファがあふれた
+     */
+    void ReceiveAvailable(uint64_t nowMs);
+
     void AppendData(const char* data, int size);
     std::vector<std::vector<char>> ExtractPackets();
 

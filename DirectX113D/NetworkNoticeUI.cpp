@@ -17,7 +17,7 @@ const char* NetworkNoticeUI::ToMessageText(ConnectionState state, JoinRejectReas
         case JoinRejectReason::RoomFull:            return "部屋が満員です。";
         case JoinRejectReason::RaceInProgress:      return "レース中のため入れません。終わるまでお待ちください。";
         case JoinRejectReason::VersionMismatch:     return "ゲームのバージョンがサーバーと合っていません。";
-        case JoinRejectReason::CarSettingsMismatch: return "車の設定（car_physics.json）が部屋の人と違うため入れません。";
+        case JoinRejectReason::CarSettingsMismatch: return "車の設定（car_physics.json）がこの部屋の設定と違うため入れません。";
         }
     }
 

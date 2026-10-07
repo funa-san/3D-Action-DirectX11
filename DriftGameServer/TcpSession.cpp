@@ -1,5 +1,7 @@
 #include "TcpSession.h"
 
+#include <string>
+
 TcpSession::TcpSession(SOCKET sock, uint32_t peerIpV4, uint64_t nowMs)
     : m_socket(sock)
     , m_peerIpV4(peerIpV4)
@@ -17,6 +19,31 @@ TcpSession::~TcpSession()
     FlushSend();
     shutdown(m_socket, SD_SEND);
     closesocket(m_socket);
+}
+
+void TcpSession::ReceiveAvailable(uint64_t nowMs)
+{
+    char buffer[MAX_PACKET_SIZE];
+
+    // 受信バッファが空になるまで読み切る
+    while (true)
+    {
+        const int received = recv(m_socket, buffer, sizeof(buffer), 0);
+
+        if (received > 0)
+        {
+            AppendData(buffer, received);
+            Touch(nowMs);
+            continue;
+        }
+
+        if (received == 0) throw std::runtime_error("Connection closed by peer.");
+
+        const int error = WSAGetLastError();
+        if (error == WSAEWOULDBLOCK) break;
+
+        throw std::runtime_error("recv failed. Error: " + std::to_string(error));
+    }
 }
 
 void TcpSession::AppendData(const char* data, int size)

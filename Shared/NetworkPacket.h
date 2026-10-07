@@ -52,7 +52,7 @@ enum class JoinRejectReason : uint8_t
     RoomFull = 0,            ///< 満員
     RaceInProgress = 1,      ///< レース中
     VersionMismatch = 2,     ///< バージョン違い
-    CarSettingsMismatch = 3, ///< 車の性能（car_physics.json）が部屋の人と違う
+    CarSettingsMismatch = 3, ///< 車の性能（car_physics.json）が部屋の基準と違う
 };
 
 /// @brief Readyパケットの状態
@@ -93,7 +93,7 @@ struct PacketJoin
 {
     PacketHeader header;
     uint8_t protocolVersion; ///< 通信仕様のバージョン
-    uint32_t carParamsHash;  ///< 車の性能（car_physics.json の値）から作ったハッシュ。部屋の人と違えば入れない
+    uint32_t carParamsHash;  ///< 車の性能（car_physics.json の値）から作ったハッシュ。部屋の基準と違えば入れない
 };
 
 /// @brief 入室拒否
