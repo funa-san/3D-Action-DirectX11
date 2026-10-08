@@ -13,6 +13,14 @@ CarSendScheduler::Reason CarSendScheduler::Decide(uint32_t stateTimeMs, const Ca
     m_lastDriftThreshold = GetDriftThreshold(nearestCarDistance);
     m_maxDrift = (std::max)(m_maxDrift, driftDistance);
 
+    // グラフは物理のステップごとに1つ足す（外れは状態が進んだ時だけ変わる。FPS でグラフの長さが変わらない）
+    if (stateTimeMs != m_lastHistoryStateMs)
+    {
+        m_lastHistoryStateMs = stateTimeMs;
+        m_driftHistory[m_driftHistoryOffset] = driftDistance;
+        m_driftHistoryOffset = (m_driftHistoryOffset + 1) % DRIFT_HISTORY_SIZE;
+    }
+
     // 最初の状態は必ず送る（受け手が車を作れるように）
     if (!m_hasSent) return Reason::Interval;
 
@@ -87,9 +95,22 @@ void CarSendScheduler::Reset()
 
 void CarSendScheduler::DrawDebugGUI()
 {
+    const char* RATE_LABEL = "決まった間隔";
+    const char* NEAR_DRIFT_LABEL = "外れの閾値（近い時）";
+    const char* FAR_DRIFT_LABEL = "外れの閾値（遠い時）";
+    const char* NEAR_DISTANCE_LABEL = "近いとみなす距離";
+
+    // スライダーの右に出る名前のぶんだけ幅を空ける（一番長い名前に合わせる。狭いパネルでも名前が切れない）
+    float labelWidth = 0.0f;
+    for (const char* label : { RATE_LABEL, NEAR_DRIFT_LABEL, FAR_DRIFT_LABEL, NEAR_DISTANCE_LABEL })
+    {
+        labelWidth = (std::max)(labelWidth, ImGui::CalcTextSize(label).x);
+    }
+    ImGui::PushItemWidth(-(labelWidth + ImGui::GetStyle().ItemInnerSpacing.x));
+
     ImGui::SeparatorText("座標の送信");
 
-    ImGui::SliderFloat("決まった間隔", &m_sendRateHz, MIN_SEND_RATE_HZ, MAX_SEND_RATE_HZ, "%.0f Hz");
+    ImGui::SliderFloat(RATE_LABEL, &m_sendRateHz, MIN_SEND_RATE_HZ, MAX_SEND_RATE_HZ, "%.0f Hz");
     if (ImGui::SmallButton("60Hz")) m_sendRateHz = 60.0f;
     ImGui::SameLine();
     if (ImGui::SmallButton("30Hz")) m_sendRateHz = 30.0f;
@@ -111,9 +132,9 @@ void CarSendScheduler::DrawDebugGUI()
     // 受け手と同じ外挿を送り手でも走らせ、外れが閾値を超えたら送る（DIS のデッドレコニングの閾値）
     ImGui::Checkbox("受け手の画面での外れが閾値を超えたら送る", &m_sendOnDrift);
     ImGui::TextDisabled("ぶつかった時・ダートに入った時など、操作が変わらなくても外れる時に効きます");
-    ImGui::SliderFloat("許す外れ（他車が近い時）", &m_nearDrift, 5.0f, 200.0f, "%.0f");
-    ImGui::SliderFloat("許す外れ（他車が遠い時）", &m_farDrift, 5.0f, 200.0f, "%.0f");
-    ImGui::SliderFloat("「近い」とみなす距離", &m_nearDistance, 0.0f, 5000.0f, "%.0f");
+    ImGui::SliderFloat(NEAR_DRIFT_LABEL, &m_nearDrift, 5.0f, 200.0f, "%.0f");
+    ImGui::SliderFloat(FAR_DRIFT_LABEL, &m_farDrift, 5.0f, 200.0f, "%.0f");
+    ImGui::SliderFloat(NEAR_DISTANCE_LABEL, &m_nearDistance, 0.0f, 5000.0f, "%.0f");
     ImGui::Text("受け手の画面での外れ: 今 %.1f ／ 閾値 %.0f（直近1秒の最大 %.1f）", m_lastDrift, m_lastDriftThreshold, m_maxDriftPerSec);
 
     // 実際に送った回数（操作の変化と外れで送った分は、決まった間隔に上乗せされる。上限は物理と同じ60回）
@@ -125,6 +146,23 @@ void CarSendScheduler::DrawDebugGUI()
 
     // 物理の直後に送っているので、1フレームより短くなる（物理の前に送ると1フレーム分多くなる）
     ImGui::Text("送った状態の古さ: 平均 %.1f ms（物理が計算してから送るまで）", m_averageStalenessMs);
+
+    // 先頭の PushItemWidth と対にする（戻さないと、この後に描くUIの幅まで変わる）
+    ImGui::PopItemWidth();
+}
+
+CarSendScheduler::DisplayStats CarSendScheduler::GetDisplayStats() const
+{
+    DisplayStats stats;
+    stats.intervalPerSec = m_intervalSendsPerSec;
+    stats.inputPerSec = m_inputSendsPerSec;
+    stats.driftPerSec = m_driftSendsPerSec;
+    stats.redundantPerSec = m_redundantSendsPerSec;
+    stats.stalenessMs = m_averageStalenessMs;
+    stats.drift = m_lastDrift;
+    stats.driftThreshold = m_lastDriftThreshold;
+    stats.maxDrift = m_maxDriftPerSec;
+    return stats;
 }
 
 bool CarSendScheduler::IsInputChanged(const CarInputState& input) const

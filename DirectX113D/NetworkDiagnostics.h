@@ -64,6 +64,20 @@ public:
     float GetCurrentPing() const { return m_currentPing; }           ///< 最新のRTT(ms)
     const float* GetPingHistory() const { return m_pingHistory; }    ///< RTTの履歴
     int GetPingHistoryOffset() const { return m_pingHistoryOffset; } ///< 履歴の書き込み位置
+    float GetTxKbps() const { return m_txKbps; }                     ///< 送信の通信量（KB/s）
+    float GetRxKbps() const { return m_rxKbps; }                     ///< 受信の通信量（KB/s）
+
+    /// @brief 再現したパケットロスの実績（ロスの設定を変えると数え直す）
+    struct LossStats
+    {
+        int judged = 0;          ///< 判定したパケットの数
+        int dropped = 0;         ///< そのうち落とした数
+        float averageRun = 0.0f; ///< 続けて落とした数の平均
+        int longestRun = 0;      ///< 続けて落とした数の最大
+    };
+
+    /// @brief 再現したパケットロスの実績
+    LossStats GetLossStats() const;
 
     /**
      * @brief デバッグ用GUIを描画する

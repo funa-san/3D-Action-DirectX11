@@ -50,6 +50,9 @@ public:
     /// @brief 捨てた古いパケットの数を表示する
     void DrawDebugGUI();
 
+    /// @brief 遅れて届き、捨てた古いパケットの数
+    int GetStalePacketCount() const { return m_stalePacketCount; }
+
     /**
      * @brief 座標のパケットを、外挿に使う動きに直す（受け手がする変換）
      * @details 送り手もこれを通すと、受け手と同じ値（1バイトに縮めた操作など）で外挿できる（SenderDeadReckoning）

@@ -11,6 +11,7 @@
 #include "GameSceneUI.h"
 #include "ParticleSystem.h"
 #include "GraphicsConfig.h"
+#include "LogConsole.h"
 
 #include <imgui.h>
 
@@ -148,6 +149,9 @@ bool DebugUIManager::Draw()
 
     ImGui::BeginChild("InspectorBody", ImVec2(0.0f, -footerHeight));
 
+    // 折り返しの位置はウィンドウごとの設定なので、子ウィンドウの中でももう一度決める（長い説明が右で切れない）
+    ImGui::PushTextWrapPos(0.0f);
+
     // 表示は日本語、### の後ろは識別名（表示の言葉を変えても動作に影響しない）
     if (ImGui::BeginTabBar("InspectorTabs"))
     {
@@ -174,6 +178,7 @@ bool DebugUIManager::Draw()
         ImGui::EndTabBar();
     }
 
+    ImGui::PopTextWrapPos();
     ImGui::EndChild();
 
     // --- 下部固定: タブを切り替えても常に押せるアクション ---
@@ -196,8 +201,8 @@ bool DebugUIManager::Draw()
 
     m_editorPanels.EndInspector();
 
-    // パネルの幅が決まったので、ゲーム画面の下にコンソールを置く
-    m_editorPanels.DrawConsole();
+    // パネルの幅が決まったので、ゲーム画面の下に通信モニターを置く
+    m_editorPanels.DrawBottomPanel("通信モニター", [this] { DrawBottomPanelContents(); });
 
     if (changeToStageEditor && m_pDevice)
     {
@@ -206,6 +211,32 @@ bool DebugUIManager::Draw()
     }
 
     return false;
+}
+
+void DebugUIManager::DrawBottomPanelContents()
+{
+    // 走りながら見る数字（通信モニター）を先に、cout と同じ内容のログを後ろに置く
+    if (ImGui::BeginTabBar("BottomPanelTabs"))
+    {
+        if (ImGui::BeginTabItem("ネットワーク###NetworkMonitor"))
+        {
+            if (m_multiplayerManager)
+            {
+                m_networkMonitor.Draw(*m_multiplayerManager, m_remoteCars, m_pAllOffset);
+            }
+            else
+            {
+                ImGui::TextDisabled("MultiplayerManager が設定されていません");
+            }
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("ログ###Log"))
+        {
+            LogConsole::Instance().DrawContents();
+            ImGui::EndTabItem();
+        }
+        ImGui::EndTabBar();
+    }
 }
 
 void DebugUIManager::DrawNetworkTab()

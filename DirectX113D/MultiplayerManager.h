@@ -155,6 +155,12 @@ public:
     /// @brief 通信の計測と悪い回線の再現（ゲーム側が、計測の条件とゴーストの表示を読む）
     const NetworkDiagnostics& GetDiagnostics() const { return m_diagnostics; }
 
+    // ---- 通信モニター ----
+    const ClockSync& GetClock() const { return m_connection.GetClock(); }                  ///< サーバーとの時計合わせ
+    const CarSendScheduler& GetSendScheduler() const { return m_sendScheduler; }           ///< 自車の送信（回数と、受け手の画面での外れ）
+    int GetMalformedPacketCount() const { return m_connection.GetMalformedPacketCount(); } ///< 壊れていたパケットの数
+    int GetStalePacketCount() const { return m_remoteCars.GetStalePacketCount(); }         ///< 遅れて届き、捨てた古いパケットの数
+
     void DrawDebugGUI();                                                              ///< 通信デバッグUIを描画する
     float GetCurrentPing() const { return m_diagnostics.GetCurrentPing(); }           ///< 最新のRTT(ms)
     const float* GetPingHistory() const { return m_diagnostics.GetPingHistory(); }    ///< RTTの履歴

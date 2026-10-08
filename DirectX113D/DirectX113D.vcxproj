@@ -63,6 +63,7 @@
     <ClCompile Include="MultiplayerManager.cpp" />
     <ClCompile Include="NetworkConfig.cpp" />
     <ClCompile Include="NetworkDiagnostics.cpp" />
+    <ClCompile Include="NetworkMonitorPanel.cpp" />
     <ClCompile Include="RemoteCarCollision.cpp" />
     <ClCompile Include="RemoteCarDrive.cpp" />
     <ClCompile Include="RemoteCarManager.cpp" />
@@ -152,6 +153,7 @@
     <ClInclude Include="NetworkClock.h" />
     <ClInclude Include="NetworkConfig.h" />
     <ClInclude Include="NetworkDiagnostics.h" />
+    <ClInclude Include="NetworkMonitorPanel.h" />
     <ClInclude Include="RaceResult.h" />
     <ClInclude Include="RemoteCarCollision.h" />
     <ClInclude Include="RemoteCarDrive.h" />

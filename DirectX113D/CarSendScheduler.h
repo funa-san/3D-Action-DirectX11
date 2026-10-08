@@ -4,7 +4,7 @@
  * @details
  * 決まった間隔（30Hz）に加えて、操作が大きく変わった瞬間にも送る。
  * 受け手は最後に届いた操作が続くとみなして自車と同じ物理で先読みしているので、
- * 操作が変わったらすぐ送れば届かない＝操作は変わっていない」が成り立ち、受け手の前提を送り手が守れる。
+ * 操作が変わったらすぐ送れば、届かない＝操作は変わっていない、が成り立ち、受け手の前提を送り手が守れる。
  * 操作の変化を送った次のステップでは、もう1回送る（冗長送信）。変化を伝えるパケットが落ちても、1ステップ後に届く。
  * 操作が変わらなくても外れる時（ぶつかった・ダートに入った）のために、受け手の画面での外れを送り手が測り、
  * 閾値を超えたら送る（IEEE 1278.1 DIS のデッドレコニングの閾値）。他車が近い時ほど閾値を小さくする（Cai ら 1999）。
@@ -12,6 +12,7 @@
  */
 #pragma once
 #include "ICarInput.h"
+#include <array>
 #include <cstdint>
 
 class CarSendScheduler
@@ -60,6 +61,27 @@ public:
     /// @brief 送信の設定と、送った回数・古さ・受け手の画面での外れを表示する
     void DrawDebugGUI();
 
+    static constexpr int DRIFT_HISTORY_SIZE = 120; ///< 外れのグラフに残すステップ数（物理の60Hz で2秒）
+
+    /// @brief 通信モニターに出す数字（直近1秒の集計と、今の外れ）
+    struct DisplayStats
+    {
+        int intervalPerSec = 0;      ///< 決まった間隔で送った回数
+        int inputPerSec = 0;         ///< 操作の変化で送った回数
+        int driftPerSec = 0;         ///< 外れで送った回数
+        int redundantPerSec = 0;     ///< もう1回送った回数
+        float stalenessMs = 0.0f;    ///< 送った状態の古さの平均
+        float drift = 0.0f;          ///< 受け手の画面での、今の外れ
+        float driftThreshold = 0.0f; ///< 今の閾値（他車が近いかで変わる）
+        float maxDrift = 0.0f;       ///< 直近1秒の外れの最大
+    };
+
+    /// @brief 通信モニターに出す数字
+    DisplayStats GetDisplayStats() const;
+
+    const float* GetDriftHistory() const { return m_driftHistory.data(); } ///< 外れの履歴（物理のステップごと）
+    int GetDriftHistoryOffset() const { return m_driftHistoryOffset; }     ///< 履歴の書き込み位置
+
 private:
     static constexpr uint32_t STATS_WINDOW_MS = 1000; ///< 回数と古さを集計する長さ
 
@@ -94,6 +116,9 @@ private:
     float m_maxDriftPerSec = 0.0f;      ///< 表示用：直近1秒の外れの最大
     float m_lastDrift = 0.0f;           ///< 表示用：最後に測った外れ
     float m_lastDriftThreshold = 0.0f;  ///< 表示用：最後に使った閾値
+    std::array<float, DRIFT_HISTORY_SIZE> m_driftHistory{}; ///< 表示用：外れの履歴（物理のステップごと）
+    int m_driftHistoryOffset = 0;                           ///< 表示用：履歴の書き込み位置
+    uint32_t m_lastHistoryStateMs = 0;                      ///< 表示用：最後に履歴へ足した状態の時刻
 
     /// @brief 最後に送った操作から、大きく変わったか
     bool IsInputChanged(const CarInputState& input) const;

@@ -100,6 +100,17 @@ void NetworkDiagnostics::ResetLossStats()
     m_longestLossRun = 0;
 }
 
+NetworkDiagnostics::LossStats NetworkDiagnostics::GetLossStats() const
+{
+    LossStats stats;
+    stats.judged = m_lossJudged;
+    stats.dropped = m_lossDropped;
+    stats.averageRun = (m_lossRunCount > 0)
+        ? static_cast<float>(m_lossDropped) / static_cast<float>(m_lossRunCount) : 0.0f;
+    stats.longestRun = m_longestLossRun;
+    return stats;
+}
+
 std::chrono::milliseconds NetworkDiagnostics::NextPacketDelay()
 {
     int delayMs = m_simulatedLatencyMs;
@@ -162,13 +173,12 @@ void NetworkDiagnostics::DrawDebugGUI(int malformedPacketCount, const ClockSync&
     if (isLossSettingChanged) ResetLossStats();
 
     // 設定どおりに落ちているかを、実際に落とした数で見せる
-    if (m_simulatedDropRate > 0 && m_lossJudged > 0)
+    const LossStats loss = GetLossStats();
+    if (m_simulatedDropRate > 0 && loss.judged > 0)
     {
-        const float actualRate = 100.0f * static_cast<float>(m_lossDropped) / static_cast<float>(m_lossJudged);
-        const float averageRun = (m_lossRunCount > 0)
-            ? static_cast<float>(m_lossDropped) / static_cast<float>(m_lossRunCount) : 0.0f;
-        ImGui::Text("実際に落とした割合: %.1f %%（%d 個中 %d 個）", actualRate, m_lossJudged, m_lossDropped);
-        ImGui::Text("続けて落とした数: 平均 %.1f 個、最大 %d 個", averageRun, m_longestLossRun);
+        const float actualRate = 100.0f * static_cast<float>(loss.dropped) / static_cast<float>(loss.judged);
+        ImGui::Text("実際に落とした割合: %.1f %%（%d 個中 %d 個）", actualRate, loss.judged, loss.dropped);
+        ImGui::Text("続けて落とした数: 平均 %.1f 個、最大 %d 個", loss.averageRun, loss.longestRun);
     }
     if (m_simulatedDropRate > 0 && m_simulatedBurstLength > 1)
     {

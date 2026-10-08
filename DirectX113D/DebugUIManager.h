@@ -9,6 +9,7 @@
 #include "GameSceneUIEditor.h"
 #include "TimeManager.h"
 #include "EditorPanels.h"
+#include "NetworkMonitorPanel.h"
 
 #include <d3d11.h>
 #include <string>
@@ -37,7 +38,13 @@ private:
     GameSceneUI* m_gameUI = nullptr;
     GameSceneUIEditor m_gameUIEditor;
 
-    EditorPanels m_editorPanels; ///< 右側のパネルと、ゲーム画面の下のコンソール
+    EditorPanels m_editorPanels;          ///< 右側のパネルと、ゲーム画面の下のパネル
+    NetworkMonitorPanel m_networkMonitor; ///< ゲーム画面の下の通信モニター
+
+    /**
+     * @brief ゲーム画面の下のパネルの中身（通信モニターとログをタブで切り替える）
+     */
+    void DrawBottomPanelContents();
 
     /**
      * @brief 通信の状態とシミュレータを表示する

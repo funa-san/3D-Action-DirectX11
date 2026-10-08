@@ -7,10 +7,10 @@
 
 namespace
 {
-    constexpr float MIN_PANEL_WIDTH = 380.0f;     ///< 右側のパネルの最小幅
-    constexpr float DEFAULT_PANEL_WIDTH = 520.0f; ///< 初めて開いた時の幅
-    constexpr float MAX_PANEL_RATIO = 0.6f;       ///< 画面の幅に対する、パネルの最大の割合
-    constexpr float MIN_CONSOLE_HEIGHT = 60.0f;   ///< 下の空きがこれより低い時はコンソールを出さない
+    constexpr float MIN_PANEL_WIDTH = 380.0f;        ///< 右側のパネルの最小幅
+    constexpr float DEFAULT_PANEL_WIDTH = 520.0f;    ///< 初めて開いた時の幅
+    constexpr float MAX_PANEL_RATIO = 0.6f;          ///< 画面の幅に対する、パネルの最大の割合
+    constexpr float MIN_BOTTOM_PANEL_HEIGHT = 60.0f; ///< 下の空きがこれより低い時は下のパネルを出さない
 }
 
 void EditorPanels::BeginInspector(const char* title)
@@ -35,14 +35,24 @@ void EditorPanels::BeginInspector(const char* title)
 
     // ゲーム画面をこの左側に収めるため、今の幅（ドラッグで変えた後の幅）を覚えておく
     m_panelWidth = ImGui::GetWindowWidth();
+
+    // 文章はパネルの右端で折り返す（説明の文が長くても、狭いパネルで切れない）
+    // ウィンドウごとの設定なので、中で BeginChild する場合は、その中でももう一度呼ぶ
+    ImGui::PushTextWrapPos(0.0f);
 }
 
 void EditorPanels::EndInspector()
 {
+    ImGui::PopTextWrapPos();
     ImGui::End();
 }
 
 void EditorPanels::DrawConsole() const
+{
+    DrawBottomPanel("コンソール", [] { LogConsole::Instance().DrawContents(); });
+}
+
+void EditorPanels::DrawBottomPanel(const char* title, const std::function<void()>& drawContents) const
 {
     // ゲーム画面と同じ計算で、ゲーム画面の下に空いた所を求める
     const ImGuiIO& io = ImGui::GetIO();
@@ -53,19 +63,21 @@ void EditorPanels::DrawConsole() const
     const float height = io.DisplaySize.y - top;
 
     // 下に空きがほとんどない時（横長の画面など）は出さない
-    if (height < MIN_CONSOLE_HEIGHT) return;
+    if (height < MIN_BOTTOM_PANEL_HEIGHT) return;
 
     ImGui::SetNextWindowPos(ImVec2(0.0f, top), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(io.DisplaySize.x - m_panelWidth, height), ImGuiCond_Always);
 
     // 場所と大きさはゲーム画面に合わせて毎回決めるので、動かしたり保存したりしない
-    constexpr ImGuiWindowFlags CONSOLE_FLAGS =
+    constexpr ImGuiWindowFlags PANEL_FLAGS =
         ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
         ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings;
 
-    if (ImGui::Begin("コンソール###Console", nullptr, CONSOLE_FLAGS))
+    // 見出しはシーンごとに変え、識別名（### の後ろ）は同じにする
+    const std::string label = std::string(title) + "###BottomPanel";
+    if (ImGui::Begin(label.c_str(), nullptr, PANEL_FLAGS))
     {
-        LogConsole::Instance().DrawContents();
+        drawContents();
     }
     ImGui::End();
 }
