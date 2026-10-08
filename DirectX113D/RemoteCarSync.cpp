@@ -68,25 +68,32 @@ bool RemoteCarSync::IsNewerThanLatest(uint8_t id, uint32_t sequence) const
     return static_cast<int32_t>(sequence - it->second) > 0;
 }
 
+RemoteMotion RemoteCarSync::ToMotion(const PacketCarUpdate& packet)
+{
+    RemoteMotion motion;
+
+    // 速度は 1/60秒あたりで届くので、秒あたりに直す
+    motion.posX = packet.posX;
+    motion.posY = packet.posY;
+    motion.posZ = packet.posZ;
+    motion.velX = packet.velX * RemotePrediction::FRAMES_PER_SEC;
+    motion.velZ = packet.velZ * RemotePrediction::FRAMES_PER_SEC;
+    motion.yawDeg = packet.rotY;
+
+    // 操作は、送り手の CarPhysics に渡されたものと同じ形に戻す
+    motion.input.accel = DecodeInputAxis(packet.accelInput);
+    motion.input.turn = DecodeInputAxis(packet.turnInput);
+    motion.input.handbrake = (packet.flags.isHandbrake == 1);
+    motion.isOnRoad = (packet.flags.isOnRoad == 1);
+    return motion;
+}
+
 RemoteCarState RemoteCarSync::ToRemoteCarState(const PacketCarUpdate& packet, const ClockSync& clockSync,
     uint32_t nowLocalMs, uint32_t nowServerMs)
 {
     RemoteCarState state;
     state.clientId = packet.header.clientId;
-
-    // 速度は 1/60秒あたりで届くので、秒あたりに直す
-    state.motion.posX = packet.posX;
-    state.motion.posY = packet.posY;
-    state.motion.posZ = packet.posZ;
-    state.motion.velX = packet.velX * RemotePrediction::FRAMES_PER_SEC;
-    state.motion.velZ = packet.velZ * RemotePrediction::FRAMES_PER_SEC;
-    state.motion.yawDeg = packet.rotY;
-
-    // 操作は、送り手の CarPhysics に渡されたものと同じ形に戻す
-    state.motion.input.accel = DecodeInputAxis(packet.accelInput);
-    state.motion.input.turn = DecodeInputAxis(packet.turnInput);
-    state.motion.input.handbrake = (packet.flags.isHandbrake == 1);
-    state.motion.isOnRoad = (packet.flags.isOnRoad == 1);
+    state.motion = ToMotion(packet);
 
     state.rotX = packet.rotX;
     state.rotZ = packet.rotZ;

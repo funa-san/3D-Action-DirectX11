@@ -84,6 +84,16 @@ void RemoteCarManager::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view
     }
 }
 
+float RemoteCarManager::GetNearestDistance(float posX, float posZ) const
+{
+    float nearest = 1.0e9f;
+    for (const auto& [id, car] : m_cars)
+    {
+        nearest = (std::min)(nearest, std::hypot(car.drive->GetPosX() - posX, car.drive->GetPosZ() - posZ));
+    }
+    return nearest;
+}
+
 void RemoteCarManager::Clear()
 {
     m_cars.clear();

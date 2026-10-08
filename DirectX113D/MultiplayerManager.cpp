@@ -302,12 +302,23 @@ void MultiplayerManager::SendLocalCar(const LocalCarSnapshot& local)
     // 物理がまだ一度も進んでいなければ、送る状態がない（最初のフレームは0ステップのことがある）
     if (local.stateTimeMs == 0) return;
 
-    // 送るかどうかは、物理のステップの時刻と操作の変化で決める（フレームの数では決めない）
-    const CarSendScheduler::Reason reason = m_sendScheduler.Decide(local.stateTimeMs, local.input);
+    // 受け手が受け取るのと同じ形（1バイトの操作など）に直してから、受け手の画面での外れを測る
+    const PacketCarUpdate packet = BuildCarUpdate(local);
+    const RemoteMotion sentMotion = RemoteCarSync::ToMotion(packet);
+    const float drift = m_senderDeadReckoning.MeasureDrift(sentMotion, local.stateTimeMs);
+
+    // 送るかどうかは、物理のステップの時刻・操作の変化・受け手の画面での外れで決める（フレームの数では決めない）
+    const CarSendScheduler::Reason reason = m_sendScheduler.Decide(local.stateTimeMs, local.input, drift, local.nearestCarDistance);
     if (reason == CarSendScheduler::Reason::None) return;
 
-    SendLocalCarState(local);
+    SendCarUpdate(packet);
+    m_senderDeadReckoning.OnSent(sentMotion, local.stateTimeMs);
     m_sendScheduler.OnSent(local.stateTimeMs, local.input, reason, NetworkClock::NowMs());
+}
+
+void MultiplayerManager::SetCarParams(const CarPhysicsParams& params)
+{
+    m_senderDeadReckoning.SetCarParams(params);
 }
 
 void MultiplayerManager::NotifyLoadComplete()
@@ -341,12 +352,13 @@ void MultiplayerManager::ClearRaceSyncState()
 
     // 次のレースの最初の状態は、間隔を待たずに送る
     m_sendScheduler.Reset();
+    m_senderDeadReckoning.Reset();
     m_hasGoTime = false;
     m_hasReportedFinish = false;
     m_raceResult.reset();
 }
 
-void MultiplayerManager::SendLocalCarState(const LocalCarSnapshot& local)
+PacketCarUpdate MultiplayerManager::BuildCarUpdate(const LocalCarSnapshot& local) const
 {
     PacketCarUpdate myCarData = {};
     myCarData.header = MakeHeader<PacketCarUpdate>(PacketType::CarUpdate, GetMyClientId());
@@ -374,11 +386,15 @@ void MultiplayerManager::SendLocalCarState(const LocalCarSnapshot& local)
     myCarData.flags.isOnRoad = local.isOnRoad ? 1 : 0;
     myCarData.flags.isFinished = local.isFinished ? 1 : 0;
     myCarData.raceProgress = local.raceProgress;
+    return myCarData;
+}
 
+void MultiplayerManager::SendCarUpdate(const PacketCarUpdate& packet)
+{
     // デバッグの改ざんテストは、この本物の状態をもとに1か所だけ変えて送る
-    m_lastSentCarUpdate = myCarData;
+    m_lastSentCarUpdate = packet;
 
-    m_connection.SendUdp(myCarData);
+    m_connection.SendUdp(packet);
     m_diagnostics.AddSentBytes(sizeof(PacketCarUpdate));
 }
 

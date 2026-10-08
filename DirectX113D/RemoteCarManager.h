@@ -81,6 +81,14 @@ public:
     /// @brief 他車の一覧
     const CarMap& GetCars() const { return m_cars; }
 
+    /**
+     * @brief 指定した位置から、一番近い他車までの距離（画面に描いている位置で測る）
+     * @param posX 位置X
+     * @param posZ 位置Z
+     * @return 距離（他車がいなければ大きな値）
+     */
+    float GetNearestDistance(float posX, float posZ) const;
+
 private:
     static constexpr float FINISHED_ALPHA = 0.2f; ///< ゴールした車の不透明度（すり抜けることが見て分かるように）
     static constexpr float GHOST_ALPHA = 0.3f;    ///< 届いたままの位置に描く車の不透明度

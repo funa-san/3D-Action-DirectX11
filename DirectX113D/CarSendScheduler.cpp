@@ -6,8 +6,13 @@
 #include <cmath>
 #include <imgui.h>
 
-CarSendScheduler::Reason CarSendScheduler::Decide(uint32_t stateTimeMs, const CarInputState& input) const
+CarSendScheduler::Reason CarSendScheduler::Decide(uint32_t stateTimeMs, const CarInputState& input, float driftDistance, float nearestCarDistance)
 {
+    // 表示用に、受け手の画面での外れと、今の閾値を覚えておく
+    m_lastDrift = driftDistance;
+    m_lastDriftThreshold = GetDriftThreshold(nearestCarDistance);
+    m_maxDrift = (std::max)(m_maxDrift, driftDistance);
+
     // 最初の状態は必ず送る（受け手が車を作れるように）
     if (!m_hasSent) return Reason::Interval;
 
@@ -16,6 +21,9 @@ CarSendScheduler::Reason CarSendScheduler::Decide(uint32_t stateTimeMs, const Ca
 
     // 受け手の先読みが外れ始めるのは操作が変わった時なので、間隔を待たずに送る
     if (m_sendOnInputChange && IsInputChanged(input)) return Reason::InputChanged;
+
+    // 操作が変わらなくても外れる（ぶつかって押された・ダートに入った）ので、外れそのものを見て送る
+    if (m_sendOnDrift && driftDistance > m_lastDriftThreshold) return Reason::Drift;
 
     // 操作の変化を伝えたパケットが落ちても、1ステップ後のこれで届く（同じ操作を、次の状態と一緒にもう1回送る）
     if (m_hasPendingResend) return Reason::Redundant;
@@ -39,6 +47,7 @@ void CarSendScheduler::OnSent(uint32_t stateTimeMs, const CarInputState& input, 
 
     // ---- 計測 ----
     if (reason == Reason::InputChanged) ++m_inputSends;
+    else if (reason == Reason::Drift) ++m_driftSends;
     else if (reason == Reason::Redundant) ++m_redundantSends;
     else ++m_intervalSends;
 
@@ -48,19 +57,23 @@ void CarSendScheduler::OnSent(uint32_t stateTimeMs, const CarInputState& input, 
     // 1秒ごとに表示用の値を確定する
     if (nowMs - m_windowStartMs >= STATS_WINDOW_MS)
     {
-        const int sendCount = m_intervalSends + m_inputSends + m_redundantSends;
+        const int sendCount = m_intervalSends + m_inputSends + m_driftSends + m_redundantSends;
         const float windowSec = static_cast<float>(nowMs - m_windowStartMs) / 1000.0f;
 
         m_intervalSendsPerSec = static_cast<int>(std::lround(m_intervalSends / windowSec));
         m_inputSendsPerSec = static_cast<int>(std::lround(m_inputSends / windowSec));
+        m_driftSendsPerSec = static_cast<int>(std::lround(m_driftSends / windowSec));
         m_redundantSendsPerSec = static_cast<int>(std::lround(m_redundantSends / windowSec));
         m_averageStalenessMs = static_cast<float>(m_stalenessSumMs) / static_cast<float>(sendCount);
+        m_maxDriftPerSec = m_maxDrift;
 
         m_windowStartMs = nowMs;
         m_intervalSends = 0;
         m_inputSends = 0;
+        m_driftSends = 0;
         m_redundantSends = 0;
         m_stalenessSumMs = 0;
+        m_maxDrift = 0.0f;
     }
 }
 
@@ -95,10 +108,18 @@ void CarSendScheduler::DrawDebugGUI()
     ImGui::Checkbox("操作の変化は、次のステップでもう1回送る", &m_resendAfterInputChange);
     ImGui::TextDisabled("パケットロスの再現と一緒に使うと、切った時との違いが分かります");
 
-    // 実際に送った回数（操作の変化で送った分は、決まった間隔に上乗せされる。上限は物理と同じ60回）
-    ImGui::Text("送った回数: 間隔 %d ＋ 操作の変化 %d ＋ もう1回 %d 回/秒",
-        m_intervalSendsPerSec, m_inputSendsPerSec, m_redundantSendsPerSec);
-    const int sendsPerSec = m_intervalSendsPerSec + m_inputSendsPerSec + m_redundantSendsPerSec;
+    // 受け手と同じ外挿を送り手でも走らせ、外れが閾値を超えたら送る（DIS のデッドレコニングの閾値）
+    ImGui::Checkbox("受け手の画面での外れが閾値を超えたら送る", &m_sendOnDrift);
+    ImGui::TextDisabled("ぶつかった時・ダートに入った時など、操作が変わらなくても外れる時に効きます");
+    ImGui::SliderFloat("許す外れ（他車が近い時）", &m_nearDrift, 5.0f, 200.0f, "%.0f");
+    ImGui::SliderFloat("許す外れ（他車が遠い時）", &m_farDrift, 5.0f, 200.0f, "%.0f");
+    ImGui::SliderFloat("「近い」とみなす距離", &m_nearDistance, 0.0f, 5000.0f, "%.0f");
+    ImGui::Text("受け手の画面での外れ: 今 %.1f ／ 閾値 %.0f（直近1秒の最大 %.1f）", m_lastDrift, m_lastDriftThreshold, m_maxDriftPerSec);
+
+    // 実際に送った回数（操作の変化と外れで送った分は、決まった間隔に上乗せされる。上限は物理と同じ60回）
+    ImGui::Text("送った回数: 間隔 %d ＋ 操作の変化 %d ＋ 外れ %d ＋ もう1回 %d 回/秒",
+        m_intervalSendsPerSec, m_inputSendsPerSec, m_driftSendsPerSec, m_redundantSendsPerSec);
+    const int sendsPerSec = m_intervalSendsPerSec + m_inputSendsPerSec + m_driftSendsPerSec + m_redundantSendsPerSec;
     const float actualKbps = static_cast<float>(sendsPerSec * sizeof(PacketCarUpdate)) / 1024.0f;
     ImGui::Text("座標の通信量: %.2f KB/s（%d バイト × 回数）", actualKbps, static_cast<int>(sizeof(PacketCarUpdate)));
 
@@ -117,4 +138,9 @@ uint32_t CarSendScheduler::GetIntervalMs() const
 {
     const float rateHz = std::clamp(m_sendRateHz, MIN_SEND_RATE_HZ, MAX_SEND_RATE_HZ);
     return static_cast<uint32_t>(1000.0f / rateHz);
+}
+
+float CarSendScheduler::GetDriftThreshold(float nearestCarDistance) const
+{
+    return (nearestCarDistance < m_nearDistance) ? m_nearDrift : m_farDrift;
 }

@@ -106,9 +106,6 @@
     <Filter Include="ソース ファイル\Network\Session">
       <UniqueIdentifier>{5e0acba1-fda6-4d14-8079-d69ba58eca13}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ソース ファイル\Network\Sync">
-      <UniqueIdentifier>{aa1ebef9-00e0-4d04-9f83-b7fe92f407b4}</UniqueIdentifier>
-    </Filter>
     <Filter Include="ソース ファイル\Network\Debug">
       <UniqueIdentifier>{7a923454-2bb9-488c-91f8-aae5f957889e}</UniqueIdentifier>
     </Filter>
@@ -362,6 +359,9 @@
     </ClCompile>
     <ClCompile Include="RemoteCarManager.cpp">
       <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="SenderDeadReckoning.cpp">
+      <Filter>ソース ファイル\Network</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -645,6 +645,9 @@
       <Filter>ヘッダー ファイル\Race</Filter>
     </ClInclude>
     <ClInclude Include="..\Shared\RaceRules.h">
+      <Filter>ヘッダー ファイル\Network</Filter>
+    </ClInclude>
+    <ClInclude Include="SenderDeadReckoning.h">
       <Filter>ヘッダー ファイル\Network</Filter>
     </ClInclude>
   </ItemGroup>

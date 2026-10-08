@@ -3,10 +3,11 @@
  * @brief マルチプレイの窓口（シングルトン）
  * @details
  * 外からはこのクラスだけを使う。中身は担当ごとのクラスに任せ、届いたものを振り分ける。
- * - ServerConnection : 接続・入室・生存確認・時計合わせ
- * - LobbyRoom        : 部屋の参加者・準備状態・レースの並び順
- * - RemoteCarSync    : 他車の受信（届いた状態を、古いものを除いてゲームの型に直す）
- * - CarSendScheduler : 自車の状態をいつ送るか（決まった間隔と、操作が変わった瞬間）
+ * - ServerConnection    : 接続・入室・生存確認・時計合わせ
+ * - LobbyRoom           : 部屋の参加者・準備状態・レースの並び順
+ * - RemoteCarSync       : 他車の受信（届いた状態を、古いものを除いてゲームの型に直す）
+ * - CarSendScheduler    : 自車の状態をいつ送るか（決まった間隔・操作が変わった瞬間・受け手の画面での外れ）
+ * - SenderDeadReckoning : 受け手と同じ外挿を自分でも走らせ、受け手の画面での外れを測る
  * このクラスに残るのは、TCPの振り分け・レースの進行（開始・GOの時刻・ゴール報告・着順）・自車の送信。
  * 接続とロビーはTCP、座標同期はUDP。入室・開始・GOの時刻・着順はサーバーが決める。
  * 描画は知らない。他車の GameObject と表示はゲーム側（RemoteCarManager）が持つ
@@ -22,6 +23,7 @@
 #include "RemoteCarState.h"
 #include "RaceResult.h"
 #include "CarSendScheduler.h"
+#include "SenderDeadReckoning.h"
 
 #include <cstdint>
 #include <optional>
@@ -38,6 +40,7 @@ struct LocalCarSnapshot
     bool  isOnRoad = false;    ///< 道路上か
     bool  isFinished = false;  ///< 完走したか
     float raceProgress = 0.0f; ///< スタートからの進行度
+    float nearestCarDistance = 1.0e9f; ///< 一番近い他車までの距離（他車がいなければ大きな値。近いほど外れを厳しく見て送る）
 };
 
 class MultiplayerManager
@@ -115,6 +118,12 @@ public:
      */
     void SendLocalCar(const LocalCarSnapshot& local);
 
+    /**
+     * @brief 受け手の画面での外れを測る外挿に使う、車の性能を設定する（レース画面の初期化で呼ぶ）
+     * @param params 車の性能（他車の外挿と同じ値。全員が同じ car_physics.json を読む）
+     */
+    void SetCarParams(const CarPhysicsParams& params);
+
     /// @brief レース画面の読み込み完了を伝える（GameScene の初期化後に呼ぶ）
     void NotifyLoadComplete();
 
@@ -167,6 +176,7 @@ private:
     // ---- レース ----
     ReceivedPackets m_received;                   ///< 毎フレーム使い回す受信結果
     CarSendScheduler m_sendScheduler;             ///< 自車の状態をいつ送るか
+    SenderDeadReckoning m_senderDeadReckoning;    ///< 受け手と同じ外挿を自分でも走らせ、受け手の画面での外れを測る
     bool m_hasGoTime = false;                     ///< GOの時刻が届いたか
     uint32_t m_goLocalMs = 0;                     ///< GOのローカル時刻
     bool m_hasReportedFinish = false;             ///< ゴールを報告したか
@@ -194,8 +204,9 @@ private:
     void QueueReceivedPackets(); ///< 受信した座標を、人工レイテンシとロスを掛けて他車の処理へ渡す
 
     // ---- レース同期 ----
-    void ClearRaceSyncState();                             ///< レースごとの同期状態を破棄する
-    void SendLocalCarState(const LocalCarSnapshot& local); ///< 自車の状態を送る
+    void ClearRaceSyncState();                                           ///< レースごとの同期状態を破棄する
+    PacketCarUpdate BuildCarUpdate(const LocalCarSnapshot& local) const; ///< 自車の状態をパケットにする
+    void SendCarUpdate(const PacketCarUpdate& packet);                   ///< 座標のパケットを送る
 
 #ifdef _DEBUG
     /**

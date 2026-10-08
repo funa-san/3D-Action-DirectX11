@@ -50,6 +50,9 @@ void GameScene::Init(ID3D11Device* device)
     CarPhysics::LoadParams(CarPhysics::CONFIG_PATH, remoteCarParams);
     m_remoteCars.SetCarParams(remoteCarParams);
 
+    // 送り手側でも同じ値で外挿し、受け手の画面での外れを測る
+    MultiplayerManager::Instance().SetCarParams(remoteCarParams);
+
     // 車とカメラの生成後に行う
     m_raceFlow.Init(&m_raceManager, m_carController, m_cameraComp, &m_allOffset, m_pDevice);
 
@@ -283,7 +286,7 @@ void GameScene::SendLocalCar()
     if (!m_carController) return;
 
     // 自車の状態を1つにまとめてネットワーク層へ渡す（物理の直後なので、できたての状態）
-    // 送るかどうか（決まった間隔か、操作が変わったか）はネットワーク層が決める
+    // 送るかどうか（決まった間隔か、操作が変わったか、受け手の画面で外れたか）はネットワーク層が決める
     LocalCarSnapshot local;
     local.transform = m_allOffset;
     local.stateTimeMs = m_carController->GetPhysicsTimeMs();
@@ -293,6 +296,9 @@ void GameScene::SendLocalCar()
     local.isOnRoad = m_raceManager.GetIsOnRoad();
     local.isFinished = m_carController->GetRaceData().IsFinished();
     local.raceProgress = m_carController->GetRaceProgress();
+
+    // 近くに他車がいる時ほど、受け手の画面での外れを厳しく見る（当たり判定は各自の画面で行うため）
+    local.nearestCarDistance = m_remoteCars.GetNearestDistance(m_allOffset.posX, m_allOffset.posZ);
 
     MultiplayerManager::Instance().SendLocalCar(local);
 }

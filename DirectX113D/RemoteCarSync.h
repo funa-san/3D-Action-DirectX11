@@ -50,6 +50,14 @@ public:
     /// @brief 捨てた古いパケットの数を表示する
     void DrawDebugGUI();
 
+    /**
+     * @brief 座標のパケットを、外挿に使う動きに直す（受け手がする変換）
+     * @details 送り手もこれを通すと、受け手と同じ値（1バイトに縮めた操作など）で外挿できる（SenderDeadReckoning）
+     * @param packet 座標のパケット
+     * @return 位置・秒あたりの速度・向き・操作・道路の上か
+     */
+    static RemoteMotion ToMotion(const PacketCarUpdate& packet);
+
 private:
     static constexpr uint32_t MAX_TRUSTED_PACKET_AGE_MS = 1000; ///< これより古い送信時刻は時計のずれとみなす
 
