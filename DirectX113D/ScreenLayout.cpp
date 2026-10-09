@@ -31,3 +31,23 @@ ScreenLayout ScreenLayout::Calculate(UINT backBufferWidth, UINT backBufferHeight
 
     return layout;
 }
+
+
+ScreenLayout ScreenLayout::CalculateBesidePanel(UINT backBufferWidth, UINT backBufferHeight, float panelWidth)
+{
+    // 残りがこれより狭くなる時は、パネルを重ねて表示する（ゲーム画面が小さくなりすぎないように）
+    constexpr float MIN_GAME_AREA_RATIO = 0.3f;
+
+    const float fullWidth = static_cast<float>(backBufferWidth);
+    const float gameAreaWidth = fullWidth - panelWidth;
+    if (panelWidth <= 0.0f || gameAreaWidth < fullWidth * MIN_GAME_AREA_RATIO)
+    {
+        return Calculate(backBufferWidth, backBufferHeight);
+    }
+
+    ScreenLayout layout = Calculate(static_cast<UINT>(gameAreaWidth), backBufferHeight);
+
+    // 上へ詰める（下に空いた所をコンソールに使う）
+    layout.offsetY = 0.0f;
+    return layout;
+}

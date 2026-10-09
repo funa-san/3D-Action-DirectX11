@@ -1,18 +1,16 @@
-#include "NetworkManager.h"
+#include "UdpConnection.h"
 #include <iostream>
 
-NetworkManager::NetworkManager() : m_socket(INVALID_SOCKET), m_isInitialized(false), m_outSequence(0)
+UdpConnection::UdpConnection() : m_socket(INVALID_SOCKET), m_isInitialized(false), m_outSequence(0)
 {
-    m_clientSequences.fill(0); // 固定長配列をゼロクリア
-    m_hasSequence.fill(false);
 }
 
-NetworkManager::~NetworkManager()
+UdpConnection::~UdpConnection()
 {
     Release();
 }
 
-bool NetworkManager::Init(const std::string& serverIp, uint16_t serverPort)
+bool UdpConnection::Init(const std::string& serverIp, uint16_t serverPort)
 {
     // 前回のソケットが残っていれば閉じてから作り直す
     Release();
@@ -57,7 +55,7 @@ bool NetworkManager::Init(const std::string& serverIp, uint16_t serverPort)
     return true;
 }
 
-void NetworkManager::Release()
+void UdpConnection::Release()
 {
     if (m_socket != INVALID_SOCKET)
     {
@@ -67,49 +65,15 @@ void NetworkManager::Release()
 
     m_isInitialized = false;
 
-    // ロビーへ入り直すたびにInit/Releaseされるため、
-    // 前回セッションのシーケンス履歴を引きずらないようクリアする
-    m_clientSequences.fill(0);
-    m_hasSequence.fill(false);
+    // トークンは入室ごとに変わるので、前回のものは捨てる
+    m_sessionToken = NO_SESSION_TOKEN;
+    m_corruptNextToken = false;
 
     // どの失敗経路を通っても、Startupした分だけ必ずCleanupされる
     m_winsock.Shutdown();
 }
 
-bool NetworkManager::ProcessReceivedPacket(const PacketCarUpdate& packet)
-{
-    const uint8_t id = packet.header.clientId;
-
-    // クライアントID（0~255）をそのまま固定長配列(std::array)のインデックスとして使用することで、
-    // メモリ確保ゼロ、かつ検索速度 O(1) でのシーケンスチェックを実現。
-    if (!m_hasSequence[id])
-    {
-        m_clientSequences[id] = packet.sequence;
-        m_hasSequence[id] = true;
-        return true;
-    }
-
-    // シーケンス番号のオーバーフロー（一周回って0に戻る現象）を考慮し、符号付きで差分をとる
-    const int32_t sequenceDifference = static_cast<int32_t>(packet.sequence - m_clientSequences[id]);
-
-    // 差分が正（新しく発行されたパケット）の場合のみ受理する
-    if (sequenceDifference > 0)
-    {
-        m_clientSequences[id] = packet.sequence;
-        return true;
-    }
-
-    // 遅延による古いパケット、または重複パケットは破棄（過去に巻き戻るバグを防止）
-    return false;
-}
-
-void NetworkManager::ResetClientSequence(uint8_t id)
-{
-    m_clientSequences[id] = 0;
-    m_hasSequence[id] = false;
-}
-
-void NetworkManager::ReceivePackets(ReceivedPackets& out)
+void UdpConnection::ReceivePackets(ReceivedPackets& out)
 {
     if (!m_isInitialized) return;
 
@@ -135,12 +99,14 @@ void NetworkManager::ReceivePackets(ReceivedPackets& out)
             break;
         }
 
+        // 帯域の計測用に、捨てるものも含めて届いたバイト数をすべて数える
         out.datagramCount++;
+        out.receivedBytes += static_cast<size_t>(bytesReceived);
         DispatchDatagram(buffer, static_cast<size_t>(bytesReceived), out);
     }
 }
 
-void NetworkManager::DispatchDatagram(const char* data, size_t size, ReceivedPackets& out)
+void UdpConnection::DispatchDatagram(const char* data, size_t size, ReceivedPackets& out)
 {
     // UDPは誰でも任意のバイト列を送れるため、まずヘッダー分の長さを確かめてから読む
     PacketHeader header;
@@ -157,10 +123,11 @@ void NetworkManager::DispatchDatagram(const char* data, size_t size, ReceivedPac
     {
     case PacketType::CarUpdate:
     {
+        // 新旧の判定はここではしない（反映する直前に、その車の最新の連番と比べる）
         PacketCarUpdate packet;
         if (TryParsePacket(data, size, packet))
         {
-            HandleCarUpdate(packet, out.carUpdates);
+            out.carUpdates.push_back(packet);
         }
         break;
     }
@@ -179,34 +146,4 @@ void NetworkManager::DispatchDatagram(const char* data, size_t size, ReceivedPac
         // 未知の種別は無視する（新しいパケットが増えても古いクライアントが壊れないように）
         break;
     }
-}
-
-void NetworkManager::HandleCarUpdate(const PacketCarUpdate& packet, std::vector<PacketCarUpdate>& out)
-{
-    // 順序検証に合格したものだけを結果に積み、破棄したものはカウントする
-    auto accept = [&](const PacketCarUpdate& pkt)
-        {
-            if (ProcessReceivedPacket(pkt)) out.push_back(pkt);
-            else m_discardedOldPackets++;
-        };
-
-    // 通常時はそのまま処理する
-    if (!m_simOutOfOrder)
-    {
-        accept(packet);
-        return;
-    }
-
-    // 順序逆転シミュレーション：最初の1つは保留し、次が来るのを待つ
-    if (!m_hasHeldPkt)
-    {
-        m_heldPkt = packet;
-        m_hasHeldPkt = true;
-        return;
-    }
-
-    // 意図的に「新しい方を先に、古い方を後から」処理して順序逆転を再現する
-    accept(packet);
-    accept(m_heldPkt);
-    m_hasHeldPkt = false;
 }

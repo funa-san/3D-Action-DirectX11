@@ -1,10 +1,12 @@
 #include "StageManager.h"
 #include "ModelFactory.h"
 #include "MathUtility.h"
+#include "JsonRead.h"
 
 #include <fstream>
 #include <iomanip>
 #include <algorithm>
+#include <iostream>
 #include <nlohmann/json.hpp>
 
 using json = nlohmann::json;
@@ -178,83 +180,88 @@ void StageManager::Save(const std::vector<DirectX::XMFLOAT3>& roadPoints)
 
 void StageManager::Load(ID3D11Device* device, std::vector<DirectX::XMFLOAT3>* outRoadPoints, bool generateRoadMesh)
 {
-    std::ifstream f(m_configPath);
-    if (!f.is_open()) return;
-
     json data;
-    try { f >> data; }
-    catch (...) { return; }
-
-    m_tiles.clear();
-    json tilesArray = json::array();
-
-    if (data.is_array())
+    if (!JsonRead::LoadFile(m_configPath, data))
     {
-        tilesArray = data;
-    }
-    else if (data.is_object())
-    {
-        if (data.contains("tiles")) {
-            tilesArray = data["tiles"];
-        }
-        if (outRoadPoints && data.contains("roadPoints")) {
-            outRoadPoints->clear();
-            for (auto& p : data["roadPoints"]) {
-                outRoadPoints->push_back({ p[0], p[1], p[2] });
-            }
-        }
-        if (data.contains("goalLineIndex")) {
-            m_goalLineIndex = data["goalLineIndex"];
-        }
-
-        // スポーン地点の読み込み
-        if (data.contains("spawnPoints") && data["spawnPoints"].is_array())
-        {
-            for (int i = 0; i < 4 && i < data["spawnPoints"].size(); ++i)
-            {
-                m_spawnPoints[i].pos.x = data["spawnPoints"][i].value("posX", 0.0f);
-                m_spawnPoints[i].pos.y = data["spawnPoints"][i].value("posY", 1.0f);
-                m_spawnPoints[i].pos.z = data["spawnPoints"][i].value("posZ", 0.0f);
-                m_spawnPoints[i].rotY = data["spawnPoints"][i].value("rotY", 0.0f);
-            }
-        }
+        // 読めなかったことを必ず知らせる（気づかずにエディタで保存すると、元のマップを空で上書きするため）
+        std::cout << "[Stage Error] Failed to load " << m_configPath << ". The stage will be empty." << std::endl;
+        return;
     }
 
-    for (auto& item : tilesArray)
+    // 古い形式（タイルの配列だけ）と、今の形式（tiles・roadPoints などを持つオブジェクト）の両方を読む
+    // 古い形式の時は、Child が空の値を返すので、道・ゴール・スポーン地点は既定のままになる
+    const json& tiles = data.is_array() ? data : JsonRead::Child(data, "tiles");
+    const json& roadPoints = JsonRead::Child(data, "roadPoints");
+    const json& spawnPoints = JsonRead::Child(data, "spawnPoints");
+
+    // 道の点（形の違う点は飛ばす）
+    std::vector<DirectX::XMFLOAT3> points;
+    if (roadPoints.is_array())
     {
-        if (!item.is_object() || !item.contains("model")) continue;
-
-        std::string modelPath = item["model"];
-        ModelType* type = ModelFactory::Instance().GetType(device, modelPath);
-
-        if (type)
+        points.reserve(roadPoints.size());
+        for (const json& p : roadPoints)
         {
-            auto obj = std::make_unique<StageObject>(type, modelPath);
-            obj->SetPos(item["pos"][0], item["pos"][1], item["pos"][2]);
-            obj->SetRot(item["rot"][0], item["rot"][1], item["rot"][2]);
-            obj->SetScale(item["scale"][0], item["scale"][1], item["scale"][2]);
-            if (item.contains("uvScale")) {
-                obj->SetUVScale(item["uvScale"][0], item["uvScale"][1]);
-            }
-            else {
-                obj->SetUVScale(1.0f, 1.0f);
-            }
-            m_tiles.push_back(std::move(obj));
+            DirectX::XMFLOAT3 point;
+            if (JsonRead::Float3(p, point)) points.push_back(point);
         }
+    }
+    if (outRoadPoints && roadPoints.is_array())
+    {
+        *outRoadPoints = points;
     }
 
     m_roadSpline.Clear();
-    if (data.is_object() && data.contains("roadPoints"))
+    for (const DirectX::XMFLOAT3& point : points)
     {
-        for (auto& p : data["roadPoints"])
-        {
-            m_roadSpline.AddPoint({ p[0], p[1], p[2] });
-        }
+        m_roadSpline.AddPoint(point);
     }
 
-    if (!data.is_object() || !data.contains("goalLineIndex"))
+    // ゴールラインの位置（無い・整数でない時は 0。道の点の数を超える値は、描画の時に丸める）
+    m_goalLineIndex = 0;
+    JsonRead::Int(JsonRead::Child(data, "goalLineIndex"), m_goalLineIndex);
+
+    // スポーン地点（書かれている地点だけ読み、無い項目は既定値にする）
+    for (size_t i = 0; i < std::size(m_spawnPoints); ++i)
     {
-        m_goalLineIndex = 0;
+        const json& item = JsonRead::Element(spawnPoints, i);
+        if (!item.is_object()) continue;
+
+        SpawnPoint spawn;
+        JsonRead::Float(JsonRead::Child(item, "posX"), spawn.pos.x);
+        JsonRead::Float(JsonRead::Child(item, "posY"), spawn.pos.y);
+        JsonRead::Float(JsonRead::Child(item, "posZ"), spawn.pos.z);
+        JsonRead::Float(JsonRead::Child(item, "rotY"), spawn.rotY);
+        m_spawnPoints[i] = spawn;
+    }
+
+    // 地面のタイル（モデルのパスが無いものは飛ばし、形の違う値は既定値にする）
+    m_tiles.clear();
+    if (tiles.is_array())
+    {
+        for (const json& item : tiles)
+        {
+            std::string modelPath;
+            if (!JsonRead::String(JsonRead::Child(item, "model"), modelPath)) continue;
+
+            ModelType* type = ModelFactory::Instance().GetType(device, modelPath);
+            if (!type) continue;
+
+            DirectX::XMFLOAT3 pos = { 0.0f, 0.0f, 0.0f };
+            DirectX::XMFLOAT3 rot = { 0.0f, 0.0f, 0.0f };
+            DirectX::XMFLOAT3 scale = { 1.0f, 1.0f, 1.0f };
+            DirectX::XMFLOAT2 uvScale = { 1.0f, 1.0f };
+            JsonRead::Float3(JsonRead::Child(item, "pos"), pos);
+            JsonRead::Float3(JsonRead::Child(item, "rot"), rot);
+            JsonRead::Float3(JsonRead::Child(item, "scale"), scale);
+            JsonRead::Float2(JsonRead::Child(item, "uvScale"), uvScale);
+
+            auto obj = std::make_unique<StageObject>(type, modelPath);
+            obj->SetPos(pos.x, pos.y, pos.z);
+            obj->SetRot(rot.x, rot.y, rot.z);
+            obj->SetScale(scale.x, scale.y, scale.z);
+            obj->SetUVScale(uvScale.x, uvScale.y);
+            m_tiles.push_back(std::move(obj));
+        }
     }
 
     if (generateRoadMesh && m_roadSpline.GetPoints().size() >= 2)
@@ -408,8 +415,9 @@ DirectX::XMFLOAT3 StageManager::GetCenterPoint(int index) const
     const auto& pts = m_roadGenerator.GetCenterPoints();
     if (pts.empty()) return { 0.0f, 0.0f, 0.0f };
 
-    // 配列の範囲外アクセスでクラッシュしないように、安全にループ（モジュロ演算）させる
-    int safeIdx = (index % pts.size() + pts.size()) % pts.size();
+    // 範囲外の番号は、コースを1周回して読む（-1 なら最後の点）
+    const int count = static_cast<int>(pts.size());
+    const int safeIdx = ((index % count) + count) % count;
     return pts[safeIdx];
 }
 

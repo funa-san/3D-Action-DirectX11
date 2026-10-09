@@ -51,6 +51,18 @@ public:
         float sunIntensityScale = 1.0f; ///< 直接光の倍率
         float ambientScale = 1.0f;      ///< 環境光の倍率
         float specularStrength = 0.35f; ///< スペキュラの強さ
+
+        // ---- 空（太陽の向きは上の光と同じものを使うので、空の太陽と光の向きが必ずそろう） ----
+        float skyBrightness = 1.0f;     ///< 空の明るさの倍率
+        float skyHaze = 1.0f;           ///< もやの濃さの倍率（上げると白っぽく、太陽のまわりが明るくなる）
+
+        // ---- 雲 ----
+        bool cloudsEnabled = true;      ///< 雲を出すか
+        float cloudCoverage = 0.40f;    ///< 雲の量（0:晴れ ～ 1:くもり）
+        float cloudSizeKm = 2.9f;       ///< 雲のかたまりの大きさの目安（km）
+        float cloudDensity = 60.0f;     ///< 雲の濃さ（大きいほど中が暗く、縁がくっきりする）
+        float cloudWindSpeed = 0.02f;   ///< 雲が流れる速さ（km/秒）
+        float cloudSeed = 0.0f;         ///< 雲の形の種（「別の雲にする」で変わる）
     };
 
 private:
@@ -88,6 +100,9 @@ public:
      * @return 0.0:昼 ～ 1.0:夜
      */
     float GetTimeOfDay() const { return m_settings.timeOfDay; }
+
+    /// @brief 地面から太陽へ向かう向き（空の太陽の位置にも使う）
+    const DirectX::XMFLOAT3& GetSunDirection() const { return m_data.sunDir; }
 
     /**
     * @brief 保存・読み込みのために調整値へアクセスする

@@ -1,4 +1,4 @@
-#include "PredictionErrorMeter.h"
+﻿#include "PredictionErrorMeter.h"
 #include "CarController.h"
 
 #include <imgui.h>
@@ -70,7 +70,7 @@ void PredictionErrorMeter::OnPacket(uint8_t clientId, const RemoteMotion& actual
 {
     History& history = m_histories[clientId];
 
-    // 向きが変わる速さは、直前に届いたものとの差から求める（NetworkCar と同じ計算）
+    // 向きが変わる速さは、直前に届いたものとの差から求める
     Entry current;
     current.motion = actual;
     current.sendServerMs = sendServerMs;
@@ -107,6 +107,12 @@ void PredictionErrorMeter::OnPacket(uint8_t clientId, const RemoteMotion& actual
             sample.courseRateDeg = current.motion.courseRateDeg;
             sample.conditions = conditions;
 
+            // 物理の先読みは「元の操作が続く」とみなすので、その前提が崩れたかを残しておく
+            const CarInputState& heldInput = basis->motion.input;
+            sample.inputChanged = heldInput.accel != actual.input.accel
+                || heldInput.turn != actual.input.turn
+                || heldInput.handbrake != actual.input.handbrake;
+
             // 同じ元の状態から、方式ごとにその瞬間の位置を先読みして比べる
             for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
             {
@@ -123,12 +129,13 @@ void PredictionErrorMeter::OnPacket(uint8_t clientId, const RemoteMotion& actual
     history.Push(current);
 }
 
-RemoteMotion PredictionErrorMeter::Predict(int predictor, const RemoteMotion& basis, float ageSec)
+RemoteMotion PredictionErrorMeter::Predict(int predictor, const RemoteMotion& basis, float ageSec) const
 {
     switch (predictor)
     {
     case PREDICTOR_ARC_YAW:    return RemotePrediction::PredictArc(basis, ageSec, basis.yawRateDeg);
     case PREDICTOR_ARC_COURSE: return RemotePrediction::PredictArc(basis, ageSec, basis.courseRateDeg);
+    case PREDICTOR_PHYSICS:    return RemotePrediction::PredictPhysics(basis, ageSec, m_carParams);
     default:                   return RemotePrediction::PredictLinear(basis, ageSec);
     }
 }
@@ -181,9 +188,12 @@ bool PredictionErrorMeter::SaveCsv(const std::string& path) const
     std::ofstream file(path);
     if (!file.is_open()) return false;
 
+    // 指数表記（1.01e-09 など）だと読みにくいので、小数は固定の桁で出す
+    file << std::fixed << std::setprecision(4);
+
     // 列名は英語にする（日本語はExcelで文字化けしやすいため）
     // 1行に全方式のずれを並べて、同じ瞬間どうしで比べられるようにする
-    file << "client_id,send_time_ms,horizon_ms,speed,yaw_rate_deg,course_rate_deg,motion,sim_latency_ms,sim_drop_rate";
+    file << "client_id,send_time_ms,horizon_ms,speed,yaw_rate_deg,course_rate_deg,motion,input_changed,sim_latency_ms,sim_drop_rate,sim_jitter_ms";
     for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
     {
         file << ",long_" << PREDICTOR_CSV_NAMES[predictor] << "_car_lengths"
@@ -200,8 +210,10 @@ bool PredictionErrorMeter::SaveCsv(const std::string& path) const
             << sample.yawRateDeg << ','
             << sample.courseRateDeg << ','
             << MOTION_NAMES[ClassifyMotion(sample.yawRateDeg)] << ','
+            << (sample.inputChanged ? 1 : 0) << ','
             << sample.conditions.simulatedLatencyMs << ','
-            << sample.conditions.simulatedDropRate;
+            << sample.conditions.simulatedDropRate << ','
+            << sample.conditions.simulatedJitterMs;
 
         for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
         {
@@ -213,30 +225,98 @@ bool PredictionErrorMeter::SaveCsv(const std::string& path) const
     return static_cast<bool>(file);
 }
 
+bool PredictionErrorMeter::SaveSummaryCsv(const std::string& path) const
+{
+    std::ofstream file(path);
+    if (!file.is_open()) return false;
+    // 先頭にBOM（UTF-8の目印）を付けて、Excelで開いても日本語が文字化けしないようにする
+    file.write("\xEF\xBB\xBF", 3);
+
+    // 走り方ごとに、ずれ（前後と横をまとめた距離。ゲーム内の距離）の平均と最大を出す
+    // 1行1サンプルのCSVを集計した表で、そのままスライドや表計算に貼れる形にする
+    constexpr int ALL_MOTION = MOTION_KIND_COUNT;
+
+    struct Total
+    {
+        int count = 0;
+        double sum = 0.0;
+        float max = 0.0f;
+    };
+    std::array<std::array<Total, PREDICTOR_COUNT>, MOTION_KIND_COUNT + 1> totals = {};
+
+    for (const Sample& sample : m_samples)
+    {
+        const int motion = ClassifyMotion(sample.yawRateDeg);
+        for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
+        {
+            const float distance = std::hypot(sample.longitudinal[predictor], sample.lateral[predictor]);
+            for (const int row : { motion, ALL_MOTION })
+            {
+                Total& total = totals[row][predictor];
+                total.count++;
+                total.sum += distance;
+                total.max = (std::max)(total.max, distance);
+            }
+        }
+    }
+
+    file << "走り方,件数";
+    for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor) file << ',' << PREDICTOR_LABELS[predictor];
+    for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor) file << ",最大_" << PREDICTOR_LABELS[predictor];
+    file << '\n';
+
+    file << std::fixed << std::setprecision(1);
+    for (int row = 0; row <= ALL_MOTION; ++row)
+    {
+        const int count = totals[row][0].count;
+        file << (row == ALL_MOTION ? "全体" : MOTION_LABELS[row]) << ',' << count;
+        for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
+        {
+            file << ',';
+            if (count > 0) file << totals[row][predictor].sum / count;
+        }
+        for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
+        {
+            file << ',';
+            if (count > 0) file << totals[row][predictor].max;
+        }
+        file << '\n';
+    }
+    return static_cast<bool>(file);
+}
+
 void PredictionErrorMeter::DrawDebugGUI()
 {
     ImGui::Spacing();
-    ImGui::SeparatorText("Prediction Error");
+    ImGui::SeparatorText("先読みのずれ（計測）");
 
     // 表に出すずれの種類を切り替える
-    if (ImGui::RadioButton("Lateral (car widths)", m_showLateral)) m_showLateral = true;
+    if (ImGui::RadioButton("横（車幅で何台分）", m_showLateral)) m_showLateral = true;
     ImGui::SameLine();
-    if (ImGui::RadioButton("Longitudinal (car lengths)", !m_showLateral)) m_showLateral = false;
-    ImGui::TextDisabled("avg (max)");
+    if (ImGui::RadioButton("前後（車長で何台分）", !m_showLateral)) m_showLateral = false;
+    ImGui::TextDisabled("表の値: 平均（最大）");
 
-    const char* AGE_LABELS[AGE_BUCKET_COUNT] = { "0-100ms", "100-200ms", "200-300ms", "300ms+" };
+    const char* AGE_LABELS[AGE_BUCKET_COUNT] = { "0〜100ms", "100〜200ms", "200〜300ms", "300ms以上" };
 
+    // 方式が増えて横に収まらないときは横スクロールにする
     constexpr ImGuiTableFlags TABLE_FLAGS =
-        ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit;
+        ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_ScrollX;
 
-    if (ImGui::BeginTable("PredictionErrorTable", 3 + PREDICTOR_COUNT, TABLE_FLAGS))
+    // 横スクロールの表は高さを決める必要があるので、行の数（見出しと余白を含む）とスクロールバーの分にする
+    constexpr int TABLE_LINE_COUNT = AGE_BUCKET_COUNT * MOTION_KIND_COUNT + 2;
+    const float tableHeight = ImGui::GetTextLineHeightWithSpacing() * TABLE_LINE_COUNT + ImGui::GetStyle().ScrollbarSize;
+
+    if (ImGui::BeginTable("PredictionErrorTable", 3 + PREDICTOR_COUNT, TABLE_FLAGS, ImVec2(0.0f, tableHeight)))
     {
-        ImGui::TableSetupColumn("Age");
-        ImGui::TableSetupColumn("Motion");
-        ImGui::TableSetupColumn("Count");
+        // 横にスクロールしても、情報の古さと走り方は見えたままにする
+        ImGui::TableSetupScrollFreeze(2, 1);
+
+        ImGui::TableSetupColumn("情報の古さ");
+        ImGui::TableSetupColumn("走り方");
+        ImGui::TableSetupColumn("件数");
         for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
         {
-            ImGui::TableSetupColumn(PREDICTOR_NAMES[predictor]);
+            ImGui::TableSetupColumn(PREDICTOR_LABELS[predictor]);
         }
         ImGui::TableHeadersRow();
 
@@ -250,7 +330,7 @@ void PredictionErrorMeter::DrawDebugGUI()
 
                 ImGui::TableNextRow();
                 ImGui::TableNextColumn(); ImGui::TextUnformatted(AGE_LABELS[age]);
-                ImGui::TableNextColumn(); ImGui::TextUnformatted(MOTION_NAMES[motion]);
+                ImGui::TableNextColumn(); ImGui::TextUnformatted(MOTION_LABELS[motion]);
                 ImGui::TableNextColumn(); ImGui::Text("%d", bucket.count);
 
                 for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
@@ -271,29 +351,33 @@ void PredictionErrorMeter::DrawDebugGUI()
         ImGui::EndTable();
     }
 
-    // 方式ごとの最近の誤差（車長で何台分か）
+    // 方式ごとの最近のずれ（前後と横をまとめた距離を、車長で何台分か）
+    ImGui::TextDisabled("最近のずれ（前後と横をまとめた距離、車長で何台分）");
     for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
     {
         ImGui::PushID(predictor);
         ImGui::PlotLines("##PredictionErrorPlot", m_plots[predictor].data(), PLOT_SIZE, m_plotOffset,
-            PREDICTOR_NAMES[predictor], 0.0f, 2.0f, ImVec2(-1.0f, 35.0f));
+            PREDICTOR_LABELS[predictor], 0.0f, 2.0f, ImVec2(-1.0f, 35.0f));
         ImGui::PopID();
     }
 
-    ImGui::Text("Recorded: %d / %d", static_cast<int>(m_samples.size()), static_cast<int>(MAX_SAMPLES));
+    ImGui::Text("記録: %d / %d 件", static_cast<int>(m_samples.size()), static_cast<int>(MAX_SAMPLES));
 
-    if (ImGui::Button("Reset##PredictionError"))
+    if (ImGui::Button("リセット##PredictionError"))
     {
         ResetStats();
     }
     ImGui::SameLine();
-    if (ImGui::Button("Save CSV##PredictionError"))
+    if (ImGui::Button("CSVに保存##PredictionError"))
     {
         std::error_code error;
         std::filesystem::create_directories("Log", error);
 
-        const std::string path = "Log/prediction_error_" + MakeTimestamp() + ".csv";
-        m_saveMessage = SaveCsv(path) ? ("Saved: " + path) : ("Failed to save: " + path);
+        const std::string stamp = MakeTimestamp();
+        const std::string path = "Log/prediction_error_" + stamp + ".csv";
+        const std::string summaryPath = "Log/prediction_error_" + stamp + "_summary.csv";
+        const bool saved = SaveCsv(path) && SaveSummaryCsv(summaryPath);
+        m_saveMessage = saved ? ("保存しました: " + path + " と " + summaryPath) : ("保存できませんでした: " + path);
     }
     if (!m_saveMessage.empty())
     {

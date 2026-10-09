@@ -1,67 +1,46 @@
 /**
  * @file MultiplayerManager.h
- * @brief マルチプレイの通信を統括するシングルトン
- * @details 接続とロビーはTCP、座標同期はUDP。入室・開始・GOの時刻・着順はサーバーが決める
+ * @brief マルチプレイの窓口（シングルトン）
+ * @details
+ * 外からはこのクラスだけを使う。中身は担当ごとのクラスに任せ、届いたものを振り分ける。
+ * - ServerConnection    : 接続・入室・生存確認・時計合わせ
+ * - LobbyRoom           : 部屋の参加者・準備状態・レースの並び順
+ * - RemoteCarSync       : 他車の受信（届いた状態を、古いものを除いてゲームの型に直す）
+ * - CarSendScheduler    : 自車の状態をいつ送るか（決まった間隔・操作が変わった瞬間・受け手の画面での外れ）
+ * - SenderDeadReckoning : 受け手と同じ外挿を自分でも走らせ、受け手の画面での外れを測る
+ * このクラスに残るのは、TCPの振り分け・レースの進行（開始・GOの時刻・ゴール報告・着順）・自車の送信。
+ * 接続とロビーはTCP、座標同期はUDP。入室・開始・GOの時刻・着順はサーバーが決める。
+ * 描画は知らない。他車の GameObject と表示はゲーム側（RemoteCarManager）が持つ
  */
 #pragma once
-#include "NetworkManager.h"
-#include "TcpNetworkManager.h"
+#include "ServerConnection.h"
 #include "NetworkDiagnostics.h"
 #include "NetworkConfig.h"
-#include "NetworkCar.h"
-#include "ClockSync.h"
 #include "TransformData.h"
-#include "PredictionErrorMeter.h"
+#include "ICarInput.h"
+#include "LobbyRoom.h"
+#include "RemoteCarSync.h"
+#include "RemoteCarState.h"
+#include "RaceResult.h"
+#include "CarSendScheduler.h"
+#include "SenderDeadReckoning.h"
 
-#include <d3d11.h>
-#include <unordered_map>
-#include <memory>
+#include <cstdint>
 #include <optional>
-#include <string>
 #include <vector>
-#include <queue>
-#include <chrono>
-#include <array>
 
- /// @brief 車体と各タイヤのベーストランスフォーム
-struct CarPartsTransforms
-{
-    TransformData body;
-    TransformData wheelFL;
-    TransformData wheelFR;
-    TransformData wheelRL;
-    TransformData wheelRR;
-};
-
-/// @brief 1フレーム分の自車の状態
+ /// @brief 1フレーム分の自車の状態
 struct LocalCarSnapshot
 {
     TransformData transform;   ///< 位置・回転・スケール
     uint32_t stateTimeMs = 0;  ///< この状態を物理が計算した時刻（ローカル時計）
     float velX = 0.0f;         ///< 速度X
     float velZ = 0.0f;         ///< 速度Z
-    float steerAngle = 0.0f;   ///< ステアリング角
+    CarInputState input;       ///< この状態を計算したときの操作（受け手が同じ物理で先読みする）
     bool  isOnRoad = false;    ///< 道路上か
-    bool  isHandbrake = false; ///< サイドブレーキ中か
     bool  isFinished = false;  ///< 完走したか
     float raceProgress = 0.0f; ///< スタートからの進行度
-};
-
-/// @brief 人工レイテンシ用に反映時刻を付けたパケット
-template <typename T>
-struct DelayedPacket
-{
-    T packet;                                          ///< パケット本体
-    std::chrono::steady_clock::time_point releaseTime; ///< 反映する時刻
-};
-
-/// @brief サーバーとの接続状態
-enum class ConnectionState
-{
-    Offline,  ///< ソロ、または未接続
-    Online,   ///< 接続中
-    Rejected, ///< 入室を断られた
-    Lost,     ///< 通信が途絶えた
+    float nearestCarDistance = 1.0e9f; ///< 一番近い他車までの距離（他車がいなければ大きな値。近いほど外れを厳しく見て送る）
 };
 
 class MultiplayerManager
@@ -82,16 +61,17 @@ public:
     // ---- 接続 ----
     /**
      * @brief サーバーへ接続して入室を要求する
+     * @param carParamsHash 車の性能のハッシュ（CarPhysics::HashParams。全員が同じ性能かをサーバーが確かめる）
      * @return 接続できたら true（入室の可否は後から届く）
      */
-    bool StartOnline();
+    bool StartOnline(uint32_t carParamsHash);
 
     /// @brief 切断してオフラインに戻す
     void LeaveOnline();
 
-    bool IsOnlineMode() const { return m_connectionState == ConnectionState::Online; } ///< 接続中か
-    ConnectionState GetConnectionState() const { return m_connectionState; }           ///< 接続状態
-    JoinRejectReason GetRejectReason() const { return m_rejectReason; }                ///< 入室拒否の理由
+    bool IsOnlineMode() const { return m_connection.IsOnline(); }                    ///< 接続中か
+    ConnectionState GetConnectionState() const { return m_connection.GetState(); }   ///< 接続状態
+    JoinRejectReason GetRejectReason() const { return m_connection.GetRejectReason(); } ///< 入室拒否の理由
 
     // ---- ロビー ----
     /// @brief 受信・生存確認・時計合わせを行う（ロビーで毎フレーム呼ぶ）
@@ -104,7 +84,7 @@ public:
     void SendGameStartSignal();
 
     /// @brief 開始通知を受け取ったか
-    bool IsGameStarted() const { return m_isGameStarted; }
+    bool IsGameStarted() const { return m_room.IsRaceStarted(); }
 
     /// @brief ロビーとレースの状態をすべて破棄する
     void ResetLobbyState();
@@ -112,22 +92,37 @@ public:
     /// @brief リザルトから再戦のロビーへ戻る
     void ResetForRematch();
 
-    int GetRoomMemberCount() const { return static_cast<int>(m_playersInRoom.size()); } ///< 部屋の人数
-    int GetTargetPlayerCount() const { return m_config.targetPlayerCount; }             ///< 最大人数（表示用）
-    int GetReadyMemberCount() const;                                                    ///< 準備完了の人数
-    const std::vector<uint8_t>& GetPlayersInRoom() const { return m_playersInRoom; }    ///< 入室順の参加者
-    bool IsPlayerReady(uint8_t id) const;                                               ///< 準備完了か
-    bool IsHost() const;                                                                ///< 自分がホストか
-    uint8_t GetMyClientId() const { return m_myClientId; }                              ///< 自分のID
+    int GetRoomMemberCount() const { return static_cast<int>(m_room.GetPlayers().size()); } ///< 部屋の人数
+    int GetTargetPlayerCount() const { return m_config.targetPlayerCount; }                 ///< 最大人数（表示用）
+    int GetReadyMemberCount() const { return m_room.GetReadyCount(); }                      ///< 準備完了の人数
+    const std::vector<uint8_t>& GetPlayersInRoom() const { return m_room.GetPlayers(); }    ///< 入室順の参加者
+    bool IsPlayerReady(uint8_t id) const { return m_room.IsReady(id); }                     ///< 準備完了か
+    bool IsHost() const { return m_room.IsHost(GetMyClientId()); }                          ///< 自分がホストか
+    uint8_t GetMyClientId() const { return m_connection.GetMyClientId(); }                  ///< 自分のID
 
     // ---- レース ----
-    /**
-     * @brief 自車の送信と他車の受信・更新を行う（レース中に毎フレーム呼ぶ）
-     * @param device 他車モデルの生成に使う
-     * @param local 自車の状態
-     * @param baseTransforms 車パーツの基準姿勢
+       /**
+     * @brief 受信して、反映時刻が来た他車の状態を取り出す（レース中に毎フレーム、物理の前に呼ぶ）
+     * @details 取り出した状態は GetArrivedCarStates で読む。物理の前に呼ぶと、衝突判定で他車の最新の状態を使える
      */
-    void SyncGameState(ID3D11Device* device, const LocalCarSnapshot& local, const CarPartsTransforms& baseTransforms);
+    void ReceiveGameState();
+
+    /// @brief このフレームに届いた他車の状態（ReceiveGameState で入れ替わる）
+    const std::vector<RemoteCarState>& GetArrivedCarStates() const { return m_arrivedCarStates; }
+
+    /**
+     * @brief 自車の状態を、送る時なら送る（レース中に毎フレーム、物理と周回の判定の後に呼ぶ）
+     * @details 物理の直後に呼ぶと、できたての状態を送れる（物理の前だと1フレーム分古くなる）。
+     * 送るかどうかは CarSendScheduler が決める
+     * @param local 自車の状態（位置と進行度は、同じ物理の結果から求めたもの）
+     */
+    void SendLocalCar(const LocalCarSnapshot& local);
+
+    /**
+     * @brief 受け手の画面での外れを測る外挿に使う、車の性能を設定する（レース画面の初期化で呼ぶ）
+     * @param params 車の性能（他車の外挿と同じ値。全員が同じ car_physics.json を読む）
+     */
+    void SetCarParams(const CarPhysicsParams& params);
 
     /// @brief レース画面の読み込み完了を伝える（GameScene の初期化後に呼ぶ）
     void NotifyLoadComplete();
@@ -145,10 +140,7 @@ public:
     void ReportFinish(uint32_t raceTimeMs);
 
     /// @brief サーバーが確定した着順（まだ届いていなければ空）
-    const std::optional<PacketRaceResult>& GetRaceResult() const { return m_raceResult; }
-
-    /// @brief 他車の一覧
-    const std::unordered_map<uint8_t, std::unique_ptr<NetworkCar>>& GetNetworkCars() const { return m_networkCars; }
+    const std::optional<RaceResult>& GetRaceResult() const { return m_raceResult; }
 
     /// @brief 自分のスタートグリッド番号（0〜3）
     int GetMyGridIndex() const;
@@ -157,94 +149,70 @@ public:
      * @brief レース開始時点の並び順を取得する
      * @return 0〜3。いなければ -1
      */
-    int GetRaceSlot(uint8_t id) const;
-
-    /// @brief 他車を描画する
-    void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj);
+    int GetRaceSlot(uint8_t id) const { return m_room.GetRaceSlot(id); }
 
     // ---- デバッグ ----
+    /// @brief 通信の計測と悪い回線の再現（ゲーム側が、計測の条件とゴーストの表示を読む）
+    const NetworkDiagnostics& GetDiagnostics() const { return m_diagnostics; }
+
+    // ---- 通信モニター ----
+    const ClockSync& GetClock() const { return m_connection.GetClock(); }                  ///< サーバーとの時計合わせ
+    const CarSendScheduler& GetSendScheduler() const { return m_sendScheduler; }           ///< 自車の送信（回数と、受け手の画面での外れ）
+    int GetMalformedPacketCount() const { return m_connection.GetMalformedPacketCount(); } ///< 壊れていたパケットの数
+    int GetStalePacketCount() const { return m_remoteCars.GetStalePacketCount(); }         ///< 遅れて届き、捨てた古いパケットの数
+
     void DrawDebugGUI();                                                              ///< 通信デバッグUIを描画する
     float GetCurrentPing() const { return m_diagnostics.GetCurrentPing(); }           ///< 最新のRTT(ms)
-    float GetSendRateHz() const { return m_sendRateHz; }                              ///< 座標の送信レート
     const float* GetPingHistory() const { return m_diagnostics.GetPingHistory(); }    ///< RTTの履歴
     int GetPingHistoryOffset() const { return m_diagnostics.GetPingHistoryOffset(); } ///< 履歴の書き込み位置
 
 private:
-    static constexpr uint32_t HEARTBEAT_INTERVAL_MS = 1000;     ///< 生存確認の間隔
-    static constexpr uint32_t CONNECTION_TIMEOUT_MS = 10000;    ///< 無応答で切断とみなす時間
-    static constexpr uint32_t START_REQUEST_INTERVAL_MS = 500;  ///< 開始要求の最短間隔
-    static constexpr uint32_t MAX_TRUSTED_PACKET_AGE_MS = 1000; ///< これより古い送信時刻は時計のずれとみなす
+    static constexpr uint32_t START_REQUEST_INTERVAL_MS = 500; ///< 開始要求の最短間隔
 
-    NetworkManager m_udpManager;
-    TcpNetworkManager m_tcpManager;
-    NetworkDiagnostics m_diagnostics;
-    NetworkConfig m_config;
-    ClockSync m_clockSync;
-    PredictionErrorMeter m_predictionMeter; ///< 他車の先読みがどれだけ外れたかを測る
-
-    // ---- 接続 ----
-    ConnectionState m_connectionState = ConnectionState::Offline;
-    JoinRejectReason m_rejectReason = JoinRejectReason::RoomFull;
-    uint8_t m_myClientId = 0;
-    uint32_t m_lastServerResponseMs = 0; ///< サーバーから最後に何か届いた時刻
-    uint32_t m_lastHeartbeatSentMs = 0;
-    uint32_t m_lastStartRequestMs = 0;
-    uint32_t m_lastPingSentMs = 0;
+    ServerConnection m_connection;    ///< 接続・入室・生存確認・時計合わせ
+    NetworkDiagnostics m_diagnostics; ///< 通信の計測と、悪い回線の再現
+    NetworkConfig m_config;           ///< 接続先と人数の設定
+    LobbyRoom m_room;                 ///< 部屋の参加者・準備状態・レースの並び順（サーバーの通知の写し）
+    RemoteCarSync m_remoteCars;       ///< 他車の受信（古いものを除いて、ゲームの型に直す）
+    std::vector<RemoteCarState> m_arrivedCarStates; ///< このフレームに届いた他車の状態
 
     // ---- ロビー ----
-    std::vector<uint8_t> m_playersInRoom;                 ///< 部屋の全員（入室順）
-    std::unordered_map<uint8_t, bool> m_playerReadyState; ///< 準備状態
-    bool m_isGameStarted = false;
-    std::vector<uint8_t> m_raceRoster;                    ///< 開始時点の並び（途中で抜けてもずれない）
+    uint32_t m_lastStartRequestMs = 0; ///< 最後に開始を要求した時刻
 
-    // ---- レース同期 ----
-    std::unordered_map<uint8_t, std::unique_ptr<NetworkCar>> m_networkCars;
+    // ---- レース ----
     ReceivedPackets m_received;                   ///< 毎フレーム使い回す受信結果
-    float m_sendRateHz = 30.0f;                   ///< 座標の送信レート（ドリフト中の向きの変化を追えるよう30Hz）
-    float m_sendTimer = 0.0f;
+    CarSendScheduler m_sendScheduler;             ///< 自車の状態をいつ送るか
+    SenderDeadReckoning m_senderDeadReckoning;    ///< 受け手と同じ外挿を自分でも走らせ、受け手の画面での外れを測る
     bool m_hasGoTime = false;                     ///< GOの時刻が届いたか
     uint32_t m_goLocalMs = 0;                     ///< GOのローカル時刻
     bool m_hasReportedFinish = false;             ///< ゴールを報告したか
-    std::optional<PacketRaceResult> m_raceResult; ///< サーバーが確定した着順
+    std::optional<RaceResult> m_raceResult;       ///< サーバーが確定した着順（ゲームの型に直したもの）
 
-    // ---- 人工レイテンシ ----
-    std::queue<DelayedPacket<PacketCarUpdate>> m_delayedCarUpdates;
+    /// 最後に送った自車の状態（デバッグの改ざんテストで、本物をもとに1か所だけ変えて送るため）
+    PacketCarUpdate m_lastSentCarUpdate{};
 
-    // ---- 接続管理 ----
-    void UpdateConnection();                                      ///< TCP受信・生存確認・切断検知
-    void PollTcp();                                               ///< 届いたTCPパケットを種類ごとに処理する
-    void OnJoinAccepted(uint8_t assignedId);                      ///< 入室許可
+    // ---- TCPの振り分け ----
+    void UpdateConnection();                                      ///< TCPを受信して振り分け、接続が続いているか確かめる
+    void HandleTcpPacket(const std::vector<char>& packetData);    ///< 届いたTCPパケットを種類ごとに処理する
+    void OnJoinAccepted(const std::vector<char>& packetData);     ///< 入室許可（IDとトークンを受け取る）
     void OnJoinRejected(const std::vector<char>& packetData);     ///< 入室拒否
     void OnReadyPacket(const std::vector<char>& packetData);      ///< 準備状態・開始通知
     void OnCountdownPacket(const std::vector<char>& packetData);  ///< GOの時刻の通知
     void OnRaceResultPacket(const std::vector<char>& packetData); ///< 確定した着順
     void OnRaceStarted();                                         ///< 開始通知を受けた時の初期化
-    void OnConnectionLost();                                      ///< 切断が分かった時の後始末
-    void CloseSockets();                                          ///< ソケットを閉じる
 
     // ---- ロビー ----
-    void AddPlayerToRoom(uint8_t id);      ///< 参加者を追加する
     void RemovePlayerFromRoom(uint8_t id); ///< 参加者と、その人の車を取り除く
-    bool IsInRoom(uint8_t id) const;       ///< 部屋にいるか
 
     // ---- UDP ----
-    void SendPingIfDue();        ///< 時計合わせに必要な間隔でPingを送る
-    void ReceiveUdp(float dt);   ///< UDPを受信し、Pingを時計合わせに使う
-    void QueueReceivedPackets(); ///< 受信した座標を反映待ちに積む
-
-    /**
-     * @brief パケットが送信されてから今までの時間を求める
-     * @param packet 届いたパケット
-     * @param nowServerMs 現在のサーバー時刻
-     * @return 経過時間(ms)。時計が合っていないなど信用できなければ 0
-     */
-    uint32_t GetPacketAgeMs(const PacketCarUpdate& packet, uint32_t nowServerMs) const;
+    void SendPingIfDue();        ///< 時計合わせのPingを送る（送ったら帯域に数える）
+    void ReceiveUdp(float dt);   ///< UDPを受信し、帯域とRTTを記録する
+    void QueueReceivedPackets(); ///< 受信した座標を、人工レイテンシとロスを掛けて他車の処理へ渡す
 
     // ---- レース同期 ----
-    void ClearRaceSyncState();                                                                               ///< レースごとの同期状態を破棄する
-    void SendLocalCarState(const LocalCarSnapshot& local);                                                   ///< 自車の状態を送る
-    void ApplyDelayedPackets(ID3D11Device* device, float allScale, const CarPartsTransforms& baseTransforms); ///< 反映時刻が来たパケットを他車へ適用する
-    void UpdateNetworkCars(float dt);                                                                        ///< 他車の予測移動と補間を進める
+    void ClearRaceSyncState();                                           ///< レースごとの同期状態を破棄する
+    PacketCarUpdate BuildCarUpdate(const LocalCarSnapshot& local) const; ///< 自車の状態をパケットにする
+    void SendCarUpdate(const PacketCarUpdate& packet);                   ///< 座標のパケットを送る
 
 #ifdef _DEBUG
     /**
@@ -252,10 +220,23 @@ private:
      * @param raceTimeMs 報告するゴールタイム
      */
     void DebugSendFakeFinishReport(uint32_t raceTimeMs);
+
+    /**
+     * @brief 不正対策の確認用に、自車の状態を1か所だけ改ざんして送る（デバッグビルドのみ）
+     * @param breakPosition true なら位置を NaN に、false なら速度をありえない値にする
+     */
+    void DebugSendTamperedCarUpdate(bool breakPosition);
+
+
+    /**
+     * @brief 不正対策の確認用に、トークンだけ違う座標を1回送る（デバッグビルドのみ）
+     * @details 同じ回線にいる他人が、このIDを名乗って送ってきた場合の再現
+     */
+    void DebugSendCarUpdateWithWrongToken();
 #endif
 
     MultiplayerManager() = default;
-    ~MultiplayerManager();
+    ~MultiplayerManager() = default;
     MultiplayerManager(const MultiplayerManager&) = delete;
     MultiplayerManager& operator=(const MultiplayerManager&) = delete;
 };

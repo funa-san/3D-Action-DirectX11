@@ -1,8 +1,16 @@
 {
     "lighting": {
-        "ambientScale": 0.7149999737739563,
-        "specularStrength": 0.6549999713897705,
-        "sunIntensityScale": 0.9670000076293945,
+        "ambientScale": 1.1710000038146973,
+        "cloudCoverage": 0.46000000834465027,
+        "cloudDensity": 10.795000076293945,
+        "cloudSeed": 0.0,
+        "cloudSizeKm": 3.8239998817443848,
+        "cloudWindSpeed": 0.05999999865889549,
+        "cloudsEnabled": true,
+        "skyBrightness": 1.0980000495910645,
+        "skyHaze": 1.340000033378601,
+        "specularStrength": 0.7400000095367432,
+        "sunIntensityScale": 0.7730000019073486,
         "timeOfDay": 0.0
     },
     "postProcess": {
@@ -10,12 +18,25 @@
         "bloomKnee": 0.367000013589859,
         "bloomStretch": 2.0,
         "bloomThreshold": 0.843999981880188,
-        "blurInnerRadius": 0.20000000298023224,
+        "blurInnerRadius": 0.47600001096725464,
         "chromaticAberration": 3.0,
         "contrast": 1.1740000247955322,
         "enabled": true,
         "exposure": 0.9459999799728394,
+        "gradeStrength": 0.20000000298023224,
         "saturation": 1.3700000047683716,
-        "speedBlurScale": 1.9170000553131104
+        "speedBlurScale": 3.0
+    },
+    "tireSmoke": {
+        "emitPerSec": 146.0,
+        "lifeScale": 1.0,
+        "offsetForward": 0.0,
+        "offsetOutward": 0.0,
+        "offsetUp": -20.0,
+        "opacity": 0.375,
+        "riseScale": 1.4700000286102295,
+        "sizeScale": 2.0299999713897705,
+        "spread": 13.0,
+        "trailFactor": 0.11400000005960464
     }
 }

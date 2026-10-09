@@ -1,5 +1,6 @@
 #include "CarPhysics.h"
 #include <cmath>
+#include <cstring>
 #include <fstream>
 #include <iomanip>
 #include <nlohmann/json.hpp>
@@ -20,110 +21,176 @@ void CarPhysics::Init()
     m_velocityX = 0.0f;
     m_velocityZ = 0.0f;
     m_forwardSpeed = 0.0f;
+    m_lateralSpeed = 0.0f;
 }
 
 void CarPhysics::Update(float dt, const CarInputState& inputState, TransformData* allOffset, bool isOnRoad)
 {
     if (!allOffset) return;
 
+    // 姿勢は TransformData に、速度はこのクラスにあるので、1つの状態にまとめて計算する
+    CarPhysicsState current;
+    current.posX = allOffset->posX;
+    current.posZ = allOffset->posZ;
+    current.yawDeg = allOffset->rotY;
+    current.velX = m_velocityX;
+    current.velZ = m_velocityZ;
+
+    const CarPhysicsState next = Step(m_params, current, inputState, isOnRoad, dt);
+
+    // 結果を書き戻す
+    allOffset->posX = next.posX;
+    allOffset->posZ = next.posZ;
+    allOffset->rotY = next.yawDeg;
+    m_velocityX = next.velX;
+    m_velocityZ = next.velZ;
+    m_forwardSpeed = next.forwardSpeed;
+    m_lateralSpeed = next.lateralSpeed;
+}
+
+CarPhysicsState CarPhysics::Step(const CarPhysicsParams& params, const CarPhysicsState& state,
+    const CarInputState& input, bool isOnRoad, float dt)
+{
+    CarPhysicsState next = state;
+
     // 60FPSを基準とした経過フレーム数
     const float frames = dt * 60.0f;
 
     // 現在の向いている方向に基づくローカル軸を算出
-    float radY = DirectX::XMConvertToRadians(allOffset->rotY);
+    const float radY = DirectX::XMConvertToRadians(state.yawDeg);
     float s, c;
     DirectX::XMScalarSinCos(&s, &c, radY);
-    float forwardX = s, forwardZ = c;
-    float rightX = c, rightZ = -s;
+    const float forwardX = s, forwardZ = c;
+    const float rightX = c, rightZ = -s;
 
     // アクセル入力によるワールド速度の加算（加速量は経過時間に比例する）
-    m_velocityX += forwardX * inputState.accel * m_carAcceleration * frames;
-    m_velocityZ += forwardZ * inputState.accel * m_carAcceleration * frames;
+    next.velX += forwardX * input.accel * params.acceleration * frames;
+    next.velZ += forwardZ * input.accel * params.acceleration * frames;
 
     // 速度ベクトルを進行方向と側面方向に分解する
-    m_forwardSpeed = (m_velocityX * forwardX) + (m_velocityZ * forwardZ);
-    float lateralSpeed = (m_velocityX * rightX) + (m_velocityZ * rightZ);
+    float forwardSpeed = (next.velX * forwardX) + (next.velZ * forwardZ);
+    float lateralSpeed = (next.velX * rightX) + (next.velZ * rightZ);
 
     // エフェクト側から滑り具合を参照できるように記録しておく
-    m_lateralSpeed = lateralSpeed;
+    next.lateralSpeed = lateralSpeed;
 
     // 毎フレームx倍型の減衰は frames 乗にする。
     // こうするとフレームレートが変わっても、同じ時間で同じだけ減衰する
-    m_forwardSpeed *= std::pow(AIR_RESISTANCE, frames);
+    forwardSpeed *= std::pow(AIR_RESISTANCE, frames);
 
     // 路面状況と入力に応じた横方向の摩擦係数の決定
-    float lateralFriction = m_normalFriction;
+    float lateralFriction = params.normalFriction;
     if (!isOnRoad)
     {
-        m_forwardSpeed *= std::pow(DIRT_SPEED_PENALTY, frames); // ダート時は泥に足を取られて減速する
-        lateralFriction = DIRT_LATERAL_FRICTION;                // 横方向には氷上のように滑る
+        forwardSpeed *= std::pow(DIRT_SPEED_PENALTY, frames); // ダート時は泥に足を取られて減速する
+        lateralFriction = DIRT_LATERAL_FRICTION;              // 横方向には氷上のように滑る
     }
-    if (inputState.handbrake)
+    if (input.handbrake)
     {
-        lateralFriction = m_handbrakeFriction; // サイドブレーキによる強制的なスライド
+        lateralFriction = params.handbrakeFriction; // サイドブレーキによる強制的なスライド
     }
     else if (std::abs(lateralSpeed) > SLIDE_THRESHOLD)
     {
-        lateralFriction = m_driftFriction; // 速度が閾値を超えたら滑り続ける（慣性ドリフト）
+        lateralFriction = params.driftFriction; // 速度が閾値を超えたら滑り続ける（慣性ドリフト）
     }
 
     lateralSpeed *= std::pow(lateralFriction, frames);
 
     // ステアリング操作（一定の速度が出ていないと曲がれない仕様）
     // 旋回量も経過時間に比例させる
-    if (std::abs(m_forwardSpeed) > MIN_TURN_SPEED)
+    if (std::abs(forwardSpeed) > MIN_TURN_SPEED)
     {
-        float turnPower = (m_forwardSpeed > 0.0f) ? 1.0f : -1.0f; // 後退時は逆ハンドルになるよう補正
-        float driftOversteer = (inputState.handbrake) ? m_driftOversteer : 1.0f;
-        allOffset->rotY += inputState.turn * m_turnSpeed * turnPower * driftOversteer * frames;
+        const float turnPower = (forwardSpeed > 0.0f) ? 1.0f : -1.0f; // 後退時は逆ハンドルになるよう補正
+        const float driftOversteer = (input.handbrake) ? params.driftOversteer : 1.0f;
+        next.yawDeg += input.turn * params.turnSpeed * turnPower * driftOversteer * frames;
     }
 
     // 個別に計算した速度ベクトルを再度ワールド空間(X, Z)のベクトルに合成する
-    m_velocityX = (m_forwardSpeed * forwardX) + (lateralSpeed * rightX);
-    m_velocityZ = (m_forwardSpeed * forwardZ) + (lateralSpeed * rightZ);
+    next.velX = (forwardSpeed * forwardX) + (lateralSpeed * rightX);
+    next.velZ = (forwardSpeed * forwardZ) + (lateralSpeed * rightZ);
 
     // 最高速度の制限処理
-    float currentSpeedSq = m_velocityX * m_velocityX + m_velocityZ * m_velocityZ;
-    if (currentSpeedSq > m_carMaxSpeed * m_carMaxSpeed)
+    const float currentSpeedSq = next.velX * next.velX + next.velZ * next.velZ;
+    if (currentSpeedSq > params.maxSpeed * params.maxSpeed)
     {
         const float limitDecay = std::pow(VELOCITY_LIMIT_PENALTY, frames);
-        m_velocityX *= limitDecay;
-        m_velocityZ *= limitDecay;
+        next.velX *= limitDecay;
+        next.velZ *= limitDecay;
     }
 
-    // 最終的な計算結果をTransformに適用（移動距離は経過時間に比例する）
-    allOffset->posX += m_velocityX * frames;
-    allOffset->posZ += m_velocityZ * frames;
+    // 移動距離は経過時間に比例する
+    next.posX += next.velX * frames;
+    next.posZ += next.velZ * frames;
+    next.forwardSpeed = forwardSpeed;
+    return next;
 }
 
-void CarPhysics::LoadConfig(const std::string& filePath)
+bool CarPhysics::LoadParams(const std::string& filePath, CarPhysicsParams& params)
 {
     std::ifstream file(filePath);
-    if (!file.is_open()) return;
+    if (!file.is_open()) return false;
     json j;
     try { file >> j; }
-    catch (...) { return; }
-    if (!j.is_object()) return;
+    catch (...) { return false; }
+    if (!j.is_object()) return false;
 
-    if (j.contains("acceleration"))       m_carAcceleration = j["acceleration"];
-    if (j.contains("max_speed"))          m_carMaxSpeed = j["max_speed"];
-    if (j.contains("turn_speed"))         m_turnSpeed = j["turn_speed"];
-    if (j.contains("normal_friction"))    m_normalFriction = j["normal_friction"];
-    if (j.contains("drift_friction"))     m_driftFriction = j["drift_friction"];
-    if (j.contains("handbrake_friction")) m_handbrakeFriction = j["handbrake_friction"];
-    if (j.contains("drift_oversteer"))    m_driftOversteer = j["drift_oversteer"];
+    // 数値で書かれている項目だけ読む（型が違っても例外で止まらないように）
+    const auto read = [&j](const char* key, float& value)
+        {
+            const auto it = j.find(key);
+            if (it != j.end() && it->is_number()) value = it->get<float>();
+        };
+
+    read("acceleration", params.acceleration);
+    read("max_speed", params.maxSpeed);
+    read("turn_speed", params.turnSpeed);
+    read("normal_friction", params.normalFriction);
+    read("drift_friction", params.driftFriction);
+    read("handbrake_friction", params.handbrakeFriction);
+    read("drift_oversteer", params.driftOversteer);
+    return true;
 }
 
-void CarPhysics::SaveConfig(const std::string& filePath)
+uint32_t CarPhysics::HashParams(const CarPhysicsParams& params)
+{
+    // 1バイトずつ混ぜて掛けるだけの軽いハッシュ。暗号用ではなく、設定の食い違いを見つけるためのもの
+    constexpr uint32_t FNV_OFFSET_BASIS = 2166136261u;
+    constexpr uint32_t FNV_PRIME = 16777619u;
+
+    uint32_t hash = FNV_OFFSET_BASIS;
+
+    // 構造体を丸ごと読むとパディングまで混ざりうるので、値を1つずつ決まった順に足す
+    const auto add = [&hash](float value)
+        {
+            uint32_t bits = 0;
+            std::memcpy(&bits, &value, sizeof(bits));
+            for (int i = 0; i < 4; ++i)
+            {
+                hash ^= (bits >> (i * 8)) & 0xFFu;
+                hash *= FNV_PRIME;
+            }
+        };
+
+    add(params.acceleration);
+    add(params.maxSpeed);
+    add(params.turnSpeed);
+    add(params.normalFriction);
+    add(params.driftFriction);
+    add(params.handbrakeFriction);
+    add(params.driftOversteer);
+    return hash;
+}
+
+void CarPhysics::SaveConfig(const std::string& filePath) const
 {
     json j;
-    j["acceleration"] = m_carAcceleration;
-    j["max_speed"] = m_carMaxSpeed;
-    j["turn_speed"] = m_turnSpeed;
-    j["normal_friction"] = m_normalFriction;
-    j["drift_friction"] = m_driftFriction;
-    j["handbrake_friction"] = m_handbrakeFriction;
-    j["drift_oversteer"] = m_driftOversteer;
+    j["acceleration"] = m_params.acceleration;
+    j["max_speed"] = m_params.maxSpeed;
+    j["turn_speed"] = m_params.turnSpeed;
+    j["normal_friction"] = m_params.normalFriction;
+    j["drift_friction"] = m_params.driftFriction;
+    j["handbrake_friction"] = m_params.handbrakeFriction;
+    j["drift_oversteer"] = m_params.driftOversteer;
 
     std::ofstream file(filePath);
     if (file.is_open()) file << std::setw(4) << j << std::endl;

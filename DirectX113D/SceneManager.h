@@ -32,4 +32,10 @@ public:
 	 * @brief ポストプロセス後のUI描画を現在のシーンへ委譲する
 	 */
 	void DrawUI(ID3D11DeviceContext* context);
+
+	/**
+	 * @brief 今のシーンで、エディタのパネルが画面の右側に使っている幅
+	 * @return 幅（ピクセル）。シーンがなければ 0
+	 */
+	float GetEditorPanelWidth() const;
 };

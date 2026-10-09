@@ -16,4 +16,7 @@ public:
 
     /// @brief 車の持ち主のID
     virtual uint8_t GetId() const = 0;
+
+    /// @brief 完走したか
+    virtual bool IsFinished() const = 0;
 };

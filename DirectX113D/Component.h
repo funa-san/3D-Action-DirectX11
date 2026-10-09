@@ -1,24 +1,53 @@
 /**
  * @file Component.h
- * @brief UnityのComponentシステムを模倣した、全コンポーネントの基底クラス
+ * @brief GameObject に付けて機能を足す部品（コンポーネント）の基底クラス
  * @details
- * 仮想デストラクタを定義し、ポリモーフィズムを用いた安全な破棄を保証します。
+ * 物を部品の組み合わせで作るための仕組み。
+ * 同じ種類の物を、部品の組み合わせを変えて何通りも作る所で使う。
+ * 1つしか無い仕組みや、順番に意味がある処理はコンポーネントにしない。
+ *
+ * 決まり
+ * - 持ち主は GameObject だけ。外からは持ち主にならないポインタで触る
+ * - 必要なものはコンストラクタで受け取る
+ * - m_ownerを使う準備は OnAttach で行う
  */
 #pragma once
 #include <d3d11.h>
 #include <DirectXMath.h>
+#include <cstdint>
 
-class GameObject; // 循環参照を防ぐための前方宣言
+class GameObject;
+
+/// @brief 固定間隔（60Hz）の1ステップの情報
+struct FixedStepInfo
+{
+    float sec = 0.0f;    ///< 1ステップの時間（秒）
+    uint32_t timeMs = 0; ///< このステップが表す時刻（ローカル時計。通信で送る状態の時刻に使う）
+};
 
 class Component
 {
-protected:
-    GameObject* m_owner = nullptr; ///< このコンポーネントがアタッチされている親オブジェクト
+    friend class GameObject; // 持ち主を設定できるのは GameObject だけ
 
 public:
+    Component() = default;
     virtual ~Component() = default;
 
-    virtual void Init() {}
+    // 持ち主へのポインタを持つので、コピーすると2つの部品が同じ持ち主を指してしまう
+    Component(const Component&) = delete;
+    Component& operator=(const Component&) = delete;
+
+    /// @brief GameObject に付いた直後に1回呼ばれる（ここからは m_owner が使える）
+    virtual void OnAttach() {}
+
+    /**
+     * @brief 固定間隔（60Hz）で呼ばれる更新
+     * @details 物理など、フレームレートで結果が変わってはいけない処理はここに書く
+     * @param step 1ステップの時間と、そのステップが表す時刻
+     */
+    virtual void FixedUpdate(const FixedStepInfo& step) {}
+
+    /// @brief 毎フレーム呼ばれる更新（見た目・カメラなど）
     virtual void Update() {}
 
     /**
@@ -29,9 +58,12 @@ public:
      */
     virtual void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj) {}
 
-    // 2D UI描画用の仮想関数
-    virtual void DrawUI() {}
-
-    void SetOwner(GameObject* owner) { m_owner = owner; }
+    /// @brief 付いている GameObject
     GameObject* GetOwner() const { return m_owner; }
+
+protected:
+    GameObject* m_owner = nullptr; ///< このコンポーネントが付いている GameObject
+
+private:
+    void SetOwner(GameObject* owner) { m_owner = owner; }
 };

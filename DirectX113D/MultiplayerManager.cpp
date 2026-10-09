@@ -4,80 +4,38 @@
 
 #include <iostream>
 #include <algorithm>
-#include <random>
-#include <ctime>
 #include <cmath>
-#include <Windows.h>
+#include <limits>
 #include <imgui.h>
-
-MultiplayerManager::~MultiplayerManager()
-{
-    CloseSockets();
-}
 
 void MultiplayerManager::Init()
 {
     m_config = NetworkConfig::LoadOrDefault("Asset/Config/network.json");
-
-    // 希望IDを乱数で決める（衝突したらサーバーが振り直す）
-    std::random_device rd;
-    const unsigned int seed = rd() ^ static_cast<unsigned int>(std::time(nullptr))
-        ^ static_cast<unsigned int>(GetCurrentProcessId());
-    std::mt19937 engine(seed);
-    std::uniform_int_distribution<int> dist(1, 250);
-    m_myClientId = static_cast<uint8_t>(dist(engine));
-
-    std::cout << "[Network] My Generated Client ID: " << static_cast<int>(m_myClientId) << std::endl;
+    // 希望するIDを決める（衝突したらサーバーが振り直す）
+    m_connection.GenerateClientId();
 }
 
 // ============================================================
 // 接続
 // ============================================================
-bool MultiplayerManager::StartOnline()
+bool MultiplayerManager::StartOnline(uint32_t carParamsHash)
 {
     if (IsOnlineMode()) return true;
 
-    if (!m_udpManager.Init(m_config.serverIp, m_config.serverPort))
-    {
-        std::cout << "[Network Error] Failed to init UDP." << std::endl;
-        return false;
-    }
+    if (!m_connection.Connect(m_config, carParamsHash)) return false;
 
-    if (!m_tcpManager.Connect(m_config.serverIp, m_config.serverPort))
-    {
-        m_udpManager.Release();
-        return false;
-    }
-
+    // 前の部屋とレースの状態を捨てる（入室の結果は、この後サーバーから届く）
     ResetLobbyState();
-    m_connectionState = ConnectionState::Online;
-
-    // 接続し直したら時計合わせもやり直す
-    m_clockSync.Reset();
 
     // 前回の切断テストが残っていると、接続した直後に送受信が止まってしまう
     m_diagnostics.StopDisconnectSimulation();
-
-    const uint32_t now = NetworkClock::NowMs();
-    m_lastServerResponseMs = now;
-    m_lastHeartbeatSentMs = now;
-    m_lastPingSentMs = 0;
-
-    m_tcpManager.SendPacket(PacketJoin{ MakeHeader<PacketJoin>(PacketType::Join, m_myClientId), PROTOCOL_VERSION });
     return true;
 }
 
 void MultiplayerManager::LeaveOnline()
 {
-    CloseSockets();
+    m_connection.Disconnect();
     ResetLobbyState();
-    m_connectionState = ConnectionState::Offline;
-}
-
-void MultiplayerManager::CloseSockets()
-{
-    m_udpManager.Release();
-    m_tcpManager.Disconnect();
 }
 
 void MultiplayerManager::UpdateConnection()
@@ -85,68 +43,45 @@ void MultiplayerManager::UpdateConnection()
     if (!IsOnlineMode()) return;
 
     // 受信を先に行う（読み込みで止まった直後に、届いていた応答を見落とさないため）
-    PollTcp();
-
-    if (m_connectionState == ConnectionState::Rejected)
+    for (const std::vector<char>& packetData : m_connection.ReceiveTcp())
     {
-        CloseSockets();
-        return;
+        HandleTcpPacket(packetData);
     }
 
-    const uint32_t now = NetworkClock::NowMs();
-
-    // TCPが切れた、またはサーバーから長時間なにも届かない
-    if (!m_tcpManager.IsConnected() || now - m_lastServerResponseMs > CONNECTION_TIMEOUT_MS)
+    // 通信が途絶えたら、レースの同期状態も捨てる（入室を断られた時は、まだ何も始まっていない）
+    if (!m_connection.CheckAlive() && m_connection.GetState() == ConnectionState::Lost)
     {
-        OnConnectionLost();
-        return;
-    }
-
-    if (now - m_lastHeartbeatSentMs >= HEARTBEAT_INTERVAL_MS)
-    {
-        m_lastHeartbeatSentMs = now;
-        m_tcpManager.SendPacket(MakeHeader<PacketHeader>(PacketType::Heartbeat, m_myClientId));
+        ClearRaceSyncState();
     }
 }
 
-void MultiplayerManager::PollTcp()
+void MultiplayerManager::HandleTcpPacket(const std::vector<char>& packetData)
 {
-    const std::vector<std::vector<char>> packets = m_tcpManager.ReceivePackets();
-    if (packets.empty()) return;
+    PacketHeader header;
+    if (!TryParsePacket(packetData.data(), packetData.size(), header)) return;
 
-    // 何か届いた＝サーバーは生きている
-    m_lastServerResponseMs = NetworkClock::NowMs();
-
-    for (const auto& packetData : packets)
+    switch (header.type)
     {
-        PacketHeader header;
-        if (!TryParsePacket(packetData.data(), packetData.size(), header)) continue;
-
-        switch (header.type)
-        {
-        case PacketType::JoinAccepted: OnJoinAccepted(header.clientId);       break;
-        case PacketType::JoinRejected: OnJoinRejected(packetData);            break;
-        case PacketType::Join:         AddPlayerToRoom(header.clientId);      break;
-        case PacketType::Leave:        RemovePlayerFromRoom(header.clientId); break;
-        case PacketType::Ready:        OnReadyPacket(packetData);             break;
-        case PacketType::Countdown:    OnCountdownPacket(packetData);         break;
-        case PacketType::RaceResult:   OnRaceResultPacket(packetData);        break;
-        case PacketType::Heartbeat:    break; // 受信時刻の更新だけで十分
-        default:                       break; // 未知の種別は無視する
-        }
+    case PacketType::JoinAccepted: OnJoinAccepted(packetData);            break;
+    case PacketType::JoinRejected: OnJoinRejected(packetData);            break;
+    case PacketType::Join:         m_room.AddPlayer(header.clientId);     break;
+    case PacketType::Leave:        RemovePlayerFromRoom(header.clientId); break;
+    case PacketType::Ready:        OnReadyPacket(packetData);             break;
+    case PacketType::Countdown:    OnCountdownPacket(packetData);         break;
+    case PacketType::RaceResult:   OnRaceResultPacket(packetData);        break;
+    case PacketType::Heartbeat:    break; // 受信時刻の更新だけで十分
+    default:                       break; // 未知の種別は無視する
     }
 }
 
-void MultiplayerManager::OnJoinAccepted(uint8_t assignedId)
+void MultiplayerManager::OnJoinAccepted(const std::vector<char>& packetData)
 {
-    if (m_myClientId != assignedId)
-    {
-        std::cout << "[Network] Client ID was reassigned by server: "
-            << static_cast<int>(m_myClientId) << " -> " << static_cast<int>(assignedId) << std::endl;
-        m_myClientId = assignedId;
-    }
+    PacketJoinAccepted accepted;
+    if (!TryParsePacket(packetData.data(), packetData.size(), accepted)) return;
 
-    AddPlayerToRoom(m_myClientId);
+    // IDが振り直されていれば従ってから、自分を部屋に入れる
+    m_connection.OnJoinAccepted(accepted.header.clientId, accepted.sessionToken);
+    m_room.AddPlayer(GetMyClientId());
 }
 
 void MultiplayerManager::OnJoinRejected(const std::vector<char>& packetData)
@@ -154,10 +89,7 @@ void MultiplayerManager::OnJoinRejected(const std::vector<char>& packetData)
     PacketJoinRejected rejected;
     if (!TryParsePacket(packetData.data(), packetData.size(), rejected)) return;
 
-    std::cout << "[Network] Join rejected. Reason: " << static_cast<int>(rejected.reason) << std::endl;
-
-    m_rejectReason = rejected.reason;
-    m_connectionState = ConnectionState::Rejected;
+    m_connection.OnJoinRejected(rejected.reason);
 }
 
 void MultiplayerManager::OnReadyPacket(const std::vector<char>& packetData)
@@ -173,15 +105,14 @@ void MultiplayerManager::OnReadyPacket(const std::vector<char>& packetData)
     }
 
     const uint8_t id = ready.header.clientId;
+    const bool isReady = (ready.state == ReadyState::Ready);
 
     // 部屋にいない人の状態は記録しない
-    if (!IsInRoom(id)) return;
-
-    m_playerReadyState[id] = (ready.state == ReadyState::Ready);
+    if (!m_room.SetReady(id, isReady)) return;
 
 #ifdef _DEBUG
     std::cout << "[Lobby] Player " << static_cast<int>(id)
-        << (m_playerReadyState[id] ? " is READY" : " canceled READY") << std::endl;
+        << (isReady ? " is READY" : " canceled READY") << std::endl;
 #endif
 }
 
@@ -190,10 +121,12 @@ void MultiplayerManager::OnCountdownPacket(const std::vector<char>& packetData)
     PacketCountdown countdown;
     if (!TryParsePacket(packetData.data(), packetData.size(), countdown)) return;
 
-    if (m_clockSync.IsSynced())
+    const ClockSync& clock = m_connection.GetClock();
+    if (clock.IsSynced())
     {
         // サーバー時刻を自分の時計に直す（届くまでの遅延に関係なく、全員が同じ瞬間にGO）
-        m_goLocalMs = m_clockSync.ToLocalMs(countdown.goServerTimeMs);
+        // 1回だけ変換する時刻なので、寄せている途中の時差ではなく、一番正しい推定をそのまま使う
+        m_goLocalMs = clock.ToLocalMsUnsmoothed(countdown.goServerTimeMs);
     }
     else
     {
@@ -207,41 +140,39 @@ void MultiplayerManager::OnCountdownPacket(const std::vector<char>& packetData)
 
 void MultiplayerManager::OnRaceResultPacket(const std::vector<char>& packetData)
 {
-    PacketRaceResult result;
-    if (!TryParsePacket(packetData.data(), packetData.size(), result)) return;
-    if (result.entryCount > MAX_RESULT_ENTRIES) return;
+    PacketRaceResult packet;
+    if (!TryParsePacket(packetData.data(), packetData.size(), packet)) return;
+    if (packet.entryCount > MAX_RESULT_ENTRIES) return;
 
-    m_raceResult = result;
-    std::cout << "[Network] Race result received (" << static_cast<int>(result.entryCount) << " players)." << std::endl;
+    // ゲームの型に直す（未完走の DNF_TIME_MS は、値が無いことで表す）
+    RaceResult result;
+    for (int i = 0; i < packet.entryCount; ++i)
+    {
+        const RaceResultEntry entry = packet.entries[i];
+
+        RaceResult::Entry converted;
+        converted.clientId = entry.clientId;
+        if (entry.finishTimeMs != DNF_TIME_MS)
+        {
+            converted.finishTimeMs = entry.finishTimeMs;
+        }
+        result.entries.push_back(converted);
+    }
+
+    m_raceResult = std::move(result);
+    std::cout << "[Network] Race result received (" << static_cast<int>(packet.entryCount) << " players)." << std::endl;
 }
 
 void MultiplayerManager::OnRaceStarted()
 {
-    m_isGameStarted = true;
     m_hasGoTime = false;
     m_hasReportedFinish = false;
     m_raceResult.reset();
 
-    // 途中で誰かが抜けても 1P〜4P がずれないよう、開始時点の並びを保存する
-    m_raceRoster = m_playersInRoom;
+    // 開始時点の並びを残し、全員の準備状態を解除する（途中で抜けても 1P〜4P がずれない）
+    m_room.StartRace();
 
-    // サーバーと同じく全員の準備状態を解除する
-    for (auto& [id, isReady] : m_playerReadyState)
-    {
-        isReady = false;
-    }
-
-    std::cout << "[Network] Race started with " << m_raceRoster.size() << " players." << std::endl;
-}
-
-void MultiplayerManager::OnConnectionLost()
-{
-    std::cout << "[Network] Connection to server lost." << std::endl;
-
-    CloseSockets();
-    ClearRaceSyncState();
-
-    m_connectionState = ConnectionState::Lost;
+    std::cout << "[Network] Race started with " << m_room.GetRaceRosterSize() << " players." << std::endl;
 }
 
 // ============================================================
@@ -259,60 +190,43 @@ void MultiplayerManager::UpdateLobby()
 #ifdef _DEBUG
     // 参加者リストが全クライアントで一致しているかの確認用
     static size_t s_lastSize = 0;
-    if (m_playersInRoom.size() != s_lastSize)
+    const std::vector<uint8_t>& players = m_room.GetPlayers();
+    if (players.size() != s_lastSize)
     {
-        s_lastSize = m_playersInRoom.size();
-        std::cout << "[Lobby] Me=" << static_cast<int>(m_myClientId) << " Room=[";
-        for (uint8_t id : m_playersInRoom) std::cout << static_cast<int>(id) << " ";
+        s_lastSize = players.size();
+        std::cout << "[Lobby] Me=" << static_cast<int>(GetMyClientId()) << " Room=[";
+        for (uint8_t id : players) std::cout << static_cast<int>(id) << " ";
         std::cout << "]" << std::endl;
     }
 #endif
 }
 
-void MultiplayerManager::AddPlayerToRoom(uint8_t id)
-{
-    if (IsInRoom(id)) return;
-
-    // サーバーが入室順に通知してくるので、届いた順に並べれば全員が同じ並びになる
-    m_playersInRoom.push_back(id);
-    m_playerReadyState.try_emplace(id, false);
-}
-
 void MultiplayerManager::RemovePlayerFromRoom(uint8_t id)
 {
-    std::erase(m_playersInRoom, id);
-    m_playerReadyState.erase(id);
+    m_room.RemovePlayer(id);
 
-    // 遅れて届いたUDPで復活しないよう、ApplyDelayedPackets でも部屋にいるかを確認している
-    m_networkCars.erase(id);
-    m_predictionMeter.RemoveCar(id);
-
-    // 同じIDが次の試合で別の人に割り当てられても、古い連番で弾かれないようにする
-    m_udpManager.ResetClientSequence(id);
+    // その人の連番を忘れる（同じIDが次の試合で別の人に割り当てられても、古い連番で弾かれない）
+    // 車はゲーム側が部屋の一覧を見て消す。遅れて届いたUDPで復活しないよう、渡す時にも部屋にいるかを確認している
+    m_remoteCars.RemoveCar(id);
 
     std::cout << "[Network] Player " << static_cast<int>(id) << " left." << std::endl;
-}
-
-bool MultiplayerManager::IsInRoom(uint8_t id) const
-{
-    return std::find(m_playersInRoom.begin(), m_playersInRoom.end(), id) != m_playersInRoom.end();
 }
 
 void MultiplayerManager::SendReadySignal()
 {
     if (!IsOnlineMode()) return;
 
-    bool& isReady = m_playerReadyState[m_myClientId];
-    isReady = !isReady;
+    const uint8_t myId = GetMyClientId();
+    const bool isReady = m_room.ToggleReady(myId);
 
-    m_tcpManager.SendPacket(PacketReady{
-        MakeHeader<PacketReady>(PacketType::Ready, m_myClientId),
+    m_connection.SendTcp(PacketReady{
+        MakeHeader<PacketReady>(PacketType::Ready, myId),
         isReady ? ReadyState::Ready : ReadyState::NotReady });
 }
 
 void MultiplayerManager::SendGameStartSignal()
 {
-    if (!IsOnlineMode() || m_isGameStarted) return;
+    if (!IsOnlineMode() || m_room.IsRaceStarted()) return;
 
     // 押しっぱなしでも、要求は一定間隔でしか送らない
     const uint32_t now = NetworkClock::NowMs();
@@ -320,119 +234,98 @@ void MultiplayerManager::SendGameStartSignal()
     m_lastStartRequestMs = now;
 
     // ここでは開始しない。サーバーが条件を確認して全員へ通知する
-    m_tcpManager.SendPacket(PacketReady{
-        MakeHeader<PacketReady>(PacketType::Ready, m_myClientId), ReadyState::StartGame });
+    m_connection.SendTcp(PacketReady{
+        MakeHeader<PacketReady>(PacketType::Ready, GetMyClientId()), ReadyState::StartGame });
 }
 
 void MultiplayerManager::ResetLobbyState()
 {
-    m_playersInRoom.clear();
-    m_playerReadyState.clear();
-    m_raceRoster.clear();
-    m_isGameStarted = false;
-
+    m_room.Clear();
     ClearRaceSyncState();
 }
 
 void MultiplayerManager::ResetForRematch()
 {
-    m_isGameStarted = false;
-    m_raceRoster.clear();
     ClearRaceSyncState();
 
-    // 自分の分だけ解除する（先に戻って準備完了した人の状態を消さないため）
-    m_playerReadyState[m_myClientId] = false;
+    // レースの並びを捨て、自分の準備だけを解除する（先に戻って準備完了した人の状態を消さないため）
+    m_room.ResetForRematch(GetMyClientId());
 
     // ロビーに戻ったことを伝える（全員が戻るとサーバーが次の入室を受け付ける）
     if (IsOnlineMode())
     {
-        m_tcpManager.SendPacket(MakeHeader<PacketHeader>(PacketType::LobbyReturn, m_myClientId));
+        m_connection.SendTcp(MakeHeader<PacketHeader>(PacketType::LobbyReturn, GetMyClientId()));
     }
-}
-
-int MultiplayerManager::GetReadyMemberCount() const
-{
-    int count = 0;
-    for (uint8_t id : m_playersInRoom)
-    {
-        if (IsPlayerReady(id)) ++count;
-    }
-    return count;
-}
-
-bool MultiplayerManager::IsPlayerReady(uint8_t id) const
-{
-    const auto it = m_playerReadyState.find(id);
-    return it != m_playerReadyState.end() && it->second;
-}
-
-bool MultiplayerManager::IsHost() const
-{
-    // サーバーと同じく、入室順の先頭をホストとする
-    return !m_playersInRoom.empty() && m_playersInRoom.front() == m_myClientId;
 }
 
 int MultiplayerManager::GetMyGridIndex() const
 {
     if (!IsOnlineMode()) return 0;
 
-    const int slot = GetRaceSlot(m_myClientId);
+    const int slot = GetRaceSlot(GetMyClientId());
     if (slot >= 0) return slot;
 
-    std::cout << "[Network Warning] My client ID (" << static_cast<int>(m_myClientId)
+    std::cout << "[Network Warning] My client ID (" << static_cast<int>(GetMyClientId())
         << ") is not in the race roster. Falling back to grid 0." << std::endl;
     return 0;
-}
-
-int MultiplayerManager::GetRaceSlot(uint8_t id) const
-{
-    const auto it = std::find(m_raceRoster.begin(), m_raceRoster.end(), id);
-    if (it == m_raceRoster.end()) return -1;
-
-    return static_cast<int>(std::distance(m_raceRoster.begin(), it));
 }
 
 // ============================================================
 // レース同期
 // ============================================================
-void MultiplayerManager::SyncGameState(ID3D11Device* device, const LocalCarSnapshot& local, const CarPartsTransforms& baseTransforms)
+void MultiplayerManager::ReceiveGameState()
 {
+    // 前のフレームの分を残さない（同じ状態を2回反映しないように）
+    m_arrivedCarStates.clear();
+
     if (!IsOnlineMode()) return;
 
-    const float dt = TimeManager::Instance().GetDeltaTime();
-
-    // 切断テスト中は送受信を止め、他車の予測移動だけを進める
+    // 切断テスト中は送受信を止める（他車の先読みは、ゲーム側で進み続ける）
     // 10秒以上続けるとサーバーから切断され、本物の切断と同じ流れを確認できる
-    if (m_diagnostics.IsSimulatingDisconnect())
-    {
-        UpdateNetworkCars(dt);
-        return;
-    }
+    if (m_diagnostics.IsSimulatingDisconnect()) return;
 
     UpdateConnection();
     if (!IsOnlineMode()) return;
 
-    // 送信レートを描画レートから切り離す
-    const float sendInterval = 1.0f / std::max(m_sendRateHz, 1.0f);
-    m_sendTimer += dt;
-    if (m_sendTimer >= sendInterval)
-    {
-        m_sendTimer = std::fmod(m_sendTimer, sendInterval);
-        SendLocalCarState(local);
-    }
-
     SendPingIfDue();
-    ReceiveUdp(dt);
+    ReceiveUdp(TimeManager::Instance().GetDeltaTime());
     QueueReceivedPackets();
-    ApplyDelayedPackets(device, local.transform.scale, baseTransforms);
-    UpdateNetworkCars(dt);
+
+    // 反映時刻が来た他車の状態を、ゲームの型に直して取り出す（反映と表示はゲーム側）
+    m_remoteCars.TakeDueStates(m_connection.GetClock(), m_room, m_arrivedCarStates);
+}
+
+void MultiplayerManager::SendLocalCar(const LocalCarSnapshot& local)
+{
+    if (!IsOnlineMode() || m_diagnostics.IsSimulatingDisconnect()) return;
+
+    // 物理がまだ一度も進んでいなければ、送る状態がない（最初のフレームは0ステップのことがある）
+    if (local.stateTimeMs == 0) return;
+
+    // 受け手が受け取るのと同じ形（1バイトの操作など）に直してから、受け手の画面での外れを測る
+    const PacketCarUpdate packet = BuildCarUpdate(local);
+    const RemoteMotion sentMotion = RemoteCarSync::ToMotion(packet);
+    const float drift = m_senderDeadReckoning.MeasureDrift(sentMotion, local.stateTimeMs);
+
+    // 送るかどうかは、物理のステップの時刻・操作の変化・受け手の画面での外れで決める（フレームの数では決めない）
+    const CarSendScheduler::Reason reason = m_sendScheduler.Decide(local.stateTimeMs, local.input, drift, local.nearestCarDistance);
+    if (reason == CarSendScheduler::Reason::None) return;
+
+    SendCarUpdate(packet);
+    m_senderDeadReckoning.OnSent(sentMotion, local.stateTimeMs);
+    m_sendScheduler.OnSent(local.stateTimeMs, local.input, reason, NetworkClock::NowMs());
+}
+
+void MultiplayerManager::SetCarParams(const CarPhysicsParams& params)
+{
+    m_senderDeadReckoning.SetCarParams(params);
 }
 
 void MultiplayerManager::NotifyLoadComplete()
 {
     if (!IsOnlineMode()) return;
 
-    m_tcpManager.SendPacket(MakeHeader<PacketHeader>(PacketType::LoadComplete, m_myClientId));
+    m_connection.SendTcp(MakeHeader<PacketHeader>(PacketType::LoadComplete, GetMyClientId()));
 }
 
 void MultiplayerManager::ReportFinish(uint32_t raceTimeMs)
@@ -441,8 +334,8 @@ void MultiplayerManager::ReportFinish(uint32_t raceTimeMs)
     m_hasReportedFinish = true;
 
     // 着順に関わるので、確実に届くTCPで送る
-    m_tcpManager.SendPacket(PacketFinishReport{
-        MakeHeader<PacketFinishReport>(PacketType::FinishReport, m_myClientId), raceTimeMs });
+    m_connection.SendTcp(PacketFinishReport{
+        MakeHeader<PacketFinishReport>(PacketType::FinishReport, GetMyClientId()), raceTimeMs });
 }
 
 std::optional<uint32_t> MultiplayerManager::GetGoLocalTime() const
@@ -453,27 +346,27 @@ std::optional<uint32_t> MultiplayerManager::GetGoLocalTime() const
 
 void MultiplayerManager::ClearRaceSyncState()
 {
-    m_networkCars.clear();
-    m_delayedCarUpdates = {};
+    // 預かり中のパケットと連番を捨てる（他車の車そのものは、ゲーム側が接続の状態を見て消す）
+    m_remoteCars.Clear();
+    m_arrivedCarStates.clear();
 
-    // 計測の履歴はレースごとに捨てる（集計はリセットするまで残す）
-    m_predictionMeter.ClearHistory();
-
-    m_sendTimer = 0.0f;
+    // 次のレースの最初の状態は、間隔を待たずに送る
+    m_sendScheduler.Reset();
+    m_senderDeadReckoning.Reset();
     m_hasGoTime = false;
     m_hasReportedFinish = false;
     m_raceResult.reset();
 }
 
-void MultiplayerManager::SendLocalCarState(const LocalCarSnapshot& local)
+PacketCarUpdate MultiplayerManager::BuildCarUpdate(const LocalCarSnapshot& local) const
 {
     PacketCarUpdate myCarData = {};
-    myCarData.header = MakeHeader<PacketCarUpdate>(PacketType::CarUpdate, m_myClientId);
+    myCarData.header = MakeHeader<PacketCarUpdate>(PacketType::CarUpdate, GetMyClientId());
 
     // 送信した瞬間ではなく「この状態を計算した時刻」を入れる（受け手の先読みが正確になる）
     // 物理がまだ一度も動いていなければ今の時刻を使う
     const uint32_t stateTimeMs = (local.stateTimeMs != 0) ? local.stateTimeMs : NetworkClock::NowMs();
-    myCarData.sendTimeMs = m_clockSync.ToServerMs(stateTimeMs);
+    myCarData.sendTimeMs = m_connection.GetClock().ToServerMs(stateTimeMs);
 
     myCarData.posX = local.transform.posX;
     myCarData.posY = local.transform.posY;
@@ -485,147 +378,77 @@ void MultiplayerManager::SendLocalCarState(const LocalCarSnapshot& local)
     myCarData.velX = local.velX;
     myCarData.velZ = local.velZ;
 
-    myCarData.steerAngle = local.steerAngle;
+    // 操作も送る（前輪の角度は受け手が操作から作るので、角度そのものは送らない）
+    myCarData.accelInput = EncodeInputAxis(local.input.accel);
+    myCarData.turnInput = EncodeInputAxis(local.input.turn);
+    myCarData.flags.isHandbrake = local.input.handbrake ? 1 : 0;
+
     myCarData.flags.isOnRoad = local.isOnRoad ? 1 : 0;
-    myCarData.flags.isHandbrake = local.isHandbrake ? 1 : 0;
     myCarData.flags.isFinished = local.isFinished ? 1 : 0;
     myCarData.raceProgress = local.raceProgress;
+    return myCarData;
+}
 
-    m_udpManager.SendPacket(myCarData);
+void MultiplayerManager::SendCarUpdate(const PacketCarUpdate& packet)
+{
+    // デバッグの改ざんテストは、この本物の状態をもとに1か所だけ変えて送る
+    m_lastSentCarUpdate = packet;
+
+    m_connection.SendUdp(packet);
     m_diagnostics.AddSentBytes(sizeof(PacketCarUpdate));
 }
 
 void MultiplayerManager::SendPingIfDue()
 {
-    // 入室が確定するまではサーバーに認証されていないので送らない
-    if (!IsInRoom(m_myClientId)) return;
-
-    const uint32_t now = NetworkClock::NowMs();
-    if (now - m_lastPingSentMs < m_clockSync.GetPingIntervalMs()) return;
-    m_lastPingSentMs = now;
-
-    // 送信時刻をパケットに入れて往復させる
-    const PacketPing ping{ MakeHeader<PacketPing>(PacketType::Ping, m_myClientId), now, 0 };
-    m_udpManager.SendPacket(ping);
-    m_diagnostics.AddSentBytes(sizeof(PacketPing));
+    if (m_connection.SendPingIfDue())
+    {
+        m_diagnostics.AddSentBytes(sizeof(PacketPing));
+    }
 }
 
 void MultiplayerManager::ReceiveUdp(float dt)
 {
+    // 受信と時計合わせは接続の担当。ここでは帯域とRTTを記録する
     m_received.Clear();
-    m_udpManager.ReceivePackets(m_received);
+    m_connection.ReceiveUdp(m_received);
 
+    // 帯域は届いたバイト数そのもので数える
     // 帯域の計測はロビーでもレース中でも毎フレーム行う
-    m_diagnostics.AddReceivedBytes(m_received.carUpdates.size() * sizeof(PacketCarUpdate));
-    m_diagnostics.AddReceivedBytes(m_received.pings.size() * sizeof(PacketPing));
+    m_diagnostics.AddReceivedBytes(m_received.receivedBytes);
     m_diagnostics.UpdateBandwidth(dt);
-
-    if (m_received.datagramCount == 0) return;
-
-    // UDPが届いていればサーバーは生きている
-    const uint32_t now = NetworkClock::NowMs();
-    m_lastServerResponseMs = now;
 
     for (const PacketPing& ping : m_received.pings)
     {
-        m_clockSync.AddSample(ping, now);
         m_diagnostics.OnPingReceived(ping.clientTimeMs);
     }
 }
 
 void MultiplayerManager::QueueReceivedPackets()
 {
-    // 人工レイテンシを再現するため、反映する時刻を付けて積む
-    const auto releaseTime = std::chrono::steady_clock::now() + m_diagnostics.GetSimulatedLatency();
+    // 悪い回線の再現はここで行い、他車の処理にはいつ反映するかだけを渡す
+    const auto now = std::chrono::steady_clock::now();
+    const uint8_t myId = GetMyClientId();
 
     for (const auto& pkt : m_received.carUpdates)
     {
-        if (pkt.header.clientId == m_myClientId) continue;
+        if (pkt.header.clientId == myId) continue;
         if (m_diagnostics.ShouldDropPacket()) continue;
 
-        m_delayedCarUpdates.push({ pkt, releaseTime });
-    }
-}
-
-void MultiplayerManager::ApplyDelayedPackets(ID3D11Device* device, float allScale, const CarPartsTransforms& baseTransforms)
-{
-    const auto now = std::chrono::steady_clock::now();
-    const uint32_t nowLocalMs = NetworkClock::NowMs();
-    const uint32_t nowServerMs = m_clockSync.ToServerMs(nowLocalMs);
-
-    // 先読みの誤差と一緒に残す条件（この端末に掛けている障害シミュレーション）
-    PredictionErrorMeter::Conditions conditions;
-    conditions.simulatedLatencyMs = static_cast<int>(m_diagnostics.GetSimulatedLatency().count());
-    conditions.simulatedDropRate = m_diagnostics.GetSimulatedDropRate();
-
-    while (!m_delayedCarUpdates.empty() && m_delayedCarUpdates.front().releaseTime <= now)
-    {
-        const PacketCarUpdate pkt = m_delayedCarUpdates.front().packet;
-        m_delayedCarUpdates.pop();
-
-        const uint8_t id = pkt.header.clientId;
-
-        // 退出した人の古い座標で車が復活しないよう、部屋にいないIDは無視する
-        if (!IsInRoom(id)) continue;
-
-        // 先読みの誤差を測る（サーバー時刻で比べるので、時計が合ってからだけ）
-        if (m_clockSync.IsSynced())
-        {
-            m_predictionMeter.OnPacket(id, RemotePrediction::FromPacket(pkt), pkt.sendTimeMs, nowServerMs, conditions);
-        }
-
-        auto it = m_networkCars.find(id);
-        if (it == m_networkCars.end())
-        {
-            auto newCar = std::make_unique<NetworkCar>();
-            newCar->Init(device, id, allScale,
-                baseTransforms.body, baseTransforms.wheelFL, baseTransforms.wheelFR,
-                baseTransforms.wheelRL, baseTransforms.wheelRR);
-
-            it = m_networkCars.emplace(id, std::move(newCar)).first;
-        }
-
-        it->second->UpdateFromPacket(pkt, GetPacketAgeMs(pkt, nowServerMs), nowLocalMs);
-    }
-}
-
-void MultiplayerManager::UpdateNetworkCars(float dt)
-{
-    const uint32_t nowLocalMs = NetworkClock::NowMs();
-
-    for (auto& [id, carPtr] : m_networkCars)
-    {
-        carPtr->Update(dt, nowLocalMs);
-    }
-}
-
-uint32_t MultiplayerManager::GetPacketAgeMs(const PacketCarUpdate& packet, uint32_t nowServerMs) const
-{
-    if (!m_clockSync.IsSynced()) return 0;
-
-    // 相手の時計がずれていると、未来の時刻（引き算で巨大な値）や極端に古い時刻になる
-    // その場合は先読みしない（車が飛ぶより、少し遅れて見える方が安全）
-    const uint32_t ageMs = nowServerMs - packet.sendTimeMs;
-    return (ageMs <= MAX_TRUSTED_PACKET_AGE_MS) ? ageMs : 0;
-}
-
-void MultiplayerManager::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj)
-{
-    const bool showGhost = m_diagnostics.IsGhostVisible();
-
-    for (auto& [id, car] : m_networkCars)
-    {
-        if (showGhost) car->DrawGhost(context, view, proj);
-        car->Draw(context, view, proj);
+        m_remoteCars.Enqueue(pkt, now + m_diagnostics.NextPacketDelay());
     }
 }
 
 void MultiplayerManager::DrawDebugGUI()
 {
-    m_diagnostics.DrawDebugGUI(m_udpManager, m_sendRateHz, m_clockSync);
+    // 座標をいつ送るか（決まった間隔・操作が変わったらすぐ送る）と、送った回数・古さ
+    m_sendScheduler.DrawDebugGUI();
 
-    // 他車の先読みがどれだけ外れたか
-    m_predictionMeter.DrawDebugGUI();
+    // 時計合わせ・悪い回線の再現・受信の検証・通信量
+    ImGui::Spacing();
+    m_diagnostics.DrawDebugGUI(m_connection.GetMalformedPacketCount(), m_connection.GetClock());
+
+    // 他車の受信（捨てた古いパケットの数）。先読みの切り替えと計測はゲーム側（RemoteCarManager）
+    m_remoteCars.DrawDebugGUI();
 
 #ifdef _DEBUG
     // ---- 不正対策の確認 ----
@@ -634,11 +457,29 @@ void MultiplayerManager::DrawDebugGUI()
     constexpr uint32_t FAKE_FINISH_TIME_MS = 5000;
 
     ImGui::Spacing();
-    ImGui::SeparatorText("Anti-Cheat Test");
-    ImGui::TextDisabled("Reports a finish time of %u ms right now.", static_cast<unsigned>(FAKE_FINISH_TIME_MS));
-    if (ImGui::Button("Send Fake Finish Report"))
+    ImGui::SeparatorText("不正対策の確認");
+    ImGui::TextDisabled("押すと、今すぐ %u ms でゴールしたと報告します", static_cast<unsigned>(FAKE_FINISH_TIME_MS));
+    if (ImGui::Button("偽のゴール報告を送る"))
     {
         DebugSendFakeFinishReport(FAKE_FINISH_TIME_MS);
+    }
+
+    // サーバーが弾けば、相手の画面の自車は何も変わらない（サーバーのログに Rejected が出る）
+    ImGui::TextDisabled("自車の状態を1か所だけ改ざんして1回送ります");
+    if (ImGui::Button("NaN の座標を送る"))
+    {
+        DebugSendTamperedCarUpdate(true);
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("ありえない速度を送る"))
+    {
+        DebugSendTamperedCarUpdate(false);
+    }
+    // トークンが違うUDPは、サーバーが中身を見る前に捨てる（サーバーのログに wrong session token と出る）
+    ImGui::TextDisabled("中身は本物のまま、トークンだけ違うものにして1回送ります");
+    if (ImGui::Button("違うトークンで座標を送る"))
+    {
+        DebugSendCarUpdateWithWrongToken();
     }
 #endif
 }
@@ -649,9 +490,57 @@ void MultiplayerManager::DebugSendFakeFinishReport(uint32_t raceTimeMs)
     if (!IsOnlineMode()) return;
 
     // 本物の報告（ReportFinish）と違い、送信済みかどうかを見ずに送る
-    m_tcpManager.SendPacket(PacketFinishReport{
-        MakeHeader<PacketFinishReport>(PacketType::FinishReport, m_myClientId), raceTimeMs });
+    m_connection.SendTcp(PacketFinishReport{
+        MakeHeader<PacketFinishReport>(PacketType::FinishReport, GetMyClientId()), raceTimeMs });
 
     std::cout << "[Debug] Sent a fake finish report: " << raceTimeMs << " ms" << std::endl;
+}
+
+void MultiplayerManager::DebugSendTamperedCarUpdate(bool breakPosition)
+{
+    if (!IsOnlineMode()) return;
+
+    // まだ一度も送っていなければ、もとにする本物の状態がない（空のまま送るとサーバーが黙って捨てる）
+    if (m_lastSentCarUpdate.header.type != PacketType::CarUpdate)
+    {
+        std::cout << "[Debug] No car update has been sent yet. Start the race first." << std::endl;
+        return;
+    }
+
+    // 秒速6万（最高速度の約17倍）。相手の画面では0.3秒の先読みで約1万8千先へ飛ぶ
+    constexpr float FAKE_VELOCITY_PER_FRAME = 1000.0f;
+
+    // 本物の最後の状態をもとに、1か所だけ変える（ほかの判定に引っかからないようにするため）
+    PacketCarUpdate tampered = m_lastSentCarUpdate;
+    if (breakPosition)
+    {
+        tampered.posX = std::numeric_limits<float>::quiet_NaN();
+    }
+    else
+    {
+        tampered.velX = FAKE_VELOCITY_PER_FRAME;
+        tampered.velZ = 0.0f;
+    }
+
+    m_connection.SendUdp(tampered);
+    std::cout << "[Debug] Sent a tampered car update: "
+        << (breakPosition ? "NaN position" : "impossible velocity") << std::endl;
+}
+
+void MultiplayerManager::DebugSendCarUpdateWithWrongToken()
+{
+    if (!IsOnlineMode()) return;
+
+    // まだ一度も送っていなければ、もとにする本物の状態がない
+    if (m_lastSentCarUpdate.header.type != PacketType::CarUpdate)
+    {
+        std::cout << "[Debug] No car update has been sent yet. Start the race first." << std::endl;
+        return;
+    }
+
+    // 中身は本物のまま、トークンだけ違うものにする（同じ回線の他人が、このIDを名乗った場合の再現）
+    m_connection.CorruptNextUdpTokenForTest();
+    m_connection.SendUdp(m_lastSentCarUpdate);
+    std::cout << "[Debug] Sent a car update with a wrong session token." << std::endl;
 }
 #endif

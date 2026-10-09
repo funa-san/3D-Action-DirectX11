@@ -1,15 +1,21 @@
 #include "CarController.h"
-#include "MultiplayerManager.h"
-#include "Sound.h"
 #include "NetworkClock.h"
+#include "MathUtility.h"
+#include "CarWheelAnimator.h"
+#include "FixedStepTimer.h"
 
 #include <imgui.h>
 #include <cmath>
+#include <cstdio>
 #include <algorithm>
+#include <iostream>
 
-void CarController::Init(TransformData* allOffset)
+CarController::CarController(TransformData* pose, uint8_t clientId)
+    : m_pAllOffset(pose)
+    , m_clientId(clientId)
 {
-    m_pAllOffset = allOffset;
+    // 最初のフレームで車が飛ばないよう、補間の起点も今の姿勢から始める
+    if (m_pAllOffset) m_prevPose = *m_pAllOffset;
 
     m_raceData.Init();
 
@@ -24,12 +30,17 @@ void CarController::Init(TransformData* allOffset)
     LoadConfig();
 }
 
-void CarController::FixedUpdate(float stepSec, uint32_t stepTimeMs)
+void CarController::FixedUpdate(const FixedStepInfo& step)
 {
-    UpdateInvincibleTimer(stepSec);
+    // 描く姿勢の補間の起点として、このステップの前の姿勢を残す
+    if (m_pAllOffset) m_prevPose = *m_pAllOffset;
 
-    // 操作できる時だけ入力を受け付ける
-    if (m_inputStrategy && m_isControlEnabled)
+    UpdateInvincibleTimer(step.sec);
+
+    // 操作は、GO の時刻から始まるステップから受け付ける
+    // （フレームの区切りで決めると、FPS によってステップ1〜2個ぶん早く・遅く動き出してしまう）
+    const bool isAfterStart = IsStepAfterControlStart(step);
+    if (m_inputStrategy && m_isControlEnabled && isAfterStart)
     {
         m_currentInput = m_inputStrategy->GetInput(m_pAllOffset);
     }
@@ -39,73 +50,57 @@ void CarController::FixedUpdate(float stepSec, uint32_t stepTimeMs)
         m_currentInput = CarInputState();
     }
 
+    // 動き出したステップが GO からどれだけずれていたかを1回だけ出す（どの端末も 0 前後になるのが正しい）
+    if (isAfterStart && !m_hasLoggedControlStart)
+    {
+        m_hasLoggedControlStart = true;
+
+        const float stepStartSinceGoMs =
+            static_cast<float>(static_cast<int32_t>(step.timeMs - *m_controlStartMs)) - step.sec * 1000.0f;
+        char text[32];
+        std::snprintf(text, sizeof(text), "%+.1f", stepStartSinceGoMs);
+        std::cout << "[Race] Input started at GO " << text << " ms" << std::endl;
+    }
+
     if (m_physics)
     {
-        m_physics->Update(stepSec, m_currentInput, m_pAllOffset, m_isOnRoad);
+        m_physics->Update(step.sec, m_currentInput, m_pAllOffset, m_isOnRoad);
 
         // この位置が表す時刻を残す（ゴールの瞬間の補間と、送信時刻に使う）
-        m_physicsTimeMs = stepTimeMs;
+        m_physicsTimeMs = step.timeMs;
     }
-
-    UpdateSound(stepSec);
 }
 
-void CarController::UpdateSound(float dt)
+bool CarController::IsStepAfterControlStart(const FixedStepInfo& step) const
 {
-    // 最初の1回だけ再生を開始
-    if (!m_isEngineSoundStarted)
-    {
-        Sound::Instance().Play(SOUND_LABEL::AcceleratorSE);
-        Sound::Instance().Play(SOUND_LABEL::CurveSE);
+    if (!m_controlStartMs) return false;
 
-        // 初期音量はゼロにしておく
-        Sound::Instance().SetVolume(SOUND_LABEL::AcceleratorSE, 0.0f);
-        Sound::Instance().SetVolume(SOUND_LABEL::CurveSE, 0.0f);
+    // このステップが始まる時刻と GO の差（32bit の時刻は一周するので、引き算してから符号付きにする）
+    const int32_t stepStartSinceGoMs =
+        static_cast<int32_t>(step.timeMs - *m_controlStartMs) - static_cast<int32_t>(FixedStepTimer::STEP_MS);
 
-        m_isEngineSoundStarted = true;
-    }
+    // GO から始まるステップは、丸めのずれで −1〜0 ms になる。1つ前のステップは約 −17 ms なので、半ステップで分ける
+    return stepStartSinceGoMs >= -static_cast<int32_t>(FixedStepTimer::STEP_MS / 2);
+}
 
-    // プレイヤーが操作可能な時だけ音を鳴らす
-    if (m_isControlEnabled && !m_raceData.IsFinished())
-    {
-        // アクセル音
-        if (m_currentInput.accel < -0.1f) 
-        {
-            m_accelVolume += dt * 3.0f; // 踏んだらすぐ鳴る
-        }
-        else {
-            m_accelVolume -= dt * 2.0f; // 離したら少しずつ余韻を残して消える
-        }
+TransformData CarController::GetRenderPose() const
+{
+    if (!m_pAllOffset) return TransformData{};
 
-        bool isSpeedEnough = (std::abs(GetForwardSpeed()) > 5.0f);
-        bool isSteering = (std::abs(m_currentInput.turn) > 0.05f);
+    // 物理は60Hz、描画はフレームごとなので、2つのステップの間を補間して描く
+    return MathUtility::LerpTransform(m_prevPose, *m_pAllOffset, m_renderAlpha);
+}
 
-        // ドリフト中か
-        bool isDrifting = isSpeedEnough && isSteering && m_currentInput.handbrake;
-
-        // ドリフト中だけカーブ音
-        if (isDrifting)
-        {
-            m_curveVolume += dt * 10.0f;
-        }
-        else
-        {
-            m_curveVolume -= dt * 6.0f;
-        }
-    }
-    else
-    {
-        m_accelVolume -= dt * 5.0f;
-        m_curveVolume -= dt * 5.0f;
-    }
-
-    // ボリュームを 0.0f ～ 1.0f に制限
-    m_accelVolume = std::clamp(m_accelVolume, 0.0f, 1.0f);
-    m_curveVolume = std::clamp(m_curveVolume, 0.0f, 1.0f);
-
-    // 実際の音量に適用 (全体的に音が大きすぎないように最大音量を調整)
-    Sound::Instance().SetVolume(SOUND_LABEL::AcceleratorSE, m_accelVolume * 0.6f);
-    Sound::Instance().SetVolume(SOUND_LABEL::CurveSE, m_curveVolume * 1.0f);
+CarMotionState CarController::GetMotionState() const
+{
+    // 物理で確定した入力を使う（ここで入力を読み直すと、操作不可の間もタイヤが動いてしまう）
+    CarMotionState state;
+    state.pose = GetRenderPose();
+    state.velocityX = GetVelocityX();
+    state.velocityZ = GetVelocityZ();
+    state.steerDeg = CarWheelAnimator::ToSteerDeg(m_currentInput.turn);
+    state.isHandbrake = m_currentInput.handbrake;
+    return state;
 }
 
 DirectX::XMFLOAT3 CarController::GetFrontBumperPos() const
@@ -155,32 +150,29 @@ std::array<DirectX::XMFLOAT3, 4> CarController::GetCarCorners() const
     return corners;
 }
 
-uint8_t CarController::GetId() const
-{
-    return MultiplayerManager::Instance().GetMyClientId();
-}
-
 void CarController::DrawDebugGUI()
 {
-    if (ImGui::CollapsingHeader("Car Physics (Speed & Drift)", ImGuiTreeNodeFlags_DefaultOpen))
+    // 見出しは呼び出し側（DebugUIManager の「車の挙動」）が付ける
+    if (!m_physics) return;
+
+    // 名前が切れないよう、スライダーは幅の55%にして残りを名前に使う
+    ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.55f);
+
+    ImGui::DragFloat("加速の強さ", m_physics->GetAccelPtr(), 0.01f);
+    ImGui::DragFloat("最高速度", m_physics->GetMaxSpeedPtr(), 0.5f);
+    ImGui::DragFloat("曲がる速さ", m_physics->GetTurnSpeedPtr(), 0.1f);
+
+    ImGui::SeparatorText("ドリフトと横滑り");
+    ImGui::TextDisabled("横滑りの残り方: 1 に近いほど滑り続ける");
+    ImGui::SliderFloat("通常時", m_physics->GetNormalFricPtr(), 0.0f, 1.0f);
+    ImGui::SliderFloat("滑り出した後", m_physics->GetDriftFricPtr(), 0.0f, 1.0f);
+    ImGui::SliderFloat("サイドブレーキ中", m_physics->GetHandbrakeFricPtr(), 0.0f, 1.0f);
+    ImGui::DragFloat("サイドブレーキ中の曲がり(倍)", m_physics->GetDriftOversteerPtr(), 0.1f);
+
+    ImGui::PopItemWidth();
+
+    if (ImGui::Button("車の設定を保存"))
     {
-        if (m_physics)
-        {
-            ImGui::DragFloat("Acceleration", m_physics->GetAccelPtr(), 0.01f);
-            ImGui::DragFloat("Max Speed", m_physics->GetMaxSpeedPtr(), 0.5f);
-            ImGui::DragFloat("Turn Speed (Base)", m_physics->GetTurnSpeedPtr(), 0.1f);
-
-            ImGui::Separator();
-            ImGui::Text("Drift & Friction Settings");
-            ImGui::SliderFloat("Normal Grip", m_physics->GetNormalFricPtr(), 0.0f, 1.0f);
-            ImGui::SliderFloat("Drift Slide", m_physics->GetDriftFricPtr(), 0.0f, 1.0f);
-            ImGui::SliderFloat("Handbrake Slide", m_physics->GetHandbrakeFricPtr(), 0.0f, 1.0f);
-            ImGui::DragFloat("Drift Turn Multiplier", m_physics->GetDriftOversteerPtr(), 0.1f);
-
-            if (ImGui::Button("Save Config"))
-            {
-                m_physics->SaveConfig("Asset/Config/car_physics.json");
-            }
-        }
+        m_physics->SaveConfig("Asset/Config/car_physics.json");
     }
 }

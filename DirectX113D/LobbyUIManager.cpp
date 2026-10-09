@@ -5,6 +5,7 @@
 #include "Sound.h"
 #include "TimeManager.h"
 #include "MathUtility.h"
+#include "JsonRead.h"
 
 #include <cmath>
 #include <imgui.h>
@@ -220,120 +221,130 @@ void LobbyUIManager::Draw(LobbyState state)
 void LobbyUIManager::DrawImGui(bool isModeSelected, bool isHost, bool isMeReady, int currentPlayers, int readyPlayers, int maxPlayers)
 {
 #ifdef _DEBUG
+    // 右側に固定したパネルに、ロビーの状態とUIの配置をまとめて出す（ゲーム画面には重ねない）
+    m_editorPanels.BeginInspector("ロビー");
+
     // ----------------------------------------
-    // ゲーム内案内用のImGui（プレイヤー向け）
+    // ロビーの状態（元は画面の中央に出していた案内）
     // ----------------------------------------
-    const ImGuiIO& io = ImGui::GetIO();
-    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f - 150.0f, io.DisplaySize.y * 0.5f - 100.0f), ImGuiCond_Once);
-    ImGui::SetNextWindowSize(ImVec2(300.0f, 220.0f), ImGuiCond_Once);
-
-    ImGui::Begin("Lobby Menu", nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize);
-
-    if (!isModeSelected)
+    if (ImGui::CollapsingHeader("ロビーの状態", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        ImGui::Text("--- Select Game Mode ---");
-        ImGui::Spacing(); ImGui::Spacing();
-        ImGui::Text("[Up/Down] Select Mode");
-        ImGui::Text("[Enter] Confirm");
-    }
-    else
-    {
-        ImGui::Text("--- Room Status ---");
-        ImGui::Text("Players in Room: %d / %d", currentPlayers, maxPlayers);
-        ImGui::Text("Ready Players  : %d / %d", readyPlayers, currentPlayers);
-        ImGui::Spacing();
-
-        // 進行度バー
-        float progress = static_cast<float>(readyPlayers) / static_cast<float>(currentPlayers > 0 ? currentPlayers : 1);
-        ImGui::ProgressBar(progress, ImVec2(-1, 0), "Ready Progress");
-        ImGui::Spacing();
-
-        // 自分の現在の状態を色付きで表示
-        if (isMeReady) 
+        if (!isModeSelected)
         {
-            ImGui::TextColored(ImVec4(0.0f, 1.0f, 0.0f, 1.0f), ">>> YOU ARE READY <<<");
-        }
-        else 
-        {
-            ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.0f, 1.0f), ">>> WAITING... <<<");
-        }
-        ImGui::Spacing();
-
-        // 権限に応じた操作案内
-        if (isHost)
-        {
-            if (isMeReady && readyPlayers == currentPlayers) 
-            {
-                ImGui::TextColored(ImVec4(0.0f, 1.0f, 1.0f, 1.0f), "[Host] ALL READY!\nPress [Space] or [LT]+[RT] to START!");
-            }
-            else
-            {
-                ImGui::Text("[Host] Press [Enter] to Ready/Cancel");
-            }
+            ImGui::TextUnformatted("--- モード選択 ---");
+            ImGui::Spacing(); ImGui::Spacing();
+            ImGui::TextUnformatted("[Up/Down] モードを選ぶ");
+            ImGui::TextUnformatted("[Enter] 決定");
         }
         else
         {
-            ImGui::Text("[Client] Press [Enter] to Ready/Cancel");
+            ImGui::TextUnformatted("--- 部屋の状態 ---");
+            ImGui::Text("部屋の人数: %d / %d", currentPlayers, maxPlayers);
+            ImGui::Text("準備完了　: %d / %d", readyPlayers, currentPlayers);
+            ImGui::Spacing();
+
+            // 準備完了の割合
+            float progress = static_cast<float>(readyPlayers) / static_cast<float>(currentPlayers > 0 ? currentPlayers : 1);
+            ImGui::ProgressBar(progress, ImVec2(-1, 0), "準備の進み具合");
+            ImGui::Spacing();
+
+            // 自分の現在の状態を色付きで表示
+            if (isMeReady)
+            {
+                ImGui::TextColored(ImVec4(0.0f, 1.0f, 0.0f, 1.0f), ">>> 準備完了 <<<");
+            }
+            else
+            {
+                ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.0f, 1.0f), ">>> 準備中… <<<");
+            }
+            ImGui::Spacing();
+
+            // 権限に応じた操作案内
+            if (isHost)
+            {
+                if (isMeReady && readyPlayers == currentPlayers)
+                {
+                    ImGui::TextColored(ImVec4(0.0f, 1.0f, 1.0f, 1.0f), "[ホスト] 全員そろいました！\n[Space] か [LT]+[RT] でスタート");
+                }
+                else
+                {
+                    ImGui::TextUnformatted("[ホスト] [Enter] で準備完了／取り消し");
+                }
+            }
+            else
+            {
+                ImGui::TextUnformatted("[参加者] [Enter] で準備完了／取り消し");
+            }
         }
     }
-    ImGui::End();
-    // ----------------------------------------
-    // 開発者設定用のImGui
-    // ----------------------------------------
-    ImGui::Begin("Lobby UI Setup");
 
-    if (ImGui::CollapsingHeader("Start Prompt UI (Host)", ImGuiTreeNodeFlags_DefaultOpen))
+    // ----------------------------------------
+    // UIの配置（開発者用）
+    // ----------------------------------------
+    ImGui::SeparatorText("UIの配置");
+
+    // 名前が切れないよう、スライダーは幅の55%にして残りを名前に使う
+    // 同じ名前は ## の後ろで区別する（画面には ## より前だけが出る）
+    ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.55f);
+
+    if (ImGui::CollapsingHeader("スタートの案内（ホスト）", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        ImGui::DragFloat2("Prompt Pos", &m_startPromptPos.x, 1.0f);
-        ImGui::DragFloat2("Prompt Scale", &m_startPromptScale.x, 0.01f);
+        ImGui::DragFloat2("位置##Prompt", &m_startPromptPos.x, 1.0f);
+        ImGui::DragFloat2("拡大率##Prompt", &m_startPromptScale.x, 0.01f);
     }
 
-    if (ImGui::CollapsingHeader("Solo Mode UI", ImGuiTreeNodeFlags_DefaultOpen))
+    if (ImGui::CollapsingHeader("ソロのボタン", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        ImGui::DragFloat2("Solo Target Pos", &m_soloTargetPos.x, 1.0f);
-        ImGui::DragFloat2("Solo Scale", &m_soloScale.x, 0.01f);
+        ImGui::DragFloat2("止まる位置##Solo", &m_soloTargetPos.x, 1.0f);
+        ImGui::DragFloat2("拡大率##Solo", &m_soloScale.x, 0.01f);
     }
-    if (ImGui::CollapsingHeader("Multi Mode UI", ImGuiTreeNodeFlags_DefaultOpen))
+    if (ImGui::CollapsingHeader("マルチのボタン", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        ImGui::DragFloat2("Multi Target Pos", &m_multiTargetPos.x, 1.0f);
-        ImGui::DragFloat2("Multi Scale", &m_multiScale.x, 0.01f);
+        ImGui::DragFloat2("止まる位置##Multi", &m_multiTargetPos.x, 1.0f);
+        ImGui::DragFloat2("拡大率##Multi", &m_multiScale.x, 0.01f);
     }
-    if (ImGui::CollapsingHeader("Player Bars UI", ImGuiTreeNodeFlags_DefaultOpen))
+    if (ImGui::CollapsingHeader("プレイヤーの帯", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        ImGui::DragFloat2("Bar Scale (All)", &m_playerBarScale.x, 0.01f);
+        ImGui::DragFloat2("拡大率（全員）##Bar", &m_playerBarScale.x, 0.01f);
         ImGui::Spacing(); ImGui::Separator();
 
         for (int i = 0; i < 4; ++i)
         {
+            // PushID で区切っているので、この中は4人とも同じ名前でよい
             ImGui::PushID(i);
-            std::string prefix = "Player " + std::to_string(i + 1);
+            const std::string prefix = "プレイヤー " + std::to_string(i + 1);
 
             ImGui::TextColored(ImVec4(1, 1, 0, 1), "%s", prefix.c_str());
-            ImGui::DragFloat2(" Bar Pos", &m_playerBarTargetPos[i].x, 1.0f);
+            ImGui::DragFloat2("帯の止まる位置", &m_playerBarTargetPos[i].x, 1.0f);
 
             ImGui::Spacing();
-            ImGui::DragFloat2(" Wait Text Offset", &m_waitTextOffset[i].x, 1.0f);
-            ImGui::DragFloat(" Wait Text Scale", &m_waitTextScale[i], 0.01f);
+            ImGui::DragFloat2("「待機中」の位置のずれ", &m_waitTextOffset[i].x, 1.0f);
+            ImGui::DragFloat("「待機中」の拡大率", &m_waitTextScale[i], 0.01f);
 
             ImGui::Spacing();
-            ImGui::DragFloat2(" Ready Text Offset", &m_readyTextOffset[i].x, 1.0f);
-            ImGui::DragFloat(" Ready Text Scale", &m_readyTextScale[i], 0.01f);
+            ImGui::DragFloat2("「準備完了」の位置のずれ", &m_readyTextOffset[i].x, 1.0f);
+            ImGui::DragFloat("「準備完了」の拡大率", &m_readyTextScale[i], 0.01f);
 
             ImGui::Separator();
             ImGui::PopID();
         }
     }
 
-    ImGui::DragFloat("Animation Speed", &m_uiLerpSpeed, 0.01f, 0.01f, 1.0f);
+    ImGui::DragFloat("アニメーションの速さ", &m_uiLerpSpeed, 0.01f, 0.01f, 1.0f);
+
+    ImGui::PopItemWidth();
     ImGui::Separator();
 
-    if (ImGui::Button("Save Config to JSON", ImVec2(200, 30))) { SaveConfig(); }
-    if (ImGui::Button("Replay Animation", ImVec2(200, 30))) {
+    if (ImGui::Button("ロビーの配置をJSONに保存", ImVec2(-1, 30))) { SaveConfig(); }
+    if (ImGui::Button("登場アニメーションを再生", ImVec2(-1, 30)))
+    {
         m_soloCurrentPos = { 4000.0f, m_soloTargetPos.y };
         m_multiCurrentPos = { 4000.0f, m_multiTargetPos.y };
         for (int i = 0; i < 4; ++i) m_playerBarCurrentPos[i] = { -2000.0f, m_playerBarTargetPos[i].y };
     }
-    ImGui::End();
+
+    m_editorPanels.EndInspector();
+    m_editorPanels.DrawConsole();
 #endif
 }
 
@@ -356,6 +367,7 @@ void LobbyUIManager::SetupRematchAnimation()
         // y座標は初期化時のまま（m_playerBarTargetPos[i].y）にしておく
     }
 }
+
 
 void LobbyUIManager::SaveConfig()
 {
@@ -383,50 +395,36 @@ void LobbyUIManager::SaveConfig()
 
 void LobbyUIManager::LoadConfig()
 {
-    std::ifstream file(m_lobbyConfigPath);
-    if (!file.is_open()) return;
-
+    // ファイルが無い・壊れている時は、既定値のまま起動する
     json j;
-    try { file >> j; }
-    catch (...) { return; }
+    if (!JsonRead::LoadFile(m_lobbyConfigPath, j)) return;
 
-    if (j.contains("startPrompt")) {
-        m_startPromptPos = { j["startPrompt"]["pos"][0], j["startPrompt"]["pos"][1] };
-        m_startPromptScale = { j["startPrompt"]["scale"][0], j["startPrompt"]["scale"][1] };
-    }
-    if (j.contains("solo")) {
-        m_soloTargetPos = { j["solo"]["targetPos"][0], j["solo"]["targetPos"][1] };
-        m_soloScale = { j["solo"]["scale"][0], j["solo"]["scale"][1] };
-    }
-    if (j.contains("multi")) {
-        m_multiTargetPos = { j["multi"]["targetPos"][0], j["multi"]["targetPos"][1] };
-        m_multiScale = { j["multi"]["scale"][0], j["multi"]["scale"][1] };
-    }
-    if (j.contains("bars")) {
-        for (int i = 0; i < 4; ++i)
+    // 形の違う項目は読み飛ばす（手で書き換えたファイルでも落ちない）
+    const json& startPrompt = JsonRead::Child(j, "startPrompt");
+    JsonRead::Float2(JsonRead::Child(startPrompt, "pos"), m_startPromptPos);
+    JsonRead::Float2(JsonRead::Child(startPrompt, "scale"), m_startPromptScale);
+
+    const json& solo = JsonRead::Child(j, "solo");
+    JsonRead::Float2(JsonRead::Child(solo, "targetPos"), m_soloTargetPos);
+    JsonRead::Float2(JsonRead::Child(solo, "scale"), m_soloScale);
+
+    const json& multi = JsonRead::Child(j, "multi");
+    JsonRead::Float2(JsonRead::Child(multi, "targetPos"), m_multiTargetPos);
+    JsonRead::Float2(JsonRead::Child(multi, "scale"), m_multiScale);
+
+    const json& bars = JsonRead::Child(j, "bars");
+    for (size_t i = 0; i < m_playerBarTargetPos.size(); ++i)
+    {
+        if (JsonRead::Float2(JsonRead::Element(JsonRead::Child(bars, "pos"), i), m_playerBarTargetPos[i]))
         {
-            if (j["bars"].contains("pos") && j["bars"]["pos"].size() > i) {
-                m_playerBarTargetPos[i].x = j["bars"]["pos"][i][0];
-                m_playerBarTargetPos[i].y = j["bars"]["pos"][i][1];
-                if (m_playerBarTargetPos[i].x < 0.0f) m_playerBarTargetPos[i].x = 640.0f;
-            }
-
-            if (j["bars"].contains("waitTextOffset") && j["bars"]["waitTextOffset"].size() > i) {
-                m_waitTextOffset[i] = { j["bars"]["waitTextOffset"][i][0], j["bars"]["waitTextOffset"][i][1] };
-            }
-            if (j["bars"].contains("waitTextScale") && j["bars"]["waitTextScale"].size() > i) {
-                m_waitTextScale[i] = j["bars"]["waitTextScale"][i];
-            }
-
-            if (j["bars"].contains("readyTextOffset") && j["bars"]["readyTextOffset"].size() > i) {
-                m_readyTextOffset[i] = { j["bars"]["readyTextOffset"][i][0], j["bars"]["readyTextOffset"][i][1] };
-            }
-            if (j["bars"].contains("readyTextScale") && j["bars"]["readyTextScale"].size() > i) {
-                m_readyTextScale[i] = j["bars"]["readyTextScale"][i];
-            }
+            // 画面の左の外に置かれた値は使わず、中央に戻す
+            if (m_playerBarTargetPos[i].x < 0.0f) m_playerBarTargetPos[i].x = 640.0f;
         }
-        if (j["bars"].contains("scale")) {
-            m_playerBarScale = { j["bars"]["scale"][0], j["bars"]["scale"][1] };
-        }
+
+        JsonRead::Float2(JsonRead::Element(JsonRead::Child(bars, "waitTextOffset"), i), m_waitTextOffset[i]);
+        JsonRead::Float(JsonRead::Element(JsonRead::Child(bars, "waitTextScale"), i), m_waitTextScale[i]);
+        JsonRead::Float2(JsonRead::Element(JsonRead::Child(bars, "readyTextOffset"), i), m_readyTextOffset[i]);
+        JsonRead::Float(JsonRead::Element(JsonRead::Child(bars, "readyTextScale"), i), m_readyTextScale[i]);
     }
+    JsonRead::Float2(JsonRead::Child(bars, "scale"), m_playerBarScale);
 }

@@ -34,6 +34,11 @@ private:
     UINT m_backBufferHeight = 720;
     ScreenLayout m_screenLayout;
 
+    // 終了処理で「初期化できた分だけ」を戻すための記録
+    bool m_isComInitialized = false; ///< COM を初期化したか
+    bool m_isTimerPeriodSet = false; ///< タイマーの精度を上げたか
+    bool m_isTerminated = false;     ///< 終了処理を済ませたか（二重に呼ばれても1回だけ行う）
+
     /**
      * @brief アプリケーションのメインループ（1フレームの処理）
      * @return bool 実行を継続する場合はtrue、終了要求があればfalse
@@ -45,12 +50,26 @@ private:
      */
     void UpdateBackBufferSize();
 
+    /**
+     * @brief ゲーム画面を置く場所を決める（右側のエディタのパネルを除いた所に、縦横比を保って収める）
+     * @param reservedRightWidth 右側でパネルが使っている幅（ピクセル）
+     */
+    void UpdateScreenLayout(float reservedRightWidth);
+
+    /**
+     * @brief デバイス・スワップチェーン・バックバッファのビューを作る
+     * @details 性能の高いGPU → Windows が選ぶ既定のGPU → ソフトウェア描画（WARP）の順に試す
+     * @return 作れたら true
+     */
+    bool CreateDeviceAndSwapChain();
+
 public:
     /**
      * @brief ウィンドウの作成とDirectX11デバイスの初期化を行う
      * @param hInst アプリケーションのインスタンスハンドル
+     * @return 起動を続けられるなら true（false なら Loop を呼ばずに Terminate する）
      */
-    void Init(HINSTANCE hInst);
+    bool Init(HINSTANCE hInst);
 
     /**
      * @brief メッセージループを開始し、GameLoopを毎フレーム呼び出す
@@ -58,7 +77,7 @@ public:
     void Loop();
 
     /**
-     * @brief アプリケーション終了時のクリーンアップ処理
+     * @brief アプリケーション終了時のクリーンアップ処理（初期化の途中で失敗していても、できた分だけ戻す）
      */
     void Terminate();
 

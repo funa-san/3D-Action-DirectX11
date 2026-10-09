@@ -1,4 +1,4 @@
-#include "NetworkCollisionManager.h"
+#include "RemoteCarCollision.h"
 #include "CollisionDetector.h"
 #include "CarController.h"
 
@@ -12,27 +12,33 @@ namespace
     constexpr float REMOTE_BOX_MARGIN = 10.0f; ///< 他車の判定を少し大きくする量（予測の誤差を吸収する）
 }
 
-void NetworkCollisionManager::ResolveCollisions(CarController& localCar, const TransformData& localOffset,
-    const RemoteCarMap& remoteCars, float stepSec)
+void RemoteCarCollision::Resolve(CarController& localCar, const TransformData& localPose,
+    const RemoteCarManager::CarMap& remoteCars, const FixedStepInfo& step)
 {
     // ゴールした車はすり抜ける
     if (localCar.GetRaceData().IsFinished()) return;
 
-    const float frames = stepSec * 60.0f;
+    const float frames = step.sec * RemotePrediction::FRAMES_PER_SEC;
     const float halfLength = CarController::CAR_HALF_LENGTH;
     const float halfWidth = CarController::CAR_HALF_WIDTH;
 
+    // CreateOBB2D は「半分の幅・半分の長さ」を受け取る（2倍して渡すと車2台分の箱になる）
     const OBB2D myBox = CollisionDetector::CreateOBB2D(
-        localOffset.posX, localOffset.posZ, localOffset.rotY, halfWidth * 2.0f, halfLength * 2.0f);
+        localPose.posX, localPose.posZ, localPose.rotY, halfWidth, halfLength);
 
-    for (const auto& [id, car] : remoteCars)
+    for (const auto& [id, remote] : remoteCars)
     {
+        const RemoteCarDrive& car = *remote.drive;
+
         // ゴール済みの車と、通信が途絶えて見えていない車とはぶつからない
-        if (car->IsFinished() || car->IsTimeout()) continue;
+        if (car.IsFinished() || car.IsTimeout()) continue;
+
+        // 自車と同じ時刻の他車で判定する（表示と同じ計算なので、見えている動きともずれない）
+        const RemoteMotion other = car.GetMotionAt(step.timeMs);
 
         const OBB2D otherBox = CollisionDetector::CreateOBB2D(
-            car->GetPosX(), car->GetPosZ(), car->GetRotY(),
-            (halfWidth + REMOTE_BOX_MARGIN) * 2.0f, (halfLength + REMOTE_BOX_MARGIN) * 2.0f);
+            other.posX, other.posZ, other.yawDeg,
+            halfWidth + REMOTE_BOX_MARGIN, halfLength + REMOTE_BOX_MARGIN);
 
         if (!CollisionDetector::CheckOBBCollision(myBox, otherBox)) continue;
 
@@ -50,9 +56,9 @@ void NetworkCollisionManager::ResolveCollisions(CarController& localCar, const T
         // めり込みは自車だけを押し出して解消する（相手は相手の画面で同じことをする）
         localCar.ShiftPosition(normalX * SEPARATION_SPEED * frames, normalZ * SEPARATION_SPEED * frames);
 
-        // 近づく向きの速さが衝突の強さ
-        const float relVelX = localCar.GetVelocityX() - car->GetVelX();
-        const float relVelZ = localCar.GetVelocityZ() - car->GetVelZ();
+        // 近づく向きの速さが衝突の強さ（他車の速度は秒速なので、自車と同じ 1/60秒あたりに直す）
+        const float relVelX = localCar.GetVelocityX() - other.velX / RemotePrediction::FRAMES_PER_SEC;
+        const float relVelZ = localCar.GetVelocityZ() - other.velZ / RemotePrediction::FRAMES_PER_SEC;
         const float impactSpeed = -(relVelX * normalX + relVelZ * normalZ);
 
         // 離れていく接触と、無敵時間中は弾かない

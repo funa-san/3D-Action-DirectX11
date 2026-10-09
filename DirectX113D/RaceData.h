@@ -45,7 +45,7 @@ public:
     void SetRankLocked(bool locked) { m_isRankLocked = locked; } ///< 順位の固定を設定する
 
 private:
-    int m_currentLap = 1;             ///< 表示用の周回数
+    int m_currentLap = 0;             ///< 表示用の周回数
     int m_virtualLap = 0;             ///< 進行度の計算用の周回数
     float m_currentLapTime = 0.0f;    ///< 今の周の経過時間
     float m_bestLapTime = 9999.9f;    ///< ベストラップ

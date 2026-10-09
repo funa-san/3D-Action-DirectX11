@@ -1,104 +1,68 @@
 /**
  * @file GameServer.h
- * @brief TCP（進行管理）とUDP（リアルタイム中継）を扱う専用サーバー
- * @details 入室・開始・GOの時刻・着順・切断はサーバーが決め、車の座標は検証してから中継する
+ * @brief 専用サーバーの本体（担当ごとのクラスを持ち、1ティックで呼ぶ順番だけを決める）
+ * @details
+ * 入室・開始・GO の時刻・着順・切断はサーバーが決め、車の座標は検証してから中継する。
+ * 中身は担当ごとに分けてある
+ * - ServerSockets   : Winsock と、UDP・TCP の待ち受けソケット
+ * - ClientSessions  : 接続中の人の一覧（受信・生存確認・切断）
+ * - MatchRoom       : 部屋と試合の決まりごと（通信を知らない）
+ * - MatchController : 試合に関わる TCP のやり取りと、GO・着順・退出の通知
+ * - UdpRelay        : UDP の本人確認・Ping への返事・車の状態の検証と中継
  */
 #pragma once
 #include <winsock2.h>
-#include <array>
-#include <memory>
-#include <vector>
-#include "TcpSession.h"
+#include <cstdint>
+#include <optional>
+#include "ClientSessions.h"
+#include "MatchController.h"
 #include "MatchRoom.h"
-#include "ClientIdAllocator.h"
-#include "GameStateValidator.h"
+#include "ServerSockets.h"
+#include "UdpRelay.h"
 
 class GameServer
 {
 public:
     GameServer() = default;
-    ~GameServer() { Cleanup(); }
 
+    // 各担当がお互いを参照で持っているので、コピーしない
     GameServer(const GameServer&) = delete;
     GameServer& operator=(const GameServer&) = delete;
 
     /**
-     * @brief ソケットを準備する
-     * @param port 待ち受けポート（TCP/UDP共通）
-     * @return 成功したら true
+     * @brief ソケットを開き、部屋の決まりを設定する
+     * @param port 待ち受けるポート（TCP と UDP で同じ番号）
+     * @param officialCarParamsHash 公式の車の性能のハッシュ（空なら、最初に入った人の値が部屋の基準になる）
+     * @return 開けたら true
      */
-    bool Init(uint16_t port);
+    bool Init(uint16_t port, std::optional<uint32_t> officialCarParamsHash);
 
     /// @brief メインループを回す（終了するまで戻らない）
     void Run();
 
 private:
-    static constexpr long TICK_INTERVAL_MS = 50;             ///< 定期処理の間隔
-    static constexpr uint64_t HEARTBEAT_INTERVAL_MS = 1000;  ///< 生存確認を送る間隔
-    static constexpr uint64_t CONNECTION_TIMEOUT_MS = 10000; ///< 無通信で切断とみなす時間
-    static constexpr uint64_t JOIN_TIMEOUT_MS = 5000;        ///< Joinを待つ上限
-    static constexpr size_t MAX_CONNECTIONS = 16;            ///< 同時接続数の上限（select の監視上限対策）
-    static constexpr int MAX_DATAGRAMS_PER_TICK = 256;       ///< 1回で読むUDPの上限
+    static constexpr long TICK_INTERVAL_MS = 50; ///< 何も届かなくても、この間隔で定期処理を回す
 
     uint16_t m_port = 0;
-    bool m_isWinsockStarted = false;
-    SOCKET m_tcpListenSocket = INVALID_SOCKET;
-    SOCKET m_udpSocket = INVALID_SOCKET;
 
-    std::vector<std::unique_ptr<TcpSession>> m_tcpClients; ///< 接続中のセッション
-    MatchRoom m_room;                                      ///< 部屋の状態
+    // メンバーは宣言した順に作られ、逆の順に壊される。
+    // ソケット（Winsock）を最初に作って最後に壊すので、接続を全部閉じてから WSACleanup される
+    ServerSockets m_sockets;                         ///< Winsock とソケット
+    ClientSessions m_sessions;                       ///< 接続中の人の一覧
+    MatchRoom m_room;                                ///< 部屋と試合の状態
+    MatchController m_match{ m_room, m_sessions };  ///< 試合の TCP のやり取り
+    UdpRelay m_udp{ m_sockets, m_sessions, m_room }; ///< UDP の本人確認と中継
 
-    std::array<sockaddr_in, MAX_PLAYERS> m_udpClients{};   ///< UDPの送信先（IDが添字）
-    std::array<bool, MAX_PLAYERS> m_udpClientActive{};     ///< UDPの送信先が有効か
-
-    ClientIdAllocator m_idAllocator;
-    GameStateValidator m_stateValidator;
-
-    uint64_t m_lastHeartbeatMs = 0;
-    uint64_t m_lastSpoofLogMs = 0;
-    uint64_t m_lastCheatLogMs = 0;
-
-    bool SetupSockets(uint16_t port); ///< UDP/TCPソケットを作る
-    void Cleanup();                   ///< すべてのソケットを閉じる
-
-    // ---- 接続・受信 ----
-    void HandleNewConnection(uint64_t nowMs);                                                 ///< 新しいTCP接続を受け付ける
-    void HandleTcpData(TcpSession& session, uint64_t nowMs);                                  ///< TCPを読み切ってパケットを処理する
-    void HandleUdpData(uint64_t nowMs);                                                       ///< UDPを読み切る
-    void HandleDatagram(const char* data, int size, const sockaddr_in& from, uint64_t nowMs); ///< UDPを1件処理する
-
-    // ---- TCPパケット ----
-    void ProcessTcpPacket(TcpSession& session, const std::vector<char>& packet, uint64_t nowMs);   ///< 種類ごとに振り分ける
-    void HandleJoinPacket(TcpSession& session, const std::vector<char>& packet);                   ///< 入室要求
-    void HandleReadyPacket(TcpSession& session, const std::vector<char>& packet, uint64_t nowMs);  ///< 準備状態・開始要求
-    void HandleFinishReport(TcpSession& session, const std::vector<char>& packet, uint64_t nowMs); ///< ゴールタイムの報告
-    void RejectJoin(TcpSession& session, JoinRejectReason reason);                                 ///< 入室を断って切断する
-
-    // ---- 定期処理・切断 ----
-    void UpdateConnections(uint64_t nowMs);             ///< 生存確認の送信とタイムアウト判定
-    void UpdateRaceStart(uint64_t nowMs);               ///< 条件がそろったらGOの時刻を配る
-    void UpdateRaceResult(uint64_t nowMs);              ///< 条件がそろったら着順を配る
-    void RemoveClosedSessions();                        ///< 切断予約されたセッションを消す
-    void OnSessionClosed(const TcpSession& session);    ///< 切断した人を部屋から外して通知する
-    void LogIfReturnedToLobby(MatchPhase before) const; ///< ロビーに戻ったらログを出す
-
-    /// @brief IDから入室済みのセッションを探す
-    TcpSession* FindSessionById(uint8_t id);
+    void PrintStartupInfo() const; ///< 起動時の設定を表示する
 
     /**
-     * @brief 入室済みの全員へTCPで送る
-     * @param exclude 送らない相手（nullptr なら全員）
+     * @brief 何か届くか、一定時間たつまで待つ
+     * @param readfds 読めるようになったソケット（中で作り直す）
+     * @param writefds 書けるようになったソケット（中で作り直す）
+     * @return 待てたら true（select が失敗したら false）
      */
-    template <typename T>
-    void BroadcastTcp(const T& packet, const TcpSession* exclude = nullptr)
-    {
-        for (auto& session : m_tcpClients)
-        {
-            if (!session->IsJoined() || session->ShouldClose() || session.get() == exclude) continue;
-            session->Send(packet);
-        }
-    }
+    bool WaitForEvents(fd_set& readfds, fd_set& writefds) const;
 
-    /// @brief 指定したID以外の全員へUDPで送る
-    void BroadcastUdp(const char* data, int size, uint8_t excludeId);
+    void AcceptNewClient(uint64_t nowMs);            ///< 新しい TCP 接続を受け取り、一覧に加える
+    void OnSessionClosed(const TcpSession& session); ///< 切断した人を部屋と UDP から外す
 };

@@ -5,6 +5,7 @@
 #include "TransformData.h"
 #include "StageManager.h"
 #include "Sprite2D.h"
+#include "EditorPanels.h"
 
 #include <vector>
 #include <memory>
@@ -24,18 +25,10 @@ private:
     std::vector<std::unique_ptr<GameObject>> m_gameObjects;
     GameObject* m_skyBoxObject = nullptr;
     GameObject* m_cameraObject = nullptr;
-    std::shared_ptr<CameraComponent> m_cameraComp;
+    CameraComponent* m_cameraComp = nullptr; ///< カメラ（持ち主はカメラの GameObject）
     std::unique_ptr<StageManager> m_stageManager;
     DirectX::XMMATRIX m_view;
     DirectX::XMMATRIX m_proj;
-
-
-    // 車体と4つのタイヤのモデル
-    GameObject* m_titleCar = nullptr;
-    GameObject* m_wheelFL = nullptr;
-    GameObject* m_wheelFR = nullptr;
-    GameObject* m_wheelRL = nullptr;
-    GameObject* m_wheelRR = nullptr;
 
     // 2D UI
     std::unique_ptr<Sprite2D> m_titleLogo;
@@ -43,11 +36,8 @@ private:
     float m_alphaTimer = 0.0f; // ボタン点滅用タイマー
 
     std::map<std::string, TransformData> m_objectTransforms;
-    TransformData* m_pTransCar = nullptr;
-    TransformData* m_pTransFL = nullptr;
-    TransformData* m_pTransFR = nullptr;
-    TransformData* m_pTransRL = nullptr;
-    TransformData* m_pTransRR = nullptr;
+    // 展示の車（車体とタイヤをまとめた1台）
+    GameObject* m_titleCar = nullptr;
     TransformData m_allOffset;
 
 
@@ -64,6 +54,9 @@ private:
 
     const std::string m_titleConfigPath = "Asset/Config/title_config.json"; // 保存先
 
+
+    EditorPanels m_editorPanels; ///< 右側の設定パネルと、ゲーム画面の下のコンソール（デバッグビルドのみ）
+
     // 設定の保存と読み込み関数
     void SaveConfig();
     void LoadConfig();
@@ -73,4 +66,7 @@ public:
     void Update() override;
     void Draw(ID3D11DeviceContext* context) override;
     void DrawUI(ID3D11DeviceContext* context) override;
+
+    /// @brief 右側の設定パネルが使っている幅（リリースビルドでは描かないので 0）
+    float GetEditorPanelWidth() const override { return m_editorPanels.GetPanelWidth(); }
 };

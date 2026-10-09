@@ -1,5 +1,6 @@
 #pragma once
 #include "Component.h"
+#include "CarMotion.h"
 #include "GameObject.h"
 #include "TransformData.h"
 #include "RaceData.h"
@@ -9,14 +10,18 @@
 
 #include <memory>
 #include <array>
+#include <optional>
 
 /**
  * @class CarController
- * @brief 自車の状態管理と各コンポーネントへの処理委譲を行うメインクラス
- * @details Fat Controllerを避けるため、実際の物理演算は CarPhysics に、
- * 描画計算は CarVisualComponent に委譲し、本クラスは進行役に徹します。
+ * @brief 自車を「入力と物理」で動かすコンポーネント（自車の GameObject に付ける）
+ * @details
+ * 物理演算は CarPhysics に任せ、このクラスは入力・物理・レースの記録の進行役に徹する。
+ * 見た目は同じ GameObject に付いた CarModelComponent が、ICarMotionSource を通して姿勢を読んで描く。
+ * 音は CarSoundComponent が、このクラスの状態を読んで鳴らす。
+ * 物理は固定間隔（FixedUpdate）で進め、描く姿勢は直前のステップとの間を補間して渡す。
  */
-class CarController : public Component, public IRaceVehicle
+class CarController : public Component, public ICarMotionSource, public IRaceVehicle
 {
 private:
     // 多段ヒット防止の残り無敵時間
@@ -30,31 +35,39 @@ private:
     std::unique_ptr<ICarInput> m_inputStrategy;
     std::unique_ptr<CarPhysics> m_physics;
 
-    TransformData* m_pAllOffset = nullptr;
+    TransformData* m_pAllOffset = nullptr; ///< 物理が動かす姿勢（判定・通信はこちらを使う）
+    TransformData m_prevPose;              ///< 直前の物理ステップの姿勢（描く姿勢の補間の起点）
+    float m_renderAlpha = 1.0f;            ///< 直前のステップから今のステップまでの、どこを描くか（0〜1）
+
+    uint8_t m_clientId = 0; ///< 持ち主のID（同じ進行度の時に順位を決めるのに使う）
 
     CarInputState m_currentInput;
 
-    bool m_isControlEnabled = false; ///< プレイヤーの操作を受け付けるかどうかのフラグ
-    uint32_t m_physicsTimeMs = 0;    ///< 今の位置を計算した時刻（ゴールした瞬間の補間に使う）
-
-    // サウンドの音量を滑らかに変化させるための変数
-    float m_accelVolume = 0.0f;
-    float m_curveVolume = 0.0f;
-    // 音がスタートしたかどうかを記録するフラグ
-    bool m_isEngineSoundStarted = false;
-
-    void UpdateSound(float dt);
-
-public:
-    static constexpr float CAR_HALF_LENGTH = 70.0f;
-    static constexpr float CAR_HALF_WIDTH = 35.0f;
-    static constexpr float BUMPER_OFFSET_Z = 70.0f;
+    bool m_isControlEnabled = false;          ///< プレイヤーの操作を受け付けるかどうかのフラグ
+    std::optional<uint32_t> m_controlStartMs; ///< 操作が効き始める時刻（GO）。まだ決まっていなければ空
+    bool m_hasLoggedControlStart = false;     ///< 動き出したステップの時刻をログに出したか
+    uint32_t m_physicsTimeMs = 0;             ///< 今の位置を計算した時刻（ゴールした瞬間の補間に使う）
 
     /**
-     * @brief コントローラーの初期化とコンポーネントの生成を行う
-     * @param allOffset 車両のルートとなるトランスフォームデータ
+     * @brief このステップで操作を受け付けるか（GO の時刻から始まるステップか）
+     * @details
+     * ステップは「1ステップ前からこの時刻まで」を進めるので、始まりの時刻が GO 以降なら受け付ける。
+     * 刻みは GO にそろえてあるが、ms に丸める分の 1〜2ms のずれがあるので、半ステップの幅で見分ける
+     * @param step このステップの時間と、表す時刻
+     * @return 受け付けるなら true
      */
-    void Init(TransformData* allOffset);
+    bool IsStepAfterControlStart(const FixedStepInfo& step) const;
+public:
+    static constexpr float CAR_HALF_LENGTH = 140.0f;
+    static constexpr float CAR_HALF_WIDTH = 70.0f;
+    static constexpr float BUMPER_OFFSET_Z = 140.0f;
+
+    /**
+     * @brief 物理・入力・レースの記録を準備する
+     * @param pose 物理が動かす姿勢（持ち主はシーン。スタート位置に置いてから渡す）
+     * @param clientId 持ち主のID（通信の窓口に聞きに行かずに済むよう、作る時にもらう）
+     */
+    CarController(TransformData* pose, uint8_t clientId);
 
     /**
      * @brief 操作戦略（プレイヤー操作/AI操作）を動的に切り替える
@@ -69,11 +82,23 @@ public:
     const RaceData& GetRaceData() const { return m_raceData; }
 
     /**
-     * @brief 入力と物理を1ステップ進める（固定間隔で呼ぶ）
-     * @param stepSec 1ステップの時間（秒）
-     * @param stepTimeMs このステップが表す時刻（ゴールの補間と送信時刻に使う）
+     * @brief 入力と物理を1ステップ進める（固定間隔で呼ばれる）
+     * @param step 1ステップの時間と、このステップが表す時刻（ゴールの補間と送信時刻に使う）
      */
-    void FixedUpdate(float stepSec, uint32_t stepTimeMs);
+    void FixedUpdate(const FixedStepInfo& step) override;
+
+    /**
+     * @brief 描く姿勢を、直前のステップと今のステップの間のどこにするかを決める
+     * @param alpha 0 で直前のステップ、1 で今のステップ（FixedStepTimer::GetAlpha の値）
+     */
+    void SetRenderAlpha(float alpha) { m_renderAlpha = alpha; }
+
+    /// @brief 描く姿勢（2つの物理ステップの間を補間したもの）
+    TransformData GetRenderPose() const;
+
+    /// @brief 見た目の部品へ渡す状態（ICarMotionSource の実装）
+    CarMotionState GetMotionState() const override;
+
     void DrawDebugGUI();
 
     void SaveConfig() { if (m_physics) m_physics->SaveConfig("Asset/Config/car_physics.json"); }
@@ -113,13 +138,15 @@ public:
 
     // --- IRaceVehicle の実装 ---
     float GetRaceProgress() const override { return m_raceData.GetTotalProgress(); } ///< スタートからの進行度
-    uint8_t GetId() const override;                                                  ///< 自分のID
+    uint8_t GetId() const override { return m_clientId; }                            ///< 自分のID
+    bool IsFinished() const override { return m_raceData.IsFinished(); }             ///< 完走したか
 
     // --- 外部取得用ゲッター ---
     float GetForwardSpeed() const { return m_physics ? m_physics->GetForwardSpeed() : 0.0f; }
     float GetVelocityX() const { return m_physics ? m_physics->GetVelocityX() : 0.0f; }
     float GetVelocityZ() const { return m_physics ? m_physics->GetVelocityZ() : 0.0f; }
-    
+    float GetMaxSpeed() const { return m_physics ? m_physics->GetParams().maxSpeed : 0.0f; } ///< 最高速
+
     /**
      * @brief 車体の向きに沿って前進している速さを返す（バック中・停止中は0）
      */
@@ -135,7 +162,8 @@ public:
     bool IsDrifting() const { return m_physics ? m_physics->IsDrifting() : false; }
     float GetLateralSpeed() const { return m_physics ? m_physics->GetLateralSpeed() : 0.0f; }
 
-    float GetSteer() const { return m_currentInput.turn * -30.0f; }
+    /// @brief 最後の物理ステップで使った操作（車輪の見た目と、他車への送信に使う）
+    const CarInputState& GetCurrentInput() const { return m_currentInput; }
 
     /**
      * @brief サイドブレーキが引かれているか（他車へ同期して後輪をロックさせるため）
@@ -143,4 +171,11 @@ public:
     bool IsHandbrake() const { return m_currentInput.handbrake; }
     void SetControlEnabled(bool enabled) { m_isControlEnabled = enabled; }
     bool IsControlEnabled() const { return m_isControlEnabled; }
+
+    /**
+     * @brief 操作が効き始める時刻を決める（GO の時刻）
+     * @details フレームの区切りではなく、物理のステップの時刻で判定する（FPS に関係なく、全員同じ時刻から動き出す）
+     * @param localMs GO のローカル時刻
+     */
+    void SetControlStartTime(uint32_t localMs) { m_controlStartMs = localMs; }
 };

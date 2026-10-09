@@ -5,6 +5,7 @@
  */
 #pragma once
 #include <cstdint>
+#include <optional>
 #include <vector>
 #include "Packet.h"
 
@@ -44,14 +45,36 @@ public:
     };
 
     /**
+     * @brief 公式の車の性能を決める（サーバーの起動時に渡された値）
+     * @details 決めた後は、最初に入る人も含めて全員がこの値と同じでなければ入れない
+     * @param carParamsHash 公式の車の性能のハッシュ
+     */
+    void SetOfficialCarParamsHash(uint32_t carParamsHash) { m_officialCarParamsHash = carParamsHash; }
+
+    /// @brief 公式の車の性能のハッシュ（決まっていなければ空）
+    std::optional<uint32_t> GetOfficialCarParamsHash() const { return m_officialCarParamsHash; }
+
+    /**
+     * @brief 今この部屋に入るのに必要な車の性能のハッシュ
+     * @return 公式の値があればそれ、無ければ最初に入った人の値（部屋が空なら空 = 誰でも入れる）
+     */
+    std::optional<uint32_t> GetRequiredCarParamsHash() const;
+
+    /**
      * @brief 入室できるか判定する
+     * @param carParamsHash 入りたい人の車の性能のハッシュ
      * @param outReason できない場合の理由
      * @return 入室できるなら true
      */
-    bool CanJoin(JoinRejectReason& outReason) const;
+    bool CanJoin(uint32_t carParamsHash, JoinRejectReason& outReason) const;
 
-    /// @brief 参加者を末尾に追加する
-    void AddMember(uint8_t id);
+    /**
+     * @brief 参加者を末尾に追加する
+     * @details 公式の値が無い時は、部屋が空の時に入った人（ホスト）の車の性能を、この部屋の基準にする
+     * @param id 参加者のID
+     * @param carParamsHash 車の性能のハッシュ
+     */
+    void AddMember(uint8_t id, uint32_t carParamsHash);
 
     /// @brief 参加者を取り除く
     void RemoveMember(uint8_t id);
@@ -120,6 +143,8 @@ public:
 private:
     std::vector<Member> m_members;
     MatchPhase m_phase = MatchPhase::Lobby;
+    std::optional<uint32_t> m_officialCarParamsHash; ///< 公式の車の性能（サーバーの起動時に渡された値。無ければ空）
+    uint32_t m_firstMemberCarParamsHash = 0;         ///< 公式の値が無い時の基準（部屋が空の時に入った人の値）
     uint64_t m_raceStartedMs = 0;      ///< 開始を決めた時刻
     uint64_t m_goTimeMs = 0;           ///< GOのサーバー時刻
     bool m_isCountdownStarted = false; ///< カウントダウンを送ったか

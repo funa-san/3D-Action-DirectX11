@@ -16,7 +16,7 @@ class GameConfig
 public:
     static void SaveTransformConfig(
         const std::string& savePath,
-        const std::shared_ptr<CameraComponent>& camera,
+        const CameraComponent* camera,
         const TransformData& allOffset,
         const std::map<std::string, TransformData>& objectTransforms);
 

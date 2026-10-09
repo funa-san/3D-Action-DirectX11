@@ -4,7 +4,7 @@
 #include <array>
 #include <cmath>
 
-bool MatchRoom::CanJoin(JoinRejectReason& outReason) const
+bool MatchRoom::CanJoin(uint32_t carParamsHash, JoinRejectReason& outReason) const
 {
     // レース中は途中参加も再入室も受け付けない
     if (m_phase != MatchPhase::Lobby)
@@ -19,11 +19,33 @@ bool MatchRoom::CanJoin(JoinRejectReason& outReason) const
         return false;
     }
 
+    // 他車の外挿は「全員が同じ車の性能で走る」前提なので、部屋の基準と違う設定では入れない
+// （car_physics.json を書き換えて性能を上げた人も入れない。ただしハッシュそのものを偽る相手は防げない）
+    const std::optional<uint32_t> required = GetRequiredCarParamsHash();
+    if (required && carParamsHash != *required)
+    {
+        outReason = JoinRejectReason::CarSettingsMismatch;
+        return false;
+    }
+
     return true;
 }
 
-void MatchRoom::AddMember(uint8_t id)
+std::optional<uint32_t> MatchRoom::GetRequiredCarParamsHash() const
 {
+    // 公式の値があれば、それが正しい値（最初に入る人も比べる。改造した人がホストになって基準を決めることはできない）
+    if (m_officialCarParamsHash) return m_officialCarParamsHash;
+
+    // 公式の値が無ければ、最初に入った人の値が基準（開発中に車の性能を調整しながら試すため）
+    if (!m_members.empty()) return m_firstMemberCarParamsHash;
+    return std::nullopt;
+}
+
+void MatchRoom::AddMember(uint8_t id, uint32_t carParamsHash)
+{
+    // 公式の値が無い時は、部屋が空の時に入った人（ホスト）の車の性能を、この部屋の基準にする
+    if (!m_officialCarParamsHash && m_members.empty()) m_firstMemberCarParamsHash = carParamsHash;
+
     Member member;
     member.id = id;
     m_members.push_back(member);

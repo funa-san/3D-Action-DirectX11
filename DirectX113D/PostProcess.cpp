@@ -1,5 +1,7 @@
 #include "PostProcess.h"
 
+#include <iostream>
+#include <string>
 #include <algorithm>
 #include <d3dcompiler.h>
 #include <imgui.h>
@@ -15,6 +17,21 @@ namespace
     constexpr UINT BLOOM_DOWNSCALE = 4;
 
     /**
+   * @brief ワイド文字の文字列を、ログに出せる UTF-8 の文字列にする
+   * @param text 変換する文字列
+   * @return UTF-8 の文字列（変換できなければ空）
+   */
+    std::string ToUtf8(const wchar_t* text)
+    {
+        const int size = WideCharToMultiByte(CP_UTF8, 0, text, -1, nullptr, 0, nullptr, nullptr);
+        if (size <= 1) return {};
+
+        std::string result(static_cast<size_t>(size - 1), '\0');
+        WideCharToMultiByte(CP_UTF8, 0, text, -1, result.data(), size, nullptr, nullptr);
+        return result;
+    }
+
+    /**
      * @brief .cso を読み込んでピクセルシェーダーを生成する
      */
     bool CreatePSFromFile(ID3D11Device* device, const wchar_t* path, ID3D11PixelShader** outPS)
@@ -22,9 +39,7 @@ namespace
         Microsoft::WRL::ComPtr<ID3DBlob> blob;
         if (FAILED(D3DReadFileToBlob(path, blob.GetAddressOf())))
         {
-            OutputDebugStringW(L"[PostProcess] Failed to load shader: ");
-            OutputDebugStringW(path);
-            OutputDebugStringW(L"\n");
+            std::cout << "[PostProcess Error] Failed to load shader: " << ToUtf8(path) << std::endl;
             return false;
         }
         return SUCCEEDED(device->CreatePixelShader(blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, outPS));
@@ -62,7 +77,7 @@ bool PostProcess::Init(ID3D11Device* device, UINT width, UINT height)
     Microsoft::WRL::ComPtr<ID3DBlob> pVSBlob;
     if (FAILED(D3DReadFileToBlob(L"Asset/Shader/VS_FullScreen.cso", pVSBlob.GetAddressOf())))
     {
-        OutputDebugStringA("[PostProcess] Failed to load VS_FullScreen.cso\n");
+        std::cout << "[PostProcess Error] Failed to load VS_FullScreen.cso" << std::endl;
         return false;
     }
     if (FAILED(device->CreateVertexShader(pVSBlob->GetBufferPointer(), pVSBlob->GetBufferSize(), nullptr, m_pFullScreenVS.GetAddressOf())))
@@ -231,34 +246,40 @@ void PostProcess::SetSpeed(float normalized)
 
 void PostProcess::DrawDebugGUI()
 {
-    ImGui::Checkbox("Enable Post Process", &m_settings.enabled);
+    ImGui::Checkbox("ポストプロセスを使う", &m_settings.enabled);
 
     if (!m_settings.enabled)
     {
-        ImGui::TextDisabled("(post process is bypassed)");
+        ImGui::TextDisabled("（ポストプロセスを通さずに表示中）");
         return;
     }
 
-    ImGui::SeparatorText("Bloom");
-    ImGui::SliderFloat("Threshold", &m_settings.bloomThreshold, 0.0f, 2.0f);
-    ImGui::SliderFloat("Knee", &m_settings.bloomKnee, 0.01f, 1.0f);
-    ImGui::SliderFloat("Intensity", &m_settings.bloomIntensity, 0.0f, 2.0f);
-    ImGui::SliderFloat("Stretch (Anamorphic)", &m_settings.bloomStretch, 1.0f, 6.0f);
+    // 名前が切れないよう、スライダーは幅の55%にして残りを名前に使う
+    // （途中で return する上の分岐より後で Push し、最後に必ず Pop する）
+    ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.55f);
 
-    ImGui::SeparatorText("Tone / Grade");
-    ImGui::SliderFloat("Exposure", &m_settings.exposure, 0.1f, 3.0f);
-    ImGui::SliderFloat("Saturation", &m_settings.saturation, 0.0f, 2.0f);
-    ImGui::SliderFloat("Contrast", &m_settings.contrast, 0.5f, 2.0f);
-    ImGui::SliderFloat("Teal & Orange", &m_settings.gradeStrength, 0.0f, 1.0f);
+    ImGui::SeparatorText("ブルーム（明るい部分のにじみ）");
+    ImGui::SliderFloat("光り始める明るさ", &m_settings.bloomThreshold, 0.0f, 2.0f);
+    ImGui::SliderFloat("境目のなめらかさ", &m_settings.bloomKnee, 0.01f, 1.0f);
+    ImGui::SliderFloat("にじみの強さ", &m_settings.bloomIntensity, 0.0f, 2.0f);
+    ImGui::SliderFloat("横への伸び", &m_settings.bloomStretch, 1.0f, 6.0f);
 
-    ImGui::SeparatorText("Speed Effects");
-    ImGui::SliderFloat("Radial Blur", &m_settings.speedBlurScale, 0.0f, 3.0f);
-    ImGui::SliderFloat("Blur Inner Radius", &m_settings.blurInnerRadius, 0.0f, 0.9f);
-    ImGui::SliderFloat("Chromatic Aberration", &m_settings.chromaticAberration, 0.0f, 3.0f);
+    ImGui::SeparatorText("色調");
+    ImGui::SliderFloat("露出", &m_settings.exposure, 0.1f, 3.0f);
+    ImGui::SliderFloat("彩度", &m_settings.saturation, 0.0f, 2.0f);
+    ImGui::SliderFloat("コントラスト", &m_settings.contrast, 0.5f, 2.0f);
+    ImGui::SliderFloat("ティール＆オレンジ", &m_settings.gradeStrength, 0.0f, 1.0f);
+
+    ImGui::SeparatorText("速度の演出");
+    ImGui::SliderFloat("放射ブラーの強さ", &m_settings.speedBlurScale, 0.0f, 3.0f);
+    ImGui::SliderFloat("ブラーなしの中心", &m_settings.blurInnerRadius, 0.0f, 0.9f);
+    ImGui::SliderFloat("色収差の強さ", &m_settings.chromaticAberration, 0.0f, 3.0f);
 
     // 実際に効いている量を確認できるようにする
-    ImGui::Text("Scene Speed: %.2f", m_speedNormalized);
-    ImGui::SliderFloat("Preview Speed", &m_debugSpeedOverride, 0.0f, 1.0f);
+    ImGui::Text("今の速度（演出の量）: %.2f", m_speedNormalized);
+    ImGui::SliderFloat("プレビュー用の速度", &m_debugSpeedOverride, 0.0f, 1.0f);
+
+    ImGui::PopItemWidth();
 }
 
 namespace PostProcessAccess

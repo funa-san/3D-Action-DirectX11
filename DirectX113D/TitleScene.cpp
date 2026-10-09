@@ -7,12 +7,14 @@
 #include "SpriteManager.h"
 #include "GameConfig.h"
 #include "SceneTransitionData.h"
-#include "ShowcaseCarComponent.h"
+#include "CarFactory.h"
+#include "TurntableComponent.h"
 #include "Sound.h"
 #include "TimeManager.h"
 #include "LightingManager.h"
 #include "PostProcess.h"
 #include "GraphicsConfig.h"
+#include "JsonRead.h"
 
 #include <algorithm>
 #include <imgui.h>
@@ -27,7 +29,7 @@ void TitleScene::Init(ID3D11Device* device)
 
     // 背景(SkyBox)とマップ(StageManager)の初期化
     auto skyBox = std::make_unique<GameObject>();
-    skyBox->AddComponent<SkyBoxComponent>()->InitSkyBox(device, L"Asset/Texture/Sky.dds");
+    skyBox->AddComponent<SkyBoxComponent>(device);
     m_skyBoxObject = skyBox.get(); // ポインタを保存
     m_gameObjects.push_back(std::move(skyBox)); // 実家へ登録
     m_stageManager = std::make_unique<StageManager>();
@@ -39,49 +41,13 @@ void TitleScene::Init(ID3D11Device* device)
     float dummyDist, dummyHeight;
     GameConfig::LoadTransformConfig("Asset/Config/transform.json", dummyEye, dummyTarget, dummyDist, dummyHeight, m_allOffset, m_objectTransforms);
 
-    // ロード直後に、mapのメモリアドレスを取得しておく（O(1)アクセスの準備）
-    m_pTransCar = &m_objectTransforms["Car"];
-    m_pTransFL = &m_objectTransforms["Wheel_FL"];
-    m_pTransFR = &m_objectTransforms["Wheel_FR"];
-    m_pTransRL = &m_objectTransforms["Wheel_RL"];
-    m_pTransRR = &m_objectTransforms["Wheel_RR"];
-
-    //  3Dモデルの初期化
-    ModelType* carModel = ModelFactory::Instance().GetType(device, "Asset/Model/Carbody.mymesh");
-    ModelType* wheelModel = ModelFactory::Instance().GetType(device, "Asset/Model/wheel.mymesh");
-
-    auto titleCar = std::make_unique<GameObject>(carModel);
+    // 展示の車（1台 = 1つの GameObject。組み立ては CarFactory に任せる）
+    auto titleCar = CarFactory::CreateShowroomCar(device, m_allOffset, m_objectTransforms);
     m_titleCar = titleCar.get();
-
-    auto showcaseComp = m_titleCar->AddComponent<ShowcaseCarComponent>();
-    showcaseComp->Setup(m_allOffset);
-    showcaseComp->AddPart(m_titleCar, *m_pTransCar);
-
     m_gameObjects.push_back(std::move(titleCar));
 
-    auto wheelFL = std::make_unique<GameObject>(wheelModel);
-    m_wheelFL = wheelFL.get();
-    showcaseComp->AddPart(m_wheelFL, *m_pTransFL); // タイヤを登録
-    m_gameObjects.push_back(std::move(wheelFL));
-
-    auto wheelFR = std::make_unique<GameObject>(wheelModel);
-    m_wheelFR = wheelFR.get();
-    showcaseComp->AddPart(m_wheelFR, *m_pTransFR); // タイヤを登録
-    m_gameObjects.push_back(std::move(wheelFR));
-
-    auto wheelRL = std::make_unique<GameObject>(wheelModel);
-    m_wheelRL = wheelRL.get();
-    showcaseComp->AddPart(m_wheelRL, *m_pTransRL); // タイヤを登録
-    m_gameObjects.push_back(std::move(wheelRL));
-
-    auto wheelRR = std::make_unique<GameObject>(wheelModel);
-    m_wheelRR = wheelRR.get();
-    showcaseComp->AddPart(m_wheelRR, *m_pTransRR); // タイヤを登録
-    m_gameObjects.push_back(std::move(wheelRR));
-
     auto cameraObj = std::make_unique<GameObject>();
-    m_cameraComp = cameraObj->AddComponent<CameraComponent>();
-    m_cameraComp->InitCamera(1280.0f, 720.0f);
+    m_cameraComp = cameraObj->AddComponent<CameraComponent>(1280.0f, 720.0f);
     m_cameraObject = cameraObj.get();
     m_gameObjects.push_back(std::move(cameraObj));
 
@@ -156,7 +122,7 @@ void TitleScene::Update()
         m_buttonPos.x -= m_transitionUiSpeed * dt; // 左へ動かす
 
         // 車を回転させる
-        auto showcaseComp = m_titleCar->GetComponent<ShowcaseCarComponent>();
+        auto showcaseComp = m_titleCar->GetComponent<TurntableComponent>();
         if (showcaseComp)
         {
             float currentSpeed = showcaseComp->GetSpinSpeed() + 1080.0f * dt;
@@ -178,10 +144,6 @@ void TitleScene::Update()
             data.stageManager = std::move(m_stageManager);
 
             data.titleCar = m_titleCar;
-            data.wheelFL = m_wheelFL;
-            data.wheelFR = m_wheelFR;
-            data.wheelRL = m_wheelRL;
-            data.wheelRR = m_wheelRR;
 
             data.objectTransforms = m_objectTransforms;
             data.allOffset = m_allOffset;
@@ -202,16 +164,16 @@ void TitleScene::Update()
         m_pressButton->SetColor(1.0f, 1.0f, 1.0f, 0.3f + (alpha * 0.7f));
     }
 
-    // ImGuiでのパラメータ調整
+    // ImGuiでのパラメータ調整（右側に固定したパネルに出し、ゲーム画面の下にコンソールを置く）
 #ifdef _DEBUG
-    ImGui::Begin("Title Scene Setup");
+    m_editorPanels.BeginInspector("タイトル画面の設定");
 
-    if (ImGui::CollapsingHeader("Lighting", ImGuiTreeNodeFlags_DefaultOpen))
+    if (ImGui::CollapsingHeader("ライティング", ImGuiTreeNodeFlags_DefaultOpen))
     {
         LightingManager::Instance().DrawDebugGUI();
     }
 
-    if (ImGui::CollapsingHeader("Post Process", ImGuiTreeNodeFlags_DefaultOpen))
+    if (ImGui::CollapsingHeader("ポストプロセス", ImGuiTreeNodeFlags_DefaultOpen))
     {
         if (auto* pp = PostProcessAccess::Get())
         {
@@ -219,40 +181,48 @@ void TitleScene::Update()
         }
     }
 
-    if (ImGui::Button("Save Graphics to JSON", ImVec2(200, 30)))
+    // ライティングとポストプロセスは graphics.json にまとめて保存する
+    if (ImGui::Button("グラフィックの設定をJSONに保存", ImVec2(-1, 30)))
     {
         GraphicsConfig::Save("Asset/Config/graphics.json");
     }
 
-    if (ImGui::CollapsingHeader("Camera Setup", ImGuiTreeNodeFlags_DefaultOpen))
+    // 名前が切れないよう、スライダーは幅の55%にして残りを名前に使う
+    // 同じ名前は ## の後ろで区別する（画面には ## より前だけが出る）
+    ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.55f);
+
+    if (ImGui::CollapsingHeader("カメラ", ImGuiTreeNodeFlags_DefaultOpen))
     {
         DirectX::XMFLOAT3& eye = m_cameraComp->GetEye();
         DirectX::XMFLOAT3& target = m_cameraComp->GetTarget();
-        ImGui::DragFloat3("Camera Eye", &eye.x, 1.0f);
-        ImGui::DragFloat3("Camera Target", &target.x, 1.0f);
+        ImGui::DragFloat3("視点##TitleCamera", &eye.x, 1.0f);
+        ImGui::DragFloat3("注視点##TitleCamera", &target.x, 1.0f);
     }
 
-    if (ImGui::CollapsingHeader("UI Setup (Logo)", ImGuiTreeNodeFlags_DefaultOpen))
+    if (ImGui::CollapsingHeader("ロゴ", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        ImGui::DragFloat2("Logo Pos (X, Y)", &m_logoPos.x, 1.0f);
-        ImGui::DragFloat2("Logo Scale", &m_logoScale.x, 0.01f);
+        ImGui::DragFloat2("位置 (X, Y)##Logo", &m_logoPos.x, 1.0f);
+        ImGui::DragFloat2("拡大率##Logo", &m_logoScale.x, 0.01f);
     }
 
-    if (ImGui::CollapsingHeader("UI Setup (Button)", ImGuiTreeNodeFlags_DefaultOpen))
+    if (ImGui::CollapsingHeader("「PRESS A BUTTON」の表示", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        ImGui::DragFloat2("Button Pos (X, Y)", &m_buttonPos.x, 1.0f);
-        ImGui::DragFloat2("Button Scale", &m_buttonScale.x, 0.01f);
+        ImGui::DragFloat2("位置 (X, Y)##PressButton", &m_buttonPos.x, 1.0f);
+        ImGui::DragFloat2("拡大率##PressButton", &m_buttonScale.x, 0.01f);
     }
+
+    ImGui::PopItemWidth();
 
     ImGui::Separator();
-    // セーブボタン
 
-    if (ImGui::Button("Save Config to JSON", ImVec2(200, 30)))
+    // カメラとロゴの配置は title_config.json に保存する
+    if (ImGui::Button("タイトル画面の配置をJSONに保存", ImVec2(-1, 30)))
     {
         SaveConfig();
     }
 
-    ImGui::End();
+    m_editorPanels.EndInspector();
+    m_editorPanels.DrawConsole();
 #endif
 
     // 現在のUI変数をスプライトに適用する
@@ -284,12 +254,14 @@ void TitleScene::Update()
 
 void TitleScene::Draw(ID3D11DeviceContext* context)
 {
-    // 3D描画（ポストプロセスの対象）
+    // 3D描画
+    m_stageManager->Draw(context, m_view, m_proj);
+
+    // 空と車
     for (auto& obj : m_gameObjects)
     {
         obj->Draw(context, m_view, m_proj);
     }
-    m_stageManager->Draw(context, m_view, m_proj);
 }
 
 void TitleScene::DrawUI(ID3D11DeviceContext* context)
@@ -328,35 +300,23 @@ void TitleScene::SaveConfig()
     }
 }
 
-// 追加：JSONからのロード処理 
+// JSONからのロード処理
 void TitleScene::LoadConfig()
 {
-    std::ifstream file(m_titleConfigPath);
-    if (!file.is_open()) return; // ファイルがなければ何もしない（デフォルト値が使われる）
-
+    // ファイルが無い・壊れている時は、既定値のまま起動する
     json j;
-    try {
-        file >> j;
-    }
-    catch (...) {
-        return; // パースエラー時も安全にスルー
-    }
+    if (!JsonRead::LoadFile(m_titleConfigPath, j)) return;
 
-    // カメラの復元
-    if (j.contains("camera")) {
-        m_cameraComp->GetEye() = { j["camera"]["eye"][0], j["camera"]["eye"][1], j["camera"]["eye"][2] };
-        m_cameraComp->GetTarget() = { j["camera"]["target"][0], j["camera"]["target"][1], j["camera"]["target"][2] };
-    }
+    // 形の違う項目は読み飛ばす（手で書き換えたファイルでも落ちない）
+    const json& camera = JsonRead::Child(j, "camera");
+    JsonRead::Float3(JsonRead::Child(camera, "eye"), m_cameraComp->GetEye());
+    JsonRead::Float3(JsonRead::Child(camera, "target"), m_cameraComp->GetTarget());
 
-    // ロゴの復元
-    if (j.contains("logo")) {
-        m_logoPos = { j["logo"]["pos"][0], j["logo"]["pos"][1] };
-        m_logoScale = { j["logo"]["scale"][0], j["logo"]["scale"][1] };
-    }
+    const json& logo = JsonRead::Child(j, "logo");
+    JsonRead::Float2(JsonRead::Child(logo, "pos"), m_logoPos);
+    JsonRead::Float2(JsonRead::Child(logo, "scale"), m_logoScale);
 
-    // ボタンの復元
-    if (j.contains("button")) {
-        m_buttonPos = { j["button"]["pos"][0], j["button"]["pos"][1] };
-        m_buttonScale = { j["button"]["scale"][0], j["button"]["scale"][1] };
-    }
+    const json& button = JsonRead::Child(j, "button");
+    JsonRead::Float2(JsonRead::Child(button, "pos"), m_buttonPos);
+    JsonRead::Float2(JsonRead::Child(button, "scale"), m_buttonScale);
 }

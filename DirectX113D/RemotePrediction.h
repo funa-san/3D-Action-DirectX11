@@ -1,14 +1,14 @@
 /**
  * @file RemotePrediction.h
  * @brief 他車の先読み（届いた状態から「今」の動きを求める計算）
- * @details 描画から切り離した計算だけの関数群。表示（NetworkCar）と誤差の計測で同じ計算を使う
+* @details 描画から切り離した計算だけの関数群。表示（RemoteCarDrive）と誤差の計測で同じ計算を使う
  */
 #pragma once
 #include <cstdint>
+#include "ICarInput.h"
+#include "CarPhysics.h"
 
-struct PacketCarUpdate;
-
-/// @brief 位置・速度・向きをまとめた動き
+/// @brief 位置・速度・向きと、その時の操作をまとめた動き
 struct RemoteMotion
 {
     float posX = 0.0f, posY = 0.0f, posZ = 0.0f;
@@ -16,6 +16,9 @@ struct RemoteMotion
     float yawDeg = 0.0f;            ///< 車の向き（度）
     float yawRateDeg = 0.0f;        ///< 車の向きが変わる速さ（度/秒）
     float courseRateDeg = 0.0f;     ///< 進む向き（速度の向き）が変わる速さ（度/秒）
+
+    CarInputState input;            ///< この状態を計算したときの操作（先読みの間も続くとみなす）
+    bool isOnRoad = true;           ///< 道路上か
 };
 
 namespace RemotePrediction
@@ -28,12 +31,13 @@ namespace RemotePrediction
     constexpr uint32_t MAX_RATE_SAMPLE_MS = 500; ///< これより空いたら変化の速さは求めない
     constexpr float MIN_COURSE_SPEED = 100.0f;   ///< これより遅いと速度の向きが定まらないので、進む向きの変化は求めない
 
-    /**
-     * @brief パケットから動きを取り出す（向きが変わる速さは含まない）
-     * @param packet 届いたパケット
-     * @return 速度を秒あたりに直した動き
-     */
-    RemoteMotion FromPacket(const PacketCarUpdate& packet);
+    /// @brief 表示に使う先読みの方式
+    enum class Mode
+    {
+        Linear,    ///< 速度のまま直線に進める
+        ArcCourse, ///< 進む向きが変わる速さで、速度の向きを回しながら進める
+        Physics,   ///< 最後に届いた操作が続くとみなし、自車と同じ物理で進める
+    };
 
     /**
      * @brief 変化の速さを求めてよい送信間隔か
@@ -88,4 +92,24 @@ namespace RemotePrediction
      * @return 「今」の動き
      */
     RemoteMotion PredictArc(const RemoteMotion& last, float ageSec, float turnRateDeg);
+
+    /**
+     * @brief 最後に届いた操作が続くとみなし、自車と同じ物理で先読みする
+     * @details アクセルを離した後の減速や、横滑りの減り方まで再現できる。操作が変わった直後は外れる
+     * @param last 最後に届いた動きと操作
+     * @param ageSec 送信されてから今までの時間
+     * @param params 車の性能（car_physics.json）
+     * @return 「今」の動き
+     */
+    RemoteMotion PredictPhysics(const RemoteMotion& last, float ageSec, const CarPhysicsParams& params);
+
+    /**
+     * @brief 指定した方式で先読みする（表示はこれを使う）
+     * @param mode 方式
+     * @param last 最後に届いた動き
+     * @param ageSec 送信されてから今までの時間
+     * @param params 車の性能（Physics の時だけ使う）
+     * @return 「今」の動き
+     */
+    RemoteMotion Predict(Mode mode, const RemoteMotion& last, float ageSec, const CarPhysicsParams& params);
 }

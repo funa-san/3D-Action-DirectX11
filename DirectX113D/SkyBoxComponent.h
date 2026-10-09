@@ -1,45 +1,25 @@
 #pragma once
 #include "Component.h"
 #include "SkyBox.h"
-#include "LightingManager.h"
-#include <memory>
-#include <string>
 
 /**
  * @class SkyBoxComponent
- * @brief 既存のSkyBoxクラスをラップし、GameObjectにアタッチできるようにするコンポーネント
+ * @brief SkyBoxクラスをラップし、GameObjectにアタッチできるようにするコンポーネント
+ * @details 空は毎フレーム LightingManager の値で描くので、Update でやることはない
  */
 class SkyBoxComponent : public Component
 {
 private:
-    std::unique_ptr<SkyBox> m_skyBox; ///< 実際の描画処理を行うSkyBoxインスタンス
+    SkyBox m_skyBox; ///< 実際の描画処理を行うSkyBox
 
 public:
-    SkyBoxComponent()
-    {
-        m_skyBox = std::make_unique<SkyBox>();
-    }
-
-    virtual ~SkyBoxComponent() = default;
-
     /**
-     * @brief デバイスを受け取ってSkyBoxを初期化し、テクスチャをロードする
-     * @param device DirectX11デバイス
-     * @param texturePath テクスチャのファイルパス
+     * @brief 空を描く準備をする
+     * @param device 空のキューブ・シェーダー・雲のノイズを作るのに使う
      */
-    void InitSkyBox(ID3D11Device* device, const std::wstring& texturePath)
+    explicit SkyBoxComponent(ID3D11Device* device)
     {
-        m_skyBox->Init(device);
-        m_skyBox->LoadTexture(device, texturePath);
-    }
-
-    /**
-     * @brief 毎フレームの更新
-     */
-    void Update() override
-    {
-        // 空と3Dモデルのライティングで時間帯がズレないよう、光源管理から取得する
-        m_skyBox->Update(LightingManager::Instance().GetTimeOfDay());
+        m_skyBox.Init(device);
     }
 
     /**
@@ -50,7 +30,6 @@ public:
      */
     void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj) override
     {
-        // Component.hの定義に合わせて描画を委譲する
-        m_skyBox->Draw(context, view, proj);
+        m_skyBox.Draw(context, view, proj);
     }
 };

@@ -1,10 +1,12 @@
 #pragma once
+#include "Sprite2D.h"
+#include "EditorPanels.h"
+
 #include <d3d11.h>
 #include <memory>
 #include <string>
 #include <array>
 #include <DirectXMath.h>
-#include "Sprite2D.h"
 
 // 循環参照を防ぐための前方宣言
 enum class LobbyState;
@@ -77,6 +79,9 @@ private:
 
     const std::string m_lobbyConfigPath = "Asset/Config/lobby_config.json"; ///< 設定ファイルの保存先
 
+
+    EditorPanels m_editorPanels; ///< 右側の設定パネルと、ゲーム画面の下のコンソール（デバッグビルドのみ）
+
     /**
      * @brief UIの座標やスケール設定をJSONファイルから読み込む
      */
@@ -120,6 +125,10 @@ public:
       * @param maxPlayers マッチングに必要な最大人数
       */
     void DrawImGui(bool isModeSelected, bool isHost, bool isMeReady, int currentPlayers, int readyPlayers, int maxPlayers);
+
+
+    /// @brief 右側の設定パネルが使っている幅（リリースビルドでは描かないので 0）
+    float GetEditorPanelWidth() const { return m_editorPanels.GetPanelWidth(); }
 
     /**
        * @brief ロゴが画面外へ退場するアニメーションが完了したかどうかを判定する

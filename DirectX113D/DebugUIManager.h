@@ -8,6 +8,8 @@
 #include "TransformData.h"
 #include "GameSceneUIEditor.h"
 #include "TimeManager.h"
+#include "EditorPanels.h"
+#include "NetworkMonitorPanel.h"
 
 #include <d3d11.h>
 #include <string>
@@ -17,22 +19,32 @@
 class CarController;
 class CameraComponent;
 class MultiplayerManager;
+class RemoteCarManager;
 class GameSceneUI;
 
 class DebugUIManager
 {
 private:
     ID3D11Device* m_pDevice = nullptr;
-    std::shared_ptr<CarController> m_carController;
-    std::shared_ptr<CameraComponent> m_cameraComp;
+    CarController* m_carController = nullptr; ///< 自車を動かす部品（持ち主は自車の GameObject）
+    CameraComponent* m_cameraComp = nullptr; ///< カメラ（持ち主はカメラの GameObject）
     TransformData* m_pAllOffset = nullptr;
     std::map<std::string, TransformData>* m_pObjectTransforms = nullptr;
     std::string m_savePath;
     MultiplayerManager* m_multiplayerManager = nullptr;
+    RemoteCarManager* m_remoteCars = nullptr; ///< 他車（持ち主はシーン）
 
     // UI配置の調整パネル（ウィンドウはこのクラスが持ち、中身は専用クラスが描く）
     GameSceneUI* m_gameUI = nullptr;
     GameSceneUIEditor m_gameUIEditor;
+
+    EditorPanels m_editorPanels;          ///< 右側のパネルと、ゲーム画面の下のパネル
+    NetworkMonitorPanel m_networkMonitor; ///< ゲーム画面の下の通信モニター
+
+    /**
+     * @brief ゲーム画面の下のパネルの中身（通信モニターとログをタブで切り替える）
+     */
+    void DrawBottomPanelContents();
 
     /**
      * @brief 通信の状態とシミュレータを表示する
@@ -63,12 +75,13 @@ public:
      */
     void Init(
         ID3D11Device* device,
-        std::shared_ptr<CarController> carController,
-        std::shared_ptr<CameraComponent> cameraComp,
+        CarController* carController,
+        CameraComponent* cameraComp,
         TransformData* allOffset,
         std::map<std::string, TransformData>* objectTransforms,
         const std::string& savePath,
         MultiplayerManager* multiplayerManager,
+        RemoteCarManager* remoteCars,
         GameSceneUI* gameUI
     );
 
@@ -77,4 +90,7 @@ public:
      * @return bool シーン遷移（StageEditorへの移動など）が要求された場合はtrueを返す
      */
     bool Draw();
+
+    /// @brief Inspector の今の幅（まだ一度も描いていなければ 0）
+    float GetPanelWidth() const { return m_editorPanels.GetPanelWidth(); }
 };

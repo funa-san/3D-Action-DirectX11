@@ -1,7 +1,6 @@
 #include "GameScene.h"
 #include "TimeManager.h"
 #include "GameConfig.h"
-#include "NetworkManager.h"
 #include "NetworkClock.h"
 #include "SceneManager.h"
 #include "ModelFactory.h"
@@ -9,9 +8,8 @@
 #include "StageEditorScene.h"
 #include "CarController.h"
 #include "CarFactory.h"
-#include "CarVisualComponent.h"
+#include "CarPartsTransforms.h"
 #include "SkyBoxComponent.h"
-#include "ShowcaseCarComponent.h"
 #include "SpriteManager.h"
 #include "ICarInput.h"
 #include "TitleScene.h"
@@ -47,6 +45,14 @@ void GameScene::Init(ID3D11Device* device)
     InitCamera();
     InitUI();
 
+    // 他車の先読みに使う車の性能（全員が同じファイルを読むので、送り手の車と同じ値になる）
+    CarPhysicsParams remoteCarParams;
+    CarPhysics::LoadParams(CarPhysics::CONFIG_PATH, remoteCarParams);
+    m_remoteCars.SetCarParams(remoteCarParams);
+
+    // 送り手側でも同じ値で外挿し、受け手の画面での外れを測る
+    MultiplayerManager::Instance().SetCarParams(remoteCarParams);
+
     // 車とカメラの生成後に行う
     m_raceFlow.Init(&m_raceManager, m_carController, m_cameraComp, &m_allOffset, m_pDevice);
 
@@ -62,13 +68,19 @@ void GameScene::Update()
 
     const float dt = TimeManager::Instance().GetDeltaTime();
 
-    // 順番に意味がある
-    // ・通信を物理より先に回し、衝突判定で他車の最新の位置を使う
-    // ・表示の補間は物理の後（今回のステップ結果を使う）
-    UpdateRace(dt);
-    UpdateNetwork();
-    UpdatePhysics(dt);
-    UpdateVisuals();
+    // このフレームの時刻は1回だけ読む（物理のステップの時刻と、表示の時刻を同じ基準で決める）
+    const uint32_t frameNowMs = NetworkClock::NowMs();
+
+    // 1フレームの流れ
+    // ・受信は物理の前：衝突判定で他車の最新の状態を使う
+    // ・判定と送信は物理の後：できたての状態と、それで求めた進行度をそろえて送る
+    // ・表示は最後：自車も他車も「今 − 1ステップ」の時刻にそろえる
+    UpdateRaceFlow(dt);
+    ReceiveNetwork();
+    UpdatePhysics(dt, frameNowMs);
+    UpdateRaceJudge(dt);
+    SendLocalCar();
+    UpdateVisuals(frameNowMs);
     UpdateCameraAndUI();
     UpdateTireSmoke(dt);
     ParticleSystem::Instance().Update(dt);
@@ -82,8 +94,7 @@ void GameScene::InitStage()
     auto skyObject = std::make_unique<GameObject>();
 
     // GameObjectにSkyBoxコンポーネントを取り付け、初期化する
-    auto skyComp = skyObject->AddComponent<SkyBoxComponent>();
-    skyComp->InitSkyBox(m_pDevice, L"Asset/Texture/Sky.dds");
+    auto skyComp = skyObject->AddComponent<SkyBoxComponent>(m_pDevice);
 
     // リストに登録すれば Update と Draw が自動で呼ばれる
     m_gameObjects.push_back(std::move(skyObject));
@@ -120,58 +131,21 @@ void GameScene::InitPlayer()
     m_allOffset.posZ = startPos.z;
     m_allOffset.rotY = startRot.y;
 
-    // 補間の起点と表示用も同じ姿勢から始める（最初のフレームで車が飛ばないように）
-    m_prevPhysicsOffset = m_allOffset;
-    m_renderOffset = m_allOffset;
+    // 自車（1台 = 1つの GameObject。動かす部品と見た目の部品を付けたものを CarFactory が作る）
+    // 物理は m_allOffset を動かすので、スタート位置に置いてから渡す
+    auto playerCar = CarFactory::CreatePlayerCar(
+        m_pDevice, &m_allOffset, m_objectTransforms, MultiplayerManager::Instance().GetMyClientId());
+    m_playerCarObject = playerCar.get();
+    m_carController = playerCar->GetComponent<CarController>();
+    m_gameObjects.push_back(std::move(playerCar));
 
-    // 車の生成（物理は m_allOffset を動かす）
-    PlayerCarParts carParts = CarFactory::CreatePlayerCar(m_pDevice, m_gameObjects, m_objectTransforms, &m_allOffset);
-
-    m_carController = carParts.controller;
-    m_playerCarObject = carParts.body;
-
-    // 毎フレームの文字列検索を避けるため、姿勢データのアドレスを控えておく
-    m_pTransCar = carParts.bodyTransform;
-    m_pTransFL = carParts.wheelFLTransform;
-    m_pTransFR = carParts.wheelFRTransform;
-    m_pTransRL = carParts.wheelRLTransform;
-    m_pTransRR = carParts.wheelRRTransform;
-
-    // ゲーム開始時の位置を「過去の座標」としてセットしておく
+    // ゲーム開始時の位置を過去の座標としてセットしておく
     m_carController->SetOldPos(startPos);
     m_carController->SetOldBumperPos(m_carController->GetFrontBumperPos());
 
-    // 見た目は補間した表示用の姿勢で描く
-    auto visualComp = carParts.body->AddComponent<CarVisualComponent>();
-    visualComp->SetupVisuals(&m_renderOffset, m_carController);
-
-    visualComp->AddTarget(CarPartType::Body, carParts.body, carParts.bodyTransform);
-    visualComp->AddTarget(CarPartType::WheelFL, carParts.wheelFL, carParts.wheelFLTransform);
-    visualComp->AddTarget(CarPartType::WheelFR, carParts.wheelFR, carParts.wheelFRTransform);
-    visualComp->AddTarget(CarPartType::WheelRL, carParts.wheelRL, carParts.wheelRLTransform);
-    visualComp->AddTarget(CarPartType::WheelRR, carParts.wheelRR, carParts.wheelRRTransform);
-
-    // レースの判定は物理側の姿勢で行う
-    m_raceManager.Init(&m_stageManager, m_carController, &m_allOffset);
-}
-
-void GameScene::InitCamera()
-{
-    m_cameraObject = std::make_unique<GameObject>();
-    m_cameraComp = m_cameraObject->AddComponent<CameraComponent>();
-    m_cameraComp->InitCamera(1280.0f, 720.0f);
-    m_cameraComp->GetDistance() = m_cameraDistance;
-    m_cameraComp->GetHeight() = m_cameraHeight;
-
-    // カメラは見た目と同じ、補間した表示用の向きを追う（物理側を追うとカクつく）
-    if (m_playerCarObject != nullptr)
-    {
-        m_cameraComp->SetFollowTarget(m_playerCarObject, &m_renderOffset.rotY, &m_pTransCar->rotY);
-    }
-
-    // JSONから読み込んだ値をカメラに反映
-    m_cameraComp->GetEye() = m_cameraEye;
-    m_cameraComp->GetTarget() = m_cameraTarget;
+    // レースの判定は物理側の姿勢で行う。サーバーの着順を何Pで出すかは、開始時点の並びから求める
+    m_raceManager.Init(&m_stageManager, m_carController, &m_allOffset,
+        [](uint8_t clientId) { return MultiplayerManager::Instance().GetRaceSlot(clientId); });
 }
 
 void GameScene::InitUI()
@@ -181,79 +155,165 @@ void GameScene::InitUI()
 
     // デバッグUIに監視対象を渡す
     m_debugUIManager.Init(m_pDevice, m_carController, m_cameraComp, &m_allOffset,
-        &m_objectTransforms, m_savePath, &MultiplayerManager::Instance(), m_gameUI.get());
+        &m_objectTransforms, m_savePath, &MultiplayerManager::Instance(), &m_remoteCars, m_gameUI.get());
 
     Sound::Instance().Stop(SOUND_LABEL::TitleBGM);
+}
+
+void GameScene::InitCamera()
+{
+    m_cameraObject = std::make_unique<GameObject>();
+    m_cameraComp = m_cameraObject->AddComponent<CameraComponent>(1280.0f, 720.0f);
+    m_cameraComp->GetDistance() = m_cameraDistance;
+    m_cameraComp->GetHeight() = m_cameraHeight;
+
+    // カメラは自車の GameObject を追う（見た目の部品が、補間した表示用の姿勢を書き込んでいる）
+    if (m_playerCarObject != nullptr)
+    {
+        m_cameraComp->SetFollowTarget(m_playerCarObject);
+    }
+
+    // JSONから読み込んだ値をカメラに反映
+    m_cameraComp->GetEye() = m_cameraEye;
+    m_cameraComp->GetTarget() = m_cameraTarget;
 }
 
 // --------------------------------------------------------
 // 更新
 // --------------------------------------------------------
-void GameScene::UpdateRace(float dt)
+void GameScene::UpdateRaceFlow(float dt)
 {
     if (!m_carController) return;
 
-    m_raceManager.Update();
-    m_stageManager.Update();
+    // スタートの演出・GO・ゴールの演出・結果の画面（時刻と入力で進む）
     m_raceFlow.Update(dt);
 }
 
-void GameScene::UpdateNetwork()
+namespace
+{
+    /// @brief 先読みのずれと一緒に残す条件（この端末に掛けている悪い回線の再現）
+    PredictionErrorMeter::Conditions MakeMeasureConditions(const NetworkDiagnostics& diagnostics)
+    {
+        PredictionErrorMeter::Conditions conditions;
+        conditions.simulatedLatencyMs = static_cast<int>(diagnostics.GetSimulatedLatency().count());
+        conditions.simulatedDropRate = diagnostics.GetSimulatedDropRate();
+        conditions.simulatedJitterMs = diagnostics.GetSimulatedJitterMs();
+        return conditions;
+    }
+}
+
+void GameScene::ReceiveNetwork()
 {
     if (!m_carController) return;
 
-    // 車パーツの基準姿勢（他車モデルの生成に使う）
-    CarPartsTransforms parts;
-    parts.body = *m_pTransCar;
-    parts.wheelFL = *m_pTransFL;
-    parts.wheelFR = *m_pTransFR;
-    parts.wheelRL = *m_pTransRL;
-    parts.wheelRR = *m_pTransRR;
+    auto& net = MultiplayerManager::Instance();
 
-    // 自車の状態を1つにまとめてネットワーク層へ渡す（物理側の姿勢と、それを計算した時刻）
+    // 接続していなければ他車はいない（切断した時もここで消える）
+    if (!net.IsOnlineMode())
+    {
+        m_remoteCars.Clear();
+        return;
+    }
+
+    // 通信の層は、届いた状態をゲームの型に直して渡すだけ。車を作る・動かす・描くのはゲーム側
+    net.ReceiveGameState();
+
+    // 部屋から抜けた人の車は消す
+    m_remoteCars.RemoveCarsNotIn(net.GetPlayersInRoom());
+
+    // 届いた状態を他車へ反映する（初めて届いた人の車はここで作る。パーツの姿勢は他車モデルの生成に使う）
+    const CarPartsTransforms parts = MakeCarPartsTransforms(m_objectTransforms);
+    m_remoteCars.ApplyStates(net.GetArrivedCarStates(), MakeMeasureConditions(net.GetDiagnostics()),
+        m_pDevice, m_allOffset.scale, parts);
+}
+
+void GameScene::UpdatePhysics(float dt, uint32_t frameNowMs)
+{
+    if (!m_carController) return;
+
+    const int stepCount = m_fixedStep.Advance(dt);
+
+    // GO の前は、GO の時刻にステップの刻みをそろえ続ける（どの端末も、ちょうど GO から始まるステップで動き出す）
+    // カウントダウン中で車は止まっているので、刻みをずらしても見た目は変わらない。処理落ちしても次のフレームでそろい直す
+    if (const std::optional<uint32_t> goMs = m_raceFlow.GetGoLocalTime();
+        goMs && static_cast<int32_t>(*goMs - frameNowMs) > 0)
+    {
+        m_fixedStep.AlignTo(frameNowMs, *goMs);
+    }
+
+    for (int i = 0; i < stepCount; ++i)
+    {
+        // 自車を1ステップ進める（付いている部品の FixedUpdate が呼ばれる。補間の起点も部品が残す）
+        const FixedStepInfo step = { FixedStepTimer::STEP_SEC, m_fixedStep.GetStepTimeMs(frameNowMs, i, stepCount) };
+        m_playerCarObject->FixedUpdate(step);
+
+        // 衝突も同じ間隔で解決する（フレームレートで押し戻し量が変わらないように。ソロでは他車がいないので何もしない）
+        RemoteCarCollision::Resolve(*m_carController, m_allOffset, m_remoteCars.GetCars(), step);
+    }
+}
+
+void GameScene::UpdateRaceJudge(float dt)
+{
+    if (!m_carController) return;
+
+    // 他車とサーバーの結果は、通信の窓口からここで集めて渡す（RaceManager は通信を知らない）
+    const auto& net = MultiplayerManager::Instance();
+    const bool isOnline = net.IsOnlineMode();
+
+    std::array<const IRaceVehicle*, RaceManager::MAX_OTHER_CARS> otherCars{};
+    size_t otherCount = 0;
+    for (const auto& [id, car] : m_remoteCars.GetCars())
+    {
+        if (otherCount >= otherCars.size()) break;
+        otherCars[otherCount++] = car.drive;
+    }
+
+    const auto& serverResult = net.GetRaceResult();
+
+    RaceJudgeInput input;
+    input.dt = dt;
+    input.isOnline = isOnline;
+    input.otherCars = std::span<const IRaceVehicle* const>(otherCars.data(), otherCount);
+    input.serverResult = serverResult ? &*serverResult : nullptr;
+
+    // 周回・ゴール・順位は、このフレームの物理の結果で判定する
+    m_raceManager.Update(input);
+    m_stageManager.Update();
+}
+
+void GameScene::SendLocalCar()
+{
+    if (!m_carController) return;
+
+    // 自車の状態を1つにまとめてネットワーク層へ渡す（物理の直後なので、できたての状態）
+    // 送るかどうか（決まった間隔か、操作が変わったか、受け手の画面で外れたか）はネットワーク層が決める
     LocalCarSnapshot local;
     local.transform = m_allOffset;
     local.stateTimeMs = m_carController->GetPhysicsTimeMs();
     local.velX = m_carController->GetVelocityX();
     local.velZ = m_carController->GetVelocityZ();
-    local.steerAngle = m_carController->GetSteer();
+    local.input = m_carController->GetCurrentInput();
     local.isOnRoad = m_raceManager.GetIsOnRoad();
-    local.isHandbrake = m_carController->IsHandbrake();
     local.isFinished = m_carController->GetRaceData().IsFinished();
     local.raceProgress = m_carController->GetRaceProgress();
 
-    MultiplayerManager::Instance().SyncGameState(m_pDevice, local, parts);
+    // 近くに他車がいる時ほど、受け手の画面での外れを厳しく見る（当たり判定は各自の画面で行うため）
+    local.nearestCarDistance = m_remoteCars.GetNearestDistance(m_allOffset.posX, m_allOffset.posZ);
+
+    MultiplayerManager::Instance().SendLocalCar(local);
 }
 
-void GameScene::UpdatePhysics(float dt)
+void GameScene::UpdateVisuals(uint32_t frameNowMs)
 {
-    if (!m_carController) return;
-
-    const uint32_t frameNowMs = NetworkClock::NowMs();
-    const int stepCount = m_fixedStep.Advance(dt);
-    const auto& net = MultiplayerManager::Instance();
-
-    for (int i = 0; i < stepCount; ++i)
+    // 物理は60Hz、描画はフレームごとなので、2つのステップの間のどこを描くかを自車に伝える
+    // 混ぜた結果は、いつも「今 − 1ステップ」の時刻になる（FixedStepTimer::GetRenderTimeMs）
+    if (m_carController)
     {
-        // 補間の起点として、このステップの前の姿勢を残す
-        m_prevPhysicsOffset = m_allOffset;
-
-        const uint32_t stepTimeMs = m_fixedStep.GetStepTimeMs(frameNowMs, i, stepCount);
-        m_carController->FixedUpdate(FixedStepTimer::STEP_SEC, stepTimeMs);
-
-        // 衝突も同じ間隔で解決する（フレームレートで押し戻し量が変わらないように）
-        if (net.IsOnlineMode())
-        {
-            NetworkCollisionManager::ResolveCollisions(
-                *m_carController, m_allOffset, net.GetNetworkCars(), FixedStepTimer::STEP_SEC);
-        }
+        m_carController->SetRenderAlpha(m_fixedStep.GetAlpha());
     }
-}
 
-void GameScene::UpdateVisuals()
-{
-    // 物理は60Hz、描画はフレームごとなので、2つのステップの間を補間して表示する
-    m_renderOffset = MathUtility::LerpTransform(m_prevPhysicsOffset, m_allOffset, m_fixedStep.GetAlpha());
+    // 他車も自車と同じ時刻で描く（そろえないと、並んで走っていても他車だけ前に見える）
+    m_remoteCars.UpdateDisplay(frameNowMs);
 
     for (auto& obj : m_gameObjects)
     {
@@ -300,13 +360,12 @@ void GameScene::UpdateCameraAndUI()
     }
 
     // 速度に応じた演出量をポストプロセスへ渡す
-    if (auto* pp = PostProcessAccess::Get())
+    if (auto* pp = PostProcessAccess::Get(); pp && m_carController)
     {
-        // car_physics.json の max_speed(57.5) を上限として正規化する
-        constexpr float MAX_SPEED = 57.5f;
-        // バック中は速度演出を出さない
+        // 車の最高速（car_physics.json の max_speed）を 1 として渡す。バック中は速度演出を出さない
+        const float maxSpeed = m_carController->GetMaxSpeed();
         const float speed = m_carController->GetForwardDriveSpeed();
-        pp->SetSpeed(speed / MAX_SPEED);
+        pp->SetSpeed(maxSpeed > 0.0f ? speed / maxSpeed : 0.0f);
     }
 
 #ifdef _DEBUG
@@ -314,19 +373,19 @@ void GameScene::UpdateCameraAndUI()
 #endif
 }
 
-DirectX::XMFLOAT3 GameScene::GetPartWorldPos(const TransformData& localTransform) const
+DirectX::XMFLOAT3 GameScene::GetPartWorldPos(const TransformData& localTransform, const TransformData& carPose) const
 {
-    // CarVisualComponent と同じ合成順・同じ表示用の姿勢にして、見えているタイヤ位置と一致させる
+    // 見た目の部品（CarModelComponent）と同じ合成順・同じ表示用の姿勢にして、見えているタイヤ位置と一致させる
     const DirectX::XMMATRIX mLocal =
         DirectX::XMMatrixTranslation(localTransform.posX, localTransform.posY, localTransform.posZ);
 
     const DirectX::XMMATRIX mAll =
-        DirectX::XMMatrixScaling(m_renderOffset.scale, m_renderOffset.scale, m_renderOffset.scale) *
+        DirectX::XMMatrixScaling(carPose.scale, carPose.scale, carPose.scale) *
         DirectX::XMMatrixRotationRollPitchYaw(
-            DirectX::XMConvertToRadians(m_renderOffset.rotX),
-            DirectX::XMConvertToRadians(m_renderOffset.rotY),
-            DirectX::XMConvertToRadians(m_renderOffset.rotZ)) *
-        DirectX::XMMatrixTranslation(m_renderOffset.posX, m_renderOffset.posY, m_renderOffset.posZ);
+            DirectX::XMConvertToRadians(carPose.rotX),
+            DirectX::XMConvertToRadians(carPose.rotY),
+            DirectX::XMConvertToRadians(carPose.rotZ)) *
+        DirectX::XMMatrixTranslation(carPose.posX, carPose.posY, carPose.posZ);
 
     DirectX::XMFLOAT3 result;
     DirectX::XMStoreFloat3(&result, (mLocal * mAll).r[3]);
@@ -347,19 +406,47 @@ void GameScene::UpdateTireSmoke(float dt)
         m_carController->GetVelocityZ() * 60.0f
     };
 
-    // 1秒あたりの発生数を滑りの強さで変える
-    constexpr float EMIT_PER_SEC = 70.0f;
-    m_smokeEmitAccumulator += EMIT_PER_SEC * intensity * dt;
+    const ParticleSystem::SmokeSettings& smoke = ParticleSystem::Instance().GetSmokeSettings();
+
+    // 1秒あたりの発生数を滑りの強さで変える（最大の量はデバッグUIで調整できる）
+    m_smokeEmitAccumulator += smoke.emitPerSec * intensity * dt;
+    if (m_smokeEmitAccumulator < 1.0f) return;
+
+    // 出す位置をずらす向きは、モデルの軸の向きに左右されないよう、物理の向きとワールドのタイヤ位置から作る
+    // 前: 物理と同じ向き（向き 0 度で +Z） / 外側: 後輪2つの中点から各タイヤへ向かう水平の向き
+    const TransformData carPose = m_carController->GetRenderPose();
+    const CarPartsTransforms parts = MakeCarPartsTransforms(m_objectTransforms);
+    const DirectX::XMFLOAT3 rearLeft = GetPartWorldPos(parts.wheelRL, carPose);
+    const DirectX::XMFLOAT3 rearRight = GetPartWorldPos(parts.wheelRR, carPose);
+
+    float sinYaw = 0.0f, cosYaw = 1.0f;
+    DirectX::XMScalarSinCos(&sinYaw, &cosYaw, DirectX::XMConvertToRadians(carPose.rotY));
+    const DirectX::XMVECTOR forward = DirectX::XMVectorSet(sinYaw, 0.0f, cosYaw, 0.0f);
+    const DirectX::XMVECTOR leftward = DirectX::XMVector3Normalize(DirectX::XMVectorSet(
+        rearLeft.x - rearRight.x, 0.0f, rearLeft.z - rearRight.z, 0.0f));
+
+    // 3方向のずらしをまとめた量（外側だけは左右で向きが変わるので、ループの中で足す）
+    const DirectX::XMVECTOR commonOffset = DirectX::XMVectorAdd(
+        DirectX::XMVectorScale(forward, smoke.offsetForward),
+        DirectX::XMVectorSet(0.0f, smoke.offsetUp, 0.0f, 0.0f));
 
     while (m_smokeEmitAccumulator >= 1.0f)
     {
         m_smokeEmitAccumulator -= 1.0f;
 
         // 後輪2つから交互に出す
-        const TransformData& wheel = m_smokeEmitLeft ? *m_pTransRL : *m_pTransRR;
+        const bool isLeft = m_smokeEmitLeft;
         m_smokeEmitLeft = !m_smokeEmitLeft;
 
-        ParticleSystem::Instance().EmitTireSmoke(GetPartWorldPos(wheel), velocity, intensity);
+        const DirectX::XMFLOAT3& wheelPos = isLeft ? rearLeft : rearRight;
+        const DirectX::XMVECTOR outward = isLeft ? leftward : DirectX::XMVectorNegate(leftward);
+
+        DirectX::XMFLOAT3 emitPos;
+        DirectX::XMStoreFloat3(&emitPos, DirectX::XMVectorAdd(
+            DirectX::XMVectorAdd(DirectX::XMLoadFloat3(&wheelPos), commonOffset),
+            DirectX::XMVectorScale(outward, smoke.offsetOutward)));
+
+        ParticleSystem::Instance().EmitTireSmoke(emitPos, velocity, intensity);
     }
 }
 
@@ -368,16 +455,17 @@ void GameScene::UpdateTireSmoke(float dt)
 // --------------------------------------------------------
 void GameScene::Draw(ID3D11DeviceContext* context)
 {
+    // 地面を先に描く
+    m_stageManager.Draw(context, m_view, m_proj);
+
+    // 空と自車
     for (auto& obj : m_gameObjects)
     {
         obj->Draw(context, m_view, m_proj);
     }
 
-    // 地面
-    m_stageManager.Draw(context, m_view, m_proj);
-
-    // 他車
-    MultiplayerManager::Instance().Draw(context, m_view, m_proj);
+    // 他車（半透明のゴーストは空の後に描くので、空の上に正しく重なる）
+    m_remoteCars.Draw(context, m_view, m_proj, MultiplayerManager::Instance().GetDiagnostics().IsGhostVisible());
 
     // パーティクルは半透明なので、不透明な物体をすべて描いた後に重ねる
     ParticleSystem::Instance().Draw(context, m_view, m_proj);
@@ -387,15 +475,16 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
 {
     SpriteManager::Instance().Begin();
 
-    m_gameUI->Draw(static_cast<int>(m_raceManager.GetState()));
-
+    // UIを使う処理は、すべて null の確認の内側に置く
     if (m_gameUI)
     {
+        const RaceState state = m_raceManager.GetState();
+
+        // スピード・ラップ・順位
+        m_gameUI->Draw(static_cast<int>(state));
+
         // カウントダウン
-        m_gameUI->DrawCountdown(
-            static_cast<int>(m_raceManager.GetState()),
-            m_raceManager.GetCountdownTimer()
-        );
+        m_gameUI->DrawCountdown(static_cast<int>(state), m_raceManager.GetCountdownTimer());
 
         // ゴール演出
         const float goalTimer = m_raceFlow.GetGoalAnimTimer();
@@ -404,11 +493,11 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
             m_gameUI->DrawGoal(goalTimer);
         }
 
-        if (m_raceManager.GetState() == RaceState::Ranking)
+        if (state == RaceState::Ranking)
         {
             m_gameUI->DrawRanking(m_raceManager.GetFinalRanking(), m_raceManager.GetFinalTimes());
         }
-        else if (m_raceManager.GetState() == RaceState::ResultSelect)
+        else if (state == RaceState::ResultSelect)
         {
             m_gameUI->DrawResultSelect(m_raceFlow.GetResultCursorIndex());
         }
@@ -422,6 +511,6 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
         const auto& net = MultiplayerManager::Instance();
         NetworkNoticeUI::Draw(
             NetworkNoticeUI::ToMessageText(net.GetConnectionState(), net.GetRejectReason()),
-            "Press [Enter] / [A] to return to title");
+            "[Enter] / [A] でタイトルへ戻ります");
     }
 }

@@ -24,4 +24,14 @@ struct ScreenLayout
      * @brief 出力先のサイズから、縦横比を保った描画領域を求める
      */
     static ScreenLayout Calculate(UINT backBufferWidth, UINT backBufferHeight);
+
+    /**
+     * @brief 右側にエディタのパネルがある時の配置（パネルの左側に、上へ詰めて収める）
+     * @details 下に空いた所はコンソールに使う（Unity の Game ビューと Console の並び）。
+     * ゲーム画面の描画とコンソールの置き場所の両方がこの関数を使うので、2つがずれない
+     * @param backBufferWidth 画面全体の幅
+     * @param backBufferHeight 画面全体の高さ
+     * @param panelWidth 右側のパネルの幅（0 なら Calculate と同じ）
+     */
+    static ScreenLayout CalculateBesidePanel(UINT backBufferWidth, UINT backBufferHeight, float panelWidth);
 };

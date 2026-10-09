@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "RemotePrediction.h"
+#include "CarPhysics.h"
 
 class PredictionErrorMeter
 {
@@ -24,7 +25,14 @@ public:
     {
         int simulatedLatencyMs = 0; ///< この端末に掛けている人工レイテンシ(ms)
         int simulatedDropRate = 0;  ///< この端末に掛けている人工パケットロス(%)
+        int simulatedJitterMs = 0;  ///< この端末に掛けている人工遅延の揺れ幅(±ms)
     };
+
+    /**
+     * @brief 物理の先読みに使う車の性能を設定する
+     * @param params 車の性能（全員が同じ car_physics.json を読む）
+     */
+    void SetCarParams(const CarPhysicsParams& params) { m_carParams = params; }
 
     /**
      * @brief 届いた状態を記録し、先読みの誤差を方式ごとに1件ずつ求める
@@ -52,6 +60,7 @@ public:
      * @return 書き出せたら true
      */
     bool SaveCsv(const std::string& path) const;
+    bool SaveSummaryCsv(const std::string& path) const;
 
     /// @brief 集計結果を表示する（リセット・保存ボタン付き）
     void DrawDebugGUI();
@@ -71,18 +80,21 @@ private:
     static constexpr int MOTION_KIND_COUNT = 3;        ///< 直進・コーナー・ドリフト
     static constexpr float CORNER_YAW_RATE_DEG = 5.0f; ///< これ以上で「コーナー」
     static constexpr float DRIFT_YAW_RATE_DEG = 30.0f; ///< これ以上で「ドリフト」
-    static constexpr const char* MOTION_NAMES[MOTION_KIND_COUNT] = { "Straight", "Corner", "Drift" };
+    static constexpr const char* MOTION_NAMES[MOTION_KIND_COUNT] = { "Straight", "Corner", "Drift" }; ///< CSV用（Excelで文字化けしないよう英語）
+    static constexpr const char* MOTION_LABELS[MOTION_KIND_COUNT] = { "直進", "コーナー", "ドリフト" };  ///< 画面表示用
 
     /// @brief 比べる先読みの方式
     enum PredictorKind : int
     {
-        PREDICTOR_LINEAR,     ///< 速度のまま直線に進める（今の表示）
+        PREDICTOR_LINEAR,     ///< 速度のまま直線に進める
         PREDICTOR_ARC_YAW,    ///< 車の向きが変わる速さで、速度の向きを回す
         PREDICTOR_ARC_COURSE, ///< 進む向きが変わる速さで、速度の向きを回す
+        PREDICTOR_PHYSICS,    ///< 最後の操作が続くとみなし、自車と同じ物理で進める（今の表示）
         PREDICTOR_COUNT
     };
-    static constexpr const char* PREDICTOR_NAMES[PREDICTOR_COUNT] = { "Linear", "Arc(yaw)", "Arc(course)" };
-    static constexpr const char* PREDICTOR_CSV_NAMES[PREDICTOR_COUNT] = { "linear", "arc_yaw", "arc_course" };
+
+    static constexpr const char* PREDICTOR_LABELS[PREDICTOR_COUNT] = { "直線", "円弧(車の向き)", "円弧(進む向き)", "物理(操作つき)" }; ///< 画面表示用
+    static constexpr const char* PREDICTOR_CSV_NAMES[PREDICTOR_COUNT] = { "linear", "arc_yaw", "arc_course", "physics" };          ///< CSV用
 
     /// @brief 届いた状態1件
     struct Entry
@@ -113,6 +125,7 @@ private:
         float speed = 0.0f;                                ///< 本当の速さ（秒速）
         float yawRateDeg = 0.0f;                           ///< 本当の、車の向きが変わる速さ（度/秒）
         float courseRateDeg = 0.0f;                        ///< 本当の、進む向きが変わる速さ（度/秒）
+        bool inputChanged = false;                         ///< 先読みの元の操作と、この瞬間の操作が違ったか
         std::array<float, PREDICTOR_COUNT> longitudinal{}; ///< 方式ごとの前後のずれ
         std::array<float, PREDICTOR_COUNT> lateral{};      ///< 方式ごとの横のずれ
         Conditions conditions;
@@ -128,6 +141,7 @@ private:
         std::array<float, PREDICTOR_COUNT> maxLateral{};
     };
 
+    CarPhysicsParams m_carParams;                                                    ///< 物理の先読みに使う車の性能
     std::unordered_map<uint8_t, History> m_histories;
     std::array<std::array<Bucket, MOTION_KIND_COUNT>, AGE_BUCKET_COUNT> m_buckets{}; ///< [情報の古さ][走り方]
     std::vector<Sample> m_samples;                                                   ///< CSV用の記録
@@ -151,5 +165,5 @@ private:
      * @param basis 先読みの元になる状態
      * @param ageSec 先読みする時間
      */
-    static RemoteMotion Predict(int predictor, const RemoteMotion& basis, float ageSec);
+    RemoteMotion Predict(int predictor, const RemoteMotion& basis, float ageSec) const;
 };

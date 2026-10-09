@@ -1,52 +1,91 @@
 #include "CarFactory.h"
 #include "ModelFactory.h"
+#include "CarController.h"
+#include "CarSoundComponent.h"
+#include "CarModelComponent.h"
+#include "CarPartsTransforms.h"
+#include "RemoteCarDrive.h"
+#include "TurntableComponent.h"
 
-PlayerCarParts CarFactory::CreatePlayerCar(
-    ID3D11Device* device,
-    std::vector<std::unique_ptr<GameObject>>& outGameObjects,
-    std::map<std::string, TransformData>& outTransforms,
-    TransformData* allOffset)
+#include <initializer_list>
+
+namespace
 {
-    // 描画用（DirectX）の3Dモデルデータの生成と登録
-    ModelType* playerCar = ModelFactory::Instance().GetType(device, "Asset/Model/Carbody.mymesh");
-    ModelType* wheelModel = ModelFactory::Instance().GetType(device, "Asset/Model/wheel.mymesh");
+    // 車のモデル（どの車も同じものを使う）
+    constexpr const char* CAR_BODY_MODEL_PATH = "Asset/Model/Carbody.mymesh";
+    constexpr const char* CAR_WHEEL_MODEL_PATH = "Asset/Model/wheel.mymesh";
+}
 
-    // 車体の生成
-    outGameObjects.push_back(std::make_unique<GameObject>(playerCar));
-    if (outTransforms.find("Car") == outTransforms.end()) {
-        outTransforms["Car"] = TransformData();
+std::unique_ptr<GameObject> CarFactory::CreatePlayerCar(
+    ID3D11Device* device,
+    TransformData* pose,
+    std::map<std::string, TransformData>& partTransforms,
+    uint8_t clientId)
+{
+    ModelType* bodyModel = ModelFactory::Instance().GetType(device, CAR_BODY_MODEL_PATH);
+    ModelType* wheelModel = ModelFactory::Instance().GetType(device, CAR_WHEEL_MODEL_PATH);
+
+    // 保存した時にパーツの項目が必ず書かれるよう、無いパーツは既定の姿勢で足しておく
+    for (const char* name : { CarPartNames::BODY, CarPartNames::WHEEL_FL, CarPartNames::WHEEL_FR,
+                              CarPartNames::WHEEL_RL, CarPartNames::WHEEL_RR })
+    {
+        partTransforms.try_emplace(name);
     }
 
-    // 4つのホイールを生成
-    std::string wheelNames[] = { "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR" };
-    for (int i = 0; i < 4; i++) {
-        outGameObjects.push_back(std::make_unique<GameObject>(wheelModel));
-        if (outTransforms.find(wheelNames[i]) == outTransforms.end()) {
-            outTransforms[wheelNames[i]] = TransformData();
-        }
+    // 動かす部品（入力と物理）、音の部品、見た目の部品を付ける
+    auto car = std::make_unique<GameObject>();
+    const CarController* controller = car->AddComponent<CarController>(pose, clientId);
+    car->AddComponent<CarSoundComponent>(controller);
+    car->AddComponent<CarModelComponent>(bodyModel, wheelModel, MakeCarPartsTransforms(partTransforms));
+
+    // 最初のフレームから、カメラなど GameObject を見る部品が正しい位置を読めるようにする
+    if (pose)
+    {
+        car->SetPos(pose->posX, pose->posY, pose->posZ);
+        car->SetRot(
+            DirectX::XMConvertToRadians(pose->rotX),
+            DirectX::XMConvertToRadians(pose->rotY),
+            DirectX::XMConvertToRadians(pose->rotZ));
     }
+    return car;
+}
 
-    // 生成した5つのパーツを名前付きでまとめる
-    // インデックス計算をこの関数の内側だけに閉じ込めるのが目的
-    const size_t baseIdx = outGameObjects.size() - 5;
+std::unique_ptr<GameObject> CarFactory::CreateRemoteCar(
+    ID3D11Device* device,
+    uint8_t clientId,
+    float allScale,
+    const CarPartsTransforms& parts,
+    const CarPhysicsParams& carParams,
+    RemotePrediction::Mode predictionMode)
+{
+    ModelType* bodyModel = ModelFactory::Instance().GetType(device, CAR_BODY_MODEL_PATH);
+    ModelType* wheelModel = ModelFactory::Instance().GetType(device, CAR_WHEEL_MODEL_PATH);
 
-    PlayerCarParts parts;
-    parts.body = outGameObjects[baseIdx + 0].get();
-    parts.wheelFL = outGameObjects[baseIdx + 1].get();
-    parts.wheelFR = outGameObjects[baseIdx + 2].get();
-    parts.wheelRL = outGameObjects[baseIdx + 3].get();
-    parts.wheelRR = outGameObjects[baseIdx + 4].get();
+    // 動かす部品と、見た目の部品を付ける
+    // 先に動かす部品を付ける
+    auto car = std::make_unique<GameObject>();
+    car->AddComponent<RemoteCarDrive>(clientId, allScale, carParams, predictionMode);
+    car->AddComponent<CarModelComponent>(bodyModel, wheelModel, parts);
+    return car;
+}
 
-    // std::map は要素を追加してもポインタが無効化されないため参照を保持
-    parts.bodyTransform = &outTransforms["Car"];
-    parts.wheelFLTransform = &outTransforms["Wheel_FL"];
-    parts.wheelFRTransform = &outTransforms["Wheel_FR"];
-    parts.wheelRLTransform = &outTransforms["Wheel_RL"];
-    parts.wheelRRTransform = &outTransforms["Wheel_RR"];
+std::unique_ptr<GameObject> CarFactory::CreateShowroomCar(
+    ID3D11Device* device,
+    const TransformData& allOffset,
+    const std::map<std::string, TransformData>& partTransforms)
+{
+    ModelType* bodyModel = ModelFactory::Instance().GetType(device, CAR_BODY_MODEL_PATH);
+    ModelType* wheelModel = ModelFactory::Instance().GetType(device, CAR_WHEEL_MODEL_PATH);
 
-    // コントローラーの作成と依存性の注入
-    parts.controller = std::make_shared<CarController>();
-    parts.controller->Init(allOffset);
+    // 展示の車は原点に置く（all_offset の位置はレースで最後にいた場所なので、向きと大きさだけ使う）
+    TransformData placement = allOffset;
+    placement.posX = 0.0f;
+    placement.posY = 0.0f;
+    placement.posZ = 0.0f;
 
-    return parts;
+    // 動かす部品（その場で回す）と、見た目の部品を付ける
+    auto car = std::make_unique<GameObject>();
+    car->AddComponent<TurntableComponent>(placement);
+    car->AddComponent<CarModelComponent>(bodyModel, wheelModel, MakeCarPartsTransforms(partTransforms));
+    return car;
 }

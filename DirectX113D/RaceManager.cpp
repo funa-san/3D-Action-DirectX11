@@ -1,19 +1,18 @@
 #include "RaceManager.h"
-#include "TimeManager.h"
 #include "CarController.h"
 #include "StageManager.h"
 #include "TransformData.h"
-#include "MultiplayerManager.h"
 #include "IRaceVehicle.h"
-#include "NetworkClock.h"
 
 #include <algorithm>
+#include <utility>
 
-void RaceManager::Init(StageManager* stageManager, std::shared_ptr<CarController> carController, TransformData* allOffset)
+void RaceManager::Init(StageManager* stageManager, CarController* carController, TransformData* allOffset, RaceSlotFinder findRaceSlot)
 {
     m_pStageManager = stageManager;
     m_carController = carController;
     m_pAllOffset = allOffset;
+    m_findRaceSlot = std::move(findRaceSlot);
 }
 
 float RaceManager::GetRelativeProgress(const DirectX::XMFLOAT3& bumperPos, int hintIdx) const
@@ -29,12 +28,12 @@ float RaceManager::GetRelativeProgress(const DirectX::XMFLOAT3& bumperPos, int h
     return relProg;
 }
 
-void RaceManager::Update()
+void RaceManager::Update(const RaceJudgeInput& input)
 {
     if (!m_pStageManager || !m_carController || !m_pAllOffset) return;
 
     RaceData& raceData = m_carController->GetRaceData();
-    const float dt = TimeManager::Instance().GetDeltaTime();
+    const float dt = input.dt;
 
     const DirectX::XMFLOAT3 carPos = { m_pAllOffset->posX, m_pAllOffset->posY, m_pAllOffset->posZ };
     const DirectX::XMFLOAT3 frontBumperPos = m_carController->GetFrontBumperPos();
@@ -72,14 +71,14 @@ void RaceManager::Update()
 
     if (m_currentState != RaceState::WaitSync && m_currentState != RaceState::Ranking)
     {
-        CalculateRankings();
+        CalculateRankings(input.otherCars);
     }
 
     if (m_currentState == RaceState::Racing || m_currentState == RaceState::Finished)
     {
-        if (MultiplayerManager::Instance().IsOnlineMode())
+        if (input.isOnline)
         {
-            UpdateOnlineFinish();
+            UpdateOnlineFinish(input);
         }
         else
         {
@@ -150,7 +149,7 @@ bool RaceManager::GetIsOnRoad() const
     return m_pStageManager->IsOnRoad(carPos);
 }
 
-void RaceManager::CalculateRankings()
+void RaceManager::CalculateRankings(std::span<const IRaceVehicle* const> others)
 {
     RaceData& raceData = m_carController->GetRaceData();
 
@@ -162,52 +161,40 @@ void RaceManager::CalculateRankings()
         return;
     }
 
-    // 自車と他車を区別せず並べる（最大4台なのでヒープ確保しない）
-    std::array<const IRaceVehicle*, 4> vehicles{};
-    int vehicleCount = 0;
-    vehicles[vehicleCount++] = m_carController.get();
-
-    const auto& net = MultiplayerManager::Instance();
-    if (net.IsOnlineMode())
-    {
-        for (const auto& [id, car] : net.GetNetworkCars())
-        {
-            if (vehicleCount >= static_cast<int>(vehicles.size())) break;
-            vehicles[vehicleCount++] = car.get();
-        }
-    }
-
-    // 各車が自分で計算した進行度で比べる
-    // 他車の位置から毎フレーム推測するより軽く、端末ごとの食い違いも起きにくい
-    const float myProgress = vehicles[0]->GetRaceProgress();
-    const uint8_t myId = vehicles[0]->GetId();
-    int myRank = 1;
-
-    for (int i = 1; i < vehicleCount; ++i)
-    {
-        const float otherProgress = vehicles[i]->GetRaceProgress();
-        if (otherProgress > myProgress || (otherProgress == myProgress && vehicles[i]->GetId() < myId))
-        {
-            ++myRank;
-        }
-    }
-
-    raceData.SetCurrentRank(myRank);
+    raceData.SetCurrentRank(CalculateRank(*m_carController, others));
 }
 
-void RaceManager::UpdateOnlineFinish()
+int RaceManager::CalculateRank(const IRaceVehicle& self, std::span<const IRaceVehicle* const> others)
 {
-    // 誰かがゴールしたら「結果待ち」にする
-    if (m_currentState == RaceState::Racing && IsAnyoneFinished())
+    // 各車が自分で計算した進行度で比べる
+    // 他車の位置から毎フレーム推測するより軽く、端末ごとの食い違いも起きにくい
+    const float myProgress = self.GetRaceProgress();
+    const uint8_t myId = self.GetId();
+    int rank = 1;
+
+    for (const IRaceVehicle* other : others)
+    {
+        const float otherProgress = other->GetRaceProgress();
+        if (otherProgress > myProgress || (otherProgress == myProgress && other->GetId() < myId))
+        {
+            ++rank;
+        }
+    }
+    return rank;
+}
+
+void RaceManager::UpdateOnlineFinish(const RaceJudgeInput& input)
+{
+    // 誰かがゴールしたら結果待ちにする
+    if (m_currentState == RaceState::Racing && IsAnyoneFinished(input.otherCars))
     {
         m_currentState = RaceState::Finished;
     }
 
     // 着順はサーバーが確定する。届いたら全員が同じ結果を表示する
-    const auto& result = MultiplayerManager::Instance().GetRaceResult();
-    if (!result) return;
+    if (!input.serverResult) return;
 
-    ApplyRaceResult(*result);
+    ApplyRaceResult(*input.serverResult);
     EnterRanking();
 }
 
@@ -233,26 +220,25 @@ void RaceManager::UpdateOfflineFinish(float dt)
     EnterRanking();
 }
 
-void RaceManager::ApplyRaceResult(const PacketRaceResult& result)
+void RaceManager::ApplyRaceResult(const RaceResult& result)
 {
     m_finalRanking.fill(-1);
     m_finalTimes.fill(-1.0f);
 
-    const auto& net = MultiplayerManager::Instance();
     int rank = 0;
 
-    for (int i = 0; i < result.entryCount && rank < static_cast<int>(m_finalRanking.size()); ++i)
+    for (const RaceResult::Entry& entry : result.entries)
     {
-        const RaceResultEntry entry = result.entries[i];
+        if (rank >= static_cast<int>(m_finalRanking.size())) break;
 
         // 何Pかは開始時点の並びで決める（途中で誰かが抜けてもずれない）
-        const int slot = net.GetRaceSlot(entry.clientId);
+        const int slot = m_findRaceSlot ? m_findRaceSlot(entry.clientId) : -1;
         if (slot < 0) continue;
 
         m_finalRanking[rank] = slot;
-        if (entry.finishTimeMs != DNF_TIME_MS)
+        if (entry.finishTimeMs)
         {
-            m_finalTimes[rank] = static_cast<float>(entry.finishTimeMs) / 1000.0f;
+            m_finalTimes[rank] = static_cast<float>(*entry.finishTimeMs) / 1000.0f;
         }
         ++rank;
     }
@@ -264,13 +250,10 @@ void RaceManager::EnterRanking()
     m_countdownTimer = RANKING_DISPLAY_SEC;
 }
 
-bool RaceManager::IsAnyoneFinished() const
+bool RaceManager::IsAnyoneFinished(std::span<const IRaceVehicle* const> others) const
 {
-    if (m_carController->GetRaceData().IsFinished()) return true;
+    if (m_carController->IsFinished()) return true;
 
-    for (const auto& [id, car] : MultiplayerManager::Instance().GetNetworkCars())
-    {
-        if (car->IsFinished()) return true;
-    }
-    return false;
+    return std::any_of(others.begin(), others.end(),
+        [](const IRaceVehicle* car) { return car->IsFinished(); });
 }

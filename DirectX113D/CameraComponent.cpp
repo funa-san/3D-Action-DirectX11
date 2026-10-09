@@ -27,7 +27,7 @@ namespace {
     constexpr float TARGET_HEIGHT_RATIO = 0.3f;
 }
 
-void CameraComponent::InitCamera(float width, float height)
+CameraComponent::CameraComponent(float width, float height)
 {
     m_eye = { 0.0f, 100.0f, -500.0f };
     m_target = { 0.0f, 0.0f, 0.0f };
@@ -36,11 +36,9 @@ void CameraComponent::InitCamera(float width, float height)
     m_proj = DirectX::XMMatrixPerspectiveFovLH(DirectX::XMConvertToRadians(45.0f), width / height, 1.0f, 20000.0f);
 }
 
-void CameraComponent::SetFollowTarget(GameObject* target, const float* baseRotY, const float* localRotY)
+void CameraComponent::SetFollowTarget(GameObject* target)
 {
     m_followTarget = target;
-    m_pBaseRotY = baseRotY;
-    m_pLocalRotY = localRotY;
 
     // 追従対象が変わったので、前の対象との位置の差を速さとして扱わないようにする
     m_hasPrevFollowPos = false;
@@ -48,13 +46,14 @@ void CameraComponent::SetFollowTarget(GameObject* target, const float* baseRotY,
 
 void CameraComponent::Update()
 {
-    if (!m_followTarget || !m_pBaseRotY || !m_pLocalRotY) return;
+    if (!m_followTarget) return;
 
     const float dt = TimeManager::Instance().GetDeltaTime();
     const DirectX::XMFLOAT3 pos = m_followTarget->GetPos();
 
     // --- 回り込み（ヨー）の補間 ---
-    const float carYawRad = DirectX::XMConvertToRadians((*m_pBaseRotY) + (*m_pLocalRotY));
+    // 追う相手の向き（車は、見た目の部品が表示用の姿勢の向きを書き込んでいる）
+    const float carYawRad = m_followTarget->GetRot().y;
 
     float diff = carYawRad - m_currentYaw;
     while (diff > DirectX::XM_PI)  diff -= DirectX::XM_2PI;
@@ -138,7 +137,7 @@ void CameraComponent::UpdateForEditor(const DirectX::XMFLOAT3& eye, const Direct
 
 void CameraComponent::SnapToTarget()
 {
-    if (!m_followTarget || !m_pBaseRotY || !m_pLocalRotY) return;
+    if (!m_followTarget) return;
 
     const DirectX::XMFLOAT3 pos = m_followTarget->GetPos();
 

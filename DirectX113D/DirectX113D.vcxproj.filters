@@ -106,17 +106,11 @@
     <Filter Include="ソース ファイル\Network\Session">
       <UniqueIdentifier>{5e0acba1-fda6-4d14-8079-d69ba58eca13}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ソース ファイル\Network\Sync">
-      <UniqueIdentifier>{aa1ebef9-00e0-4d04-9f83-b7fe92f407b4}</UniqueIdentifier>
-    </Filter>
     <Filter Include="ソース ファイル\Network\Debug">
       <UniqueIdentifier>{7a923454-2bb9-488c-91f8-aae5f957889e}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Editor">
       <UniqueIdentifier>{949f3d1c-6762-435e-8ed3-94b70b4d310a}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ヘッダー ファイル\Network\Protocol">
-      <UniqueIdentifier>{cbc472c1-ec87-46e5-9f8b-24fbda71da4c}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Network\Transport">
       <UniqueIdentifier>{fcf357e3-5665-44f5-879c-e3eb3ff57c54}</UniqueIdentifier>
@@ -124,14 +118,23 @@
     <Filter Include="ヘッダー ファイル\Network\Session">
       <UniqueIdentifier>{f4e93242-8a82-4996-8e33-5a14b0503014}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ヘッダー ファイル\Network\Sync">
-      <UniqueIdentifier>{3ceb948b-f51e-433b-8a36-a9a0b50c0500}</UniqueIdentifier>
-    </Filter>
     <Filter Include="ヘッダー ファイル\Network\Debug">
       <UniqueIdentifier>{7e02dd58-618f-49be-8812-0fb906f891f5}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Editor">
       <UniqueIdentifier>{7008a909-2000-4c11-b7e0-f638d2233667}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\Car\RemoteCar">
+      <UniqueIdentifier>{4f79de58-8b85-4e37-ba69-b5c749832927}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ヘッダー ファイル\Car\RemoteCar">
+      <UniqueIdentifier>{2badc606-325f-4089-96cd-686e909620cb}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ヘッダー ファイル\Network\Sync">
+      <UniqueIdentifier>{22e27a16-a6ce-40f1-a42a-2c6a8ec1541d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ヘッダー ファイル\Network\Shared">
+      <UniqueIdentifier>{6039963e-2b6a-4180-9d60-6193083d6ab7}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -155,9 +158,6 @@
     </ClCompile>
     <ClCompile Include="..\imgui\imgui_widgets.cpp">
       <Filter>ImGui</Filter>
-    </ClCompile>
-    <ClCompile Include="GameScene.cpp">
-      <Filter>ソース ファイル\Scene</Filter>
     </ClCompile>
     <ClCompile Include="TitleScene.cpp">
       <Filter>ソース ファイル\Scene</Filter>
@@ -255,9 +255,6 @@
     <ClCompile Include="CarController.cpp">
       <Filter>ソース ファイル\Car</Filter>
     </ClCompile>
-    <ClCompile Include="CarVisualComponent.cpp">
-      <Filter>ソース ファイル\Car</Filter>
-    </ClCompile>
     <ClCompile Include="CarPhysics.cpp">
       <Filter>ソース ファイル\Car</Filter>
     </ClCompile>
@@ -265,9 +262,6 @@
       <Filter>ソース ファイル\Car</Filter>
     </ClCompile>
     <ClCompile Include="ICarInput.cpp">
-      <Filter>ソース ファイル\Car</Filter>
-    </ClCompile>
-    <ClCompile Include="ShowcaseCarComponent.cpp">
       <Filter>ソース ファイル\Car</Filter>
     </ClCompile>
     <ClCompile Include="RaceManager.cpp">
@@ -294,10 +288,10 @@
     <ClCompile Include="NetworkNoticeUI.cpp">
       <Filter>ソース ファイル\UI</Filter>
     </ClCompile>
-    <ClCompile Include="NetworkManager.cpp">
+    <ClCompile Include="UdpConnection.cpp">
       <Filter>ソース ファイル\Network\Transport</Filter>
     </ClCompile>
-    <ClCompile Include="TcpNetworkManager.cpp">
+    <ClCompile Include="TcpConnection.cpp">
       <Filter>ソース ファイル\Network\Transport</Filter>
     </ClCompile>
     <ClCompile Include="WinsockScope.cpp">
@@ -311,12 +305,6 @@
     </ClCompile>
     <ClCompile Include="NetworkConfig.cpp">
       <Filter>ソース ファイル\Network\Session</Filter>
-    </ClCompile>
-    <ClCompile Include="NetworkCar.cpp">
-      <Filter>ソース ファイル\Network\Sync</Filter>
-    </ClCompile>
-    <ClCompile Include="NetworkCollisionManager.cpp">
-      <Filter>ソース ファイル\Network\Sync</Filter>
     </ClCompile>
     <ClCompile Include="NetworkDiagnostics.cpp">
       <Filter>ソース ファイル\Network\Debug</Filter>
@@ -344,6 +332,51 @@
     </ClCompile>
     <ClCompile Include="PredictionErrorMeter.cpp">
       <Filter>ソース ファイル\Network</Filter>
+    </ClCompile>
+    <ClCompile Include="LobbyRoom.cpp">
+      <Filter>ソース ファイル\Network</Filter>
+    </ClCompile>
+    <ClCompile Include="RemoteCarSync.cpp">
+      <Filter>ソース ファイル\Network</Filter>
+    </ClCompile>
+    <ClCompile Include="ServerConnection.cpp">
+      <Filter>ソース ファイル\Network</Filter>
+    </ClCompile>
+    <ClCompile Include="GameScene.cpp">
+      <Filter>ソース ファイル\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="CarSendScheduler.cpp">
+      <Filter>ソース ファイル\Network</Filter>
+    </ClCompile>
+    <ClCompile Include="SenderDeadReckoning.cpp">
+      <Filter>ソース ファイル\Network</Filter>
+    </ClCompile>
+    <ClCompile Include="CarModelComponent.cpp">
+      <Filter>ソース ファイル\Car</Filter>
+    </ClCompile>
+    <ClCompile Include="CarSoundComponent.cpp">
+      <Filter>ソース ファイル\Car</Filter>
+    </ClCompile>
+    <ClCompile Include="TurntableComponent.cpp">
+      <Filter>ソース ファイル\Car</Filter>
+    </ClCompile>
+    <ClCompile Include="RemoteCarDrive.cpp">
+      <Filter>ソース ファイル\Car\RemoteCar</Filter>
+    </ClCompile>
+    <ClCompile Include="RemoteCarManager.cpp">
+      <Filter>ソース ファイル\Car\RemoteCar</Filter>
+    </ClCompile>
+    <ClCompile Include="RemoteCarCollision.cpp">
+      <Filter>ソース ファイル\Car\RemoteCar</Filter>
+    </ClCompile>
+    <ClCompile Include="LogConsole.cpp">
+      <Filter>ソース ファイル\Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="EditorPanels.cpp">
+      <Filter>ソース ファイル\Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="NetworkMonitorPanel.cpp">
+      <Filter>ソース ファイル\Editor</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -485,9 +518,6 @@
     <ClInclude Include="CarController.h">
       <Filter>ヘッダー ファイル\Car</Filter>
     </ClInclude>
-    <ClInclude Include="CarVisualComponent.h">
-      <Filter>ヘッダー ファイル\Car</Filter>
-    </ClInclude>
     <ClInclude Include="CarPhysics.h">
       <Filter>ヘッダー ファイル\Car</Filter>
     </ClInclude>
@@ -498,9 +528,6 @@
       <Filter>ヘッダー ファイル\Car</Filter>
     </ClInclude>
     <ClInclude Include="ICarInput.h">
-      <Filter>ヘッダー ファイル\Car</Filter>
-    </ClInclude>
-    <ClInclude Include="ShowcaseCarComponent.h">
       <Filter>ヘッダー ファイル\Car</Filter>
     </ClInclude>
     <ClInclude Include="RaceData.h">
@@ -527,10 +554,10 @@
     <ClInclude Include="NetworkNoticeUI.h">
       <Filter>ヘッダー ファイル\UI</Filter>
     </ClInclude>
-    <ClInclude Include="NetworkManager.h">
+    <ClInclude Include="UdpConnection.h">
       <Filter>ヘッダー ファイル\Network\Transport</Filter>
     </ClInclude>
-    <ClInclude Include="TcpNetworkManager.h">
+    <ClInclude Include="TcpConnection.h">
       <Filter>ヘッダー ファイル\Network\Transport</Filter>
     </ClInclude>
     <ClInclude Include="MultiplayerManager.h">
@@ -545,14 +572,8 @@
     <ClInclude Include="NetworkConfig.h">
       <Filter>ヘッダー ファイル\Network\Session</Filter>
     </ClInclude>
-    <ClInclude Include="NetworkCar.h">
-      <Filter>ヘッダー ファイル\Network\Sync</Filter>
-    </ClInclude>
     <ClInclude Include="NetworkDiagnostics.h">
       <Filter>ヘッダー ファイル\Network\Debug</Filter>
-    </ClInclude>
-    <ClInclude Include="NetworkCollisionManager.h">
-      <Filter>ヘッダー ファイル\Network\Sync</Filter>
     </ClInclude>
     <ClInclude Include="StageEditorScene.h">
       <Filter>ヘッダー ファイル\Editor</Filter>
@@ -575,14 +596,77 @@
     <ClInclude Include="FixedStepTimer.h">
       <Filter>ヘッダー ファイル\Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\Shared\NetworkPacket.h">
-      <Filter>ヘッダー ファイル\Network</Filter>
-    </ClInclude>
-    <ClInclude Include="RemotePrediction.h">
-      <Filter>ヘッダー ファイル\Network</Filter>
-    </ClInclude>
     <ClInclude Include="PredictionErrorMeter.h">
       <Filter>ヘッダー ファイル\Network</Filter>
+    </ClInclude>
+    <ClInclude Include="RaceResult.h">
+      <Filter>ヘッダー ファイル\Race</Filter>
+    </ClInclude>
+    <ClInclude Include="CarModelComponent.h">
+      <Filter>ヘッダー ファイル\Car</Filter>
+    </ClInclude>
+    <ClInclude Include="CarMotion.h">
+      <Filter>ヘッダー ファイル\Car</Filter>
+    </ClInclude>
+    <ClInclude Include="CarPartsTransforms.h">
+      <Filter>ヘッダー ファイル\Car</Filter>
+    </ClInclude>
+    <ClInclude Include="CarSoundComponent.h">
+      <Filter>ヘッダー ファイル\Car</Filter>
+    </ClInclude>
+    <ClInclude Include="TurntableComponent.h">
+      <Filter>ヘッダー ファイル\Car</Filter>
+    </ClInclude>
+    <ClInclude Include="RemoteCarCollision.h">
+      <Filter>ヘッダー ファイル\Car\RemoteCar</Filter>
+    </ClInclude>
+    <ClInclude Include="RemoteCarDrive.h">
+      <Filter>ヘッダー ファイル\Car\RemoteCar</Filter>
+    </ClInclude>
+    <ClInclude Include="RemoteCarManager.h">
+      <Filter>ヘッダー ファイル\Car\RemoteCar</Filter>
+    </ClInclude>
+    <ClInclude Include="RemoteCarState.h">
+      <Filter>ヘッダー ファイル\Car\RemoteCar</Filter>
+    </ClInclude>
+    <ClInclude Include="LogConsole.h">
+      <Filter>ヘッダー ファイル\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="EditorPanels.h">
+      <Filter>ヘッダー ファイル\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="NetworkMonitorPanel.h">
+      <Filter>ヘッダー ファイル\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="JsonRead.h">
+      <Filter>ヘッダー ファイル\Common</Filter>
+    </ClInclude>
+    <ClInclude Include="StringUtility.h">
+      <Filter>ヘッダー ファイル\Common</Filter>
+    </ClInclude>
+    <ClInclude Include="RemotePrediction.h">
+      <Filter>ヘッダー ファイル\Car\RemoteCar</Filter>
+    </ClInclude>
+    <ClInclude Include="RemoteCarSync.h">
+      <Filter>ヘッダー ファイル\Network\Sync</Filter>
+    </ClInclude>
+    <ClInclude Include="SenderDeadReckoning.h">
+      <Filter>ヘッダー ファイル\Network\Sync</Filter>
+    </ClInclude>
+    <ClInclude Include="CarSendScheduler.h">
+      <Filter>ヘッダー ファイル\Network\Sync</Filter>
+    </ClInclude>
+    <ClInclude Include="LobbyRoom.h">
+      <Filter>ヘッダー ファイル\Network\Session</Filter>
+    </ClInclude>
+    <ClInclude Include="ServerConnection.h">
+      <Filter>ヘッダー ファイル\Network\Session</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Shared\NetworkPacket.h">
+      <Filter>ヘッダー ファイル\Network\Shared</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Shared\RaceRules.h">
+      <Filter>ヘッダー ファイル\Network\Shared</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -637,5 +721,17 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
+    <None Include="Shader\Clouds.hlsli">
+      <Filter>リソース ファイル</Filter>
+    </None>
+    <None Include="Shader\SkyCommon.hlsli">
+      <Filter>リソース ファイル</Filter>
+    </None>
+    <None Include="Shader\Atmosphere.hlsli">
+      <Filter>リソース ファイル</Filter>
+    </None>
+    <None Include="Shader\ToneMapping.hlsli">
+      <Filter>リソース ファイル</Filter>
+    </None>
   </ItemGroup>
 </Project>

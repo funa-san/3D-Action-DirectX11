@@ -1,19 +1,24 @@
 /**
  * @file RaceManager.h
  * @brief レースのルール（周回・ゴール・順位）を管理する
- * @details 演出とは切り離し、判定だけを行う。オンラインの着順はサーバーの結果に従う
+ * @details
+ * 演出とは切り離し、判定だけを行う。オンラインの着順はサーバーの結果に従う。
+ * 通信の窓口は知らない。他車とサーバーの結果は、シーンが集めて RaceJudgeInput で渡す
  */
 #pragma once
 #include <memory>
 #include <array>
 #include <cstdint>
+#include <functional>
+#include <span>
 #include <DirectXMath.h>
-#include "NetworkPacket.h"
+#include "RaceRules.h"
+#include "RaceResult.h"
 
 class CarController;
+class IRaceVehicle;
 class StageManager;
 struct TransformData;
-struct PacketRaceResult;
 
 /// @brief レースの進行状態
 enum class RaceState
@@ -27,20 +32,47 @@ enum class RaceState
     ResultSelect ///< 結果の後の選択画面
 };
 
+/// @brief 1フレームの判定に使う、自車以外の情報（通信の窓口からシーンが集めて渡す）
+struct RaceJudgeInput
+{
+    float dt = 0.0f;                                ///< フレームの経過時間
+    bool isOnline = false;                          ///< オンライン対戦中か（途中で切れたら、ソロと同じ終わり方になる）
+    std::span<const IRaceVehicle* const> otherCars; ///< 他車（オンラインの時だけ）
+    const RaceResult* serverResult = nullptr;       ///< サーバーが決めた着順（届くまでは null）
+};
+
 class RaceManager
 {
 public:
     static constexpr int TOTAL_LAPS = RACE_LAP_COUNT; ///< 周回数（サーバーと同じ値を使う）
+    static constexpr size_t MAX_OTHER_CARS = 3;       ///< 他車の最大数（1部屋4人）
+
+    /// @brief クライアントIDから、開始時点の並びで何P（0始まり）かを求める関数（並びにいなければ -1）
+    using RaceSlotFinder = std::function<int(uint8_t clientId)>;
+
     /**
      * @brief 初期化する
      * @param stageManager コース
      * @param carController 自車
      * @param allOffset 自車のワールド姿勢
+     * @param findRaceSlot サーバーの着順を何Pで表示するのに使う（ソロでは使わない）
      */
-    void Init(StageManager* stageManager, std::shared_ptr<CarController> carController, TransformData* allOffset);
+    void Init(StageManager* stageManager, CarController* carController, TransformData* allOffset, RaceSlotFinder findRaceSlot);
 
-    /// @brief 周回・ゴール・順位を1フレーム分更新する
-    void Update();
+    /**
+     * @brief 周回・ゴール・順位を1フレーム分更新する
+     * @param input 他車とサーバーの結果
+     */
+    void Update(const RaceJudgeInput& input);
+
+    /**
+     * @brief 進行度から順位を求める（同じ進行度なら、IDの小さい方を上にする）
+     * @details 引数だけで決まる（自車か他車か、オンラインかを知らない）
+     * @param self 順位を求める車
+     * @param others ほかの車
+     * @return 1位から始まる順位
+     */
+    static int CalculateRank(const IRaceVehicle& self, std::span<const IRaceVehicle* const> others);
 
     /// @brief 自車が道路上にいるか
     bool GetIsOnRoad() const;
@@ -71,8 +103,9 @@ private:
     static constexpr float RANKING_DISPLAY_SEC = 10.0f; ///< 結果を表示する時間
 
     StageManager* m_pStageManager = nullptr;
-    std::shared_ptr<CarController> m_carController;
+    CarController* m_carController = nullptr; ///< 自車を動かす部品（持ち主は自車の GameObject）
     TransformData* m_pAllOffset = nullptr;
+    RaceSlotFinder m_findRaceSlot;            ///< IDから何Pかを求める
 
     RaceState m_currentState = RaceState::WaitSync;
     float m_countdownTimer = 2.99f;
@@ -103,10 +136,10 @@ private:
      */
     void DetectLocalFinish(bool isCrossingForward, float oldProg, float newProg, int maxIdx, uint32_t posTimeMs);
 
-    void CalculateRankings();                             ///< 進行度から今の順位を求める
-    void UpdateOnlineFinish();                            ///< オンライン: サーバーの結果を待って表示する
-    void UpdateOfflineFinish(float dt);                   ///< ソロ: ゴールから少し待って結果を出す
-    void ApplyRaceResult(const PacketRaceResult& result); ///< サーバーの着順を表示用の配列に移す
-    void EnterRanking();                                  ///< 結果表示へ進む
-    bool IsAnyoneFinished() const;                        ///< 誰かがゴールしたか
+    void CalculateRankings(std::span<const IRaceVehicle* const> others);        ///< 進行度から今の順位を求める
+    void UpdateOnlineFinish(const RaceJudgeInput& input);                       ///< オンライン: サーバーの結果を待って表示する
+    void UpdateOfflineFinish(float dt);                                         ///< ソロ: ゴールから少し待って結果を出す
+    void ApplyRaceResult(const RaceResult& result);                             ///< サーバーの着順を表示用の配列に移す
+    void EnterRanking();                                                        ///< 結果表示へ進む
+    bool IsAnyoneFinished(std::span<const IRaceVehicle* const> others) const;   ///< 誰かがゴールしたか
 };

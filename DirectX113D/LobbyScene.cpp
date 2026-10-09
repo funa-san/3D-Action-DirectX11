@@ -7,7 +7,9 @@
 #include "GameConfig.h"
 #include "ModelFactory.h"
 #include "SkyBoxComponent.h"
-#include "ShowcaseCarComponent.h"
+#include "CarFactory.h"
+#include "CarPhysics.h"
+#include "TurntableComponent.h"
 #include "Sound.h"
 #include "TimeManager.h"
 #include "LightingManager.h"
@@ -26,17 +28,8 @@ LobbyScene::LobbyScene(TitleToLobbyData&& data)
     m_stageManager = std::move(data.stageManager);
 
     m_titleCar = data.titleCar;
-    m_wheelFL = data.wheelFL;
-    m_wheelFR = data.wheelFR;
-    m_wheelRL = data.wheelRL;
-    m_wheelRR = data.wheelRR;
 
     m_objectTransforms = data.objectTransforms;
-    m_pTransCar = &m_objectTransforms["Car"];
-    m_pTransFL = &m_objectTransforms["Wheel_FL"];
-    m_pTransFR = &m_objectTransforms["Wheel_FR"];
-    m_pTransRL = &m_objectTransforms["Wheel_RL"];
-    m_pTransRR = &m_objectTransforms["Wheel_RR"];
 
     m_allOffset = data.allOffset;
 
@@ -85,11 +78,11 @@ void LobbyScene::Init(ID3D11Device* device)
     if (m_titleCar)
     {
         // 車からコンポーネントを取得
-        auto showcaseComp = m_titleCar->GetComponent<ShowcaseCarComponent>();
+        auto showcaseComp = m_titleCar->GetComponent<TurntableComponent>();
         if (showcaseComp)
         {
             // 元の速度に戻す
-            showcaseComp->SetSpinSpeed(18.0f);
+            showcaseComp->SetSpinSpeed(TurntableComponent::DEFAULT_SPIN_SPEED);
         }
     }
 
@@ -124,6 +117,17 @@ void LobbyScene::Update()
     if (m_uiManager)
     {
         m_uiManager->Update(m_state, MultiplayerManager::Instance().GetReadyMemberCount(), m_cursorIndex);
+
+        // 右側の設定パネルはここで描く（パネルの幅で、このフレームのゲーム画面の大きさが決まるため）
+        auto& net = MultiplayerManager::Instance();
+        m_uiManager->DrawImGui(
+            m_isReady,                               // モード選択が終わったか
+            net.IsHost(),                            // 自分がホストか
+            net.IsPlayerReady(net.GetMyClientId()),  // 自分が準備完了しているか
+            net.GetRoomMemberCount(),                // 部屋にいる合計人数
+            net.GetReadyMemberCount(),               // 準備完了している人数
+            net.GetTargetPlayerCount()               // 最大人数
+        );
     }
 
     // 待機中なら以降のロジックは処理しない
@@ -209,8 +213,13 @@ void LobbyScene::ProcessModeSelectLogic()
         }
         else // マルチモード
         {
+            // レースで使うのと同じファイルから車の性能を読み、そのハッシュを入室の時に送る
+            // （他車の外挿は全員が同じ性能で走る前提なので、違う人はサーバーが部屋に入れない）
+            CarPhysicsParams carParams;
+            CarPhysics::LoadParams(CarPhysics::CONFIG_PATH, carParams);
+
             // 接続できた場合のみ待機画面へ進む（入室の可否はこの後サーバーから届く）
-            if (MultiplayerManager::Instance().StartOnline())
+            if (MultiplayerManager::Instance().StartOnline(CarPhysics::HashParams(carParams)))
             {
                 m_isReady = true;
                 m_state = LobbyState::TransitionToMulti;
@@ -303,8 +312,7 @@ void LobbyScene::SetupShowroom(ID3D11Device* device)
 {
     // カメラの生成と設定（JSONから綺麗に読み込む！）
     auto cameraObj = std::make_unique<GameObject>();
-    m_cameraComp = cameraObj->AddComponent<CameraComponent>();
-    m_cameraComp->InitCamera(1280.0f, 720.0f);
+    m_cameraComp = cameraObj->AddComponent<CameraComponent>(1280.0f, 720.0f);
 
     DirectX::XMFLOAT3 camEye = { 57.0f, 200.0f, -600.0f };
     DirectX::XMFLOAT3 camTarget = { -157.0f, 22.0f, -94.0f };
@@ -319,7 +327,7 @@ void LobbyScene::SetupShowroom(ID3D11Device* device)
 
     // スカイボックス
     auto skyBoxObj = std::make_unique<GameObject>();
-    skyBoxObj->AddComponent<SkyBoxComponent>()->InitSkyBox(device, L"Asset/Texture/Sky.dds");
+    skyBoxObj->AddComponent<SkyBoxComponent>(device);
     m_skyBoxObject = skyBoxObj.get();
     m_gameObjects.push_back(std::move(skyBoxObj));
 
@@ -332,62 +340,29 @@ void LobbyScene::SetupShowroom(ID3D11Device* device)
     DirectX::XMFLOAT3 dummyEye, dummyTarget; float dummyDist, dummyHeight;
     GameConfig::LoadTransformConfig("Asset/Config/transform.json", dummyEye, dummyTarget, dummyDist, dummyHeight, m_allOffset, m_objectTransforms);
 
-    ModelType* carModel = ModelFactory::Instance().GetType(device, "Asset/Model/Carbody.mymesh");
-    ModelType* wheelModel = ModelFactory::Instance().GetType(device, "Asset/Model/wheel.mymesh");
-
-    auto titleCar = std::make_unique<GameObject>(carModel);
+    // 展示の車（1台 = 1つの GameObject。組み立ては CarFactory に任せる）
+    auto titleCar = CarFactory::CreateShowroomCar(device, m_allOffset, m_objectTransforms);
     m_titleCar = titleCar.get();
-    auto showcaseComp = m_titleCar->AddComponent<ShowcaseCarComponent>();
-    showcaseComp->Setup(m_allOffset);
-    showcaseComp->AddPart(m_titleCar, m_objectTransforms["Car"]);
     m_gameObjects.push_back(std::move(titleCar));
-
-    auto wheelFL = std::make_unique<GameObject>(wheelModel);
-    m_wheelFL = wheelFL.get();
-    showcaseComp->AddPart(m_wheelFL, m_objectTransforms["Wheel_FL"]);
-    m_gameObjects.push_back(std::move(wheelFL));
-
-    auto wheelFR = std::make_unique<GameObject>(wheelModel);
-    m_wheelFR = wheelFR.get();
-    showcaseComp->AddPart(m_wheelFR, m_objectTransforms["Wheel_FR"]);
-    m_gameObjects.push_back(std::move(wheelFR));
-
-    auto wheelRL = std::make_unique<GameObject>(wheelModel);
-    m_wheelRL = wheelRL.get();
-    showcaseComp->AddPart(m_wheelRL, m_objectTransforms["Wheel_RL"]);
-    m_gameObjects.push_back(std::move(wheelRL));
-
-    auto wheelRR = std::make_unique<GameObject>(wheelModel);
-    m_wheelRR = wheelRR.get();
-    showcaseComp->AddPart(m_wheelRR, m_objectTransforms["Wheel_RR"]);
-    m_gameObjects.push_back(std::move(wheelRR));
 }
 
 void LobbyScene::Draw(ID3D11DeviceContext* context)
 {
-    // 背景と車を描画する
+    // 地面を先に描く
+    if (m_stageManager) m_stageManager->Draw(context, m_view, m_proj);
+
+    // 空と車を描画する
     for (auto& obj : m_gameObjects)
     {
         obj->Draw(context, m_view, m_proj);
     }
-    if (m_stageManager) m_stageManager->Draw(context, m_view, m_proj);
 }
 
 void LobbyScene::DrawUI(ID3D11DeviceContext* context)
 {
     if (!m_uiManager) return;
 
-    auto& net = MultiplayerManager::Instance();
     m_uiManager->Draw(m_state);
-
-    m_uiManager->DrawImGui(
-        m_isReady,                               // モード選択が終わったか
-        net.IsHost(),                            // 自分がホストか
-        net.IsPlayerReady(net.GetMyClientId()),  // 自分が準備完了しているか
-        net.GetRoomMemberCount(),                // 部屋にいる合計人数
-        net.GetReadyMemberCount(),               // 準備完了している人数
-        net.GetTargetPlayerCount()               // 最大人数
-    );
 
     if (m_noticeTimer > 0.0f && m_noticeText != nullptr)
     {

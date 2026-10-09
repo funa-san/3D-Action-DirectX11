@@ -24,13 +24,9 @@ struct TitleToLobbyData
 
     GameObject* cameraObject = nullptr;       
     GameObject* skyBoxObject = nullptr;     // 背景（天球）モデル
-    GameObject* titleCar = nullptr;         // 車体の3Dモデル
-    GameObject* wheelFL = nullptr;          // 左前輪の3Dモデル
-    GameObject* wheelFR = nullptr;          // 右前輪の3Dモデル
-    GameObject* wheelRL = nullptr;          // 左後輪の3Dモデル
-    GameObject* wheelRR = nullptr;          // 右後輪の3Dモデル
+    GameObject* titleCar = nullptr;         // 展示の車（車体とタイヤをまとめた1台）
 
-    std::shared_ptr<CameraComponent> cameraComp;    // カメラコンポーネント（行列計算用）
+    CameraComponent* cameraComp = nullptr;          // カメラコンポーネント（持ち主は cameraObject）
     std::unique_ptr<StageManager> stageManager;     // ステージ（地形）管理クラス
 
     std::map<std::string, TransformData> objectTransforms; // JSONから読み込んだ各パーツのローカル座標データ

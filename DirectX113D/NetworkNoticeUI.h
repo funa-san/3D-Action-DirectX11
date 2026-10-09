@@ -11,8 +11,8 @@ enum class JoinRejectReason : uint8_t;
 
 namespace NetworkNoticeUI
 {
-    // ImGuiの標準フォントは日本語を表示できないため、文言は英語にしている
-    inline constexpr const char* CONNECT_FAILED_TEXT = "Could not connect to the server.";
+    /// @brief 接続そのものに失敗したときの通知文
+    inline constexpr const char* CONNECT_FAILED_TEXT = "サーバーに接続できませんでした。";
 
     /**
      * @brief 接続状態に応じた通知文を返す

@@ -11,12 +11,12 @@ class GameObject;
 class CameraComponent : public Component
 {
 private:
-    DirectX::XMFLOAT3 m_eye;    // カメラの現在位置（視点）
-    DirectX::XMFLOAT3 m_target; // 注視点の現在位置
-    DirectX::XMMATRIX m_view = DirectX::XMMatrixIdentity();  // ビュー行列
-    DirectX::XMMATRIX m_proj = DirectX::XMMatrixIdentity();  // プロジェクション行列
+    DirectX::XMFLOAT3 m_eye;    ///< カメラの現在位置（視点）
+    DirectX::XMFLOAT3 m_target; ///< 注視点の現在位置
+    DirectX::XMMATRIX m_view = DirectX::XMMatrixIdentity();  ///< ビュー行列
+    DirectX::XMMATRIX m_proj = DirectX::XMMatrixIdentity();  ///< プロジェクション行列
 
-    float m_distance = 600.0f;  // 停止時の基準距離（JSONとデバッグUIから調整する）
+    float m_distance = 600.0f;  ///< 停止時の基準距離（JSONとデバッグUIから調整する）
     float m_height = 200.0f;
     float m_currentYaw = 0.0f;
 
@@ -30,10 +30,7 @@ private:
     // 演出モードかどうかのフラグ
     bool m_isCinematicMode = false;
 
-    // --- 追従対象のデータへのポインタ ---
-    GameObject* m_followTarget = nullptr;
-    const float* m_pBaseRotY = nullptr;
-    const float* m_pLocalRotY = nullptr;
+    GameObject* m_followTarget = nullptr; ///< 追う GameObject（位置と向きを読む）
 
     /**
      * @brief 現在のヨーと距離から、視点・注視点・ビュー行列を組み立てる
@@ -42,8 +39,19 @@ private:
     void ApplyView(const DirectX::XMFLOAT3& followPos);
 
 public:
-    void InitCamera(float width, float height);
-    void SetFollowTarget(GameObject* target, const float* baseRotY, const float* localRotY);
+    /**
+     * @brief 透視投影の行列を作る
+     * @param width 画面の幅（縦横比に使う）
+     * @param height 画面の高さ
+     */
+    CameraComponent(float width, float height);
+
+    /**
+    * @brief 追う GameObject を決める
+    * @param target 追う相手（その位置と、Y軸の向きを追う）
+    */
+    void SetFollowTarget(GameObject* target);
+
     void Update() override;
 
     /**
@@ -54,9 +62,13 @@ public:
     DirectX::XMMATRIX GetView() const { return m_view; }
     DirectX::XMMATRIX GetProj() const { return m_proj; }
     DirectX::XMFLOAT3& GetEye() { return m_eye; }
+    const DirectX::XMFLOAT3& GetEye() const { return m_eye; }
     DirectX::XMFLOAT3& GetTarget() { return m_target; }
+    const DirectX::XMFLOAT3& GetTarget() const { return m_target; }
     float& GetDistance() { return m_distance; }
+    float GetDistance() const { return m_distance; }
     float& GetHeight() { return m_height; }
+    float GetHeight() const { return m_height; }
     void SetView(DirectX::XMMATRIX view) { m_view = view; }
 
     // 演出モードの切り替え

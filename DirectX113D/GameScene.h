@@ -12,7 +12,8 @@
 #include "CameraComponent.h"
 #include "SkyBox.h"
 #include "MultiplayerManager.h"
-#include "NetworkCollisionManager.h"
+#include "RemoteCarManager.h"
+#include "RemoteCarCollision.h"
 #include "TransformData.h"
 #include "DebugUIManager.h"
 #include "RaceManager.h"
@@ -53,16 +54,19 @@ public:
     /// @brief 2D UIを描画する
     void DrawUI(ID3D11DeviceContext* context) override;
 
+    /// @brief 右側の Inspector が使っている幅（リリースビルドでは描かないので 0）
+    float GetEditorPanelWidth() const override { return m_debugUIManager.GetPanelWidth(); }
+
 private:
     static constexpr float MAX_SPEED_KMH = 220.0f;     ///< 速度表示の上限
     static constexpr float ACCELERATION_CURVE = 0.04f; ///< 速度表示の立ち上がり
 
-    std::shared_ptr<CarController> m_carController; ///< 自車
-    GameObject* m_playerCarObject = nullptr;        ///< 自車の車体（カメラの追従先）
+    CarController* m_carController = nullptr; ///< 自車を動かす部品（持ち主は自車の GameObject）
+    GameObject* m_playerCarObject = nullptr;  ///< 自車（1台 = 1つの GameObject。カメラの追従先）
 
     // ---- カメラ ----
     std::unique_ptr<GameObject> m_cameraObject;
-    std::shared_ptr<CameraComponent> m_cameraComp;
+    CameraComponent* m_cameraComp = nullptr; ///< カメラ（持ち主はカメラの GameObject）
     DirectX::XMFLOAT3 m_cameraEye = { 0.0f, 10.0f, -500.0f };
     DirectX::XMFLOAT3 m_cameraTarget = { 0.0f, 0.0f, 0.0f };
     float m_cameraDistance = 400.0f; ///< JSONから読み込んだカメラ距離
@@ -72,19 +76,11 @@ private:
     const std::string m_savePath = "Asset/Config/transform.json";
     std::map<std::string, TransformData> m_objectTransforms; ///< 車パーツの基準姿勢
     TransformData m_allOffset;         ///< 物理が動かす自車の姿勢（判定・通信はこちらを使う）
-    TransformData m_prevPhysicsOffset; ///< 直前の物理ステップの姿勢（補間の起点）
-    TransformData m_renderOffset;      ///< 表示用の姿勢（2つの物理ステップの間を補間したもの）
     FixedStepTimer m_fixedStep;        ///< 物理を固定間隔で回すタイマー
-
-    // std::map は要素を追加してもポインタが無効にならないので、Init時にアドレスを控えておく
-    TransformData* m_pTransCar = nullptr;
-    TransformData* m_pTransFL = nullptr;
-    TransformData* m_pTransFR = nullptr;
-    TransformData* m_pTransRL = nullptr;
-    TransformData* m_pTransRR = nullptr;
 
     // ---- オブジェクト ----
     std::vector<std::unique_ptr<GameObject>> m_gameObjects;
+    RemoteCarManager m_remoteCars; ///< 他車（届いた状態を反映して描く。通信の層からはゲームの型だけを受け取る）
     StageManager m_stageManager;
 
     DirectX::XMMATRIX m_view;
@@ -107,23 +103,41 @@ private:
     void InitUI();     ///< 2D UIとデバッグUIを準備する
 
     // ---- 更新 ----
+    // 1フレームの流れ：スタートの進行 → 受信 → 物理 → 周回・順位の判定 → 送信 → 表示
+    // それぞれがすぐ結果を使えるように並べている
+
     /**
-     * @brief 周回判定とレース進行を更新する
+     * @brief スタートの演出・GO・ゴールの演出・結果の画面を進める（物理の前）
+     * @details GO で操作を受け付け始めるので、そのフレームの物理から操作が効くように物理の前に置く
      * @param dt フレームの経過時間
      */
-    void UpdateRace(float dt);
+    void UpdateRaceFlow(float dt);
 
-    /// @brief 自車の状態を送り、他車を受信して「今」の位置へ進める
-    void UpdateNetwork();
+    /// @brief 他車の状態を受信して反映する（物理の前。衝突判定で他車の最新の状態を使う）
+    void ReceiveNetwork();
 
     /**
      * @brief 自車の物理と他車との衝突を固定60Hzで進める
      * @param dt フレームの経過時間
+     * @param frameNowMs このフレームの現在時刻（各ステップの時刻を決める）
      */
-    void UpdatePhysics(float dt);
+    void UpdatePhysics(float dt, uint32_t frameNowMs);
 
-    /// @brief 物理ステップの間を補間した姿勢で、見た目を更新する
-    void UpdateVisuals();
+    /**
+    * @brief 周回・ゴール・順位を判定する（物理の後。このフレームの物理の結果で判定する）
+    * @param dt フレームの経過時間
+    */
+    void UpdateRaceJudge(float dt);
+
+    /// @brief 自車の状態を送る（周回の判定の後。位置と進行度を同じ物理の結果からそろえて送る）
+    void SendLocalCar();
+
+    /**
+     * @brief 物理ステップの間を補間した姿勢で、見た目を更新する
+     * @details 自車も他車も「今 − 1ステップ」の時刻で描く（そろえないと、他車との並びがずれる）
+     * @param frameNowMs このフレームの現在時刻
+     */
+    void UpdateVisuals(uint32_t frameNowMs);
 
     /// @brief カメラの追従とUIの数値を更新する
     void UpdateCameraAndUI();
@@ -135,9 +149,10 @@ private:
     void UpdateTireSmoke(float dt);
 
     /**
-     * @brief パーツのワールド座標を求める（表示用の姿勢を使う）
-     * @param localTransform パーツのローカル姿勢
-     * @return ワールド座標
-     */
-    DirectX::XMFLOAT3 GetPartWorldPos(const TransformData& localTransform) const;
+      * @brief パーツのワールド座標を求める
+      * @param localTransform パーツのローカル姿勢
+      * @param carPose 車全体の姿勢（表示用の姿勢を渡す）
+      * @return ワールド座標
+      */
+    DirectX::XMFLOAT3 GetPartWorldPos(const TransformData& localTransform, const TransformData& carPose) const;
 };

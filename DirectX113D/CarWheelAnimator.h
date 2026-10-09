@@ -1,15 +1,9 @@
 /**
  * @brief 車輪の回転・ステアリングの計算と、パーツの行列合成を担当するクラス
- * @details
- * 自車(CarVisualComponent)と他車(NetworkCar)がそれぞれ同じ計算を持っていたため、
- * 回転の向きや係数がズレて「他車だけタイヤが逆回転する」バグが発生していました。
- * 計算をこのクラス1つに集約し、ズレが構造的に起きないようにしています。
  */
 #pragma once
 #include "TransformData.h"
 #include <DirectXMath.h>
-
-class GameObject;
 
 class CarWheelAnimator
 {
@@ -19,6 +13,17 @@ public:
      * @details 左右のホイールはモデルが反転配置されているため区別が必要です。
      */
     enum class Wheel { FrontLeft, FrontRight, RearLeft, RearRight };
+
+    /// @brief ハンドルを切りきった時の前輪の角度（度）
+    static constexpr float MAX_STEER_DEG = 30.0f;
+
+    /**
+     * @brief ハンドル操作（-1〜1）を前輪の目標角度にする
+     * @details 他車は操作だけを受け取るので、自車と同じこの換算で角度を作る
+     * @param turnInput ハンドル操作（+1 で左）
+     * @return 目標のステアリング角（度）
+     */
+    static float ToSteerDeg(float turnInput) { return turnInput * -MAX_STEER_DEG; }
 
 private:
     // 60FPS時に毎フレーム目標へ寄せるステアリングの補間係数
@@ -64,18 +69,14 @@ public:
     float GetSteerAngle(Wheel wheel) const;
 
     /**
-     * @brief パーツのローカル姿勢と車体のワールド姿勢を合成し、GameObjectへ適用する
-     * @details
-     * 合成行列から取り出したクォータニオンをそのまま渡します。
-     * オイラー角を単純加算すると回転の合成にならず、
-     * 車体の向きによって前輪の傾き方が変わってしまいます。
-     * @param obj 適用先のGameObject
+     * @brief パーツのローカル姿勢と車体のワールド姿勢を合成した行列を作る
      * @param local パーツのローカル姿勢
      * @param world 車体全体のワールド姿勢
      * @param animRotXDeg ホイール回転（度）
      * @param animRotYDeg ステアリング（度）
+     * @return パーツのワールド行列
      */
-    static void ApplyPartTransform(GameObject* obj,
+    static DirectX::XMMATRIX ComposePartMatrix(
         const TransformData& local, const TransformData& world,
         float animRotXDeg, float animRotYDeg);
 };
