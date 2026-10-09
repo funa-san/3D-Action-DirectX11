@@ -136,6 +136,15 @@
     <Filter Include="ヘッダー ファイル\Network\Shared">
       <UniqueIdentifier>{6039963e-2b6a-4180-9d60-6193083d6ab7}</UniqueIdentifier>
     </Filter>
+    <Filter Include="リソース ファイル\Vertex">
+      <UniqueIdentifier>{8478322b-3080-4d1a-84eb-386e61a15130}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="リソース ファイル\Pixel">
+      <UniqueIdentifier>{8053638f-41a6-4cc1-9269-ab8600f5c4ac}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="リソース ファイル\Include">
+      <UniqueIdentifier>{30afb35c-0bd0-4790-b20b-ce9e0d5b47c9}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\imgui\imgui.cpp">
@@ -670,68 +679,68 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <FxCompile Include="Shader\VertexShader.hlsl">
-      <Filter>リソース ファイル</Filter>
-    </FxCompile>
-    <FxCompile Include="Shader\PixelShader.hlsl">
-      <Filter>リソース ファイル</Filter>
-    </FxCompile>
-    <FxCompile Include="Shader\VS_SkyBox.hlsl">
-      <Filter>リソース ファイル</Filter>
-    </FxCompile>
-    <FxCompile Include="Shader\PS_SkyBox.hlsl">
-      <Filter>リソース ファイル</Filter>
-    </FxCompile>
-    <FxCompile Include="Shader\VS_ShadowMap.hlsl">
-      <Filter>リソース ファイル</Filter>
-    </FxCompile>
-    <FxCompile Include="Shader\VS_ShadowReceive.hlsl">
-      <Filter>リソース ファイル</Filter>
-    </FxCompile>
-    <FxCompile Include="Shader\PS_ShadowMap.hlsl">
-      <Filter>リソース ファイル</Filter>
-    </FxCompile>
-    <FxCompile Include="Shader\PS_ProceduralDissolve.hlsl">
-      <Filter>リソース ファイル</Filter>
-    </FxCompile>
     <FxCompile Include="Shader\VS_Screen.hlsl">
-      <Filter>リソース ファイル</Filter>
-    </FxCompile>
-    <FxCompile Include="Shader\VS_FullScreen.hlsl">
-      <Filter>リソース ファイル</Filter>
-    </FxCompile>
-    <FxCompile Include="Shader\PS_Copy.hlsl">
-      <Filter>リソース ファイル</Filter>
-    </FxCompile>
-    <FxCompile Include="Shader\PS_BloomExtract.hlsl">
-      <Filter>リソース ファイル</Filter>
-    </FxCompile>
-    <FxCompile Include="Shader\PS_BloomBlur.hlsl">
-      <Filter>リソース ファイル</Filter>
-    </FxCompile>
-    <FxCompile Include="Shader\PS_Composite.hlsl">
-      <Filter>リソース ファイル</Filter>
+      <Filter>リソース ファイル\Vertex</Filter>
     </FxCompile>
     <FxCompile Include="Shader\VS_Particle.hlsl">
-      <Filter>リソース ファイル</Filter>
+      <Filter>リソース ファイル\Vertex</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\VS_Model.hlsl">
+      <Filter>リソース ファイル\Vertex</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\VS_FullScreen.hlsl">
+      <Filter>リソース ファイル\Vertex</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\VS_ShadowMap.hlsl">
+      <Filter>リソース ファイル\Vertex</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\VS_ShadowReceive.hlsl">
+      <Filter>リソース ファイル\Vertex</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\VS_SkyBox.hlsl">
+      <Filter>リソース ファイル\Vertex</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\PS_Model.hlsl">
+      <Filter>リソース ファイル\Pixel</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\PS_BloomBlur.hlsl">
+      <Filter>リソース ファイル\Pixel</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\PS_BloomExtract.hlsl">
+      <Filter>リソース ファイル\Pixel</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\PS_Composite.hlsl">
+      <Filter>リソース ファイル\Pixel</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\PS_Copy.hlsl">
+      <Filter>リソース ファイル\Pixel</Filter>
     </FxCompile>
     <FxCompile Include="Shader\PS_Particle.hlsl">
-      <Filter>リソース ファイル</Filter>
+      <Filter>リソース ファイル\Pixel</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\PS_ProceduralDissolve.hlsl">
+      <Filter>リソース ファイル\Pixel</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\PS_ShadowMap.hlsl">
+      <Filter>リソース ファイル\Pixel</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\PS_SkyBox.hlsl">
+      <Filter>リソース ファイル\Pixel</Filter>
     </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
-    <None Include="Shader\Clouds.hlsli">
-      <Filter>リソース ファイル</Filter>
-    </None>
     <None Include="Shader\SkyCommon.hlsli">
-      <Filter>リソース ファイル</Filter>
-    </None>
-    <None Include="Shader\Atmosphere.hlsli">
-      <Filter>リソース ファイル</Filter>
+      <Filter>リソース ファイル\Include</Filter>
     </None>
     <None Include="Shader\ToneMapping.hlsli">
-      <Filter>リソース ファイル</Filter>
+      <Filter>リソース ファイル\Include</Filter>
+    </None>
+    <None Include="Shader\Clouds.hlsli">
+      <Filter>リソース ファイル\Include</Filter>
+    </None>
+    <None Include="Shader\Atmosphere.hlsli">
+      <Filter>リソース ファイル\Include</Filter>
     </None>
   </ItemGroup>
 </Project>

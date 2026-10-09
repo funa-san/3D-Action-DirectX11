@@ -1,4 +1,4 @@
-#include "Model.h"
+﻿#include "Model.h"
 
 #include <iostream>
 #include <fstream>
@@ -393,9 +393,9 @@ HRESULT Model::LoadShader(ID3D11Device* device)
     Microsoft::WRL::ComPtr<ID3DBlob> pPSBlob;
 
     // 事前コンパイル済みシェーダー(.cso)の読み込み
-    hr = D3DReadFileToBlob(L"Asset/Shader/VertexShader.cso", pVSBlob.GetAddressOf());
+    hr = D3DReadFileToBlob(L"Asset/Shader/VS_Model.cso", pVSBlob.GetAddressOf());
     if (FAILED(hr)) {
-        std::cout << "[Model Error] Failed to load VertexShader.cso" << std::endl;
+        std::cout << "[Model Error] Failed to load VS_Model.cso" << std::endl;
         return hr;
     }
 
@@ -414,9 +414,9 @@ HRESULT Model::LoadShader(ID3D11Device* device)
     hr = device->CreateInputLayout(layout, ARRAYSIZE(layout), pVSBlob->GetBufferPointer(), pVSBlob->GetBufferSize(), m_pInputLayout.GetAddressOf());
     if (FAILED(hr)) return hr;
 
-    hr = D3DReadFileToBlob(L"Asset/Shader/PixelShader.cso", pPSBlob.GetAddressOf());
+    hr = D3DReadFileToBlob(L"Asset/Shader/PS_Model.cso", pPSBlob.GetAddressOf());
     if (FAILED(hr)) {
-        std::cout << "[Model Error] Failed to load PixelShader.cso" << std::endl;
+        std::cout << "[Model Error] Failed to load PS_Model.cso" << std::endl;
         return hr;
     }
 
