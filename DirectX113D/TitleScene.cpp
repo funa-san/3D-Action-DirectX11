@@ -1,4 +1,4 @@
-#include "TitleScene.h"
+﻿#include "TitleScene.h"
 #include "Input.h"
 #include "SceneManager.h"
 #include "SkyBoxComponent.h"
@@ -113,11 +113,6 @@ void TitleScene::Update()
     {
         // UIを左へ加速させながら移動する
         m_transitionUiSpeed += 5400.0f * dt; // 加速度（px/秒^2）
-        // 遷移の加速に合わせてラジアルブラーを立ち上げ、発進する感覚を作る
-        if (auto* pp = PostProcessAccess::Get())
-        {
-            pp->SetSpeed(std::min(m_transitionUiSpeed / 3000.0f, 1.0f));
-        }
         m_logoPos.x -= m_transitionUiSpeed * dt;   // 左へ動かす
         m_buttonPos.x -= m_transitionUiSpeed * dt; // 左へ動かす
 

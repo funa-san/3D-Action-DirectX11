@@ -1,4 +1,4 @@
-#include "StageManager.h"
+﻿#include "StageManager.h"
 #include "ModelFactory.h"
 #include "MathUtility.h"
 #include "JsonRead.h"
@@ -122,7 +122,10 @@ bool StageManager::IsOnRoad(DirectX::XMFLOAT3 pos)
     const auto& points = m_roadGenerator.GetCenterPoints();
     if (points.size() < 2) return false;
 
-    float roadHalfWidth = 2000.0f;
+    // 道の半分の幅に、外側の縁石の幅を足した所までを道とする（縁石の上はダートにしない）
+    constexpr float ROAD_HALF_WIDTH = 4000.0f * 0.5f;
+    constexpr float KERB_WIDTH = 150.0f;
+    const float roadHalfWidth = ROAD_HALF_WIDTH + KERB_WIDTH;
 
     for (size_t i = 0; i < points.size() - 1; i++)
     {
