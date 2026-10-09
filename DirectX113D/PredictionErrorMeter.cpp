@@ -187,17 +187,19 @@ bool PredictionErrorMeter::SaveCsv(const std::string& path) const
 {
     std::ofstream file(path);
     if (!file.is_open()) return false;
+    // 先頭にBOM（UTF-8の目印）を付けて、Excelで開いても日本語が文字化けしないようにする
+    file.write("\xEF\xBB\xBF", 3);
 
     // 指数表記（1.01e-09 など）だと読みにくいので、小数は固定の桁で出す
     file << std::fixed << std::setprecision(4);
 
-    // 列名は英語にする（日本語はExcelで文字化けしやすいため）
     // 1行に全方式のずれを並べて、同じ瞬間どうしで比べられるようにする
-    file << "client_id,send_time_ms,horizon_ms,speed,yaw_rate_deg,course_rate_deg,motion,input_changed,sim_latency_ms,sim_drop_rate,sim_jitter_ms";
+    file << "送り主ID,送信時刻(ms),先読みした時間(ms),速さ(1秒あたり),車の向きが変わる速さ(度/秒),進む向きが変わる速さ(度/秒),"
+        "走り方,操作が変わった(1=はい),再現した遅延(ms),再現したロス(%),再現した揺れ(ms)";
     for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
     {
-        file << ",long_" << PREDICTOR_CSV_NAMES[predictor] << "_car_lengths"
-            << ",lat_" << PREDICTOR_CSV_NAMES[predictor] << "_car_widths";
+        file << ",前後のずれ_" << PREDICTOR_LABELS[predictor] << "(車の長さ)"
+            << ",横のずれ_" << PREDICTOR_LABELS[predictor] << "(車の幅)";
     }
     file << '\n';
 
@@ -209,7 +211,7 @@ bool PredictionErrorMeter::SaveCsv(const std::string& path) const
             << sample.speed << ','
             << sample.yawRateDeg << ','
             << sample.courseRateDeg << ','
-            << MOTION_NAMES[ClassifyMotion(sample.yawRateDeg)] << ','
+            << MOTION_LABELS[ClassifyMotion(sample.yawRateDeg)] << ','
             << (sample.inputChanged ? 1 : 0) << ','
             << sample.conditions.simulatedLatencyMs << ','
             << sample.conditions.simulatedDropRate << ','

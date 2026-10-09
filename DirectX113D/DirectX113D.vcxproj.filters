@@ -145,6 +145,9 @@
     <Filter Include="リソース ファイル\Include">
       <UniqueIdentifier>{30afb35c-0bd0-4790-b20b-ce9e0d5b47c9}</UniqueIdentifier>
     </Filter>
+    <Filter Include="ソース ファイル\Network\Sync">
+      <UniqueIdentifier>{f75be993-22dd-4842-8285-c10c03de7024}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\imgui\imgui.cpp">
@@ -336,29 +339,8 @@
     <ClCompile Include="FixedStepTimer.cpp">
       <Filter>ソース ファイル\Core</Filter>
     </ClCompile>
-    <ClCompile Include="RemotePrediction.cpp">
-      <Filter>ソース ファイル\Network</Filter>
-    </ClCompile>
-    <ClCompile Include="PredictionErrorMeter.cpp">
-      <Filter>ソース ファイル\Network</Filter>
-    </ClCompile>
-    <ClCompile Include="LobbyRoom.cpp">
-      <Filter>ソース ファイル\Network</Filter>
-    </ClCompile>
-    <ClCompile Include="RemoteCarSync.cpp">
-      <Filter>ソース ファイル\Network</Filter>
-    </ClCompile>
-    <ClCompile Include="ServerConnection.cpp">
-      <Filter>ソース ファイル\Network</Filter>
-    </ClCompile>
     <ClCompile Include="GameScene.cpp">
       <Filter>ソース ファイル\Scene</Filter>
-    </ClCompile>
-    <ClCompile Include="CarSendScheduler.cpp">
-      <Filter>ソース ファイル\Network</Filter>
-    </ClCompile>
-    <ClCompile Include="SenderDeadReckoning.cpp">
-      <Filter>ソース ファイル\Network</Filter>
     </ClCompile>
     <ClCompile Include="CarModelComponent.cpp">
       <Filter>ソース ファイル\Car</Filter>
@@ -386,6 +368,27 @@
     </ClCompile>
     <ClCompile Include="NetworkMonitorPanel.cpp">
       <Filter>ソース ファイル\Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="LobbyRoom.cpp">
+      <Filter>ソース ファイル\Network\Session</Filter>
+    </ClCompile>
+    <ClCompile Include="ServerConnection.cpp">
+      <Filter>ソース ファイル\Network\Session</Filter>
+    </ClCompile>
+    <ClCompile Include="RemoteCarSync.cpp">
+      <Filter>ソース ファイル\Network\Sync</Filter>
+    </ClCompile>
+    <ClCompile Include="CarSendScheduler.cpp">
+      <Filter>ソース ファイル\Network\Sync</Filter>
+    </ClCompile>
+    <ClCompile Include="SenderDeadReckoning.cpp">
+      <Filter>ソース ファイル\Network\Sync</Filter>
+    </ClCompile>
+    <ClCompile Include="PredictionErrorMeter.cpp">
+      <Filter>ソース ファイル\Network\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="RemotePrediction.cpp">
+      <Filter>ソース ファイル\Network\Debug</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -605,9 +608,6 @@
     <ClInclude Include="FixedStepTimer.h">
       <Filter>ヘッダー ファイル\Core</Filter>
     </ClInclude>
-    <ClInclude Include="PredictionErrorMeter.h">
-      <Filter>ヘッダー ファイル\Network</Filter>
-    </ClInclude>
     <ClInclude Include="RaceResult.h">
       <Filter>ヘッダー ファイル\Race</Filter>
     </ClInclude>
@@ -676,6 +676,9 @@
     </ClInclude>
     <ClInclude Include="..\Shared\RaceRules.h">
       <Filter>ヘッダー ファイル\Network\Shared</Filter>
+    </ClInclude>
+    <ClInclude Include="PredictionErrorMeter.h">
+      <Filter>ヘッダー ファイル\Network\Debug</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
