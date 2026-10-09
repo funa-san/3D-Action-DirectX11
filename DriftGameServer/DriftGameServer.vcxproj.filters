@@ -13,75 +13,99 @@
       <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
       <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
     </Filter>
+    <Filter Include="ソース ファイル\Core">
+      <UniqueIdentifier>{ad689e00-3255-4f7e-ae82-1e826d142019}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ヘッダー ファイル\Core">
+      <UniqueIdentifier>{eafd94e6-687c-4404-87a4-f8af2c855e07}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\Network">
+      <UniqueIdentifier>{243bffbd-0d0f-4ba3-be2d-a798d17e04ff}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ヘッダー ファイル\Network">
+      <UniqueIdentifier>{80e8c630-ff0d-4b92-83e9-6f647d2b9678}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ヘッダー ファイル\Match">
+      <UniqueIdentifier>{5412ce6e-6f11-41b5-a736-47ef5adfad73}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\Match">
+      <UniqueIdentifier>{8586592c-0f60-419b-91d0-49bbf398608a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\AntiCheat">
+      <UniqueIdentifier>{0b4469b0-e681-4527-91dc-e6465ad89d97}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ヘッダー ファイル\AntiCheat">
+      <UniqueIdentifier>{f46109c4-6fb5-4150-8fc8-7267eb6b375a}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="TcpSession.cpp">
-      <Filter>ソース ファイル</Filter>
+      <Filter>ソース ファイル\Core</Filter>
     </ClCompile>
     <ClCompile Include="GameServer.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="ClientIdAllocator.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="GameStateValidator.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="MatchRoom.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="ClockRateMonitor.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="ServerSockets.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="ClientSessions.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="MatchController.cpp">
-      <Filter>ソース ファイル</Filter>
+      <Filter>ソース ファイル\Core</Filter>
     </ClCompile>
     <ClCompile Include="UdpRelay.cpp">
-      <Filter>ソース ファイル</Filter>
+      <Filter>ソース ファイル\Network</Filter>
+    </ClCompile>
+    <ClCompile Include="TcpSession.cpp">
+      <Filter>ソース ファイル\Network</Filter>
+    </ClCompile>
+    <ClCompile Include="ClientSessions.cpp">
+      <Filter>ソース ファイル\Network</Filter>
+    </ClCompile>
+    <ClCompile Include="ServerSockets.cpp">
+      <Filter>ソース ファイル\Network</Filter>
+    </ClCompile>
+    <ClCompile Include="ClientIdAllocator.cpp">
+      <Filter>ソース ファイル\Match</Filter>
+    </ClCompile>
+    <ClCompile Include="MatchController.cpp">
+      <Filter>ソース ファイル\Match</Filter>
+    </ClCompile>
+    <ClCompile Include="MatchRoom.cpp">
+      <Filter>ソース ファイル\Match</Filter>
+    </ClCompile>
+    <ClCompile Include="GameStateValidator.cpp">
+      <Filter>ソース ファイル\AntiCheat</Filter>
+    </ClCompile>
+    <ClCompile Include="ClockRateMonitor.cpp">
+      <Filter>ソース ファイル\AntiCheat</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Packet.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="TcpSession.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
     <ClInclude Include="GameServer.h">
-      <Filter>ヘッダー ファイル</Filter>
+      <Filter>ヘッダー ファイル\Core</Filter>
     </ClInclude>
-    <ClInclude Include="ClientIdAllocator.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="GameStateValidator.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="MatchRoom.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="ClockRateMonitor.h">
-      <Filter>ヘッダー ファイル</Filter>
+    <ClInclude Include="Packet.h">
+      <Filter>ヘッダー ファイル\Core</Filter>
     </ClInclude>
     <ClInclude Include="ServerSockets.h">
-      <Filter>ヘッダー ファイル</Filter>
+      <Filter>ヘッダー ファイル\Network</Filter>
     </ClInclude>
     <ClInclude Include="ClientSessions.h">
-      <Filter>ヘッダー ファイル</Filter>
+      <Filter>ヘッダー ファイル\Network</Filter>
     </ClInclude>
-    <ClInclude Include="MatchController.h">
-      <Filter>ヘッダー ファイル</Filter>
+    <ClInclude Include="TcpSession.h">
+      <Filter>ヘッダー ファイル\Network</Filter>
     </ClInclude>
     <ClInclude Include="UdpRelay.h">
-      <Filter>ヘッダー ファイル</Filter>
+      <Filter>ヘッダー ファイル\Network</Filter>
+    </ClInclude>
+    <ClInclude Include="MatchController.h">
+      <Filter>ヘッダー ファイル\Match</Filter>
+    </ClInclude>
+    <ClInclude Include="MatchRoom.h">
+      <Filter>ヘッダー ファイル\Match</Filter>
+    </ClInclude>
+    <ClInclude Include="ClientIdAllocator.h">
+      <Filter>ヘッダー ファイル\Match</Filter>
+    </ClInclude>
+    <ClInclude Include="ClockRateMonitor.h">
+      <Filter>ヘッダー ファイル\AntiCheat</Filter>
+    </ClInclude>
+    <ClInclude Include="GameStateValidator.h">
+      <Filter>ヘッダー ファイル\AntiCheat</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

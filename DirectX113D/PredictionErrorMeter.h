@@ -60,6 +60,7 @@ public:
      * @return 書き出せたら true
      */
     bool SaveCsv(const std::string& path) const;
+    bool SaveSummaryCsv(const std::string& path) const;
 
     /// @brief 集計結果を表示する（リセット・保存ボタン付き）
     void DrawDebugGUI();

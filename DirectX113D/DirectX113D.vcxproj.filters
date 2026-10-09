@@ -124,6 +124,18 @@
     <Filter Include="ヘッダー ファイル\Editor">
       <UniqueIdentifier>{7008a909-2000-4c11-b7e0-f638d2233667}</UniqueIdentifier>
     </Filter>
+    <Filter Include="ソース ファイル\Car\RemoteCar">
+      <UniqueIdentifier>{4f79de58-8b85-4e37-ba69-b5c749832927}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ヘッダー ファイル\Car\RemoteCar">
+      <UniqueIdentifier>{2badc606-325f-4089-96cd-686e909620cb}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ヘッダー ファイル\Network\Sync">
+      <UniqueIdentifier>{22e27a16-a6ce-40f1-a42a-2c6a8ec1541d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ヘッダー ファイル\Network\Shared">
+      <UniqueIdentifier>{6039963e-2b6a-4180-9d60-6193083d6ab7}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\imgui\imgui.cpp">
@@ -330,41 +342,41 @@
     <ClCompile Include="ServerConnection.cpp">
       <Filter>ソース ファイル\Network</Filter>
     </ClCompile>
-    <ClCompile Include="LogConsole.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="EditorPanels.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="TurntableComponent.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="CarModelComponent.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="RemoteCarDrive.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
     <ClCompile Include="GameScene.cpp">
       <Filter>ソース ファイル\Scene</Filter>
-    </ClCompile>
-    <ClCompile Include="RemoteCarCollision.cpp">
-      <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="CarSendScheduler.cpp">
       <Filter>ソース ファイル\Network</Filter>
     </ClCompile>
-    <ClCompile Include="CarSoundComponent.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="RemoteCarManager.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
     <ClCompile Include="SenderDeadReckoning.cpp">
       <Filter>ソース ファイル\Network</Filter>
     </ClCompile>
+    <ClCompile Include="CarModelComponent.cpp">
+      <Filter>ソース ファイル\Car</Filter>
+    </ClCompile>
+    <ClCompile Include="CarSoundComponent.cpp">
+      <Filter>ソース ファイル\Car</Filter>
+    </ClCompile>
+    <ClCompile Include="TurntableComponent.cpp">
+      <Filter>ソース ファイル\Car</Filter>
+    </ClCompile>
+    <ClCompile Include="RemoteCarDrive.cpp">
+      <Filter>ソース ファイル\Car\RemoteCar</Filter>
+    </ClCompile>
+    <ClCompile Include="RemoteCarManager.cpp">
+      <Filter>ソース ファイル\Car\RemoteCar</Filter>
+    </ClCompile>
+    <ClCompile Include="RemoteCarCollision.cpp">
+      <Filter>ソース ファイル\Car\RemoteCar</Filter>
+    </ClCompile>
+    <ClCompile Include="LogConsole.cpp">
+      <Filter>ソース ファイル\Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="EditorPanels.cpp">
+      <Filter>ソース ファイル\Editor</Filter>
+    </ClCompile>
     <ClCompile Include="NetworkMonitorPanel.cpp">
-      <Filter>ソース ファイル</Filter>
+      <Filter>ソース ファイル\Editor</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -584,77 +596,77 @@
     <ClInclude Include="FixedStepTimer.h">
       <Filter>ヘッダー ファイル\Core</Filter>
     </ClInclude>
-    <ClInclude Include="..\Shared\NetworkPacket.h">
-      <Filter>ヘッダー ファイル\Network</Filter>
-    </ClInclude>
-    <ClInclude Include="RemotePrediction.h">
-      <Filter>ヘッダー ファイル\Network</Filter>
-    </ClInclude>
     <ClInclude Include="PredictionErrorMeter.h">
       <Filter>ヘッダー ファイル\Network</Filter>
-    </ClInclude>
-    <ClInclude Include="LobbyRoom.h">
-      <Filter>ヘッダー ファイル\Network</Filter>
-    </ClInclude>
-    <ClInclude Include="RemoteCarSync.h">
-      <Filter>ヘッダー ファイル\Network</Filter>
-    </ClInclude>
-    <ClInclude Include="ServerConnection.h">
-      <Filter>ヘッダー ファイル\Network</Filter>
-    </ClInclude>
-    <ClInclude Include="LogConsole.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="EditorPanels.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="StringUtility.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="JsonRead.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="CarPartsTransforms.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="CarMotion.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="CarModelComponent.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="TurntableComponent.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="RemoteCarDrive.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="RemoteCarCollision.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="CarSendScheduler.h">
-      <Filter>ヘッダー ファイル\Network</Filter>
-    </ClInclude>
-    <ClInclude Include="CarSoundComponent.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="RemoteCarState.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="RemoteCarManager.h">
-      <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="RaceResult.h">
       <Filter>ヘッダー ファイル\Race</Filter>
     </ClInclude>
-    <ClInclude Include="..\Shared\RaceRules.h">
-      <Filter>ヘッダー ファイル\Network</Filter>
+    <ClInclude Include="CarModelComponent.h">
+      <Filter>ヘッダー ファイル\Car</Filter>
     </ClInclude>
-    <ClInclude Include="SenderDeadReckoning.h">
-      <Filter>ヘッダー ファイル\Network</Filter>
+    <ClInclude Include="CarMotion.h">
+      <Filter>ヘッダー ファイル\Car</Filter>
+    </ClInclude>
+    <ClInclude Include="CarPartsTransforms.h">
+      <Filter>ヘッダー ファイル\Car</Filter>
+    </ClInclude>
+    <ClInclude Include="CarSoundComponent.h">
+      <Filter>ヘッダー ファイル\Car</Filter>
+    </ClInclude>
+    <ClInclude Include="TurntableComponent.h">
+      <Filter>ヘッダー ファイル\Car</Filter>
+    </ClInclude>
+    <ClInclude Include="RemoteCarCollision.h">
+      <Filter>ヘッダー ファイル\Car\RemoteCar</Filter>
+    </ClInclude>
+    <ClInclude Include="RemoteCarDrive.h">
+      <Filter>ヘッダー ファイル\Car\RemoteCar</Filter>
+    </ClInclude>
+    <ClInclude Include="RemoteCarManager.h">
+      <Filter>ヘッダー ファイル\Car\RemoteCar</Filter>
+    </ClInclude>
+    <ClInclude Include="RemoteCarState.h">
+      <Filter>ヘッダー ファイル\Car\RemoteCar</Filter>
+    </ClInclude>
+    <ClInclude Include="LogConsole.h">
+      <Filter>ヘッダー ファイル\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="EditorPanels.h">
+      <Filter>ヘッダー ファイル\Editor</Filter>
     </ClInclude>
     <ClInclude Include="NetworkMonitorPanel.h">
-      <Filter>ヘッダー ファイル</Filter>
+      <Filter>ヘッダー ファイル\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="JsonRead.h">
+      <Filter>ヘッダー ファイル\Common</Filter>
+    </ClInclude>
+    <ClInclude Include="StringUtility.h">
+      <Filter>ヘッダー ファイル\Common</Filter>
+    </ClInclude>
+    <ClInclude Include="RemotePrediction.h">
+      <Filter>ヘッダー ファイル\Car\RemoteCar</Filter>
+    </ClInclude>
+    <ClInclude Include="RemoteCarSync.h">
+      <Filter>ヘッダー ファイル\Network\Sync</Filter>
+    </ClInclude>
+    <ClInclude Include="SenderDeadReckoning.h">
+      <Filter>ヘッダー ファイル\Network\Sync</Filter>
+    </ClInclude>
+    <ClInclude Include="CarSendScheduler.h">
+      <Filter>ヘッダー ファイル\Network\Sync</Filter>
+    </ClInclude>
+    <ClInclude Include="LobbyRoom.h">
+      <Filter>ヘッダー ファイル\Network\Session</Filter>
+    </ClInclude>
+    <ClInclude Include="ServerConnection.h">
+      <Filter>ヘッダー ファイル\Network\Session</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Shared\NetworkPacket.h">
+      <Filter>ヘッダー ファイル\Network\Shared</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Shared\RaceRules.h">
+      <Filter>ヘッダー ファイル\Network\Shared</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

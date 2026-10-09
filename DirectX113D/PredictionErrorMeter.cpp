@@ -1,4 +1,4 @@
-#include "PredictionErrorMeter.h"
+﻿#include "PredictionErrorMeter.h"
 #include "CarController.h"
 
 #include <imgui.h>
@@ -188,6 +188,9 @@ bool PredictionErrorMeter::SaveCsv(const std::string& path) const
     std::ofstream file(path);
     if (!file.is_open()) return false;
 
+    // 指数表記（1.01e-09 など）だと読みにくいので、小数は固定の桁で出す
+    file << std::fixed << std::setprecision(4);
+
     // 列名は英語にする（日本語はExcelで文字化けしやすいため）
     // 1行に全方式のずれを並べて、同じ瞬間どうしで比べられるようにする
     file << "client_id,send_time_ms,horizon_ms,speed,yaw_rate_deg,course_rate_deg,motion,input_changed,sim_latency_ms,sim_drop_rate,sim_jitter_ms";
@@ -216,6 +219,66 @@ bool PredictionErrorMeter::SaveCsv(const std::string& path) const
         {
             file << ',' << sample.longitudinal[predictor] / CAR_LENGTH
                 << ',' << sample.lateral[predictor] / CAR_WIDTH;
+        }
+        file << '\n';
+    }
+    return static_cast<bool>(file);
+}
+
+bool PredictionErrorMeter::SaveSummaryCsv(const std::string& path) const
+{
+    std::ofstream file(path);
+    if (!file.is_open()) return false;
+    // 先頭にBOM（UTF-8の目印）を付けて、Excelで開いても日本語が文字化けしないようにする
+    file.write("\xEF\xBB\xBF", 3);
+
+    // 走り方ごとに、ずれ（前後と横をまとめた距離。ゲーム内の距離）の平均と最大を出す
+    // 1行1サンプルのCSVを集計した表で、そのままスライドや表計算に貼れる形にする
+    constexpr int ALL_MOTION = MOTION_KIND_COUNT;
+
+    struct Total
+    {
+        int count = 0;
+        double sum = 0.0;
+        float max = 0.0f;
+    };
+    std::array<std::array<Total, PREDICTOR_COUNT>, MOTION_KIND_COUNT + 1> totals = {};
+
+    for (const Sample& sample : m_samples)
+    {
+        const int motion = ClassifyMotion(sample.yawRateDeg);
+        for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
+        {
+            const float distance = std::hypot(sample.longitudinal[predictor], sample.lateral[predictor]);
+            for (const int row : { motion, ALL_MOTION })
+            {
+                Total& total = totals[row][predictor];
+                total.count++;
+                total.sum += distance;
+                total.max = (std::max)(total.max, distance);
+            }
+        }
+    }
+
+    file << "走り方,件数";
+    for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor) file << ',' << PREDICTOR_LABELS[predictor];
+    for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor) file << ",最大_" << PREDICTOR_LABELS[predictor];
+    file << '\n';
+
+    file << std::fixed << std::setprecision(1);
+    for (int row = 0; row <= ALL_MOTION; ++row)
+    {
+        const int count = totals[row][0].count;
+        file << (row == ALL_MOTION ? "全体" : MOTION_LABELS[row]) << ',' << count;
+        for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
+        {
+            file << ',';
+            if (count > 0) file << totals[row][predictor].sum / count;
+        }
+        for (int predictor = 0; predictor < PREDICTOR_COUNT; ++predictor)
+        {
+            file << ',';
+            if (count > 0) file << totals[row][predictor].max;
         }
         file << '\n';
     }
@@ -310,8 +373,11 @@ void PredictionErrorMeter::DrawDebugGUI()
         std::error_code error;
         std::filesystem::create_directories("Log", error);
 
-        const std::string path = "Log/prediction_error_" + MakeTimestamp() + ".csv";
-        m_saveMessage = SaveCsv(path) ? ("保存しました: " + path) : ("保存できませんでした: " + path);
+        const std::string stamp = MakeTimestamp();
+        const std::string path = "Log/prediction_error_" + stamp + ".csv";
+        const std::string summaryPath = "Log/prediction_error_" + stamp + "_summary.csv";
+        const bool saved = SaveCsv(path) && SaveSummaryCsv(summaryPath);
+        m_saveMessage = saved ? ("保存しました: " + path + " と " + summaryPath) : ("保存できませんでした: " + path);
     }
     if (!m_saveMessage.empty())
     {
