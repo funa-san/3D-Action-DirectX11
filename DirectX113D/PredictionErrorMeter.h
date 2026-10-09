@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @file PredictionErrorMeter.h
  * @brief 他車の先読みがどれだけ外れたかを、先読みの方式ごとに計測する
  * @details
@@ -80,8 +80,7 @@ private:
     static constexpr int MOTION_KIND_COUNT = 3;        ///< 直進・コーナー・ドリフト
     static constexpr float CORNER_YAW_RATE_DEG = 5.0f; ///< これ以上で「コーナー」
     static constexpr float DRIFT_YAW_RATE_DEG = 30.0f; ///< これ以上で「ドリフト」
-    static constexpr const char* MOTION_NAMES[MOTION_KIND_COUNT] = { "Straight", "Corner", "Drift" }; ///< CSV用（Excelで文字化けしないよう英語）
-    static constexpr const char* MOTION_LABELS[MOTION_KIND_COUNT] = { "直進", "コーナー", "ドリフト" };  ///< 画面表示用
+    static constexpr const char* MOTION_LABELS[MOTION_KIND_COUNT] = { "直進", "コーナー", "ドリフト" };  ///< 画面表示と CSV 用
 
     /// @brief 比べる先読みの方式
     enum PredictorKind : int
@@ -93,8 +92,7 @@ private:
         PREDICTOR_COUNT
     };
 
-    static constexpr const char* PREDICTOR_LABELS[PREDICTOR_COUNT] = { "直線", "円弧(車の向き)", "円弧(進む向き)", "物理(操作つき)" }; ///< 画面表示用
-    static constexpr const char* PREDICTOR_CSV_NAMES[PREDICTOR_COUNT] = { "linear", "arc_yaw", "arc_course", "physics" };          ///< CSV用
+    static constexpr const char* PREDICTOR_LABELS[PREDICTOR_COUNT] = { "直線", "円弧(車の向き)", "円弧(進む向き)", "物理(操作つき)" }; ///< 画面表示と CSV 用
 
     /// @brief 届いた状態1件
     struct Entry
