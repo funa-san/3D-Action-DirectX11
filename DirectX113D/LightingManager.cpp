@@ -1,4 +1,4 @@
-#include "LightingManager.h"
+﻿#include "LightingManager.h"
 #include <random>
 
 #include <algorithm>
@@ -93,7 +93,7 @@ void LightingManager::Apply(ID3D11DeviceContext* context)
     context->UpdateSubresource(m_pConstantBuffer.Get(), 0, nullptr, &m_data, 0, 0);
 
     // ピクセルシェーダーのスロット b1 に供給する
-    // ここを呼ばないと PixelShader.hlsl の LightBuffer が未定義のままになる
+    // ここを呼ばないと PS_Model.hlsl の LightBuffer が未定義のままになる
     ID3D11Buffer* pCB = m_pConstantBuffer.Get();
     context->PSSetConstantBuffers(1, 1, &pCB);
 }

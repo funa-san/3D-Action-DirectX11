@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @brief シーン全体の光源情報を一元管理し、ピクセルシェーダーへ供給するシングルトン
  * @details
  * 太陽の向き・光の色・環境光を時間帯から算出し、
@@ -11,7 +11,7 @@
 #include <wrl/client.h>
 
  /**
-  * @brief PixelShader.hlsl の cbuffer LightBuffer と厳密に一致させる構造体
+  * @brief PS_Model.hlsl の cbuffer LightBuffer と厳密に一致させる構造体
   * @details
   * HLSLの定数バッファは16バイト単位で区切られるため、
   * float3 の直後に float を置いて隙間なく詰めています。
