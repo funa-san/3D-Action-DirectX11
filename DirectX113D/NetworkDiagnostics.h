@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @file NetworkDiagnostics.h
  * @brief 通信の計測（Ping・帯域）と障害シミュレーション
  * @details 通信本体とデバッグ機能を分け、ImGuiへの依存をこのクラスに閉じ込める
@@ -86,6 +86,12 @@ public:
      * @param clockSync 時計合わせの状態表示に使う
      */
     void DrawDebugGUI(int malformedPacketCount, const ClockSync& clockSync);
+
+    /**
+     * @brief ロス・続けて落とす数・人工遅延・揺れのスライダーと、実際に落とした数を描く
+     * @details 通信のデバッグUIと、リプレイの画面（記録した通信に悪い回線を足す）の両方で使う
+     */
+    void DrawImpairmentGUI();
 
 private:
     static constexpr float BANDWIDTH_SAMPLE_SEC = 0.1f; ///< 帯域の集計間隔

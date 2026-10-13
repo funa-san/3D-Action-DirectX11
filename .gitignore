@@ -401,3 +401,4 @@ FodyWeavers.xsd
 *.sln.iml
 
 DirectX113D/Log/
+DirectX113D/Replay/

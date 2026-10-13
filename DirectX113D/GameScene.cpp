@@ -1,4 +1,4 @@
-#include "GameScene.h"
+﻿#include "GameScene.h"
 #include "TimeManager.h"
 #include "GameConfig.h"
 #include "NetworkClock.h"
@@ -20,6 +20,7 @@
 #include "ParticleSystem.h"
 #include "NetworkNoticeUI.h"
 #include "MathUtility.h"
+#include "ReplayScene.h"
 
 #include <imgui.h>
 #include <fstream>
@@ -32,6 +33,15 @@ GameScene::~GameScene()
 {
     // シーンを抜けるときに振動を持ち越さない
     Input::StopVibration();
+
+    // リプレイを見なかったレースも、記録はファイルに残す（あとで同じ通信を流し直して確かめられるように）
+    if (!m_isReplaySaved)
+    {
+        if (const std::optional<ReplayData> data = m_replayRecorder.BuildData())
+        {
+            SaveReplay(*data);
+        }
+    }
 }
 
 void GameScene::Init(ID3D11Device* device)
@@ -52,6 +62,9 @@ void GameScene::Init(ID3D11Device* device)
 
     // 送り手側でも同じ値で外挿し、受け手の画面での外れを測る
     MultiplayerManager::Instance().SetCarParams(remoteCarParams);
+
+    // リプレイの記録を始める（車の性能のハッシュも残し、再生する時に同じ性能かを確かめる）
+    m_replayRecorder.Begin(MultiplayerManager::Instance().GetMyClientId(), CarPhysics::HashParams(remoteCarParams));
 
     // 車とカメラの生成後に行う
     m_raceFlow.Init(&m_raceManager, m_carController, m_cameraComp, &m_allOffset, m_pDevice);
@@ -76,6 +89,7 @@ void GameScene::Update()
     // ・判定と送信は物理の後：できたての状態と、それで求めた進行度をそろえて送る
     // ・表示は最後：自車も他車も「今 − 1ステップ」の時刻にそろえる
     UpdateRaceFlow(dt);
+    UpdateReplay();
     ReceiveNetwork();
     UpdatePhysics(dt, frameNowMs);
     UpdateRaceJudge(dt);
@@ -189,8 +203,63 @@ void GameScene::UpdateRaceFlow(float dt)
     m_raceFlow.Update(dt);
 }
 
+void GameScene::UpdateReplay()
+{
+    // GO の時刻が決まったら、記録の時刻の基準にする（ソロはサーバーがいないので、ローカル時刻をそのまま使う）
+    // RTT も残す（リプレイで、送ったパケットが相手に届くまでの時間の目安にする）
+    if (const std::optional<uint32_t> goLocalMs = m_raceFlow.GetGoLocalTime())
+    {
+        const auto& net = MultiplayerManager::Instance();
+        const uint32_t goServerMs = net.GetGoServerTime().value_or(*goLocalMs);
+        const uint32_t rttMs = net.IsOnlineMode() ? net.GetClock().GetBestRttMs() : 0;
+        m_replayRecorder.SetGoTime(*goLocalMs, goServerMs, rttMs);
+    }
+
+    // 結果の画面で R / Y が押されたら、リプレイを開く
+    if (m_raceFlow.ConsumeReplayRequest())
+    {
+        OpenReplay();
+    }
+}
+
+void GameScene::OpenReplay()
+{
+    std::optional<ReplayData> data = m_replayRecorder.BuildData();
+    if (!data) return;
+
+    // 見る前にファイルにも残す（リプレイの画面で記録を持つのはシーンなので、コピーではなく渡す）
+    SaveReplay(*data);
+    SceneManager::Instance().ChangeScene(std::make_unique<ReplayScene>(std::move(*data)), m_pDevice);
+}
+
+void GameScene::SaveReplay(const ReplayData& data)
+{
+    if (m_isReplaySaved) return;
+
+    const std::string path = ReplayData::MakeNewFilePath();
+    m_isReplaySaved = data.SaveToFile(path);
+    std::cout << (m_isReplaySaved ? "[Replay] Saved: " : "[Replay] Failed to save: ") << path << std::endl;
+}
+
 namespace
 {
+    /// @brief 結果の画面の上に、リプレイの操作を小さく出す
+    void DrawReplayHint()
+    {
+        const ImGuiIO& io = ImGui::GetIO();
+        ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, 16.0f), ImGuiCond_Always, ImVec2(0.5f, 0.0f));
+        ImGui::SetNextWindowBgAlpha(0.6f);
+
+        const ImGuiWindowFlags flags =
+            ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+            ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+            ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav;
+
+        ImGui::Begin("##ReplayHint", nullptr, flags);
+        ImGui::TextUnformatted("[R] / [Y] でリプレイを見る");
+        ImGui::End();
+    }
+
     /// @brief 先読みのずれと一緒に残す条件（この端末に掛けている悪い回線の再現）
     PredictionErrorMeter::Conditions MakeMeasureConditions(const NetworkDiagnostics& diagnostics)
     {
@@ -217,6 +286,9 @@ void GameScene::ReceiveNetwork()
 
     // 通信の層は、届いた状態をゲームの型に直して渡すだけ。車を作る・動かす・描くのはゲーム側
     net.ReceiveGameState();
+
+    // 届いたパケットを、悪い回線の再現を掛ける前のまま記録する（本物の回線で届いたタイミングを残す）
+    m_replayRecorder.RecordPackets(net.GetCapturedCarPackets());
 
     // 部屋から抜けた人の車は消す
     m_remoteCars.RemoveCarsNotIn(net.GetPlayersInRoom());
@@ -249,6 +321,10 @@ void GameScene::UpdatePhysics(float dt, uint32_t frameNowMs)
 
         // 衝突も同じ間隔で解決する（フレームレートで押し戻し量が変わらないように。ソロでは他車がいないので何もしない）
         RemoteCarCollision::Resolve(*m_carController, m_allOffset, m_remoteCars.GetCars(), step);
+
+        // 押し戻しまで終わった、このステップの結果を記録する（リプレイでは物理を回さず、これをなぞる）
+        m_replayRecorder.RecordLocalStep(step.timeMs, m_allOffset,
+            m_carController->GetVelocityX(), m_carController->GetVelocityZ(), m_carController->GetCurrentInput());
     }
 }
 
@@ -301,6 +377,9 @@ void GameScene::SendLocalCar()
     local.nearestCarDistance = m_remoteCars.GetNearestDistance(m_allOffset.posX, m_allOffset.posZ);
 
     MultiplayerManager::Instance().SendLocalCar(local);
+
+    // 送ったパケットも記録する（リプレイで「相手の画面での自車」を再現するため）
+    m_replayRecorder.RecordSentPackets(MultiplayerManager::Instance().GetSentCarPackets());
 }
 
 void GameScene::UpdateVisuals(uint32_t frameNowMs)
@@ -504,6 +583,12 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
     }
 
     SpriteManager::Instance().End();
+
+    // 結果の画面では、リプレイを見られることを知らせる
+    if (m_raceFlow.CanRequestReplay())
+    {
+        DrawReplayHint();
+    }
 
     // 自分の回線が切れた場合の通知
     if (m_raceFlow.IsConnectionLost())

@@ -1,4 +1,4 @@
-#include "NetworkDiagnostics.h"
+﻿#include "NetworkDiagnostics.h"
 #include "NetworkPacket.h"
 #include "NetworkClock.h"
 #include "ClockSync.h"
@@ -126,20 +126,6 @@ std::chrono::milliseconds NetworkDiagnostics::NextPacketDelay()
 
 void NetworkDiagnostics::DrawDebugGUI(int malformedPacketCount, const ClockSync& clockSync)
 {
-    const char* DROP_RATE_LABEL = "パケットロス率 (%)";
-    const char* BURST_LABEL = "続けて落とす数 (平均)";
-    const char* LATENCY_LABEL = "人工遅延 (ms)";
-    const char* JITTER_LABEL = "遅延の揺れ (±ms)";
-
-    // スライダーの右に出る名前のぶんだけ幅を空ける（一番長い名前に合わせる）
-    float labelWidth = 0.0f;
-    for (const char* label : { DROP_RATE_LABEL, BURST_LABEL, LATENCY_LABEL, JITTER_LABEL })
-    {
-        const float width = ImGui::CalcTextSize(label).x;
-        if (width > labelWidth) labelWidth = width;
-    }
-    ImGui::PushItemWidth(-(labelWidth + ImGui::GetStyle().ItemInnerSpacing.x));
-
     // ---- 時計合わせ ----
     ImGui::Spacing();
     ImGui::SeparatorText("時計合わせ");
@@ -166,35 +152,7 @@ void NetworkDiagnostics::DrawDebugGUI(int malformedPacketCount, const ClockSync&
     // ---- 障害シミュレータ ----
     ImGui::Spacing();
     ImGui::SeparatorText("悪い回線の再現");
-
-    // ロスの設定を変えたら記録をやり直す（前の設定の数字が混ざらないように）
-    bool isLossSettingChanged = ImGui::SliderInt(DROP_RATE_LABEL, &m_simulatedDropRate, 0, 100);
-    isLossSettingChanged |= ImGui::SliderInt(BURST_LABEL, &m_simulatedBurstLength, 1, MAX_BURST_LENGTH);
-    if (isLossSettingChanged) ResetLossStats();
-
-    // 設定どおりに落ちているかを、実際に落とした数で見せる
-    const LossStats loss = GetLossStats();
-    if (m_simulatedDropRate > 0 && loss.judged > 0)
-    {
-        const float actualRate = 100.0f * static_cast<float>(loss.dropped) / static_cast<float>(loss.judged);
-        ImGui::Text("実際に落とした割合: %.1f %%（%d 個中 %d 個）", actualRate, loss.judged, loss.dropped);
-        ImGui::Text("続けて落とした数: 平均 %.1f 個、最大 %d 個", loss.averageRun, loss.longestRun);
-    }
-    if (m_simulatedDropRate > 0 && m_simulatedBurstLength > 1)
-    {
-        // 受け取る側の回線が詰まった時の再現なので、どの車のパケットも同じ流れで落とす
-        ImGui::TextDisabled("まとめて落とします（受け取る側の回線が詰まった時の再現）");
-    }
-
-    ImGui::SliderInt(LATENCY_LABEL, &m_simulatedLatencyMs, 0, 500);
-    ImGui::SliderInt(JITTER_LABEL, &m_simulatedJitterMs, 0, 200);
-
-    // 遅延と揺れは他車の座標だけに掛ける（Ping に片側だけ掛けると、時計合わせが遅延の半分ずれるため）
-    // 揺れを入れると順番の入れ替わりも起きるので、古いパケットを捨てる判定の確認もこれで行う
-    if (m_simulatedJitterMs > 0)
-    {
-        ImGui::TextDisabled("後から送ったパケットが先に届くことがあります（古い方は捨てます）");
-    }
+    DrawImpairmentGUI();
 
     if (ImGui::Checkbox("切断テスト", &m_simulateDisconnect) && m_simulateDisconnect)
     {
@@ -236,6 +194,52 @@ void NetworkDiagnostics::DrawDebugGUI(int malformedPacketCount, const ClockSync&
     if (m_simulatedDropRate > 0)
     {
         ImGui::TextColored(ImVec4(1.0f, 0.2f, 0.2f, 1.0f), "警告: パケットロスを再現中");
+    }
+}
+
+void NetworkDiagnostics::DrawImpairmentGUI()
+{
+    const char* DROP_RATE_LABEL = "パケットロス率 (%)";
+    const char* BURST_LABEL = "続けて落とす数 (平均)";
+    const char* LATENCY_LABEL = "人工遅延 (ms)";
+    const char* JITTER_LABEL = "遅延の揺れ (±ms)";
+
+    // スライダーの右に出る名前のぶんだけ幅を空ける（一番長い名前に合わせる）
+    float labelWidth = 0.0f;
+    for (const char* label : { DROP_RATE_LABEL, BURST_LABEL, LATENCY_LABEL, JITTER_LABEL })
+    {
+        const float width = ImGui::CalcTextSize(label).x;
+        if (width > labelWidth) labelWidth = width;
+    }
+    ImGui::PushItemWidth(-(labelWidth + ImGui::GetStyle().ItemInnerSpacing.x));
+
+    // ロスの設定を変えたら記録をやり直す（前の設定の数字が混ざらないように）
+    bool isLossSettingChanged = ImGui::SliderInt(DROP_RATE_LABEL, &m_simulatedDropRate, 0, 100);
+    isLossSettingChanged |= ImGui::SliderInt(BURST_LABEL, &m_simulatedBurstLength, 1, MAX_BURST_LENGTH);
+    if (isLossSettingChanged) ResetLossStats();
+
+    // 設定どおりに落ちているかを、実際に落とした数で見せる
+    const LossStats loss = GetLossStats();
+    if (m_simulatedDropRate > 0 && loss.judged > 0)
+    {
+        const float actualRate = 100.0f * static_cast<float>(loss.dropped) / static_cast<float>(loss.judged);
+        ImGui::Text("実際に落とした割合: %.1f %%（%d 個中 %d 個）", actualRate, loss.judged, loss.dropped);
+        ImGui::Text("続けて落とした数: 平均 %.1f 個、最大 %d 個", loss.averageRun, loss.longestRun);
+    }
+    if (m_simulatedDropRate > 0 && m_simulatedBurstLength > 1)
+    {
+        // 受け取る側の回線が詰まった時の再現なので、どの車のパケットも同じ流れで落とす
+        ImGui::TextDisabled("まとめて落とします（受け取る側の回線が詰まった時の再現）");
+    }
+
+    ImGui::SliderInt(LATENCY_LABEL, &m_simulatedLatencyMs, 0, 500);
+    ImGui::SliderInt(JITTER_LABEL, &m_simulatedJitterMs, 0, 200);
+
+    // 遅延と揺れは他車の座標だけに掛ける（Ping に片側だけ掛けると、時計合わせが遅延の半分ずれるため）
+    // 揺れを入れると順番の入れ替わりも起きるので、古いパケットを捨てる判定の確認もこれで行う
+    if (m_simulatedJitterMs > 0)
+    {
+        ImGui::TextDisabled("後から送ったパケットが先に届くことがあります（古い方は捨てます）");
     }
 
     // 先頭の PushItemWidth と対にする（戻さないと、この後に描くUIの幅まで変わる）

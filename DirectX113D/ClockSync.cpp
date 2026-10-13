@@ -1,4 +1,4 @@
-#include "ClockSync.h"
+﻿#include "ClockSync.h"
 #include "NetworkPacket.h"
 
 #include <algorithm>
@@ -13,6 +13,18 @@ void ClockSync::Reset()
     m_bestRttMs = 0;
     m_slewBudgetMs = 0.0f;
     m_maxTargetJumpMs = 0;
+}
+
+void ClockSync::SetFixedOffset(uint32_t offsetMs)
+{
+    Reset();
+
+    // RTT 0 のサンプルが1つだけある状態にする（IsSynced が true になり、寄せる量も 0 になる）
+    m_samples[0] = { offsetMs, 0 };
+    m_sampleCount = 1;
+    m_nextIndex = 1;
+    m_offsetMs = offsetMs;
+    m_targetOffsetMs = offsetMs;
 }
 
 void ClockSync::AddSample(const PacketPing& ping, uint32_t receivedLocalMs)

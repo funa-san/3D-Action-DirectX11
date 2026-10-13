@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @file RaceFlowController.h
  * @brief レースの進行（導入→カウントダウン→レース→リザルト）を制御する
  * @details ルール判定は RaceManager、演出・入力・シーン遷移はこのクラスが担当する
@@ -41,6 +41,16 @@ public:
     int GetResultCursorIndex() const { return m_resultCursorIndex; }
 
     /**
+     * @brief 結果の画面でリプレイを頼まれたか（1回読むと消える）
+     * @details 記録はシーンが持っているので、シーンの切り替えはシーンが行う
+     * @return 頼まれていれば true
+     */
+    bool ConsumeReplayRequest();
+
+    /// @brief 結果の画面で、リプレイを頼める状態か（案内の表示用）
+    bool CanRequestReplay() const;
+
+    /**
      * @brief GOのローカル時刻（物理のステップの刻みを GO にそろえるのに使う）
      * @return まだ決まっていなければ nullopt
      */
@@ -60,12 +70,13 @@ private:
     const TransformData* m_pAllOffset = nullptr;
     ID3D11Device* m_pDevice = nullptr;
 
-    bool     m_isFirstFrame = true;    ///< 導入演出を1回だけ行う
-    bool     m_hasGoTime = false;      ///< GOの時刻が決まったか
-    uint32_t m_goLocalMs = 0;          ///< GOのローカル時刻
-    float    m_localGoalTimer = -1.0f; ///< GOAL演出の残り時間
-    int      m_resultCursorIndex = 0;  ///< 0:タイトル 1:ロビー 2:再戦
-    bool     m_stickMoved = false;     ///< スティックの連続入力防止
+    bool     m_isFirstFrame = true;       ///< 導入演出を1回だけ行う
+    bool     m_hasGoTime = false;         ///< GOの時刻が決まったか
+    uint32_t m_goLocalMs = 0;             ///< GOのローカル時刻
+    float    m_localGoalTimer = -1.0f;    ///< GOAL演出の残り時間
+    int      m_resultCursorIndex = 0;     ///< 0:タイトル 1:ロビー 2:再戦
+    bool     m_stickMoved = false;        ///< スティックの連続入力防止
+    bool     m_isReplayRequested = false; ///< 結果の画面でリプレイを頼まれたか
 
     /// @brief 導入→3,2,1→GO!! を、GOの時刻を基準に進める
     void ProcessStartSequence();
@@ -91,6 +102,12 @@ private:
      * @param next 切り替え後の状態
      */
     void EnterStartPhase(RaceState current, RaceState next);
+
+    /**
+     * @brief リプレイのボタン（R / Y）が押されたら、レースの音を止めて頼まれたことを覚える
+     * @return 押されたら true（そのフレームは他の入力を見ない）
+     */
+    bool CheckReplayRequest();
 
     void ProcessRankingState();                              ///< ランキングのスキップ入力
     void ProcessResultSelectState();                         ///< リザルトの選択とシーン遷移

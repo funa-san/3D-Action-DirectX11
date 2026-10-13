@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @file RemoteCarManager.h
  * @brief 他車の一覧（ゲーム側。他車の GameObject を持ち、届いた状態を反映して描く）
  * @details
@@ -69,8 +69,9 @@ public:
     /**
      * @brief 他車を描画する
      * @param showGhost 届いたままの位置も半透明で描くか（遅延の確認用）
+     * @param carAlpha 予想した位置に描く車の不透明度（リプレイで「相手の画面での自車」を、本当の自車と重ねて薄く描く時に使う）
      */
-    void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj, bool showGhost);
+    void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj, bool showGhost, float carAlpha = 1.0f);
 
     /// @brief 他車と計測の履歴を捨てる（計測の集計は残す）
     void Clear();

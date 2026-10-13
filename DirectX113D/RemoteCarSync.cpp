@@ -1,21 +1,20 @@
-#include "RemoteCarSync.h"
-#include "NetworkClock.h"
+﻿#include "RemoteCarSync.h"
 
 #include <imgui.h>
 
-void RemoteCarSync::Enqueue(const PacketCarUpdate& packet, std::chrono::steady_clock::time_point releaseTime)
+void RemoteCarSync::Enqueue(const PacketCarUpdate& packet, uint32_t releaseLocalMs)
 {
     // 届いた順の番号も付ける（反映時刻が同じなら、届いた順に反映する）
-    m_delayedPackets.push({ packet, releaseTime, m_nextArrivalOrder++ });
+    m_delayedPackets.push({ packet, releaseLocalMs, m_nextArrivalOrder++ });
 }
 
-void RemoteCarSync::TakeDueStates(const ClockSync& clockSync, const LobbyRoom& room, std::vector<RemoteCarState>& out)
+void RemoteCarSync::TakeDueStates(uint32_t nowLocalMs, const ClockSync& clockSync, const LobbyRoom& room, std::vector<RemoteCarState>& out)
 {
-    const auto now = std::chrono::steady_clock::now();
-    const uint32_t nowLocalMs = NetworkClock::NowMs();
     const uint32_t nowServerMs = clockSync.ToServerMs(nowLocalMs);
 
-    while (!m_delayedPackets.empty() && m_delayedPackets.top().releaseTime <= now)
+    // 反映時刻が今以前のものを取り出す（時刻は一周するので、差の符号で比べる）
+    while (!m_delayedPackets.empty()
+        && static_cast<int32_t>(m_delayedPackets.top().releaseLocalMs - nowLocalMs) <= 0)
     {
         const PacketCarUpdate packet = m_delayedPackets.top().packet;
         m_delayedPackets.pop();
