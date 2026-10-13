@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @file CarFactory.h
  * @brief 車両の生成と依存関係の構築を担当するファクトリークラス
  * @details
@@ -15,12 +15,14 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "GameObject.h"
 #include "TransformData.h"
 #include "CarPartsTransforms.h"
 #include "CarPhysics.h"
 #include "RemotePrediction.h"
+#include "ReplayData.h"
 
 class CarFactory
 {
@@ -59,6 +61,22 @@ public:
         const CarPartsTransforms& parts,
         const CarPhysicsParams& carParams,
         RemotePrediction::Mode predictionMode
+    );
+
+    /**
+     * @brief リプレイで、記録した自車の動きをなぞる車を1台作る
+     * @details 動かす部品（ReplayCarDrive：記録の補間）と、見た目の部品を付ける
+     * @param device D3D11デバイス（モデルの読み込み用）
+     * @param frames 記録した自車（持ち主は呼び出し側。車より長く残しておく）
+     * @param allScale 車全体の拡大率
+     * @param parts 車体と各タイヤの、車の中での姿勢
+     * @return 作った車（持ち主は受け取った側）
+     */
+    static std::unique_ptr<GameObject> CreateReplayCar(
+        ID3D11Device* device,
+        const std::vector<ReplayCarFrame>& frames,
+        float allScale,
+        const CarPartsTransforms& parts
     );
 
     /**

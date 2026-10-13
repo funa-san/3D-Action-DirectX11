@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @file GameScene.h
  * @brief レース本編のシーン
  */
@@ -21,6 +21,7 @@
 #include "GameSceneUI.h"
 #include "SceneTransitionData.h"
 #include "FixedStepTimer.h"
+#include "ReplayRecorder.h"
 
 #include <vector>
 #include <map>
@@ -96,6 +97,10 @@ private:
     float m_smokeEmitAccumulator = 0.0f; ///< スモークの発生量をフレームレートに依存させないための蓄積値
     bool  m_smokeEmitLeft = true;        ///< 次にスモークを出すのが左後輪か
 
+    // ---- リプレイ ----
+    ReplayRecorder m_replayRecorder; ///< 自車の物理の結果と、届いた他車のパケットを集める
+    bool m_isReplaySaved = false;    ///< このレースの記録をファイルに書いたか（2回書かないように）
+
     // ---- 初期化 ----
     void InitStage();  ///< スカイボックスとコースを読み込む
     void InitPlayer(); ///< 自車を生成してスタート位置に置く
@@ -112,6 +117,20 @@ private:
      * @param dt フレームの経過時間
      */
     void UpdateRaceFlow(float dt);
+
+    /**
+     * @brief GO の時刻を記録の基準にし、結果の画面で頼まれたらリプレイを開く（レースの進行の後）
+     */
+    void UpdateReplay();
+
+    /// @brief ここまでの記録をファイルに書いてから、リプレイのシーンへ切り替える
+    void OpenReplay();
+
+    /**
+     * @brief 記録をファイルに書く（このレースで1回だけ）
+     * @param data 書く記録
+     */
+    void SaveReplay(const ReplayData& data);
 
     /// @brief 他車の状態を受信して反映する（物理の前。衝突判定で他車の最新の状態を使う）
     void ReceiveNetwork();

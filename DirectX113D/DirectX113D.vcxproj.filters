@@ -148,6 +148,12 @@
     <Filter Include="ソース ファイル\Network\Sync">
       <UniqueIdentifier>{f75be993-22dd-4842-8285-c10c03de7024}</UniqueIdentifier>
     </Filter>
+    <Filter Include="ヘッダー ファイル\Network\Replay">
+      <UniqueIdentifier>{041f65ba-1475-49b8-bdfa-167512fccd82}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\Network\Replay">
+      <UniqueIdentifier>{facc4b3e-14f1-482e-860a-7239248ee8c8}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\imgui\imgui.cpp">
@@ -389,6 +395,27 @@
     </ClCompile>
     <ClCompile Include="RemotePrediction.cpp">
       <Filter>ソース ファイル\Network\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="ReplayData.cpp">
+      <Filter>ソース ファイル\Network\Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="ReplayReceiver.cpp">
+      <Filter>ソース ファイル\Network\Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="ReplayRecorder.cpp">
+      <Filter>ソース ファイル\Network\Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="ReplayCarDrive.cpp">
+      <Filter>ソース ファイル\Car</Filter>
+    </ClCompile>
+    <ClCompile Include="ReplayScene.cpp">
+      <Filter>ソース ファイル\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="InspectionCamera.cpp">
+      <Filter>ソース ファイル\Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="SnapshotInterpolator.cpp">
+      <Filter>ソース ファイル\Car\RemoteCar</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -679,6 +706,27 @@
     </ClInclude>
     <ClInclude Include="PredictionErrorMeter.h">
       <Filter>ヘッダー ファイル\Network\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="ReplayData.h">
+      <Filter>ヘッダー ファイル\Network\Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="ReplayReceiver.h">
+      <Filter>ヘッダー ファイル\Network\Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="ReplayRecorder.h">
+      <Filter>ヘッダー ファイル\Network\Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="ReplayScene.h">
+      <Filter>ヘッダー ファイル\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="ReplayCarDrive.h">
+      <Filter>ヘッダー ファイル\Car</Filter>
+    </ClInclude>
+    <ClInclude Include="InspectionCamera.h">
+      <Filter>ヘッダー ファイル\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="SnapshotInterpolator.h">
+      <Filter>ヘッダー ファイル\Car\RemoteCar</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

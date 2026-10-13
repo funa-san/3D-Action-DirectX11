@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @file ClockSync.h
  * @brief サーバー時刻を推定する
  * @details
@@ -24,6 +24,13 @@ public:
      * @param receivedLocalMs 受信したローカル時刻
      */
     void AddSample(const PacketPing& ping, uint32_t receivedLocalMs);
+
+    /**
+     * @brief 時計合わせをせず、決まった時差を使う（リプレイ用）
+     * @details 再生中は合わせる相手のサーバーがいない。記録した時のサーバー時刻を、再生の時刻から求められるようにする
+     * @param offsetMs 時差（サーバー時刻 - ローカル時刻）
+     */
+    void SetFixedOffset(uint32_t offsetMs);
 
     /**
      * @brief 使う時差を、求めた時差へ少しずつ寄せる（毎フレーム呼ぶ）

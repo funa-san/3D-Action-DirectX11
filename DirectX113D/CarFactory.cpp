@@ -1,10 +1,11 @@
-#include "CarFactory.h"
+﻿#include "CarFactory.h"
 #include "ModelFactory.h"
 #include "CarController.h"
 #include "CarSoundComponent.h"
 #include "CarModelComponent.h"
 #include "CarPartsTransforms.h"
 #include "RemoteCarDrive.h"
+#include "ReplayCarDrive.h"
 #include "TurntableComponent.h"
 
 #include <initializer_list>
@@ -65,6 +66,22 @@ std::unique_ptr<GameObject> CarFactory::CreateRemoteCar(
     // 先に動かす部品を付ける
     auto car = std::make_unique<GameObject>();
     car->AddComponent<RemoteCarDrive>(clientId, allScale, carParams, predictionMode);
+    car->AddComponent<CarModelComponent>(bodyModel, wheelModel, parts);
+    return car;
+}
+
+std::unique_ptr<GameObject> CarFactory::CreateReplayCar(
+    ID3D11Device* device,
+    const std::vector<ReplayCarFrame>& frames,
+    float allScale,
+    const CarPartsTransforms& parts)
+{
+    ModelType* bodyModel = ModelFactory::Instance().GetType(device, CAR_BODY_MODEL_PATH);
+    ModelType* wheelModel = ModelFactory::Instance().GetType(device, CAR_WHEEL_MODEL_PATH);
+
+    // 動かす部品（記録をなぞる）と、見た目の部品を付ける
+    auto car = std::make_unique<GameObject>();
+    car->AddComponent<ReplayCarDrive>(frames, allScale);
     car->AddComponent<CarModelComponent>(bodyModel, wheelModel, parts);
     return car;
 }

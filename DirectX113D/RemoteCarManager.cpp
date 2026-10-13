@@ -1,4 +1,4 @@
-#include "RemoteCarManager.h"
+﻿#include "RemoteCarManager.h"
 #include "CarFactory.h"
 #include "FixedStepTimer.h"
 
@@ -66,7 +66,7 @@ void RemoteCarManager::UpdateDisplay(uint32_t frameNowMs)
     }
 }
 
-void RemoteCarManager::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj, bool showGhost)
+void RemoteCarManager::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj, bool showGhost, float carAlpha)
 {
     for (auto& [id, car] : m_cars)
     {
@@ -79,7 +79,7 @@ void RemoteCarManager::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view
             car.model->DrawPose(context, view, proj, car.drive->GetReceivedPose(), GHOST_ALPHA);
         }
 
-        car.model->SetAlpha(car.drive->IsFinished() ? FINISHED_ALPHA : 1.0f);
+        car.model->SetAlpha(car.drive->IsFinished() ? (std::min)(FINISHED_ALPHA, carAlpha) : carAlpha);
         car.object->Draw(context, view, proj);
     }
 }

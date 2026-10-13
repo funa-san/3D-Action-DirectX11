@@ -1,4 +1,4 @@
-#include "MultiplayerManager.h"
+﻿#include "MultiplayerManager.h"
 #include "NetworkClock.h"
 #include "TimeManager.h"
 
@@ -135,6 +135,7 @@ void MultiplayerManager::OnCountdownPacket(const std::vector<char>& packetData)
         std::cout << "[Network Warning] Clock is not synced. Using relative countdown." << std::endl;
     }
 
+    m_goServerMs = countdown.goServerTimeMs;
     m_hasGoTime = true;
 }
 
@@ -277,6 +278,7 @@ void MultiplayerManager::ReceiveGameState()
 {
     // 前のフレームの分を残さない（同じ状態を2回反映しないように）
     m_arrivedCarStates.clear();
+    m_capturedCarPackets.clear();
 
     if (!IsOnlineMode()) return;
 
@@ -292,11 +294,14 @@ void MultiplayerManager::ReceiveGameState()
     QueueReceivedPackets();
 
     // 反映時刻が来た他車の状態を、ゲームの型に直して取り出す（反映と表示はゲーム側）
-    m_remoteCars.TakeDueStates(m_connection.GetClock(), m_room, m_arrivedCarStates);
+    m_remoteCars.TakeDueStates(NetworkClock::NowMs(), m_connection.GetClock(), m_room, m_arrivedCarStates);
 }
 
 void MultiplayerManager::SendLocalCar(const LocalCarSnapshot& local)
 {
+    // 前のフレームの分を残さない（同じパケットを2回記録しないように）
+    m_sentCarPackets.clear();
+
     if (!IsOnlineMode() || m_diagnostics.IsSimulatingDisconnect()) return;
 
     // 物理がまだ一度も進んでいなければ、送る状態がない（最初のフレームは0ステップのことがある）
@@ -344,11 +349,19 @@ std::optional<uint32_t> MultiplayerManager::GetGoLocalTime() const
     return m_goLocalMs;
 }
 
+std::optional<uint32_t> MultiplayerManager::GetGoServerTime() const
+{
+    if (!m_hasGoTime) return std::nullopt;
+    return m_goServerMs;
+}
+
 void MultiplayerManager::ClearRaceSyncState()
 {
     // 預かり中のパケットと連番を捨てる（他車の車そのものは、ゲーム側が接続の状態を見て消す）
     m_remoteCars.Clear();
     m_arrivedCarStates.clear();
+    m_capturedCarPackets.clear();
+    m_sentCarPackets.clear();
 
     // 次のレースの最初の状態は、間隔を待たずに送る
     m_sendScheduler.Reset();
@@ -396,6 +409,10 @@ void MultiplayerManager::SendCarUpdate(const PacketCarUpdate& packet)
 
     m_connection.SendUdp(packet);
     m_diagnostics.AddSentBytes(sizeof(PacketCarUpdate));
+
+    // リプレイで「相手の画面での自車」を再現できるよう、送ったものと送った時刻を残す
+    m_sentCarPackets.push_back({ packet, NetworkClock::NowMs() });
+
 }
 
 void MultiplayerManager::SendPingIfDue()
@@ -426,15 +443,20 @@ void MultiplayerManager::ReceiveUdp(float dt)
 void MultiplayerManager::QueueReceivedPackets()
 {
     // 悪い回線の再現はここで行い、他車の処理にはいつ反映するかだけを渡す
-    const auto now = std::chrono::steady_clock::now();
+    const uint32_t nowMs = NetworkClock::NowMs();
     const uint8_t myId = GetMyClientId();
 
     for (const auto& pkt : m_received.carUpdates)
     {
         if (pkt.header.clientId == myId) continue;
+
+        // リプレイの記録用に、本物の回線で届いたままのものを残す（人工の遅れやロスは、再生する時に掛け直せる）
+        m_capturedCarPackets.push_back({ pkt, nowMs });
+
         if (m_diagnostics.ShouldDropPacket()) continue;
 
-        m_remoteCars.Enqueue(pkt, now + m_diagnostics.NextPacketDelay());
+        const uint32_t delayMs = static_cast<uint32_t>(m_diagnostics.NextPacketDelay().count());
+        m_remoteCars.Enqueue(pkt, nowMs + delayMs);
     }
 }
 

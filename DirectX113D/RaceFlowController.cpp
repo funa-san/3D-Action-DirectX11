@@ -1,4 +1,4 @@
-#include "RaceFlowController.h"
+﻿#include "RaceFlowController.h"
 
 #include "CarController.h"
 #include "CameraComponent.h"
@@ -181,8 +181,35 @@ void RaceFlowController::EnterStartPhase(RaceState current, RaceState next)
     }
 }
 
+bool RaceFlowController::ConsumeReplayRequest()
+{
+    const bool isRequested = m_isReplayRequested;
+    m_isReplayRequested = false;
+    return isRequested;
+}
+
+bool RaceFlowController::CanRequestReplay() const
+{
+    if (!m_pRaceManager) return false;
+
+    const RaceState state = m_pRaceManager->GetState();
+    return state == RaceState::Ranking || state == RaceState::ResultSelect;
+}
+
+bool RaceFlowController::CheckReplayRequest()
+{
+    if (!(Input::GetKeyTrigger(VK_R) || Input::GetButtonTrigger(XINPUT_Y))) return false;
+
+    Sound::Instance().Play(SOUND_LABEL::DecisionSE);
+    StopRaceSounds();
+    m_isReplayRequested = true;
+    return true;
+}
+
 void RaceFlowController::ProcessRankingState()
 {
+    if (CheckReplayRequest()) return;
+
     if (Input::GetKeyTrigger(VK_RETURN) || Input::GetButtonTrigger(XINPUT_A))
     {
         m_pRaceManager->SetState(RaceState::ResultSelect);
@@ -191,6 +218,8 @@ void RaceFlowController::ProcessRankingState()
 
 void RaceFlowController::ProcessResultSelectState()
 {
+    if (CheckReplayRequest()) return;
+
     const float stickY = Input::GetLeftAnalogStick().y;
     const bool upInput = Input::GetKeyTrigger(VK_UP) || Input::GetButtonTrigger(XINPUT_UP) || (stickY > 0.5f && !m_stickMoved);
     const bool downInput = Input::GetKeyTrigger(VK_DOWN) || Input::GetButtonTrigger(XINPUT_DOWN) || (stickY < -0.5f && !m_stickMoved);

@@ -1,10 +1,11 @@
-/**
+﻿/**
  * @file RemoteCarSync.h
  * @brief 他車の受信（通信の層）
  * @details
  * 通信はしない。受信したパケットを反映時刻まで預かり、時刻が来たら RemoteCarState（ゲームの型）に直して渡す。
  * パケットの形を知っているのは、受け取る側ではここまで。他車の GameObject と表示はゲーム側（RemoteCarManager）が持つ。
- * 遅れて届いた古いパケットを捨てる判定は、渡す直前のここだけで行う（連番もここで覚える）
+  * 遅れて届いた古いパケットを捨てる判定は、渡す直前のここだけで行う（連番もここで覚える）
+ * 時刻は自分で時計を読まず、すべて外から受け取る（リプレイでは、ファイルの時刻で同じ処理をもう一度動かすため）
  */
 #pragma once
 #include "NetworkPacket.h"
@@ -12,11 +13,17 @@
 #include "ClockSync.h"
 #include "LobbyRoom.h"
 
-#include <chrono>
 #include <cstdint>
 #include <queue>
 #include <unordered_map>
 #include <vector>
+
+ /// @brief 届いた他車のパケットと、届いた時刻（悪い回線の再現を掛ける前。リプレイの記録に使う）
+struct CapturedCarPacket
+{
+    PacketCarUpdate packet;       ///< 届いたパケット（そのまま）
+    uint32_t receivedLocalMs = 0; ///< 届いたローカル時刻
+};
 
 class RemoteCarSync
 {
@@ -24,18 +31,19 @@ public:
     /**
      * @brief 受信した状態を、反映する時刻を付けて預かる
      * @param packet 受信したパケット（自分のものと、捨てるものは呼び出し側で除く）
-     * @param releaseTime 反映する時刻（人工遅延と揺れを足した時刻）
+     * @param releaseLocalMs 反映するローカル時刻（届いた時刻に、人工遅延と揺れを足した時刻）
      */
-    void Enqueue(const PacketCarUpdate& packet, std::chrono::steady_clock::time_point releaseTime);
+    void Enqueue(const PacketCarUpdate& packet, uint32_t releaseLocalMs);
 
     /**
      * @brief 反映時刻が来たパケットを、ゲームの型に直して取り出す
      * @details その人に渡したものより古いパケットと、部屋にいない人のパケットは、ここで捨てる
+     * @param nowLocalMs 今のローカル時刻（ゲームでは時計の値、リプレイでは再生中の時刻）
      * @param clockSync 時計合わせ（送信からの経過時間を求めるのに使う）
      * @param room 部屋（退出した人の車を、遅れて届いたパケットで復活させないため）
      * @param out 取り出した状態を足す先
      */
-    void TakeDueStates(const ClockSync& clockSync, const LobbyRoom& room, std::vector<RemoteCarState>& out);
+    void TakeDueStates(uint32_t nowLocalMs, const ClockSync& clockSync, const LobbyRoom& room, std::vector<RemoteCarState>& out);
 
     /**
      * @brief 退出した人の連番を忘れる
@@ -67,21 +75,23 @@ private:
     /// @brief 反映する時刻を付けて預かっているパケット
     struct DelayedCarUpdate
     {
-        PacketCarUpdate packet;                            ///< パケット本体
-        std::chrono::steady_clock::time_point releaseTime; ///< 反映する時刻
-        uint64_t arrivalOrder = 0;                         ///< 届いた順の番号（反映時刻が同じ時の順番に使う）
+        PacketCarUpdate packet;      ///< パケット本体
+        uint32_t releaseLocalMs = 0; ///< 反映するローカル時刻
+        uint64_t arrivalOrder = 0;   ///< 届いた順の番号（反映時刻が同じ時の順番に使う）
     };
 
     /**
      * @brief 反映時刻が早いものほど先に取り出す（std::priority_queue 用）
      * @details priority_queue は同じ値どうしの順番を保たない。
-     * 揺れが 0 だと同じフレームに届いた分が同じ反映時刻になるので、届いた順の番号で決める
+     * 揺れが 0 だと同じフレームに届いた分が同じ反映時刻になるので、届いた順の番号で決める。
+     * 時刻は 32bit で一周するので、大小ではなく差の符号で比べる
      */
     struct ReleasesLater
     {
         bool operator()(const DelayedCarUpdate& a, const DelayedCarUpdate& b) const
         {
-            if (a.releaseTime != b.releaseTime) return a.releaseTime > b.releaseTime;
+            const int32_t diffMs = static_cast<int32_t>(a.releaseLocalMs - b.releaseLocalMs);
+            if (diffMs != 0) return diffMs > 0;
             return a.arrivalOrder > b.arrivalOrder;
         }
     };

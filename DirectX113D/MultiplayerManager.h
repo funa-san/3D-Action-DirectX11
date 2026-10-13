@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @file MultiplayerManager.h
  * @brief マルチプレイの窓口（シングルトン）
  * @details
@@ -41,6 +41,13 @@ struct LocalCarSnapshot
     bool  isFinished = false;  ///< 完走したか
     float raceProgress = 0.0f; ///< スタートからの進行度
     float nearestCarDistance = 1.0e9f; ///< 一番近い他車までの距離（他車がいなければ大きな値。近いほど外れを厳しく見て送る）
+};
+
+/// @brief 送った自車のパケットと、送った時刻（リプレイで「相手の画面での自車」を再現するのに使う）
+struct SentCarPacket
+{
+    PacketCarUpdate packet;   ///< 送った中身（連番とトークンは、送る直前に通信の部品が付けるので入っていない）
+    uint32_t sentLocalMs = 0; ///< 送ったローカル時刻
 };
 
 class MultiplayerManager
@@ -111,12 +118,21 @@ public:
     const std::vector<RemoteCarState>& GetArrivedCarStates() const { return m_arrivedCarStates; }
 
     /**
+     * @brief このフレームに届いた他車のパケット（悪い回線の再現を掛ける前。ReceiveGameState で入れ替わる）
+     * @details リプレイの記録に使う。本物の回線で届いたタイミングをそのまま残すため、人工の遅れやロスを掛ける前のものを渡す
+     */
+    const std::vector<CapturedCarPacket>& GetCapturedCarPackets() const { return m_capturedCarPackets; }
+
+    /**
      * @brief 自車の状態を、送る時なら送る（レース中に毎フレーム、物理と周回の判定の後に呼ぶ）
      * @details 物理の直後に呼ぶと、できたての状態を送れる（物理の前だと1フレーム分古くなる）。
      * 送るかどうかは CarSendScheduler が決める
      * @param local 自車の状態（位置と進行度は、同じ物理の結果から求めたもの）
      */
     void SendLocalCar(const LocalCarSnapshot& local);
+
+    /// @brief このフレームに送った自車のパケット（SendLocalCar で入れ替わる。リプレイの記録に使う）
+    const std::vector<SentCarPacket>& GetSentCarPackets() const { return m_sentCarPackets; }
 
     /**
      * @brief 受け手の画面での外れを測る外挿に使う、車の性能を設定する（レース画面の初期化で呼ぶ）
@@ -132,6 +148,12 @@ public:
      * @return まだ届いていなければ nullopt
      */
     std::optional<uint32_t> GetGoLocalTime() const;
+
+    /**
+     * @brief GOのサーバー時刻を取得する（リプレイで、記録した時のサーバー時刻を再生の時刻から求めるのに使う）
+     * @return まだ届いていなければ nullopt
+     */
+    std::optional<uint32_t> GetGoServerTime() const;
 
     /**
      * @brief ゴールタイムをサーバーへ報告する（1レースに1回）
@@ -175,6 +197,8 @@ private:
     LobbyRoom m_room;                 ///< 部屋の参加者・準備状態・レースの並び順（サーバーの通知の写し）
     RemoteCarSync m_remoteCars;       ///< 他車の受信（古いものを除いて、ゲームの型に直す）
     std::vector<RemoteCarState> m_arrivedCarStates; ///< このフレームに届いた他車の状態
+    std::vector<CapturedCarPacket> m_capturedCarPackets; ///< このフレームに届いた他車のパケット（悪い回線の再現を掛ける前）
+    std::vector<SentCarPacket> m_sentCarPackets;         ///< このフレームに送った自車のパケット
 
     // ---- ロビー ----
     uint32_t m_lastStartRequestMs = 0; ///< 最後に開始を要求した時刻
@@ -185,6 +209,7 @@ private:
     SenderDeadReckoning m_senderDeadReckoning;    ///< 受け手と同じ外挿を自分でも走らせ、受け手の画面での外れを測る
     bool m_hasGoTime = false;                     ///< GOの時刻が届いたか
     uint32_t m_goLocalMs = 0;                     ///< GOのローカル時刻
+    uint32_t m_goServerMs = 0;                    ///< GOのサーバー時刻（届いたまま）
     bool m_hasReportedFinish = false;             ///< ゴールを報告したか
     std::optional<RaceResult> m_raceResult;       ///< サーバーが確定した着順（ゲームの型に直したもの）
 

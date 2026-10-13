@@ -50,6 +50,7 @@
     <ClCompile Include="GraphicsConfig.cpp" />
     <ClCompile Include="ICarInput.cpp" />
     <ClCompile Include="Input.cpp" />
+    <ClCompile Include="InspectionCamera.cpp" />
     <ClCompile Include="LightingManager.cpp" />
     <ClCompile Include="LobbyRoom.cpp" />
     <ClCompile Include="LobbyScene.cpp" />
@@ -67,7 +68,13 @@
     <ClCompile Include="RemoteCarCollision.cpp" />
     <ClCompile Include="RemoteCarDrive.cpp" />
     <ClCompile Include="RemoteCarManager.cpp" />
+    <ClCompile Include="ReplayCarDrive.cpp" />
+    <ClCompile Include="ReplayData.cpp" />
+    <ClCompile Include="ReplayReceiver.cpp" />
+    <ClCompile Include="ReplayRecorder.cpp" />
+    <ClCompile Include="ReplayScene.cpp" />
     <ClCompile Include="SenderDeadReckoning.cpp" />
+    <ClCompile Include="SnapshotInterpolator.cpp" />
     <ClCompile Include="UdpConnection.cpp" />
     <ClCompile Include="NetworkNoticeUI.cpp" />
     <ClCompile Include="ParticleSystem.cpp" />
@@ -138,6 +145,7 @@
     <ClInclude Include="GraphicsConfig.h" />
     <ClInclude Include="ICarInput.h" />
     <ClInclude Include="Input.h" />
+    <ClInclude Include="InspectionCamera.h" />
     <ClInclude Include="IRaceVehicle.h" />
     <ClInclude Include="JsonRead.h" />
     <ClInclude Include="LightingManager.h" />
@@ -159,7 +167,13 @@
     <ClInclude Include="RemoteCarDrive.h" />
     <ClInclude Include="RemoteCarManager.h" />
     <ClInclude Include="RemoteCarState.h" />
+    <ClInclude Include="ReplayCarDrive.h" />
+    <ClInclude Include="ReplayData.h" />
+    <ClInclude Include="ReplayReceiver.h" />
+    <ClInclude Include="ReplayRecorder.h" />
+    <ClInclude Include="ReplayScene.h" />
     <ClInclude Include="SenderDeadReckoning.h" />
+    <ClInclude Include="SnapshotInterpolator.h" />
     <ClInclude Include="UdpConnection.h" />
     <ClInclude Include="NetworkNoticeUI.h" />
     <ClInclude Include="ParticleSystem.h" />
