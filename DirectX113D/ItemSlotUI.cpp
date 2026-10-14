@@ -7,6 +7,7 @@ namespace
 {
     constexpr float WINDOW_WIDTH = 260.0f;   ///< 枠の幅
     constexpr float BOTTOM_MARGIN = 120.0f;  ///< 画面の下からの距離（スピードメーターと重ならない高さ）
+    constexpr float NOTICE_GAP = 70.0f;      ///< 持ち物の枠から、お知らせまでの距離
 
     const ImVec4 YELLOW = ImVec4(1.0f, 0.84f, 0.04f, 1.0f);
     const ImVec4 RED = ImVec4(1.0f, 0.35f, 0.35f, 1.0f);
@@ -56,5 +57,23 @@ void ItemSlotUI::Draw(const ItemSlot& slot, uint32_t nowLocalMs, bool isBoosting
         }
     }
 
+    ImGui::End();
+}
+
+void ItemSlotUI::DrawDecisionNotice(int winnerSlot, int firstArrivedSlot)
+{
+    const ImGuiIO& io = ImGui::GetIO();
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y - BOTTOM_MARGIN - NOTICE_GAP), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
+    ImGui::SetNextWindowBgAlpha(0.6f);
+
+    const ImGuiWindowFlags flags =
+        ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+        ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+        ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoInputs;
+
+    ImGui::Begin("##ItemDecisionNotice", nullptr, flags);
+    ImGui::Text("届いた順なら %dP、触った時刻で ", firstArrivedSlot);
+    ImGui::SameLine(0.0f, 0.0f);
+    ImGui::TextColored(YELLOW, "%dP の勝ち", winnerSlot);
     ImGui::End();
 }

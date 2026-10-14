@@ -69,6 +69,7 @@ void MultiplayerManager::HandleTcpPacket(const std::vector<char>& packetData)
     case PacketType::Ready:        OnReadyPacket(packetData);             break;
     case PacketType::Countdown:    OnCountdownPacket(packetData);         break;
     case PacketType::RaceResult:   OnRaceResultPacket(packetData);        break;
+    case PacketType::ItemResult:   OnItemResultPacket(packetData);        break;
     case PacketType::Heartbeat:    break; // 受信時刻の更新だけで十分
     default:                       break; // 未知の種別は無視する
     }
@@ -162,6 +163,15 @@ void MultiplayerManager::OnRaceResultPacket(const std::vector<char>& packetData)
 
     m_raceResult = std::move(result);
     std::cout << "[Network] Race result received (" << static_cast<int>(packet.entryCount) << " players)." << std::endl;
+}
+
+void MultiplayerManager::OnItemResultPacket(const std::vector<char>& packetData)
+{
+    PacketItemResult result;
+    if (!TryParsePacket(packetData.data(), packetData.size(), result)) return;
+
+    // ゲームの型に直して渡す（時刻はローカル時刻に直してある。反映と表示はゲーム側）
+    m_itemOutcomes.push_back(m_itemSync.OnResult(result, GetMyClientId(), m_connection.GetClock(), NetworkClock::NowMs()));
 }
 
 void MultiplayerManager::OnRaceStarted()
@@ -279,6 +289,7 @@ void MultiplayerManager::ReceiveGameState()
     // 前のフレームの分を残さない（同じ状態を2回反映しないように）
     m_arrivedCarStates.clear();
     m_capturedCarPackets.clear();
+    m_itemOutcomes.clear();
 
     if (!IsOnlineMode()) return;
 
@@ -288,6 +299,9 @@ void MultiplayerManager::ReceiveGameState()
 
     UpdateConnection();
     if (!IsOnlineMode()) return;
+
+    // 人工の遅れを待っていたアイテムの請求を送る
+    SendDueItemClaims();
 
     SendPingIfDue();
     ReceiveUdp(TimeManager::Instance().GetDeltaTime());
@@ -343,6 +357,29 @@ void MultiplayerManager::ReportFinish(uint32_t raceTimeMs)
         MakeHeader<PacketFinishReport>(PacketType::FinishReport, GetMyClientId()), raceTimeMs });
 }
 
+void MultiplayerManager::SendItemClaim(uint8_t boxId, uint32_t touchLocalMs)
+{
+    if (!IsOnlineMode()) return;
+
+    // 悪い回線の再現をしていれば、その遅れだけ待ってから送る（触れた時刻はパケットの中なので、公平さは変わらない）
+    const uint32_t delayMs = static_cast<uint32_t>(m_diagnostics.NextPacketDelay().count());
+    m_itemSync.QueueClaim(GetMyClientId(), boxId, touchLocalMs, m_connection.GetClock(), NetworkClock::NowMs() + delayMs);
+
+    // 遅れがなければ、このフレームのうちに送る
+    SendDueItemClaims();
+}
+
+void MultiplayerManager::SendDueItemClaims()
+{
+    m_itemSync.TakeDueClaims(NetworkClock::NowMs(), m_dueItemClaims);
+
+    // 一度きりで必ず届いてほしいので TCP で送る（触れた時刻はパケットの中にあるので、届くのが遅れても公平さは変わらない）
+    for (const PacketItemClaim& claim : m_dueItemClaims)
+    {
+        m_connection.SendTcp(claim);
+    }
+}
+
 std::optional<uint32_t> MultiplayerManager::GetGoLocalTime() const
 {
     if (!m_hasGoTime) return std::nullopt;
@@ -362,6 +399,8 @@ void MultiplayerManager::ClearRaceSyncState()
     m_arrivedCarStates.clear();
     m_capturedCarPackets.clear();
     m_sentCarPackets.clear();
+    m_itemSync.Reset();
+    m_itemOutcomes.clear();
 
     // 次のレースの最初の状態は、間隔を待たずに送る
     m_sendScheduler.Reset();
@@ -395,6 +434,7 @@ PacketCarUpdate MultiplayerManager::BuildCarUpdate(const LocalCarSnapshot& local
     myCarData.accelInput = EncodeInputAxis(local.input.accel);
     myCarData.turnInput = EncodeInputAxis(local.input.turn);
     myCarData.flags.isHandbrake = local.input.handbrake ? 1 : 0;
+    myCarData.flags.isBoosting = local.input.boost ? 1 : 0; // ダッシュも操作と同じく送る（受け手が同じ倍率で先を予想する）
 
     myCarData.flags.isOnRoad = local.isOnRoad ? 1 : 0;
     myCarData.flags.isFinished = local.isFinished ? 1 : 0;

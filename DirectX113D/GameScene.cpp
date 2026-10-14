@@ -341,13 +341,20 @@ void GameScene::UpdatePhysics(float dt, uint32_t frameNowMs)
 
 bool GameScene::AreItemsEnabled() const
 {
-    // オンラインは、取り合いをサーバーに決めてもらう処理を入れてから使えるようにする
-    return !MultiplayerManager::Instance().IsOnlineMode();
+    // オンラインは、時計合わせが済んでから（触れた時刻をサーバー時刻に直して送るため）
+    const auto& net = MultiplayerManager::Instance();
+    return !net.IsOnlineMode() || net.GetClock().IsSynced();
 }
 
 void GameScene::UpdateItems(uint32_t frameNowMs)
 {
     if (!m_carController || !AreItemsEnabled()) return;
+
+    // サーバーが決めた取り合いの結果を反映する（受信は ReceiveNetwork で済んでいる）
+    for (const ItemOutcome& outcome : MultiplayerManager::Instance().GetItemOutcomes())
+    {
+        ApplyItemOutcome(outcome, frameNowMs);
+    }
 
     // 戻る時刻が来た箱を出す
     m_itemBoxes.Update(frameNowMs);
@@ -382,9 +389,53 @@ void GameScene::CheckItemTouch(const DirectX::XMFLOAT2& from, const FixedStepInf
     m_itemBoxes.MarkPending(touch->boxId);
     m_itemSlot.BeginPickup(touch->boxId, touch->touchLocalMs);
 
+    auto& net = MultiplayerManager::Instance();
+    if (net.IsOnlineMode())
+    {
+        // オンラインは、取ったかをサーバーが「触れた時刻」で決める。確定か取り消しが届くまで、ゲージで待つ
+        net.SendItemClaim(touch->boxId, touch->touchLocalMs);
+        return;
+    }
+
     // ソロは取り合う相手がいないので、その場で確定する（箱は触れた時刻から決まった時間で戻る）
     m_itemBoxes.MarkTaken(touch->boxId, touch->touchLocalMs + ITEM_RESPAWN_MS);
     m_itemSlot.Confirm(touch->boxId);
+}
+
+void GameScene::ApplyItemOutcome(const ItemOutcome& outcome, uint32_t nowLocalMs)
+{
+    const auto& net = MultiplayerManager::Instance();
+
+    // 誰も取っていない（自分の請求を受け付けなかった）。仮に取った表示だけを取り消す
+    if (!outcome.winnerId)
+    {
+        m_itemSlot.Cancel(outcome.boxId, false, nowLocalMs);
+        m_itemBoxes.MarkAvailable(outcome.boxId);
+        return;
+    }
+
+    // 箱は、サーバーが決めた時刻まで全員の画面で隠す
+    m_itemBoxes.MarkTaken(outcome.boxId, outcome.respawnLocalMs);
+
+    // 自分が取ったなら確定（ゲージが終わったら持ち物に入る）、取られたなら「取られた！」
+    // 取得中の箱でなければ、どちらも何もしない
+    if (*outcome.winnerId == net.GetMyClientId())
+    {
+        m_itemSlot.Confirm(outcome.boxId);
+    }
+    else
+    {
+        m_itemSlot.Cancel(outcome.boxId, true, nowLocalMs);
+    }
+
+    // 時刻で決めたことで、届いた順とは違う人が取った時は、画面で知らせる
+    if (outcome.firstArrivedId != *outcome.winnerId)
+    {
+        m_itemNotice = ItemDecisionNotice{
+            net.GetRaceSlot(*outcome.winnerId) + 1,
+            net.GetRaceSlot(outcome.firstArrivedId) + 1,
+            nowLocalMs + ITEM_NOTICE_SHOW_MS };
+    }
 }
 
 void GameScene::UpdateRaceJudge(float dt)
@@ -653,7 +704,14 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
     const RaceState raceState = m_raceManager.GetState();
     if (AreItemsEnabled() && m_carController && (raceState == RaceState::Go || raceState == RaceState::Racing))
     {
-        ItemSlotUI::Draw(m_itemSlot, NetworkClock::NowMs(), m_carController->IsBoosting());
+        const uint32_t nowMs = NetworkClock::NowMs();
+        ItemSlotUI::Draw(m_itemSlot, nowMs, m_carController->IsBoosting());
+
+        // 「届いた順なら○P、触った時刻で○P」は、少しの間だけ出す
+        if (m_itemNotice && static_cast<int32_t>(nowMs - m_itemNotice->untilLocalMs) < 0)
+        {
+            ItemSlotUI::DrawDecisionNotice(m_itemNotice->winnerSlot, m_itemNotice->firstArrivedSlot);
+        }
     }
 
     // 結果の画面では、リプレイを見られることを知らせる

@@ -63,6 +63,7 @@ public:
 private:
     static constexpr float MAX_SPEED_KMH = 220.0f;     ///< 速度表示の上限
     static constexpr float ACCELERATION_CURVE = 0.04f; ///< 速度表示の立ち上がり
+    static constexpr uint32_t ITEM_NOTICE_SHOW_MS = 2500; ///< 「届いた順なら○P、触った時刻で○P」を出しておく時間
 
     CarController* m_carController = nullptr; ///< 自車を動かす部品（持ち主は自車の GameObject）
     GameObject* m_playerCarObject = nullptr;  ///< 自車（1台 = 1つの GameObject。カメラの追従先）
@@ -106,6 +107,15 @@ private:
     // ---- アイテム ----
     ItemBoxField m_itemBoxes; ///< コースに置いた箱（置き場所・見えているか・触れたか）
     ItemSlot m_itemSlot;      ///< 自車の持ち物（取得中・持っている・取られた）
+
+    /// @brief 「届いた順なら○P、触った時刻で○P」のお知らせ（時刻で決めたことで、取った人が変わった時だけ出す）
+    struct ItemDecisionNotice
+    {
+        int winnerSlot = 0;       ///< 取った人（何P。1始まり）
+        int firstArrivedSlot = 0; ///< 届いた順なら取っていた人（何P。1始まり）
+        uint32_t untilLocalMs = 0;///< 出しておく時刻
+    };
+    std::optional<ItemDecisionNotice> m_itemNotice;
 
     // ---- 初期化 ----
     void InitStage();  ///< スカイボックスとコースを読み込む
@@ -154,7 +164,14 @@ private:
      */
     void CheckItemTouch(const DirectX::XMFLOAT2& from, const FixedStepInfo& step);
 
-    /// @brief アイテムを使えるか（今はソロだけ。オンラインはサーバーとのやり取りを入れてから）
+    /**
+     * @brief サーバーが決めた取り合いの結果を、箱と持ち物に反映する（仮に取った表示を確定、または取り消す）
+     * @param outcome 結果（時刻はローカル時刻に直してある）
+     * @param nowLocalMs 今のローカル時刻
+     */
+    void ApplyItemOutcome(const ItemOutcome& outcome, uint32_t nowLocalMs);
+
+    /// @brief アイテムを使えるか（オンラインは、時計合わせが済んでから。触れた時刻をサーバー時刻に直せないため）
     bool AreItemsEnabled() const;
 
     /**

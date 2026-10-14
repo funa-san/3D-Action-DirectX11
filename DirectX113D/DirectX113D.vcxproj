@@ -54,6 +54,7 @@
     <ClCompile Include="ItemBoxField.cpp" />
     <ClCompile Include="ItemSlot.cpp" />
     <ClCompile Include="ItemSlotUI.cpp" />
+    <ClCompile Include="ItemSync.cpp" />
     <ClCompile Include="LightingManager.cpp" />
     <ClCompile Include="LobbyRoom.cpp" />
     <ClCompile Include="LobbyScene.cpp" />
@@ -152,8 +153,10 @@
     <ClInclude Include="InspectionCamera.h" />
     <ClInclude Include="IRaceVehicle.h" />
     <ClInclude Include="ItemBoxField.h" />
+    <ClInclude Include="ItemOutcome.h" />
     <ClInclude Include="ItemSlot.h" />
     <ClInclude Include="ItemSlotUI.h" />
+    <ClInclude Include="ItemSync.h" />
     <ClInclude Include="JsonRead.h" />
     <ClInclude Include="LightingManager.h" />
     <ClInclude Include="LobbyRoom.h" />

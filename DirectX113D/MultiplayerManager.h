@@ -8,6 +8,7 @@
  * - RemoteCarSync       : 他車の受信（届いた状態を、古いものを除いてゲームの型に直す）
  * - CarSendScheduler    : 自車の状態をいつ送るか（決まった間隔・操作が変わった瞬間・受け手の画面での外れ）
  * - SenderDeadReckoning : 受け手と同じ外挿を自分でも走らせ、受け手の画面での外れを測る
+ * - ItemSync            : アイテムの請求をパケットにして預かり、サーバーの結果をゲームの型に直す
  * このクラスに残るのは、TCPの振り分け・レースの進行（開始・GOの時刻・ゴール報告・着順）・自車の送信。
  * 接続とロビーはTCP、座標同期はUDP。入室・開始・GOの時刻・着順はサーバーが決める。
  * 描画は知らない。他車の GameObject と表示はゲーム側（RemoteCarManager）が持つ
@@ -24,6 +25,8 @@
 #include "RaceResult.h"
 #include "CarSendScheduler.h"
 #include "SenderDeadReckoning.h"
+#include "ItemSync.h"
+#include "ItemOutcome.h"
 
 #include <cstdint>
 #include <optional>
@@ -164,6 +167,21 @@ public:
     /// @brief サーバーが確定した着順（まだ届いていなければ空）
     const std::optional<RaceResult>& GetRaceResult() const { return m_raceResult; }
 
+    // ---- アイテム ----
+    /**
+     * @brief アイテムの箱に触れたことを、サーバーに伝える（取ったかはサーバーが触れた時刻で決める）
+     * @details 悪い回線の再現をしていれば、人工の遅れだけ待ってから送る（この端末の上りが遅い時の再現）
+     * @param boxId 触れた箱
+     * @param touchLocalMs 触れたローカル時刻（物理のステップの中で補間した値）
+     */
+    void SendItemClaim(uint8_t boxId, uint32_t touchLocalMs);
+
+    /// @brief このフレームに届いたアイテムの取り合いの結果（ReceiveGameState で入れ替わる）
+    const std::vector<ItemOutcome>& GetItemOutcomes() const { return m_itemOutcomes; }
+
+    /// @brief アイテムの請求の記録（通信モニターに出す）
+    const ItemSync& GetItemSync() const { return m_itemSync; }
+
     /// @brief 自分のスタートグリッド番号（0〜3）
     int GetMyGridIndex() const;
 
@@ -213,6 +231,11 @@ private:
     bool m_hasReportedFinish = false;             ///< ゴールを報告したか
     std::optional<RaceResult> m_raceResult;       ///< サーバーが確定した着順（ゲームの型に直したもの）
 
+    // ---- アイテム ----
+    ItemSync m_itemSync;                          ///< アイテムの請求と結果
+    std::vector<ItemOutcome> m_itemOutcomes;      ///< このフレームに届いた取り合いの結果
+    std::vector<PacketItemClaim> m_dueItemClaims; ///< 送る時刻が来た請求（毎フレーム使い回す）
+
     /// 最後に送った自車の状態（デバッグの改ざんテストで、本物をもとに1か所だけ変えて送るため）
     PacketCarUpdate m_lastSentCarUpdate{};
 
@@ -224,6 +247,8 @@ private:
     void OnReadyPacket(const std::vector<char>& packetData);      ///< 準備状態・開始通知
     void OnCountdownPacket(const std::vector<char>& packetData);  ///< GOの時刻の通知
     void OnRaceResultPacket(const std::vector<char>& packetData); ///< 確定した着順
+    void OnItemResultPacket(const std::vector<char>& packetData); ///< アイテムの取り合いの結果
+    void SendDueItemClaims();                                     ///< 送る時刻が来たアイテムの請求を送る
     void OnRaceStarted();                                         ///< 開始通知を受けた時の初期化
 
     // ---- ロビー ----
