@@ -417,6 +417,15 @@
     <ClCompile Include="SnapshotInterpolator.cpp">
       <Filter>ソース ファイル\Car\RemoteCar</Filter>
     </ClCompile>
+    <ClCompile Include="ItemBoxField.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="ItemSlot.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="ItemSlotUI.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\imgui\imconfig.h">
@@ -730,6 +739,15 @@
     </ClInclude>
     <ClInclude Include="..\Shared\ItemRules.h">
       <Filter>ヘッダー ファイル\Network\Shared</Filter>
+    </ClInclude>
+    <ClInclude Include="ItemBoxField.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="ItemSlot.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="ItemSlotUI.h">
+      <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

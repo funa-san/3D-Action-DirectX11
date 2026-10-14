@@ -22,6 +22,8 @@
 #include "SceneTransitionData.h"
 #include "FixedStepTimer.h"
 #include "ReplayRecorder.h"
+#include "ItemBoxField.h"
+#include "ItemSlot.h"
 
 #include <vector>
 #include <map>
@@ -101,6 +103,10 @@ private:
     ReplayRecorder m_replayRecorder; ///< 自車の物理の結果と、届いた他車のパケットを集める
     bool m_isReplaySaved = false;    ///< このレースの記録をファイルに書いたか（2回書かないように）
 
+    // ---- アイテム ----
+    ItemBoxField m_itemBoxes; ///< コースに置いた箱（置き場所・見えているか・触れたか）
+    ItemSlot m_itemSlot;      ///< 自車の持ち物（取得中・持っている・取られた）
+
     // ---- 初期化 ----
     void InitStage();  ///< スカイボックスとコースを読み込む
     void InitPlayer(); ///< 自車を生成してスタート位置に置く
@@ -134,6 +140,22 @@ private:
 
     /// @brief 他車の状態を受信して反映する（物理の前。衝突判定で他車の最新の状態を使う）
     void ReceiveNetwork();
+
+    /**
+     * @brief 箱を戻す・取得中のゲージを進める・持っているアイテムを使う（物理の前。使ったダッシュがこのフレームの物理から効く）
+     * @param frameNowMs このフレームの現在時刻
+     */
+    void UpdateItems(uint32_t frameNowMs);
+
+    /**
+     * @brief 物理の1ステップで箱に触れたかを調べ、触れたら仮に取った表示にする
+     * @param from ステップの前の自車の位置（XZ）
+     * @param step このステップの時間と、表す時刻
+     */
+    void CheckItemTouch(const DirectX::XMFLOAT2& from, const FixedStepInfo& step);
+
+    /// @brief アイテムを使えるか（今はソロだけ。オンラインはサーバーとのやり取りを入れてから）
+    bool AreItemsEnabled() const;
 
     /**
      * @brief 自車の物理と他車との衝突を固定60Hzで進める

@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "Component.h"
 #include "CarMotion.h"
 #include "GameObject.h"
@@ -47,6 +47,7 @@ private:
     std::optional<uint32_t> m_controlStartMs; ///< 操作が効き始める時刻（GO）。まだ決まっていなければ空
     bool m_hasLoggedControlStart = false;     ///< 動き出したステップの時刻をログに出したか
     uint32_t m_physicsTimeMs = 0;             ///< 今の位置を計算した時刻（ゴールした瞬間の補間に使う）
+    std::optional<uint32_t> m_boostEndMs;     ///< ダッシュが終わる時刻（使っていなければ空）
 
     /**
      * @brief このステップで操作を受け付けるか（GO の時刻から始まるステップか）
@@ -178,4 +179,14 @@ public:
      * @param localMs GO のローカル時刻
      */
     void SetControlStartTime(uint32_t localMs) { m_controlStartMs = localMs; }
+
+    /**
+     * @brief ダッシュを始める（アイテムを使った時）
+     * @details 物理のステップの時刻で終わりを決めるので、FPS に関係なく同じ長さになる
+     * @param endLocalMs ダッシュが終わるローカル時刻
+     */
+    void StartBoost(uint32_t endLocalMs) { m_boostEndMs = endLocalMs; }
+
+    /// @brief 最後の物理ステップでダッシュしていたか（表示用）
+    bool IsBoosting() const { return m_currentInput.boost; }
 };
