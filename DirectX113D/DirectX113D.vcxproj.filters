@@ -728,6 +728,9 @@
     <ClInclude Include="SnapshotInterpolator.h">
       <Filter>ヘッダー ファイル\Car\RemoteCar</Filter>
     </ClInclude>
+    <ClInclude Include="..\Shared\ItemRules.h">
+      <Filter>ヘッダー ファイル\Network\Shared</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Shader\VS_Screen.hlsl">

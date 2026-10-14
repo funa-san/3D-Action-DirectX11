@@ -148,9 +148,11 @@
     <ClCompile Include="ClockRateMonitor.cpp" />
     <ClCompile Include="GameServer.cpp" />
     <ClCompile Include="GameStateValidator.cpp" />
+    <ClCompile Include="ItemArbiter.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="MatchController.cpp" />
     <ClCompile Include="MatchRoom.cpp" />
+    <ClCompile Include="ProgressTrail.cpp" />
     <ClCompile Include="ServerSockets.cpp" />
     <ClCompile Include="TcpSession.cpp" />
     <ClCompile Include="UdpRelay.cpp" />
@@ -161,9 +163,11 @@
     <ClInclude Include="ClockRateMonitor.h" />
     <ClInclude Include="GameServer.h" />
     <ClInclude Include="GameStateValidator.h" />
+    <ClInclude Include="ItemArbiter.h" />
     <ClInclude Include="MatchController.h" />
     <ClInclude Include="MatchRoom.h" />
     <ClInclude Include="Packet.h" />
+    <ClInclude Include="ProgressTrail.h" />
     <ClInclude Include="ServerSockets.h" />
     <ClInclude Include="TcpSession.h" />
     <ClInclude Include="UdpRelay.h" />

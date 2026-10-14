@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @file UdpRelay.h
  * @brief UDP の受け口（本人確認・Ping への返事・車の状態を検証してから中継）
  * @details
@@ -14,6 +14,7 @@
 #include "ClockRateMonitor.h"
 #include "GameStateValidator.h"
 #include "MatchRoom.h"
+#include "ProgressTrail.h"
 #include "ServerSockets.h"
 
 class UdpRelay
@@ -23,9 +24,10 @@ public:
      * @param sockets UDP を読み書きするソケット（持ち主は GameServer）
      * @param sessions 接続中の人の一覧（トークンと IP を確かめるのに使う。持ち主は GameServer）
      * @param room 部屋と試合の状態（届いた進行度を渡す。持ち主は GameServer）
+     * @param trail 中継した座標の履歴（アイテムの請求を確かめるのに使う。持ち主は GameServer）
      */
-    UdpRelay(ServerSockets& sockets, ClientSessions& sessions, MatchRoom& room)
-        : m_sockets(sockets), m_sessions(sessions), m_room(room) {
+    UdpRelay(ServerSockets& sockets, ClientSessions& sessions, MatchRoom& room, ProgressTrail& trail)
+        : m_sockets(sockets), m_sessions(sessions), m_room(room), m_trail(trail) {
     }
 
     /**
@@ -73,6 +75,7 @@ private:
     ServerSockets& m_sockets;
     ClientSessions& m_sessions;
     MatchRoom& m_room;
+    ProgressTrail& m_trail;
 
     std::array<sockaddr_in, MAX_PLAYERS> m_endpoints{};   ///< UDP の送り先（ID が添字）
     std::array<bool, MAX_PLAYERS> m_isEndpointActive{};   ///< 送り先が分かっているか
@@ -96,7 +99,7 @@ private:
     /// @brief Ping に受け取った時刻を書いて返す（時計の進む速さも測る）
     void ReplyPing(const char* data, size_t size, const sockaddr_in& from, uint64_t nowMs);
 
-    /// @brief 車の状態を検証し、進行度を記録してから、送った本人以外へ中継する
+    /// @brief 車の状態を検証し、進行度を記録してから（履歴にも残す）、送った本人以外へ中継する
     void RelayCarUpdate(uint8_t senderId, const char* data, size_t size, uint64_t nowMs);
 
     /// @brief 指定した ID 以外の全員へ UDP で送る

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @file NetworkPacket.h
  * @brief クライアントとサーバーで共有するパケット定義（この1ファイルだけが正）
  * @details 両方のプロジェクトが Shared フォルダのこのファイルを読む。サーバー専用の値はサーバーの Packet.h に置く
@@ -13,7 +13,7 @@
 #include "RaceRules.h"
 
  /// @brief 通信仕様のバージョン（パケット定義を変えたら上げる）
-constexpr uint8_t PROTOCOL_VERSION = 10;
+constexpr uint8_t PROTOCOL_VERSION = 11;
 
 /// @brief トークンがまだ無いことを表す値（サーバーは 0 を発行しない）
 constexpr uint32_t NO_SESSION_TOKEN = 0;
@@ -23,6 +23,9 @@ constexpr int MAX_RESULT_ENTRIES = 4;
 
 /// @brief 未完走を表すゴールタイム
 constexpr uint32_t DNF_TIME_MS = 0xFFFFFFFF;
+
+/// @brief アイテムの請求に「誰も取っていない」と返すときの ID（受け付けなかった請求の本人にだけ送る。仮に取った表示を取り消すだけで、箱の状態は変えない）
+constexpr uint8_t NO_ITEM_WINNER = 0xFF;
 
 /// @brief 操作量（-1〜1）を1バイトで送るときの目盛りの数
 constexpr float INPUT_AXIS_SCALE = 127.0f;
@@ -44,6 +47,8 @@ enum class PacketType : uint8_t
     Countdown = 11,    ///< GOのサーバー時刻の通知 (TCP)
     FinishReport = 12, ///< ゴールタイムの報告 (TCP)
     RaceResult = 13,   ///< 確定した着順 (TCP)
+    ItemClaim = 14,    ///< アイテムの箱に触った (TCP)
+    ItemResult = 15,   ///< アイテムの箱を誰が取ったか (TCP)
 };
 
 /// @brief 入室を断った理由
@@ -80,7 +85,8 @@ struct CarStateFlags
     uint8_t isHandbrake : 1;
     uint8_t isOnRoad : 1;
     uint8_t isFinished : 1;
-    uint8_t reserved : 4;
+    uint8_t isBoosting : 1; ///< ダッシュ中（受け手のデッドレコニングも、同じ倍率で先を予想する）
+    uint8_t reserved : 3;
 };
 
 /**
@@ -157,6 +163,33 @@ struct PacketRaceResult
 };
 
 /**
+ * @brief アイテムの箱に触った（サーバーに取ったことを認めてもらう）
+ * @details
+ * 届いた順ではなく、ここに入れた「触った時刻」でサーバーが決める。
+ * 一度きりで必ず届いてほしく、時刻はパケットの中にあるので届くのが遅れても公平さは変わらない（確定が遅れるだけ）。なので TCP で送る
+ */
+struct PacketItemClaim
+{
+    PacketHeader header;
+    uint8_t boxId;          ///< 箱の番号（ItemRules.h の ITEM_BOXES の添字）
+    uint32_t touchServerMs; ///< 触った時刻（サーバー時計。物理のステップの中で、触れた瞬間まで補間した値）
+};
+
+/**
+ * @brief 箱を誰が取ったか（全員に配る。受け付けなかった請求には、本人にだけ「誰も取っていない」を送る）
+ * @details 箱が戻る時刻もサーバー時刻で送るので、全員の画面で同じ時刻に戻る（GO と同じ考え方）
+ */
+struct PacketItemResult
+{
+    PacketHeader header;
+    uint8_t boxId;                ///< 箱の番号
+    uint8_t winnerId;             ///< 取った人（NO_ITEM_WINNER なら誰も取っていない）
+    uint8_t firstArrivedId;       ///< 届いた順なら取っていた人（winnerId と違えば、触った時刻で決めたことで結果が変わった）
+    uint32_t winnerTouchServerMs; ///< 取った人が触った時刻（サーバー時計）
+    uint32_t respawnServerMs;     ///< 箱が戻る時刻（サーバー時計）
+};
+
+/**
  * @brief 車の状態と、その時の操作
  * @details 物理の状態（位置・向き・速度）と操作がそろうと、受け手は同じ物理で先読みできる
  */
@@ -195,6 +228,8 @@ static_assert(sizeof(PacketFinishReport) == 8, "PacketFinishReport size mismatch
 static_assert(sizeof(RaceResultEntry) == 5, "RaceResultEntry size mismatch.");
 static_assert(sizeof(PacketRaceResult) == 25, "PacketRaceResult size mismatch.");
 static_assert(sizeof(PacketCarUpdate) == 55, "PacketCarUpdate size mismatch.");
+static_assert(sizeof(PacketItemClaim) == 9, "PacketItemClaim size mismatch.");
+static_assert(sizeof(PacketItemResult) == 15, "PacketItemResult size mismatch.");
 
 // UDPのパケットはすべてヘッダーの直後にトークンを置く（ずれたらビルドで気づけるようにする）
 static_assert(offsetof(PacketPing, sessionToken) == UDP_SESSION_TOKEN_OFFSET, "PacketPing token offset mismatch.");
