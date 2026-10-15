@@ -7,7 +7,7 @@
 
 namespace
 {
-    /// @brief 箱の見た目に使う絵（ゴールラインと同じチェッカー）
+    /// @brief 箱の見た目に使う絵
     constexpr const char* BOX_TEXTURE_PATH = "Asset/Texture/ItemBox.png";
 }
 
