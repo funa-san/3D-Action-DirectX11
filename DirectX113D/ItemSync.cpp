@@ -34,6 +34,9 @@ void ItemSync::TakeDueClaims(uint32_t nowLocalMs, std::vector<PacketItemClaim>& 
         if (isDue(claim)) out.push_back(claim.packet);
     }
     std::erase_if(m_queue, isDue);
+
+    // 実際に送った数を数える（預けただけで、切断などで送らなかったものは数えない）
+    m_stats.claimsSent += static_cast<int>(out.size());
 }
 
 ItemOutcome ItemSync::OnResult(const PacketItemResult& result, uint8_t myId, const ClockSync& clock, uint32_t nowLocalMs)
