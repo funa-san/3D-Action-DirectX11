@@ -8,7 +8,7 @@
 namespace
 {
     /// @brief 箱の見た目に使う絵（ゴールラインと同じチェッカー）
-    constexpr const char* BOX_TEXTURE_PATH = "Asset/Texture/goalline.jpg";
+    constexpr const char* BOX_TEXTURE_PATH = "Asset/Texture/ItemBox.png";
 }
 
 void ItemBoxField::Init(ID3D11Device* device, const StageManager& stage)
