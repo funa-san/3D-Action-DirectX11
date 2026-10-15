@@ -104,6 +104,6 @@ struct ReplayData
 
 private:
     static constexpr char MAGIC[4] = { 'S', 'D', 'R', 'P' }; ///< ファイルの先頭（このゲームの記録か見分ける）
-    static constexpr uint16_t FILE_VERSION = 2;               ///< ファイルの形を変えたら上げる（2：送ったパケットと RTT を足した）
+    static constexpr uint16_t FILE_VERSION = 3;               ///< ファイルの形を変えたら上げる（2：送ったパケットと RTT、3：アイテムの取り合いの出来事を足した）
     static constexpr uint32_t MAX_RECORDS = 1'000'000;        ///< 読む数の上限（壊れたファイルで巨大な確保をしないため）
 };

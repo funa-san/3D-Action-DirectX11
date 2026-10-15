@@ -435,6 +435,12 @@
     <ClCompile Include="ItemSync.cpp">
       <Filter>ソース ファイル\Network\Sync</Filter>
     </ClCompile>
+    <ClCompile Include="ReplayItemTimeline.cpp">
+      <Filter>ソース ファイル\Network\Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="ReplayItemView.cpp">
+      <Filter>ソース ファイル\Network\Replay</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\imgui\imconfig.h">
@@ -763,6 +769,12 @@
     </ClInclude>
     <ClInclude Include="ItemSync.h">
       <Filter>ヘッダー ファイル\Network\Sync</Filter>
+    </ClInclude>
+    <ClInclude Include="ReplayItemTimeline.h">
+      <Filter>ヘッダー ファイル\Network\Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="ReplayItemView.h">
+      <Filter>ヘッダー ファイル\Network\Replay</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

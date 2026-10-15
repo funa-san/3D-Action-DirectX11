@@ -1,5 +1,7 @@
 ﻿#include "ReplayRecorder.h"
 
+#include <algorithm>
+
 namespace
 {
     /// @brief 端末の時計の値を、GO からの時刻に直す（時計は一周するので差で求める。GO より前は負）
