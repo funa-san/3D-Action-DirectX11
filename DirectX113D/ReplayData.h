@@ -8,6 +8,7 @@
  * 他車の予想の方式や悪い回線の再現を変えて、同じ通信で何度でも見比べられる。
  * 自分が送ったパケットも残す。相手に届くまでの時間だけ遅らせて同じ受信の処理に流すと、
  * 「相手の画面に映っていた自車」を再現でき、本当の位置（自車の記録）と並べて見られる。
+ * アイテムの取り合いは「自分が触れた時刻」と「届いた結果」を残す。再生では箱の見え方をこの記録から決め、取り合いの場面へ飛べる。
  * 時刻はすべて「GOからのミリ秒」で残す（GO より前は負）。端末の時計の値はファイルに入れない。
  * ファイルの形を知っているのはこのクラスだけ。
  */
@@ -45,6 +46,24 @@ struct ReplaySentPacket
     PacketCarUpdate packet; ///< 送ったパケット（連番は送った順に振り直してある。トークンは入っていない）
 };
 
+/// @brief アイテムの取り合いの出来事の種類
+enum class ReplayItemEventType : uint8_t
+{
+    Touch = 0,  ///< 自分が箱に触れた（仮に取った）
+    Result = 1, ///< サーバーの結果が届いた（ソロは、その場で決めた結果）
+};
+
+/// @brief アイテムの取り合いの出来事1つ
+struct ReplayItemEvent
+{
+    int32_t timeMs = 0;                      ///< GOからの時刻（触れた時刻、または結果が届いた時刻）
+    ReplayItemEventType type = ReplayItemEventType::Touch;
+    uint8_t boxId = 0;                       ///< 箱の番号
+    uint8_t winnerId = NO_ITEM_WINNER;       ///< 結果のみ：取った人（NO_ITEM_WINNER なら誰も取っていない）
+    uint8_t firstArrivedId = NO_ITEM_WINNER; ///< 結果のみ：届いた順なら取っていた人
+    int32_t respawnMs = 0;                   ///< 結果のみ：箱が戻る、GOからの時刻
+};
+
 /// @brief 1レース分の記録
 struct ReplayData
 {
@@ -55,6 +74,7 @@ struct ReplayData
     std::vector<ReplayCarFrame> localFrames;   ///< 自車（時刻の早い順）
     std::vector<ReplayPacket> packets;         ///< 他車のパケット（届いた順）
     std::vector<ReplaySentPacket> sentPackets; ///< 送った自車のパケット（送った順）
+    std::vector<ReplayItemEvent> itemEvents;   ///< アイテムの取り合いの出来事（起きた順）
 
     /// @brief 記録の最初の時刻（どの記録よりも前）
     int32_t GetStartMs() const;

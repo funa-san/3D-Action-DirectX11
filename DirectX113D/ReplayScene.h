@@ -21,6 +21,7 @@
 #include "InspectionCamera.h"
 #include "EditorPanels.h"
 #include "SnapshotInterpolator.h"
+#include "ItemBoxField.h"
 #include "CarPartsTransforms.h"
 #include "TransformData.h"
 
@@ -57,6 +58,15 @@ private:
     static constexpr float SEEN_CAR_ALPHA = 0.45f;                 ///< 「相手の画面での自車」の不透明度（本当の自車と重ねても見分けられるように）
     static constexpr float INTERPOLATED_ALPHA = 0.6f;              ///< 補間で描いた他車の不透明度（届いたままの位置のゴースト 0.3 より濃くして見分ける）
     static constexpr int MAX_INTERPOLATION_BUFFER_MS = 200;        ///< 補間の余裕のスライダーの上限
+    static constexpr int32_t ITEM_JUMP_BEFORE_MS = 1000;           ///< 取り合いの場面へ飛ぶ時、どれだけ前から見せるか
+
+    /// @brief アイテムのタブに並べる1行（記録した出来事を、読める文にしたもの）
+    struct ItemEventRow
+    {
+        int32_t timeMs = 0;          ///< GOからの時刻
+        std::string text;            ///< 何が起きたか
+        bool isDecidedByTime = false; ///< 届いた順とは違う人が取ったか（時刻で決めた効果が出た場面）
+    };
 
     /// @brief 見ている車の、2つの位置のずれ
     struct CarGap
@@ -87,6 +97,11 @@ private:
     bool m_showSeenLocalCar = true;  ///< 相手の画面での自車を描くか
 
     std::vector<RemoteCarState> m_arrivedStates; ///< このフレームに届いた状態（使い回す）
+
+    // ---- アイテム ----
+    ItemBoxField m_itemBoxes;                ///< コースの箱（見え方は記録した出来事から決める）
+    bool m_showItemBoxes = true;             ///< 箱を描くか
+    std::vector<ItemEventRow> m_itemRows;    ///< アイテムのタブに並べる出来事
 
     ID3D11Device* m_pDevice = nullptr;
     StageManager m_stageManager;
@@ -129,6 +144,14 @@ private:
     void InitCars();   ///< 自車を作る（他車はパケットが届いた時に作る）
     void InitCamera(); ///< 自車を追うカメラを作る
     void InitNetwork(); ///< 届いたパケットと送ったパケットを、それぞれの受信元に渡す
+    void InitItems();   ///< 箱を置き、記録した取り合いの出来事を読める文にする
+
+    /**
+     * @brief その時刻の箱の見え方を、記録した出来事から決める
+     * @details 毎回最初から当て直すので、巻き戻しても正しい（出来事は1レースで多くて数十）
+     * @param nowMs 再生の時刻（GOからのミリ秒）
+     */
+    void UpdateItemBoxes(int32_t nowMs);
 
     // ---- 更新 ----
     void HandleInput();                 ///< キーとパッドの操作
@@ -177,6 +200,7 @@ private:
     void DrawCameraTab();        ///< 見る車・カメラの置き方・表示
     void DrawPredictionTab();    ///< 他車と、相手の画面での自車の予想の方式・ずれの計測
     void DrawNetworkTab();       ///< 他車と、相手の画面での自車に足す悪い回線
+    void DrawItemTab();          ///< アイテムの取り合いの出来事と、その場面へ飛ぶボタン
     void DrawGapMonitor();       ///< 下のパネル：見ている車のずれ（数字とグラフ）
 
     /// @brief 今の再生の時刻（GOからのミリ秒）

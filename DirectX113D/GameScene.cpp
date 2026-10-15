@@ -350,10 +350,11 @@ void GameScene::UpdateItems(uint32_t frameNowMs)
 {
     if (!m_carController || !AreItemsEnabled()) return;
 
-    // サーバーが決めた取り合いの結果を反映する（受信は ReceiveNetwork で済んでいる）
+    // サーバーが決めた取り合いの結果を反映する（受信は ReceiveNetwork で済んでいる）。リプレイにも残す
     for (const ItemOutcome& outcome : MultiplayerManager::Instance().GetItemOutcomes())
     {
         ApplyItemOutcome(outcome, frameNowMs);
+        m_replayRecorder.RecordItemResult(outcome, frameNowMs);
     }
 
     // 戻る時刻が来た箱を出す
@@ -385,9 +386,10 @@ void GameScene::CheckItemTouch(const DirectX::XMFLOAT2& from, const FixedStepInf
         m_itemBoxes.FindTouch(from, to, step.timeMs - FixedStepTimer::STEP_MS, step.timeMs);
     if (!touch) return;
 
-    // 触れたらすぐ、仮に取った表示にする（箱を隠して、取得中のゲージを出す）
+    // 触れたらすぐ、仮に取った表示にする（箱を隠して、取得中のゲージを出す）。リプレイにも残す
     m_itemBoxes.MarkPending(touch->boxId);
     m_itemSlot.BeginPickup(touch->boxId, touch->touchLocalMs);
+    m_replayRecorder.RecordItemTouch(touch->boxId, touch->touchLocalMs);
 
     auto& net = MultiplayerManager::Instance();
     if (net.IsOnlineMode())
@@ -398,8 +400,15 @@ void GameScene::CheckItemTouch(const DirectX::XMFLOAT2& from, const FixedStepInf
     }
 
     // ソロは取り合う相手がいないので、その場で確定する（箱は触れた時刻から決まった時間で戻る）
-    m_itemBoxes.MarkTaken(touch->boxId, touch->touchLocalMs + ITEM_RESPAWN_MS);
-    m_itemSlot.Confirm(touch->boxId);
+    ItemOutcome soloOutcome;
+    soloOutcome.boxId = touch->boxId;
+    soloOutcome.winnerId = net.GetMyClientId();
+    soloOutcome.firstArrivedId = net.GetMyClientId();
+    soloOutcome.respawnLocalMs = touch->touchLocalMs + ITEM_RESPAWN_MS;
+
+    m_itemBoxes.MarkTaken(soloOutcome.boxId, soloOutcome.respawnLocalMs);
+    m_itemSlot.Confirm(soloOutcome.boxId);
+    m_replayRecorder.RecordItemResult(soloOutcome, touch->touchLocalMs);
 }
 
 void GameScene::ApplyItemOutcome(const ItemOutcome& outcome, uint32_t nowLocalMs)

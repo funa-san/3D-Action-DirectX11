@@ -10,6 +10,7 @@
 #include "CarPhysics.h"
 #include "FixedStepTimer.h"
 #include "MultiplayerManager.h"
+#include "ItemSlot.h"
 #include "LightingManager.h"
 #include "PostProcess.h"
 #include "ParticleSystem.h"
@@ -49,6 +50,7 @@ void ReplayScene::Init(ID3D11Device* device)
     InitCars();
     InitCamera();
     InitNetwork();
+    InitItems();
 
     // 最初から再生する（GO の3秒前から。記録がそれより後から始まっていれば、記録の最初から）
     constexpr int32_t PRE_GO_MS = 3000;
@@ -137,6 +139,64 @@ void ReplayScene::InitNetwork()
 
     // 送ったパケットが無い記録（ソロのレース）では出さない
     m_showSeenLocalCar = !m_sentAsArrivals.empty();
+}
+
+void ReplayScene::InitItems()
+{
+    // 箱は本編と同じ置き場所に置く（見え方は毎フレーム、記録した出来事から決める）
+    m_itemBoxes.Init(m_pDevice, m_stageManager);
+
+    // 出来事を、タブに並べる文にする（自分が触れた時刻を覚えておき、確定までにかかった時間を出す）
+    std::array<std::optional<int32_t>, ITEM_BOX_COUNT> touchMs{};
+    m_itemRows.clear();
+    m_itemRows.reserve(m_data.itemEvents.size());
+    for (const ReplayItemEvent& itemEvent : m_data.itemEvents)
+    {
+        const int boxId = static_cast<int>(itemEvent.boxId);
+        char text[160];
+        if (itemEvent.type == ReplayItemEventType::Touch)
+        {
+            touchMs[itemEvent.boxId] = itemEvent.timeMs;
+            snprintf(text, sizeof(text), "箱 %d に触れた（自分）", boxId);
+        }
+        else if (itemEvent.winnerId == NO_ITEM_WINNER)
+        {
+            snprintf(text, sizeof(text), "箱 %d：受け付けられなかった", boxId);
+        }
+        else if (itemEvent.winnerId == m_data.myClientId && touchMs[itemEvent.boxId])
+        {
+            snprintf(text, sizeof(text), "箱 %d：自分が取った（触れてから %d ms で確定）",
+                boxId, itemEvent.timeMs - *touchMs[itemEvent.boxId]);
+        }
+        else if (itemEvent.winnerId == m_data.myClientId)
+        {
+            snprintf(text, sizeof(text), "箱 %d：自分が取った", boxId);
+        }
+        else
+        {
+            snprintf(text, sizeof(text), "箱 %d：ID %d が取った", boxId, static_cast<int>(itemEvent.winnerId));
+        }
+
+        ItemEventRow row;
+        row.timeMs = itemEvent.timeMs;
+        row.text = text;
+
+        if (itemEvent.type == ReplayItemEventType::Result)
+        {
+            touchMs[itemEvent.boxId].reset();
+
+            // 届いた順なら別の人が取っていた（時刻で決めた効果が出た場面）
+            if (itemEvent.winnerId != NO_ITEM_WINNER && itemEvent.firstArrivedId != NO_ITEM_WINNER &&
+                itemEvent.firstArrivedId != itemEvent.winnerId)
+            {
+                char note[64];
+                snprintf(note, sizeof(note), "　届いた順なら ID %d", static_cast<int>(itemEvent.firstArrivedId));
+                row.text += note;
+                row.isDecidedByTime = true;
+            }
+        }
+        m_itemRows.push_back(std::move(row));
+    }
 }
 
 // --------------------------------------------------------
@@ -258,6 +318,7 @@ void ReplayScene::UpdateVisuals()
 {
     // 本編と同じく、自車も他車も「今 − 1ステップ」の時刻で描く（そろえないと並びがずれる）
     const int32_t nowMs = GetNowMs();
+    UpdateItemBoxes(nowMs);
     m_localDrive->SetDisplayTime(nowMs - static_cast<int32_t>(FixedStepTimer::STEP_MS), GetPlaybackRate());
     m_remoteCars.UpdateDisplay(static_cast<uint32_t>(nowMs));
     m_seenLocalCar.UpdateDisplay(static_cast<uint32_t>(nowMs));
@@ -274,6 +335,47 @@ void ReplayScene::UpdateVisuals()
         obj->Update();
     }
 }
+
+void ReplayScene::UpdateItemBoxes(int32_t nowMs)
+{
+    // 全部の箱を出した状態から、今までの出来事を順に当てる（ゲームの時と同じ見え方になる）
+    m_itemBoxes.Reset();
+    std::array<std::optional<int32_t>, ITEM_BOX_COUNT> pendingSinceMs{};
+    for (const ReplayItemEvent& itemEvent : m_data.itemEvents)
+    {
+        if (itemEvent.timeMs > nowMs) continue;
+
+        if (itemEvent.type == ReplayItemEventType::Touch)
+        {
+            m_itemBoxes.MarkPending(itemEvent.boxId);
+            pendingSinceMs[itemEvent.boxId] = itemEvent.timeMs;
+            continue;
+        }
+
+        pendingSinceMs[itemEvent.boxId].reset();
+        if (itemEvent.winnerId == NO_ITEM_WINNER)
+        {
+            m_itemBoxes.MarkAvailable(itemEvent.boxId);
+        }
+        else
+        {
+            m_itemBoxes.MarkTaken(itemEvent.boxId, static_cast<uint32_t>(itemEvent.respawnMs));
+        }
+    }
+
+    // ゲームの時と同じく、結果が来ないまま時間切れになった箱は出し直す
+    for (uint8_t boxId = 0; boxId < ITEM_BOX_COUNT; ++boxId)
+    {
+        if (pendingSinceMs[boxId] && nowMs - *pendingSinceMs[boxId] >= static_cast<int32_t>(ItemSlot::CLAIM_TIMEOUT_MS))
+        {
+            m_itemBoxes.MarkAvailable(boxId);
+        }
+    }
+
+    // 戻る時刻が来た箱を出す（GO からの時刻を、そのまま時計の値として使う。比べるのは差なので負でもいい）
+    m_itemBoxes.Update(static_cast<uint32_t>(nowMs));
+}
+
 
 void ReplayScene::UpdateCamera(float dt)
 {
@@ -497,6 +599,12 @@ void ReplayScene::Draw(ID3D11DeviceContext* context)
     // 他車（届いたままの位置のゴーストも、本編と同じ描き方）
     m_remoteCars.Draw(context, m_view, m_proj, m_showGhost);
 
+    // アイテムの箱（少し透けるので、不透明な物体の後に描く）
+    if (m_showItemBoxes)
+    {
+        m_itemBoxes.Draw(context, m_view, m_proj, static_cast<uint32_t>(GetNowMs()));
+    }
+
     // 比べる用：補間で描いた他車（同じ車のモデルで、別の姿勢を半透明で描く）
     if (m_showInterpolated)
     {
@@ -549,6 +657,11 @@ void ReplayScene::DrawEditorPanels()
         if (ImGui::BeginTabItem("悪い回線###ReplayImpairment"))
         {
             DrawNetworkTab();
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("アイテム###ReplayItems"))
+        {
+            DrawItemTab();
             ImGui::EndTabItem();
         }
         ImGui::EndTabBar();
@@ -713,6 +826,58 @@ void ReplayScene::DrawNetworkTab()
     ImGui::PushID("SentNetwork");
     m_sentReceiver.DrawGUI();
     ImGui::PopID();
+}
+
+void ReplayScene::DrawItemTab()
+{
+    ImGui::Checkbox("アイテムの箱を表示", &m_showItemBoxes);
+
+    if (m_itemRows.empty())
+    {
+        ImGui::TextDisabled("この記録にはアイテムの取り合いがありません");
+        return;
+    }
+
+    // ---- まとめ ----
+    int myTakeCount = 0;
+    int decidedByTimeCount = 0;
+    for (const ReplayItemEvent& itemEvent : m_data.itemEvents)
+    {
+        if (itemEvent.type != ReplayItemEventType::Result) continue;
+        if (itemEvent.winnerId == m_data.myClientId) ++myTakeCount;
+        if (itemEvent.winnerId != NO_ITEM_WINNER && itemEvent.firstArrivedId != NO_ITEM_WINNER &&
+            itemEvent.firstArrivedId != itemEvent.winnerId)
+        {
+            ++decidedByTimeCount;
+        }
+    }
+    ImGui::Text("自分が取った %d 回　／　届いた順と違う人が取った %d 回", myTakeCount, decidedByTimeCount);
+
+    // ---- 出来事 ----
+    ImGui::SeparatorText("出来事（時刻は GO から）");
+    ImGui::TextDisabled("「見る」で、その%d秒前から 0.25x で再生します。黄色は、届いた順ならほかの人が取っていた場面です",
+        static_cast<int>(ITEM_JUMP_BEFORE_MS / 1000));
+
+    const int32_t nowMs = GetNowMs();
+    const ImVec4 yellow(1.0f, 0.85f, 0.2f, 1.0f);
+    for (int i = 0; i < static_cast<int>(m_itemRows.size()); ++i)
+    {
+        const ItemEventRow& row = m_itemRows[i];
+        ImGui::PushID(i);
+        if (ImGui::SmallButton("見る"))
+        {
+            SeekTo(row.timeMs - ITEM_JUMP_BEFORE_MS);
+            m_speedIndex = 0;
+            m_isPaused = false;
+        }
+        ImGui::SameLine();
+
+        // まだ来ていない出来事は薄く出す（今どこまで進んだかが分かるように）
+        const ImVec4 color = row.isDecidedByTime ? yellow
+            : ImGui::GetStyleColorVec4(row.timeMs <= nowMs ? ImGuiCol_Text : ImGuiCol_TextDisabled);
+        ImGui::TextColored(color, "%.2f 秒　%s", static_cast<float>(row.timeMs) / 1000.0f, row.text.c_str());
+        ImGui::PopID();
+    }
 }
 
 void ReplayScene::DrawGapMonitor()

@@ -1,6 +1,6 @@
 ﻿/**
  * @file ReplayRecorder.h
- * @brief レース中に、自車の物理の結果・届いた他車のパケット・送った自車のパケットを集める
+ * @brief レース中に、自車の物理の結果・届いた他車のパケット・送った自車のパケット・アイテムの取り合いを集める
  * @details
  * 記録する所は「自分に届いた後」と「自分が送る所」なので、サーバーを通しても P2P で直接届いても同じように記録できる。
  * 時刻はレース中は端末の時計の値のまま残し、ファイルにする時に GO からの時刻に直す（GO の時刻は途中で届くため）。
@@ -58,13 +58,27 @@ public:
     void RecordSentPackets(const std::vector<SentCarPacket>& packets);
 
     /**
+     * @brief 自分がアイテムの箱に触れたことを残す（仮に取った時）
+     * @param boxId 触れた箱
+     * @param touchLocalMs 触れたローカル時刻（物理のステップの中で補間した値）
+     */
+    void RecordItemTouch(uint8_t boxId, uint32_t touchLocalMs);
+
+    /**
+     * @brief アイテムの取り合いの結果を残す
+     * @param outcome 結果（オンラインはサーバーから届いたもの、ソロはその場で決めたもの）
+     * @param receivedLocalMs 結果が届いた（決まった）ローカル時刻
+     */
+    void RecordItemResult(const ItemOutcome& outcome, uint32_t receivedLocalMs);
+
+    /**
      * @brief ここまでの記録を、GO からの時刻に直してまとめる
      * @return GO の時刻がまだ決まっていなければ nullopt
      */
     std::optional<ReplayData> BuildData() const;
 
     /// @brief 何か記録したか
-    bool HasRecords() const { return !m_frames.empty() || !m_packets.empty() || !m_sentPackets.empty(); }
+    bool HasRecords() const { return !m_frames.empty() || !m_packets.empty() || !m_sentPackets.empty() || !m_itemEvents.empty(); }
 
 private:
     /// 残す数の上限（物理の60Hzで10分。忘れて走り続けてもメモリを使い切らないように）
@@ -73,6 +87,16 @@ private:
     static constexpr size_t MAX_PACKETS = 3 * 30 * 60 * 10;
     /// 送ったパケットの上限（物理の60Hzで毎回送っても10分）
     static constexpr size_t MAX_SENT_PACKETS = 60 * 60 * 10;
+    /// アイテムの取り合いの出来事の上限（1レースでは多くて数十）
+    static constexpr size_t MAX_ITEM_EVENTS = 10000;
+
+    /// @brief 端末の時計のままの、アイテムの取り合いの出来事
+    struct LocalItemEvent
+    {
+        uint32_t timeMs = 0;         ///< 触れた時刻、または結果が届いた時刻
+        uint32_t respawnLocalMs = 0; ///< 結果のみ：箱が戻る時刻
+        ReplayItemEvent itemEvent;   ///< 時刻以外（時刻はファイルにする時に入れる）
+    };
 
     /// @brief 端末の時計のままの、自車の1ステップ
     struct LocalFrame
@@ -91,5 +115,6 @@ private:
     std::vector<LocalFrame> m_frames;           ///< 自車（端末の時計のまま）
     std::vector<CapturedCarPacket> m_packets;   ///< 他車のパケット（端末の時計のまま）
     std::vector<SentCarPacket> m_sentPackets;   ///< 送った自車のパケット（端末の時計のまま。連番は振り直してある）
+    std::vector<LocalItemEvent> m_itemEvents;   ///< アイテムの取り合いの出来事（端末の時計のまま）
     uint32_t m_nextSentSequence = 1;            ///< 送ったパケットに振る連番
 };
