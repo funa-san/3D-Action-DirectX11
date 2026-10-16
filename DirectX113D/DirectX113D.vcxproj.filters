@@ -441,6 +441,9 @@
     <ClCompile Include="ReplayItemView.cpp">
       <Filter>ソース ファイル\Network\Replay</Filter>
     </ClCompile>
+    <ClCompile Include="ReplayGapMonitor.cpp">
+      <Filter>ソース ファイル\Network\Replay</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\imgui\imconfig.h">
@@ -774,6 +777,9 @@
       <Filter>ヘッダー ファイル\Network\Replay</Filter>
     </ClInclude>
     <ClInclude Include="ReplayItemView.h">
+      <Filter>ヘッダー ファイル\Network\Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="ReplayGapMonitor.h">
       <Filter>ヘッダー ファイル\Network\Replay</Filter>
     </ClInclude>
   </ItemGroup>

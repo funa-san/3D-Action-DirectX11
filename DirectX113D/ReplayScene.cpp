@@ -25,12 +25,6 @@
 
 namespace
 {
-    /// 車の長さ（ずれを「車何台分」で見せるのに使う）
-    constexpr float CAR_LENGTH = CarController::CAR_HALF_LENGTH * 2.0f;
-
-    /// これより遅い時は、進む向きではなく車の向きを使う（1/60秒あたり。止まっている時は進む向きが決まらない）
-    constexpr float MIN_COURSE_SPEED = 0.5f;
-
     /// 「相手に届くまでの時間」のスライダーの上限
     constexpr int MAX_SENT_DELAY_MS = 500;
 }
@@ -164,7 +158,12 @@ void ReplayScene::Update()
     ReceiveNetwork(GetNowMs());
     UpdateVisuals();
     UpdateCamera(dt);
-    RecordGapHistory();
+
+    // 時間が進んでいる間だけ、ずれをグラフに足す（一時停止中に同じ値が並ばないように）
+    if (!m_isPaused)
+    {
+        m_gapMonitor.Record(MeasureCarGap());
+    }
 }
 
 void ReplayScene::HandleInput()
@@ -206,7 +205,7 @@ void ReplayScene::HandleInput()
     }
 
     // カメラの置き方を順に切り替える（後ろ → 横 → 真上）
-    if (Input::GetKeyTrigger('C') || Input::GetButtonTrigger(XINPUT_Y))
+    if (Input::GetKeyTrigger(VK_C) || Input::GetButtonTrigger(XINPUT_Y))
     {
         m_inspectionCamera.CycleMode();
     }
@@ -313,16 +312,6 @@ void ReplayScene::UpdateCamera(float dt)
     LightingManager::Instance().SetCameraPos(m_cameraComp->GetEye());
 }
 
-void ReplayScene::RecordGapHistory()
-{
-    // 時間が進んでいる間だけ足す（一時停止中に同じ値が並ばないように）
-    if (m_isPaused) return;
-
-    const std::optional<CarGap> gap = MeasureCarGap();
-    m_gapHistory[m_gapHistoryOffset] = gap ? gap->forward : 0.0f;
-    m_gapHistoryOffset = (m_gapHistoryOffset + 1) % GAP_HISTORY_SIZE;
-}
-
 void ReplayScene::SeekTo(int32_t targetMs)
 {
     targetMs = std::clamp(targetMs, m_startMs, m_endMs);
@@ -348,8 +337,7 @@ void ReplayScene::SeekTo(int32_t targetMs)
     m_timeMs = targetMs;
 
     // 飛んだ先とつながらないので、ずれのグラフは消す
-    m_gapHistory.fill(0.0f);
-    m_gapHistoryOffset = 0;
+    m_gapMonitor.Clear();
 }
 
 void ReplayScene::ExitReplay()
@@ -401,7 +389,8 @@ InspectionCamera::Subject ReplayScene::MakeCameraSubject() const
 
     if (const RemoteCarDrive* drive = FindWatchedRemoteCar())
     {
-        subject.courseDeg = ToCourseDeg(drive->GetVelX(), drive->GetVelZ(), drive->GetRotY());
+        // 向きは、ずれを前後・横に分ける向きと同じにする（カメラで見たずれと、数字がそろうように）
+        subject.courseDeg = ReplayGapMonitor::ToCourseDeg(drive->GetVelX(), drive->GetVelZ(), drive->GetRotY());
 
         // 届いたままの位置を出している時は、それも画面に入れる
         if (m_showGhost && !drive->IsFinished())
@@ -415,7 +404,7 @@ InspectionCamera::Subject ReplayScene::MakeCameraSubject() const
 
     // 自車は記録の速度で向きを決める（一時停止中も向きが変わらないように、再生の速さを掛ける前の値を使う）
     const ReplayCarFrame frame = m_localDrive->GetDisplayedFrame();
-    subject.courseDeg = ToCourseDeg(frame.velX, frame.velZ, frame.rotY);
+    subject.courseDeg = ReplayGapMonitor::ToCourseDeg(frame.velX, frame.velZ, frame.rotY);
 
     // 相手の画面での自車も画面に入れる
     if (const RemoteCarDrive* seen = FindSeenLocalCar())
@@ -426,61 +415,25 @@ InspectionCamera::Subject ReplayScene::MakeCameraSubject() const
     return subject;
 }
 
-std::optional<ReplayScene::CarGap> ReplayScene::MeasureCarGap() const
+std::optional<ReplayGapMonitor::CarGap> ReplayScene::MeasureCarGap() const
 {
-    // 2つの位置の差を、進む向きと横に分ける
-    const auto split = [](float dx, float dz, float courseDeg, CarGap& gap)
-        {
-            const float courseRad = DirectX::XMConvertToRadians(courseDeg);
-            gap.forward = dx * std::sin(courseRad) + dz * std::cos(courseRad);
-            gap.side = dx * std::cos(courseRad) - dz * std::sin(courseRad);
-        };
-
-    // 他車：届いたままの位置から、予想した位置まで
+    // 他車：届いたままの位置から、予想した位置まで（補間で描いた位置とも比べる）
     if (const RemoteCarDrive* drive = FindWatchedRemoteCar())
     {
-        const TransformData ghost = drive->GetReceivedPose();
-        const float courseDeg = ToCourseDeg(drive->GetVelX(), drive->GetVelZ(), drive->GetRotY());
-        CarGap gap;
-        gap.isLocalCar = false;
-        gap.clientId = drive->GetId();
-        gap.ageMs = drive->GetLastPacketAgeMs();
-        split(drive->GetPosX() - ghost.posX, drive->GetPosZ() - ghost.posZ, courseDeg, gap);
-
-        // 補間で描いた位置が、予想した位置からどれだけ後ろにあるか（補間は予想しない分、いつも過去になる）
-        if (const std::optional<TransformData> interpolated = FindInterpolatedPose(gap.clientId))
-        {
-            CarGap interpolatedGap;
-            split(interpolated->posX - drive->GetPosX(), interpolated->posZ - drive->GetPosZ(), courseDeg, interpolatedGap);
-            gap.interpolatedForward = interpolatedGap.forward;
-        }
-        return gap;
+        const auto it = m_interpolators.find(drive->GetId());
+        const SnapshotInterpolator* interpolator = (it != m_interpolators.end()) ? &it->second : nullptr;
+        return ReplayGapMonitor::MeasureRemote(*drive, interpolator, m_interpolationBufferMs);
     }
 
     // 自車：本当の位置（記録）から、相手の画面に映っていた位置まで
     if (m_cameraIndex == 0)
     {
-        const RemoteCarDrive* seen = FindSeenLocalCar();
-        if (!seen) return std::nullopt;
-
-        const ReplayCarFrame frame = m_localDrive->GetDisplayedFrame();
-        CarGap gap;
-        gap.isLocalCar = true;
-        gap.clientId = m_data.myClientId;
-        gap.ageMs = seen->GetLastPacketAgeMs();
-        split(seen->GetPosX() - frame.posX, seen->GetPosZ() - frame.posZ,
-            ToCourseDeg(frame.velX, frame.velZ, frame.rotY), gap);
-        return gap;
+        if (const RemoteCarDrive* seen = FindSeenLocalCar())
+        {
+            return ReplayGapMonitor::MeasureLocal(m_localDrive->GetDisplayedFrame(), *seen, m_data.myClientId);
+        }
     }
     return std::nullopt;
-}
-
-float ReplayScene::ToCourseDeg(float velX, float velZ, float yawDeg)
-{
-    if (std::hypot(velX, velZ) < MIN_COURSE_SPEED) return yawDeg;
-
-    // 向き 0 度で +Z（車の物理と同じ決まり）
-    return DirectX::XMConvertToDegrees(std::atan2(velX, velZ));
 }
 
 // --------------------------------------------------------
@@ -574,7 +527,7 @@ void ReplayScene::DrawEditorPanels()
     m_editorPanels.EndInspector();
 
     // パネルの幅が決まったので、ゲーム画面の下にずれのモニターを置く
-    m_editorPanels.DrawBottomPanel("ずれの確認", [this] { DrawGapMonitor(); });
+    m_editorPanels.DrawBottomPanel("ずれの確認", [this] { m_gapMonitor.Draw(MeasureCarGap()); }); 
 
     // シーンの切り替えはパネルを閉じてから行う
     if (isExitRequested)
@@ -734,52 +687,4 @@ void ReplayScene::DrawItemTab()
         m_speedIndex = 0;
         m_isPaused = false;
     }
-}
-
-void ReplayScene::DrawGapMonitor()
-{
-    const std::optional<CarGap> gap = MeasureCarGap();
-    if (!gap)
-    {
-        ImGui::TextDisabled("自車を見ると「本当の位置と、相手の画面に映っていた位置」、他車を見ると「届いた位置と、予想した位置」のずれが出ます（Tab / X で切り替え）");
-        return;
-    }
-
-    if (gap->isLocalCar)
-    {
-        // 相手の画面での自車が、本当の自車からどれだけずれて見えていたか（相手が見ていた、回線のせいのずれ）
-        ImGui::Text("自車（ID %d）　相手の画面でのずれ：前後 %+.0f（車 %+.2f 台分）　横 %+.0f　／　届いた時の遅れ %u ms",
-            static_cast<int>(gap->clientId), gap->forward, gap->forward / CAR_LENGTH, gap->side, gap->ageMs);
-    }
-    else
-    {
-        // 予想で前へ進めた距離が、遅れを取り戻した量（速さ × 遅れ）になっているかを見る
-        ImGui::Text("ID %d　予想で進めた距離：前へ %.0f（車 %.2f 台分）　横へ %+.0f　／　届いた時の遅れ %u ms",
-            static_cast<int>(gap->clientId), gap->forward, gap->forward / CAR_LENGTH, gap->side, gap->ageMs);
-
-        // 補間で描いた場合は、予想した位置よりどれだけ後ろか（＝デッドレコニングで取り戻している量）
-        const auto it = m_interpolators.find(gap->clientId);
-        if (gap->interpolatedForward && it != m_interpolators.end())
-        {
-            ImGui::Text("補間で描くと：予想した位置より %+.0f（車 %+.2f 台分）　／　補間の遅れ %.0f ms　止まって待った回数 %d",
-                *gap->interpolatedForward, *gap->interpolatedForward / CAR_LENGTH,
-                it->second.GetSmoothedAgeMs() + static_cast<float>(m_interpolationBufferMs), it->second.GetStarvedCount());
-        }
-    }
-
-    // グラフの高さは、車1台分か、履歴の最大の大きい方にそろえる（小さいずれも見えるように）
-    float maxGap = CAR_LENGTH;
-    for (const float value : m_gapHistory)
-    {
-        maxGap = (std::max)(maxGap, std::abs(value));
-    }
-
-    char overlay[64];
-    snprintf(overlay, sizeof(overlay), "前後のずれ（直近5秒、上端 %.0f）", maxGap);
-
-    // 下のパネルの残りの高さいっぱいに描く（狭い時も、つぶれないよう最低限の高さは取る）
-    constexpr float MIN_GRAPH_HEIGHT = 40.0f;
-    const float graphHeight = (std::max)(ImGui::GetContentRegionAvail().y, MIN_GRAPH_HEIGHT);
-    ImGui::PlotLines("##CarGap", m_gapHistory.data(), GAP_HISTORY_SIZE, m_gapHistoryOffset,
-        overlay, -maxGap, maxGap, ImVec2(-1.0f, graphHeight));
 }
