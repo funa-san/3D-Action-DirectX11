@@ -1,5 +1,7 @@
 ﻿#include "ReplayRecorder.h"
 
+#include <algorithm>
+
 namespace
 {
     /// @brief 端末の時計の値を、GO からの時刻に直す（時計は一周するので差で求める。GO より前は負）
@@ -20,6 +22,7 @@ void ReplayRecorder::Begin(uint8_t myClientId, uint32_t carParamsHash)
     m_frames.clear();
     m_packets.clear();
     m_sentPackets.clear();
+    m_itemEvents.clear();
     m_nextSentSequence = 1;
 }
 
@@ -75,6 +78,32 @@ void ReplayRecorder::RecordSentPackets(const std::vector<SentCarPacket>& packets
     }
 }
 
+void ReplayRecorder::RecordItemTouch(uint8_t boxId, uint32_t touchLocalMs)
+{
+    if (m_itemEvents.size() >= MAX_ITEM_EVENTS) return;
+
+    LocalItemEvent local;
+    local.timeMs = touchLocalMs;
+    local.itemEvent.type = ReplayItemEventType::Touch;
+    local.itemEvent.boxId = boxId;
+    m_itemEvents.push_back(local);
+}
+
+void ReplayRecorder::RecordItemResult(const ItemOutcome& outcome, uint32_t receivedLocalMs)
+{
+    if (m_itemEvents.size() >= MAX_ITEM_EVENTS) return;
+
+    LocalItemEvent local;
+    local.timeMs = receivedLocalMs;
+    local.respawnLocalMs = outcome.respawnLocalMs;
+    local.itemEvent.type = ReplayItemEventType::Result;
+    local.itemEvent.boxId = outcome.boxId;
+    local.itemEvent.winnerId = outcome.winnerId.value_or(NO_ITEM_WINNER);
+    local.itemEvent.firstArrivedId = outcome.firstArrivedId;
+    m_itemEvents.push_back(local);
+}
+
+
 std::optional<ReplayData> ReplayRecorder::BuildData() const
 {
     // GO が決まる前に抜けた時は、時刻の基準がないので残さない
@@ -105,5 +134,21 @@ std::optional<ReplayData> ReplayRecorder::BuildData() const
     {
         data.sentPackets.push_back({ ToGoRelativeMs(sent.sentLocalMs, m_goLocalMs), sent.packet });
     }
+
+    data.itemEvents.reserve(m_itemEvents.size());
+    for (const LocalItemEvent& local : m_itemEvents)
+    {
+        ReplayItemEvent itemEvent = local.itemEvent;
+        itemEvent.timeMs = ToGoRelativeMs(local.timeMs, m_goLocalMs);
+        if (itemEvent.type == ReplayItemEventType::Result)
+        {
+            itemEvent.respawnMs = ToGoRelativeMs(local.respawnLocalMs, m_goLocalMs);
+        }
+        data.itemEvents.push_back(itemEvent);
+    }
+
+    // 結果は物理の前、触れたのは物理の中で残すので、同じフレームの中では順番が時刻と逆になることがある。時刻の順に並べ直す
+    std::stable_sort(data.itemEvents.begin(), data.itemEvents.end(),
+        [](const ReplayItemEvent& a, const ReplayItemEvent& b) { return a.timeMs < b.timeMs; });
     return data;
 }

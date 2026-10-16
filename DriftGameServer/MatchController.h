@@ -1,16 +1,18 @@
-/**
+﻿/**
  * @file MatchController.h
- * @brief 試合に関わる TCP のやり取り（入室・準備・開始・読み込み・ゴール・ロビーへ戻る）と、GO・着順・退出の通知
+ * @brief 試合に関わる TCP のやり取り（入室・準備・開始・読み込み・ゴール・アイテム・ロビーへ戻る）と、GO・着順・アイテム・退出の通知
  * @details
- * 試合の状態と決まりごとは MatchRoom（通信を知らない）が持つ。
- * このクラスは「届いたパケットを MatchRoom に伝える」「MatchRoom が決めたことをパケットにして配る」をつなぐだけ
+ * 試合の状態と決まりごとは MatchRoom と ItemArbiter（どちらも通信を知らない）が持つ。
+ * このクラスは「届いたパケットを MatchRoom / ItemArbiter に伝える」「決まったことをパケットにして配る」をつなぐだけ
  */
 #pragma once
 #include <cstdint>
 #include <vector>
 #include "ClientIdAllocator.h"
 #include "ClientSessions.h"
+#include "ItemArbiter.h"
 #include "MatchRoom.h"
+#include "ProgressTrail.h"
 
 class MatchController
 {
@@ -18,8 +20,11 @@ public:
     /**
      * @param room 部屋と試合の状態（持ち主は GameServer）
      * @param sessions 接続中の人の一覧（送る相手を探すのに使う。持ち主は GameServer）
+     * @param trail 中継した座標の履歴（アイテムの請求を確かめるのに読む。書くのは UdpRelay。持ち主は GameServer）
      */
-    MatchController(MatchRoom& room, ClientSessions& sessions) : m_room(room), m_sessions(sessions) {}
+    MatchController(MatchRoom& room, ClientSessions& sessions, const ProgressTrail& trail)
+        : m_room(room), m_sessions(sessions), m_trail(trail) {
+    }
 
     /**
      * @brief 届いた TCP のパケットを種類ごとに処理する
@@ -44,12 +49,16 @@ public:
 private:
     MatchRoom& m_room;
     ClientSessions& m_sessions;
+    const ProgressTrail& m_trail;
     ClientIdAllocator m_idAllocator;
+    ItemArbiter m_items;                         ///< アイテムの箱の取り合い（触った時刻で決める）
+    std::vector<ItemDecision> m_itemDecisions;   ///< 今回決まった取り合い（毎回使い回す）
 
     // ---- 届いたパケット ----
     void HandleJoin(TcpSession& session, const std::vector<char>& packet);
     void HandleReady(TcpSession& session, const std::vector<char>& packet, uint64_t nowMs);
     void HandleFinishReport(TcpSession& session, const std::vector<char>& packet, uint64_t nowMs);
+    void HandleItemClaim(TcpSession& session, const std::vector<char>& packet, uint64_t nowMs);
     void HandleLobbyReturn(const TcpSession& session);
 
     // ---- 入室 ----
@@ -67,8 +76,10 @@ private:
     // ---- 通知 ----
     void SendCountdownIfReady(uint64_t nowMs); ///< 全員の読み込みがそろったら（または待ち時間切れで）GO の時刻を配る
     void SendResultIfReady(uint64_t nowMs);    ///< 結果を出す時になったら、着順を配る
+    void SendItemDecisions(uint64_t nowMs);    ///< 窓が閉じたアイテムの取り合いを決めて、全員に配る
 
     // ---- ログ ----
-    void LogResult(const PacketRaceResult& result) const;       ///< 報告されたタイムと確定したタイムを並べて出す
-    void LogIfReturnedToLobby(MatchPhase phaseBefore) const;     ///< レースからロビーに戻ったらログを出す
+    void LogResult(const PacketRaceResult& result) const;    ///< 報告されたタイムと確定したタイムを並べて出す
+    void LogItemSummary() const;                             ///< 1レース分の取り合いの記録を出す（窓の長さを決め直す材料）
+    void LogIfReturnedToLobby(MatchPhase phaseBefore) const; ///< レースからロビーに戻ったらログを出す
 };

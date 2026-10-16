@@ -83,6 +83,7 @@ RemoteMotion RemoteCarSync::ToMotion(const PacketCarUpdate& packet)
     motion.input.accel = DecodeInputAxis(packet.accelInput);
     motion.input.turn = DecodeInputAxis(packet.turnInput);
     motion.input.handbrake = (packet.flags.isHandbrake == 1);
+    motion.input.boost = (packet.flags.isBoosting == 1); // ダッシュ中なら、送り手と同じ倍率で先を予想する
     motion.isOnRoad = (packet.flags.isOnRoad == 1);
     return motion;
 }

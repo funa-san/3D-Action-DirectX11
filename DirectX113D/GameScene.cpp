@@ -21,6 +21,7 @@
 #include "NetworkNoticeUI.h"
 #include "MathUtility.h"
 #include "ReplayScene.h"
+#include "ItemSlotUI.h"
 
 #include <imgui.h>
 #include <fstream>
@@ -91,6 +92,7 @@ void GameScene::Update()
     UpdateRaceFlow(dt);
     UpdateReplay();
     ReceiveNetwork();
+    UpdateItems(frameNowMs);
     UpdatePhysics(dt, frameNowMs);
     UpdateRaceJudge(dt);
     SendLocalCar();
@@ -119,6 +121,9 @@ void GameScene::InitStage()
     // マップの初期化
     m_stageManager.Init(m_pDevice, "Asset/Config/map.json");
     ModelFactory::Instance().GetType(m_pDevice, "#Plane");
+
+    // アイテムの箱は、コースの中心線をもとに置く（コースを読み込んだ後）
+    m_itemBoxes.Init(m_pDevice, m_stageManager);
 }
 
 void GameScene::InitPlayer()
@@ -315,6 +320,9 @@ void GameScene::UpdatePhysics(float dt, uint32_t frameNowMs)
 
     for (int i = 0; i < stepCount; ++i)
     {
+        // 箱に触れたかは「このステップで動いた線分」で調べるので、動く前の位置を残す
+        const DirectX::XMFLOAT2 posBeforeStep = { m_allOffset.posX, m_allOffset.posZ };
+
         // 自車を1ステップ進める（付いている部品の FixedUpdate が呼ばれる。補間の起点も部品が残す）
         const FixedStepInfo step = { FixedStepTimer::STEP_SEC, m_fixedStep.GetStepTimeMs(frameNowMs, i, stepCount) };
         m_playerCarObject->FixedUpdate(step);
@@ -322,9 +330,120 @@ void GameScene::UpdatePhysics(float dt, uint32_t frameNowMs)
         // 衝突も同じ間隔で解決する（フレームレートで押し戻し量が変わらないように。ソロでは他車がいないので何もしない）
         RemoteCarCollision::Resolve(*m_carController, m_allOffset, m_remoteCars.GetCars(), step);
 
+        // 押し戻しまで終わった位置で、箱に触れたかを調べる（触れた瞬間の時刻はステップの中で補間する）
+        CheckItemTouch(posBeforeStep, step);
+
         // 押し戻しまで終わった、このステップの結果を記録する（リプレイでは物理を回さず、これをなぞる）
         m_replayRecorder.RecordLocalStep(step.timeMs, m_allOffset,
             m_carController->GetVelocityX(), m_carController->GetVelocityZ(), m_carController->GetCurrentInput());
+    }
+}
+
+bool GameScene::AreItemsEnabled() const
+{
+    // オンラインは、時計合わせが済んでから（触れた時刻をサーバー時刻に直して送るため）
+    const auto& net = MultiplayerManager::Instance();
+    return !net.IsOnlineMode() || net.GetClock().IsSynced();
+}
+
+void GameScene::UpdateItems(uint32_t frameNowMs)
+{
+    if (!m_carController || !AreItemsEnabled()) return;
+
+    // サーバーが決めた取り合いの結果を反映する（受信は ReceiveNetwork で済んでいる）。リプレイにも残す
+    for (const ItemOutcome& outcome : MultiplayerManager::Instance().GetItemOutcomes())
+    {
+        ApplyItemOutcome(outcome, frameNowMs);
+        m_replayRecorder.RecordItemResult(outcome, frameNowMs);
+    }
+
+    // 戻る時刻が来た箱を出す
+    m_itemBoxes.Update(frameNowMs);
+
+    // 取得中のゲージを進める。確定が来ないまま時間切れになった箱は、出し直す
+    if (const std::optional<uint8_t> timedOutBox = m_itemSlot.Update(frameNowMs))
+    {
+        m_itemBoxes.MarkAvailable(*timedOutBox);
+    }
+
+    // 持っているアイテムを使う（操作できる間だけ。ダッシュはこのフレームの物理から効く）
+    const bool isUsePressed = Input::GetKeyTrigger(VK_E) || Input::GetButtonTrigger(XINPUT_LEFT_SHOULDER);
+    if (isUsePressed && m_carController->IsControlEnabled() && m_itemSlot.TryUse())
+    {
+        m_carController->StartBoost(frameNowMs + BOOST_DURATION_MS);
+    }
+}
+
+void GameScene::CheckItemTouch(const DirectX::XMFLOAT2& from, const FixedStepInfo& step)
+{
+    if (!AreItemsEnabled() || !m_carController->IsControlEnabled() || m_carController->IsFinished()) return;
+
+    // 持っている間と、取得中は、箱を素通りする（箱も消えない）
+    if (!m_itemSlot.CanPickUp()) return;
+
+    const DirectX::XMFLOAT2 to = { m_allOffset.posX, m_allOffset.posZ };
+    const std::optional<ItemBoxTouch> touch =
+        m_itemBoxes.FindTouch(from, to, step.timeMs - FixedStepTimer::STEP_MS, step.timeMs);
+    if (!touch) return;
+
+    // 触れたらすぐ、仮に取った表示にする（箱を隠して、取得中のゲージを出す）。リプレイにも残す
+    m_itemBoxes.MarkPending(touch->boxId);
+    m_itemSlot.BeginPickup(touch->boxId, touch->touchLocalMs);
+    m_replayRecorder.RecordItemTouch(touch->boxId, touch->touchLocalMs);
+
+    auto& net = MultiplayerManager::Instance();
+    if (net.IsOnlineMode())
+    {
+        // オンラインは、取ったかをサーバーが「触れた時刻」で決める。確定か取り消しが届くまで、ゲージで待つ
+        net.SendItemClaim(touch->boxId, touch->touchLocalMs);
+        return;
+    }
+
+    // ソロは取り合う相手がいないので、その場で確定する（箱は触れた時刻から決まった時間で戻る）
+    ItemOutcome soloOutcome;
+    soloOutcome.boxId = touch->boxId;
+    soloOutcome.winnerId = net.GetMyClientId();
+    soloOutcome.firstArrivedId = net.GetMyClientId();
+    soloOutcome.respawnLocalMs = touch->touchLocalMs + ITEM_RESPAWN_MS;
+
+    m_itemBoxes.MarkTaken(soloOutcome.boxId, soloOutcome.respawnLocalMs);
+    m_itemSlot.Confirm(soloOutcome.boxId);
+    m_replayRecorder.RecordItemResult(soloOutcome, touch->touchLocalMs);
+}
+
+void GameScene::ApplyItemOutcome(const ItemOutcome& outcome, uint32_t nowLocalMs)
+{
+    const auto& net = MultiplayerManager::Instance();
+
+    // 誰も取っていない（自分の請求を受け付けなかった）。仮に取った表示だけを取り消す
+    if (!outcome.winnerId)
+    {
+        m_itemSlot.Cancel(outcome.boxId, false, nowLocalMs);
+        m_itemBoxes.MarkAvailable(outcome.boxId);
+        return;
+    }
+
+    // 箱は、サーバーが決めた時刻まで全員の画面で隠す
+    m_itemBoxes.MarkTaken(outcome.boxId, outcome.respawnLocalMs);
+
+    // 自分が取ったなら確定（ゲージが終わったら持ち物に入る）、取られたなら「取られた！」
+    // 取得中の箱でなければ、どちらも何もしない
+    if (*outcome.winnerId == net.GetMyClientId())
+    {
+        m_itemSlot.Confirm(outcome.boxId);
+    }
+    else
+    {
+        m_itemSlot.Cancel(outcome.boxId, true, nowLocalMs);
+    }
+
+    // 時刻で決めたことで、届いた順とは違う人が取った時は、画面で知らせる
+    if (outcome.firstArrivedId != *outcome.winnerId)
+    {
+        m_itemNotice = ItemDecisionNotice{
+            net.GetRaceSlot(*outcome.winnerId) + 1,
+            net.GetRaceSlot(outcome.firstArrivedId) + 1,
+            nowLocalMs + ITEM_NOTICE_SHOW_MS };
     }
 }
 
@@ -546,6 +665,12 @@ void GameScene::Draw(ID3D11DeviceContext* context)
     // 他車（半透明のゴーストは空の後に描くので、空の上に正しく重なる）
     m_remoteCars.Draw(context, m_view, m_proj, MultiplayerManager::Instance().GetDiagnostics().IsGhostVisible());
 
+    // アイテムの箱（少し透けるので、不透明な物体の後に描く）
+    if (AreItemsEnabled())
+    {
+        m_itemBoxes.Draw(context, m_view, m_proj, NetworkClock::NowMs());
+    }
+
     // パーティクルは半透明なので、不透明な物体をすべて描いた後に重ねる
     ParticleSystem::Instance().Draw(context, m_view, m_proj);
 }
@@ -583,6 +708,20 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
     }
 
     SpriteManager::Instance().End();
+
+    // 走っている間は、持ち物を画面の下に出す
+    const RaceState raceState = m_raceManager.GetState();
+    if (AreItemsEnabled() && m_carController && (raceState == RaceState::Go || raceState == RaceState::Racing))
+    {
+        const uint32_t nowMs = NetworkClock::NowMs();
+        ItemSlotUI::Draw(m_itemSlot, nowMs, m_carController->IsBoosting());
+
+        // 「届いた順なら○P、触った時刻で○P」は、少しの間だけ出す
+        if (m_itemNotice && static_cast<int32_t>(nowMs - m_itemNotice->untilLocalMs) < 0)
+        {
+            ItemSlotUI::DrawDecisionNotice(m_itemNotice->winnerSlot, m_itemNotice->firstArrivedSlot);
+        }
+    }
 
     // 結果の画面では、リプレイを見られることを知らせる
     if (m_raceFlow.CanRequestReplay())

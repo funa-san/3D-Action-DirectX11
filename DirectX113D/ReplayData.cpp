@@ -1,4 +1,5 @@
 ﻿#include "ReplayData.h"
+#include "ItemRules.h"
 
 #include <algorithm>
 #include <chrono>
@@ -27,6 +28,7 @@ namespace
         uint32_t frameCount;     ///< 自車の記録の数
         uint32_t packetCount;    ///< 届いたパケットの数
         uint32_t sentCount;      ///< 送ったパケットの数
+        uint32_t itemEventCount; ///< アイテムの取り合いの出来事の数
     };
 
     /// @brief 自車の1ステップ（ファイルの中の形。bool や並びの隙間を入れず、大きさを固定する）
@@ -46,11 +48,24 @@ namespace
         int32_t timeMs;
         PacketCarUpdate packet;
     };
+
+    /// @brief アイテムの取り合いの出来事1つ（ファイルの中の形）
+    struct FileItemEvent
+    {
+        int32_t timeMs;
+        uint8_t type;
+        uint8_t boxId;
+        uint8_t winnerId;
+        uint8_t firstArrivedId;
+        int32_t respawnMs;
+    };
+
 #pragma pack(pop)
 
-    static_assert(sizeof(FileHeader) == 32, "FileHeader size mismatch.");
+    static_assert(sizeof(FileHeader) == 36, "FileHeader size mismatch.");
     static_assert(sizeof(FileFrame) == 41, "FileFrame size mismatch.");
     static_assert(sizeof(FilePacket) == 4 + sizeof(PacketCarUpdate), "FilePacket size mismatch.");
+    static_assert(sizeof(FileItemEvent) == 12, "FileItemEvent size mismatch.");
 
     /// @brief 決まった大きさの値を、そのままのバイト列で書く
     template <typename T>
@@ -93,6 +108,7 @@ int32_t ReplayData::GetEndMs() const
     if (!localFrames.empty()) endMs = (std::max)(endMs, localFrames.back().timeMs);
     if (!packets.empty()) endMs = (std::max)(endMs, packets.back().receivedMs);
     if (!sentPackets.empty()) endMs = (std::max)(endMs, sentPackets.back().sentMs);
+    if (!itemEvents.empty()) endMs = (std::max)(endMs, itemEvents.back().timeMs);
     return endMs;
 }
 
@@ -112,6 +128,7 @@ bool ReplayData::SaveToFile(const std::string& path) const
     header.frameCount = static_cast<uint32_t>(localFrames.size());
     header.packetCount = static_cast<uint32_t>(packets.size());
     header.sentCount = static_cast<uint32_t>(sentPackets.size());
+    header.itemEventCount = static_cast<uint32_t>(itemEvents.size());
     WriteRaw(stream, header);
 
     for (const ReplayCarFrame& frame : localFrames)
@@ -136,6 +153,13 @@ bool ReplayData::SaveToFile(const std::string& path) const
         WriteRaw(stream, FilePacket{ packet.sentMs, packet.packet });
     }
 
+    for (const ReplayItemEvent& itemEvent : itemEvents)
+    {
+        WriteRaw(stream, FileItemEvent{
+            itemEvent.timeMs, static_cast<uint8_t>(itemEvent.type), itemEvent.boxId,
+            itemEvent.winnerId, itemEvent.firstArrivedId, itemEvent.respawnMs });
+    }
+
     return static_cast<bool>(stream);
 }
 
@@ -151,7 +175,8 @@ std::optional<ReplayData> ReplayData::LoadFromFile(const std::string& path)
     if (!std::equal(std::begin(MAGIC), std::end(MAGIC), header.magic)) return std::nullopt;
     if (header.fileVersion != FILE_VERSION) return std::nullopt;
     if (header.protocolVersion != PROTOCOL_VERSION) return std::nullopt;
-    if (header.frameCount > MAX_RECORDS || header.packetCount > MAX_RECORDS || header.sentCount > MAX_RECORDS)
+    if (header.frameCount > MAX_RECORDS || header.packetCount > MAX_RECORDS || header.sentCount > MAX_RECORDS ||
+        header.itemEventCount > MAX_RECORDS)
     {
         return std::nullopt;
     }
@@ -192,6 +217,26 @@ std::optional<ReplayData> ReplayData::LoadFromFile(const std::string& path)
         FilePacket record{};
         if (!ReadRaw(stream, record)) return std::nullopt;
         data.sentPackets.push_back({ record.timeMs, record.packet });
+    }
+
+    data.itemEvents.reserve(header.itemEventCount);
+    for (uint32_t i = 0; i < header.itemEventCount; ++i)
+    {
+        FileItemEvent record{};
+        if (!ReadRaw(stream, record)) return std::nullopt;
+
+        // 種類と箱の番号は、知らない値なら読まない（壊れたファイルで、ない箱を指さないように）
+        if (record.type > static_cast<uint8_t>(ReplayItemEventType::Result)) return std::nullopt;
+        if (record.boxId >= ITEM_BOX_COUNT) return std::nullopt;
+
+        ReplayItemEvent itemEvent;
+        itemEvent.timeMs = record.timeMs;
+        itemEvent.type = static_cast<ReplayItemEventType>(record.type);
+        itemEvent.boxId = record.boxId;
+        itemEvent.winnerId = record.winnerId;
+        itemEvent.firstArrivedId = record.firstArrivedId;
+        itemEvent.respawnMs = record.respawnMs;
+        data.itemEvents.push_back(itemEvent);
     }
 
     return data;

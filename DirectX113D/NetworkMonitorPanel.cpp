@@ -1,7 +1,8 @@
-#include "NetworkMonitorPanel.h"
+﻿#include "NetworkMonitorPanel.h"
 #include "MultiplayerManager.h"
 #include "RemoteCarManager.h"
 #include "TransformData.h"
+#include "ItemSlot.h"
 
 #include <algorithm>
 #include <cfloat>
@@ -50,7 +51,7 @@ void NetworkMonitorPanel::Draw(const MultiplayerManager& network, const RemoteCa
     ImGui::PushTextWrapPos(0.0f);
 
     constexpr ImGuiTableFlags TABLE_FLAGS = ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchSame;
-    if (ImGui::BeginTable("NetworkMonitor", 4, TABLE_FLAGS))
+    if (ImGui::BeginTable("NetworkMonitor", 5, TABLE_FLAGS))
     {
         ImGui::TableNextRow();
         ImGui::TableSetColumnIndex(0);
@@ -60,6 +61,8 @@ void NetworkMonitorPanel::Draw(const MultiplayerManager& network, const RemoteCa
         ImGui::TableSetColumnIndex(2);
         DrawRemoteCarsColumn(network, remoteCars, localTransform);
         ImGui::TableSetColumnIndex(3);
+        DrawItemColumn(network);
+        ImGui::TableSetColumnIndex(4);
         DrawSimulationColumn(network);
         ImGui::EndTable();
     }
@@ -202,6 +205,37 @@ void NetworkMonitorPanel::DrawRemoteCarsColumn(const MultiplayerManager& network
         network.GetStalePacketCount(), network.GetMalformedPacketCount());
 }
 
+void NetworkMonitorPanel::DrawItemColumn(const MultiplayerManager& network) const
+{
+    Header("アイテム");
+
+    const ItemSync::Stats& stats = network.GetItemSync().GetStats();
+    if (stats.claimsSent == 0 && stats.decidedByTime == 0)
+    {
+        ImGui::TextDisabled("まだ箱に触れていません");
+        return;
+    }
+
+    ImGui::Text("送った請求 %d", stats.claimsSent);
+    ImGui::Text("取れた %d ／ 取られた %d ／ 受け付けられず %d", stats.won, stats.lost, stats.rejected);
+
+    // 触れてから確定が届くまでの時間。取得中のゲージ（PICKUP_SHOW_MS）に収まっていれば、待ち時間は見えない
+    // ゲージの 8 割までは緑、ゲージまでは黄、ゲージを超えたら赤（待たされているのが見える）
+    if (stats.won > 0)
+    {
+        const float gaugeMs = static_cast<float>(ItemSlot::PICKUP_SHOW_MS);
+        const uint32_t averageMs = static_cast<uint32_t>(stats.totalConfirmMs / static_cast<uint64_t>(stats.won));
+
+        ImGui::Text("触れてから確定まで");
+        ImGui::TextColored(ColorFor(static_cast<float>(stats.lastConfirmMs), gaugeMs * 0.8f, gaugeMs), "最後 %u ms", stats.lastConfirmMs);
+        ImGui::SameLine();
+        ImGui::TextDisabled("（平均 %u ／ 最大 %u ／ ゲージ %u）", averageMs, stats.maxConfirmMs, ItemSlot::PICKUP_SHOW_MS);
+    }
+
+    // 届いた順で決めていたら、取った人が違っていた回数（時刻で決めた効果が出た回数）
+    ImGui::Text("届いた順と違う人が取った %d 回", stats.decidedByTime);
+}
+
 void NetworkMonitorPanel::DrawSimulationColumn(const MultiplayerManager& network) const
 {
     Header("再現中の悪い回線");
@@ -235,6 +269,6 @@ void NetworkMonitorPanel::DrawSimulationColumn(const MultiplayerManager& network
         }
     }
 
-    // Ping に片側だけ掛けると時計合わせがずれるので、他車の座標にだけ掛けている
-    ImGui::TextDisabled("他車の座標（UDP）にだけ掛けています");
+    // Ping に片側だけ掛けると時計合わせがずれるので、他車の座標と、アイテムの請求にだけ掛けている
+    ImGui::TextDisabled("他車の座標（UDP）とアイテムの請求に掛けています（ロスは座標だけ）");
 }

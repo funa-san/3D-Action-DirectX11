@@ -1,4 +1,4 @@
-#include "CarController.h"
+﻿#include "CarController.h"
 #include "NetworkClock.h"
 #include "MathUtility.h"
 #include "CarWheelAnimator.h"
@@ -43,6 +43,9 @@ void CarController::FixedUpdate(const FixedStepInfo& step)
     if (m_inputStrategy && m_isControlEnabled && isAfterStart)
     {
         m_currentInput = m_inputStrategy->GetInput(m_pAllOffset);
+
+        // ダッシュは使った時から終わりの時刻まで（このステップの時刻で決める）
+        m_currentInput.boost = m_boostEndMs && static_cast<int32_t>(step.timeMs - *m_boostEndMs) < 0;
     }
     else
     {

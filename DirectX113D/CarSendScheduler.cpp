@@ -1,4 +1,4 @@
-#include "CarSendScheduler.h"
+﻿#include "CarSendScheduler.h"
 #include "FixedStepTimer.h"
 #include "NetworkPacket.h"
 
@@ -167,7 +167,9 @@ CarSendScheduler::DisplayStats CarSendScheduler::GetDisplayStats() const
 
 bool CarSendScheduler::IsInputChanged(const CarInputState& input) const
 {
+    // ダッシュの始まりと終わりも、速さが大きく変わるのですぐ送る
     return input.handbrake != m_lastSentInput.handbrake
+        || input.boost != m_lastSentInput.boost
         || std::abs(input.accel - m_lastSentInput.accel) >= INPUT_CHANGE_THRESHOLD
         || std::abs(input.turn - m_lastSentInput.turn) >= INPUT_CHANGE_THRESHOLD;
 }

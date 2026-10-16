@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @file GameServer.h
  * @brief 専用サーバーの本体（担当ごとのクラスを持ち、1ティックで呼ぶ順番だけを決める）
  * @details
@@ -7,7 +7,8 @@
  * - ServerSockets   : Winsock と、UDP・TCP の待ち受けソケット
  * - ClientSessions  : 接続中の人の一覧（受信・生存確認・切断）
  * - MatchRoom       : 部屋と試合の決まりごと（通信を知らない）
- * - MatchController : 試合に関わる TCP のやり取りと、GO・着順・退出の通知
+ * - ProgressTrail   : 中継した座標の進行度の履歴（アイテムの請求を確かめる。通信を知らない）
+ * - MatchController : 試合に関わる TCP のやり取り（アイテムの取り合いも）と、GO・着順・退出の通知
  * - UdpRelay        : UDP の本人確認・Ping への返事・車の状態の検証と中継
  */
 #pragma once
@@ -17,6 +18,7 @@
 #include "ClientSessions.h"
 #include "MatchController.h"
 #include "MatchRoom.h"
+#include "ProgressTrail.h"
 #include "ServerSockets.h"
 #include "UdpRelay.h"
 
@@ -47,11 +49,12 @@ private:
 
     // メンバーは宣言した順に作られ、逆の順に壊される。
     // ソケット（Winsock）を最初に作って最後に壊すので、接続を全部閉じてから WSACleanup される
-    ServerSockets m_sockets;                         ///< Winsock とソケット
-    ClientSessions m_sessions;                       ///< 接続中の人の一覧
-    MatchRoom m_room;                                ///< 部屋と試合の状態
-    MatchController m_match{ m_room, m_sessions };  ///< 試合の TCP のやり取り
-    UdpRelay m_udp{ m_sockets, m_sessions, m_room }; ///< UDP の本人確認と中継
+    ServerSockets m_sockets;                                  ///< Winsock とソケット
+    ClientSessions m_sessions;                                ///< 接続中の人の一覧
+    MatchRoom m_room;                                         ///< 部屋と試合の状態
+    ProgressTrail m_trail;                                    ///< 中継した座標の進行度の履歴（UdpRelay が書き、MatchController が読む）
+    MatchController m_match{ m_room, m_sessions, m_trail };   ///< 試合の TCP のやり取り
+    UdpRelay m_udp{ m_sockets, m_sessions, m_room, m_trail }; ///< UDP の本人確認と中継
 
     void PrintStartupInfo() const; ///< 起動時の設定を表示する
 

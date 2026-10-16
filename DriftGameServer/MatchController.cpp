@@ -1,4 +1,4 @@
-#include "MatchController.h"
+﻿#include "MatchController.h"
 
 #include <cstdio>
 #include <iostream>
@@ -35,6 +35,30 @@ namespace
         return "unknown";
     }
 
+    /// @brief アイテムの請求をどう扱ったか（ログ用）
+    const char* ToString(ItemClaimStatus status)
+    {
+        switch (status)
+        {
+        case ItemClaimStatus::Accepted:     return "accepted";
+        case ItemClaimStatus::NotStarted:   return "rejected (not in race)";
+        case ItemClaimStatus::UnknownBox:   return "rejected (unknown box)";
+        case ItemClaimStatus::NoTrail:      return "rejected (no position at that time)";
+        case ItemClaimStatus::TooFar:       return "rejected (was not near the box at that time)";
+        case ItemClaimStatus::Duplicate:    return "ignored (duplicate)";
+        case ItemClaimStatus::AlreadyTaken: return "too late (already taken)";
+        case ItemClaimStatus::TooLate:      return "too late (touched earlier than the winner, but missed the window)";
+        }
+        return "unknown";
+    }
+
+    /// @brief 受け付けなかった請求か（本人の仮の取得を取り消してもらう必要がある）
+    bool IsRejected(ItemClaimStatus status)
+    {
+        return status == ItemClaimStatus::NotStarted || status == ItemClaimStatus::UnknownBox ||
+            status == ItemClaimStatus::NoTrail || status == ItemClaimStatus::TooFar;
+    }
+
     /// @brief 部屋の参加者を ID で探す（いなければ nullptr）
     const MatchRoom::Member* FindMember(const MatchRoom& room, uint8_t id)
     {
@@ -68,6 +92,7 @@ void MatchController::HandlePacket(TcpSession& session, const std::vector<char>&
     case PacketType::Ready:        HandleReady(session, packet, nowMs);        break;
     case PacketType::LoadComplete: m_room.MarkLoaded(session.GetId());          break;
     case PacketType::FinishReport: HandleFinishReport(session, packet, nowMs); break;
+    case PacketType::ItemClaim:    HandleItemClaim(session, packet, nowMs);    break;
     case PacketType::LobbyReturn:  HandleLobbyReturn(session);                 break;
 
     case PacketType::Heartbeat:
@@ -178,6 +203,31 @@ void MatchController::HandleFinishReport(TcpSession& session, const std::vector<
         << " received: " << report.raceTimeMs << " ms\n";
 }
 
+void MatchController::HandleItemClaim(TcpSession& session, const std::vector<char>& packet, uint64_t nowMs)
+{
+    PacketItemClaim claim;
+    if (!TryParsePacket(packet.data(), packet.size(), claim)) return;
+
+    const uint8_t id = session.GetId();
+    const ItemClaimStatus status = m_items.Claim(id, claim.boxId, claim.touchServerMs, m_trail, nowMs);
+
+    // 触ってから届くまでの時間も出す（窓の長さを決め直す材料。符号付きなので、時計合わせの誤差で少し負になることもある）
+    const int32_t ageMs = static_cast<int32_t>(static_cast<uint32_t>(nowMs) - claim.touchServerMs);
+    char text[160];
+    std::snprintf(text, sizeof(text), "[Item] Client %d claimed box %d (touched %d ms before arrival): %s\n",
+        static_cast<int>(id), static_cast<int>(claim.boxId), static_cast<int>(ageMs), ToString(status));
+    std::cout << text;
+
+    // 受け付けなかった請求は、本人の画面で仮に取った表示になっているので、本人にだけ「誰も取っていない」を返して取り消してもらう
+    // （箱が取り合いの途中なら、窓が閉じた時の結果が全員に届くので返さない）
+    if (IsRejected(status) && !m_items.IsDeciding(claim.boxId))
+    {
+        session.Send(PacketItemResult{
+            MakeHeader<PacketItemResult>(PacketType::ItemResult, 0),
+            claim.boxId, NO_ITEM_WINNER, NO_ITEM_WINNER, 0, 0 });
+    }
+}
+
 void MatchController::HandleLobbyReturn(const TcpSession& session)
 {
     const MatchPhase phaseBefore = m_room.GetPhase();
@@ -239,6 +289,7 @@ void MatchController::Reject(TcpSession& session, JoinRejectReason reason)
 void MatchController::Update(uint64_t nowMs)
 {
     SendCountdownIfReady(nowMs);
+    SendItemDecisions(nowMs);
     SendResultIfReady(nowMs);
 }
 
@@ -250,6 +301,9 @@ void MatchController::SendCountdownIfReady(uint64_t nowMs)
     std::cout << (isEveryoneLoaded
         ? "[Match] Everyone loaded. Countdown started.\n"
         : "[Match] Load timed out. Countdown started without waiting.\n");
+
+    // 箱はすべて空きに戻し、GO から取れるようにする（GO より前に触ったことにはできない）
+    m_items.Start(m_room.GetGoTimeMs());
 
     // 残り時間ではなく「GO のサーバー時刻」を送る（届くまでの遅延に関係なく、全員が同じ瞬間に GO）
     m_sessions.BroadcastToJoined(PacketCountdown{
@@ -268,6 +322,31 @@ void MatchController::SendResultIfReady(uint64_t nowMs)
 
     // 全員に同じ結果を配る（端末ごとに順位が食い違わない）
     m_sessions.BroadcastToJoined(result);
+
+    // レースが終わったので、アイテムの請求はもう受け付けない
+    LogItemSummary();
+    m_items.Stop();
+}
+
+void MatchController::SendItemDecisions(uint64_t nowMs)
+{
+    m_itemDecisions.clear();
+    m_items.Update(nowMs, m_itemDecisions);
+
+    for (const ItemDecision& decision : m_itemDecisions)
+    {
+        char text[192];
+        std::snprintf(text, sizeof(text), "[Item] Box %d -> client %d (%d claim(s)).%s\n",
+            static_cast<int>(decision.boxId), static_cast<int>(decision.winnerId), static_cast<int>(decision.claimCount),
+            (decision.winnerId != decision.firstArrivedId) ? " Decided by touch time, not by arrival order." : "");
+        std::cout << text;
+
+        // 全員に同じ結果を配る。箱が戻る時刻もサーバー時刻で送るので、全員の画面で同時に戻る
+        m_sessions.BroadcastToJoined(PacketItemResult{
+            MakeHeader<PacketItemResult>(PacketType::ItemResult, 0),
+            decision.boxId, decision.winnerId, decision.firstArrivedId,
+            static_cast<uint32_t>(decision.winnerTouchMs), static_cast<uint32_t>(decision.respawnMs) });
+    }
 }
 
 void MatchController::OnClientLeft(uint8_t id)
@@ -314,6 +393,17 @@ void MatchController::LogResult(const PacketRaceResult& result) const
         }
         std::cout << "\n";
     }
+}
+
+void MatchController::LogItemSummary() const
+{
+    const ItemArbiterStats& stats = m_items.GetStats();
+    char text[256];
+    std::snprintf(text, sizeof(text),
+        "[Item] Race summary: %d taken, %d contested, %d decided differently from arrival order, "
+        "%d missed the window, %d not near the box, %d without position, %d clamped.\n",
+        stats.decided, stats.contested, stats.reordered, stats.tooLate, stats.tooFar, stats.noTrail, stats.clamped);
+    std::cout << text;
 }
 
 void MatchController::LogIfReturnedToLobby(MatchPhase phaseBefore) const

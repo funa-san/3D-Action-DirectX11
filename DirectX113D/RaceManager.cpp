@@ -1,4 +1,4 @@
-#include "RaceManager.h"
+﻿#include "RaceManager.h"
 #include "CarController.h"
 #include "StageManager.h"
 #include "TransformData.h"

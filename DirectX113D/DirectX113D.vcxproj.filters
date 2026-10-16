@@ -154,6 +154,12 @@
     <Filter Include="ソース ファイル\Network\Replay">
       <UniqueIdentifier>{facc4b3e-14f1-482e-860a-7239248ee8c8}</UniqueIdentifier>
     </Filter>
+    <Filter Include="ソース ファイル\Item">
+      <UniqueIdentifier>{7598be05-d9c9-4f55-b4bd-ab6b4e60f2ea}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ヘッダー ファイル\Item">
+      <UniqueIdentifier>{18480e3b-a97b-4800-92ca-832de75fcd7c}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\imgui\imgui.cpp">
@@ -416,6 +422,27 @@
     </ClCompile>
     <ClCompile Include="SnapshotInterpolator.cpp">
       <Filter>ソース ファイル\Car\RemoteCar</Filter>
+    </ClCompile>
+    <ClCompile Include="ItemBoxField.cpp">
+      <Filter>ソース ファイル\Item</Filter>
+    </ClCompile>
+    <ClCompile Include="ItemSlot.cpp">
+      <Filter>ソース ファイル\Item</Filter>
+    </ClCompile>
+    <ClCompile Include="ItemSlotUI.cpp">
+      <Filter>ソース ファイル\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="ItemSync.cpp">
+      <Filter>ソース ファイル\Network\Sync</Filter>
+    </ClCompile>
+    <ClCompile Include="ReplayItemTimeline.cpp">
+      <Filter>ソース ファイル\Network\Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="ReplayItemView.cpp">
+      <Filter>ソース ファイル\Network\Replay</Filter>
+    </ClCompile>
+    <ClCompile Include="ReplayGapMonitor.cpp">
+      <Filter>ソース ファイル\Network\Replay</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -727,6 +754,33 @@
     </ClInclude>
     <ClInclude Include="SnapshotInterpolator.h">
       <Filter>ヘッダー ファイル\Car\RemoteCar</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Shared\ItemRules.h">
+      <Filter>ヘッダー ファイル\Network\Shared</Filter>
+    </ClInclude>
+    <ClInclude Include="ItemBoxField.h">
+      <Filter>ヘッダー ファイル\Item</Filter>
+    </ClInclude>
+    <ClInclude Include="ItemOutcome.h">
+      <Filter>ヘッダー ファイル\Item</Filter>
+    </ClInclude>
+    <ClInclude Include="ItemSlot.h">
+      <Filter>ヘッダー ファイル\Item</Filter>
+    </ClInclude>
+    <ClInclude Include="ItemSlotUI.h">
+      <Filter>ヘッダー ファイル\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="ItemSync.h">
+      <Filter>ヘッダー ファイル\Network\Sync</Filter>
+    </ClInclude>
+    <ClInclude Include="ReplayItemTimeline.h">
+      <Filter>ヘッダー ファイル\Network\Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="ReplayItemView.h">
+      <Filter>ヘッダー ファイル\Network\Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="ReplayGapMonitor.h">
+      <Filter>ヘッダー ファイル\Network\Replay</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
