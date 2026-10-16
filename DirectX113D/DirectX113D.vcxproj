@@ -73,6 +73,7 @@
     <ClCompile Include="RemoteCarDrive.cpp" />
     <ClCompile Include="RemoteCarManager.cpp" />
     <ClCompile Include="ReplayCarDrive.cpp" />
+    <ClCompile Include="ReplayCarStreams.cpp" />
     <ClCompile Include="ReplayData.cpp" />
     <ClCompile Include="ReplayGapMonitor.cpp" />
     <ClCompile Include="ReplayItemTimeline.cpp" />
@@ -181,6 +182,7 @@
     <ClInclude Include="RemoteCarManager.h" />
     <ClInclude Include="RemoteCarState.h" />
     <ClInclude Include="ReplayCarDrive.h" />
+    <ClInclude Include="ReplayCarStreams.h" />
     <ClInclude Include="ReplayData.h" />
     <ClInclude Include="ReplayGapMonitor.h" />
     <ClInclude Include="ReplayItemTimeline.h" />

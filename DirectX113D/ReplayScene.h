@@ -3,10 +3,9 @@
  * @brief レースのリプレイ（記録した通信を、ゲーム本編と同じ受信の処理でもう一度流す）
  * @details
  * 自車は記録した物理の結果をなぞる（ReplayCarDrive）。これが「本当の自車」。
- * 他車は記録したパケットを ReplayReceiver が「届いた」ことにして、本編と同じ RemoteCarManager で予想して描く。
- * 自分が送ったパケットも、相手に届くまでの時間だけ遅らせて同じ処理に流し、「相手の画面に映っていた自車」を薄く重ねる。
+ * 他車と「相手の画面に映っていた自車」は、記録したパケットを本編と同じ受信と予想の処理に流し直して描く（ReplayCarStreams）。
  * 本当の自車との差が、回線のせいで相手に見えていたずれそのもの。そのずれを測って出すのは ReplayGapMonitor に任せる。
- * 再生の時刻は自分で持つ（一時停止・スロー・巻き戻しができる）。他車の処理は時刻を外から受け取るので、そのまま使える。
+ * 再生の時刻は自分で持つ（一時停止・スロー・巻き戻しができる）。車の処理は時刻を外から受け取るので、そのまま使える。
  * アイテムの箱と取り合いの出来事の一覧は ReplayItemView に任せる（記録から、その時刻の見え方を決める）。
  * 画面の並びはタイトル・レースと同じ（右に Inspector、ゲーム画面の下にパネル）。
  */
@@ -15,26 +14,22 @@
 #include "GameObject.h"
 #include "StageManager.h"
 #include "CameraComponent.h"
-#include "RemoteCarManager.h"
 #include "ReplayData.h"
-#include "ReplayReceiver.h"
 #include "ReplayCarDrive.h"
 #include "InspectionCamera.h"
 #include "EditorPanels.h"
-#include "SnapshotInterpolator.h"
+#include "ReplayCarStreams.h"
 #include "ReplayItemView.h"
 #include "ReplayGapMonitor.h"
 #include "CarPartsTransforms.h"
 #include "TransformData.h"
 
 #include <DirectXMath.h>
-#include <array>
 #include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 class ReplayScene : public Scene
@@ -56,30 +51,11 @@ private:
     static constexpr int32_t SEEK_STEP_MS = 5000;                  ///< ← → で飛ぶ時間
     static constexpr int32_t END_MARGIN_MS = 2000;                 ///< 記録の最後から、さらに流す時間（最後のパケットの先読みも見せる）
     static constexpr float SPEEDS[] = { 0.25f, 0.5f, 1.0f, 2.0f }; ///< 選べる再生の速さ
-    static constexpr float SEEN_CAR_ALPHA = 0.45f;                 ///< 「相手の画面での自車」の不透明度（本当の自車と重ねても見分けられるように）
-    static constexpr float INTERPOLATED_ALPHA = 0.6f;              ///< 補間で描いた他車の不透明度（届いたままの位置のゴースト 0.3 より濃くして見分ける）
-    static constexpr int MAX_INTERPOLATION_BUFFER_MS = 200;        ///< 補間の余裕のスライダーの上限
 
-    ReplayData m_data; ///< 再生する記録
+    ReplayData m_data; ///< 再生する記録（車の受信元はこの中のパケットを指すので、シーンが終わるまで残す）
 
-    // ---- 他車（届いたパケット） ----
-    ReplayReceiver m_receiver;     ///< 届いたパケットを、届いた時刻に流す受信元
-    RemoteCarManager m_remoteCars; ///< 他車（本編と同じ。予想の方式の切り替えと、ずれの計測もそのまま使える）
-
-    // ---- 比べる用：補間で描く他車（同じ届いた状態を、予想せずに過去の時刻で補間する） ----
-    std::unordered_map<uint8_t, SnapshotInterpolator> m_interpolators; ///< IDごとの補間
-    bool m_showInterpolated = true;  ///< 補間で描いた他車も描くか
-    int m_interpolationBufferMs = SnapshotInterpolator::DEFAULT_BUFFER_MS; ///< 補間の余裕
-
-    // ---- 相手の画面での自車（送ったパケット） ----
-    std::vector<ReplayPacket> m_sentAsArrivals; ///< 送ったパケットを、送った時刻に「出発した」ものとして並べ直したもの
-    ReplayReceiver m_sentReceiver;   ///< 送ったパケットを、相手に届くまでの時間だけ遅らせて流す受信元
-    RemoteCarManager m_seenLocalCar; ///< 相手の画面に映っていた自車（相手と同じ受信と予想の処理）
-    bool m_showSeenLocalCar = true;  ///< 相手の画面での自車を描くか
-
-    std::vector<RemoteCarState> m_arrivedStates; ///< このフレームに届いた状態（使い回す）
-
-    ReplayItemView m_items; ///< アイテムの箱と、取り合いの出来事の一覧
+    ReplayCarStreams m_carStreams; ///< 他車と、相手の画面での自車（記録した通信を流し直して描く）
+    ReplayItemView m_items;        ///< アイテムの箱と、取り合いの出来事の一覧
 
     ID3D11Device* m_pDevice = nullptr;
     StageManager m_stageManager;
@@ -109,8 +85,6 @@ private:
     bool m_isPaused = false;    ///< 一時停止中か
     int m_speedIndex = 2;       ///< 再生の速さ（SPEEDS の番号。最初は等速）
     int m_cameraIndex = 0;      ///< 0 なら自車、1 からは他車（ID の小さい順）
-    bool m_showGhost = true;    ///< 他車の、届いたままの位置も半透明で描くか
-    bool m_isCarParamsMismatch = false; ///< 記録した時と、今の車の性能が違うか
 
     // ---- 画面 ----
     EditorPanels m_editorPanels; ///< 右の Inspector と、ゲーム画面の下のパネル（タイトル・レースと同じ並び）
@@ -120,13 +94,11 @@ private:
     void InitStage();  ///< 空とコースを読み込む
     void InitCars();   ///< 自車を作る（他車はパケットが届いた時に作る）
     void InitCamera(); ///< 自車を追うカメラを作る
-    void InitNetwork(); ///< 届いたパケットと送ったパケットを、それぞれの受信元に渡す
 
     // ---- 更新 ----
     void HandleInput();                 ///< キーとパッドの操作
     void TogglePause();                 ///< 再生と一時停止を切り替える（最後で止まっていたら最初から）
     void AdvanceTime(float dt);         ///< 再生の時刻を進める
-    void ReceiveNetwork(int32_t nowMs); ///< 今の時刻までに届いたパケットを、他車と「相手の画面での自車」に反映する
     void UpdateVisuals();               ///< 自車と他車を、描く時刻の姿勢にする
     void UpdateCamera(float dt);        ///< 見る車を選び、置き方に合わせてカメラを動かす
 
@@ -141,12 +113,6 @@ private:
     /// @brief カメラで見ている他車（自車を見ている・まだ届いていない・途絶えている時は nullptr）
     const RemoteCarDrive* FindWatchedRemoteCar() const;
 
-    /// @brief 相手の画面での自車（表示していない・まだ届いていない時は nullptr）
-    const RemoteCarDrive* FindSeenLocalCar() const;
-
-    /// @brief その他車を補間で描く姿勢（まだ届いていなければ nullopt）
-    std::optional<TransformData> FindInterpolatedPose(uint8_t id) const;
-
     /// @brief 横・真上のカメラに渡す、見ている車の位置と向き
     InspectionCamera::Subject MakeCameraSubject() const;
 
@@ -157,8 +123,6 @@ private:
     void DrawEditorPanels();     ///< 右の Inspector と下のパネルを描く
     void DrawPlaybackControls(); ///< 再生の操作（Inspector の上に固定）
     void DrawCameraTab();        ///< 見る車・カメラの置き方・表示
-    void DrawPredictionTab();    ///< 他車と、相手の画面での自車の予想の方式・ずれの計測
-    void DrawNetworkTab();       ///< 他車と、相手の画面での自車に足す悪い回線
     void DrawItemTab();          ///< アイテムの取り合いの出来事（「見る」を押されたら、その場面の少し前へ飛ぶ）
 
     /// @brief 今の再生の時刻（GOからのミリ秒）
