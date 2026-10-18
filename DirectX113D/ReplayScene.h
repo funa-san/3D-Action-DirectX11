@@ -5,7 +5,7 @@
  * 自車は記録した物理の結果をなぞる（ReplayCarDrive）。これが「本当の自車」。
  * 他車と「相手の画面に映っていた自車」は、記録したパケットを本編と同じ受信と予想の処理に流し直して描く（ReplayCarStreams）。
  * 本当の自車との差が、回線のせいで相手に見えていたずれそのもの。そのずれを測って出すのは ReplayGapMonitor に任せる。
- * 再生の時刻は自分で持つ（一時停止・スロー・巻き戻しができる）。車の処理は時刻を外から受け取るので、そのまま使える。
+ * 再生の時刻は ReplayClock が持つ（一時停止・スロー）。車の処理は時刻を外から受け取るので、巻き戻しはシーンが流し直して行う。
  * アイテムの箱と取り合いの出来事の一覧は ReplayItemView に任せる（記録から、その時刻の見え方を決める）。
  * 画面の並びはタイトル・レースと同じ（右に Inspector、ゲーム画面の下にパネル）。
  */
@@ -18,6 +18,7 @@
 #include "ReplayCarDrive.h"
 #include "InspectionCamera.h"
 #include "EditorPanels.h"
+#include "ReplayClock.h"
 #include "ReplayCarStreams.h"
 #include "ReplayItemView.h"
 #include "ReplayGapMonitor.h"
@@ -50,7 +51,6 @@ public:
 private:
     static constexpr int32_t SEEK_STEP_MS = 5000;                  ///< ← → で飛ぶ時間
     static constexpr int32_t END_MARGIN_MS = 2000;                 ///< 記録の最後から、さらに流す時間（最後のパケットの先読みも見せる）
-    static constexpr float SPEEDS[] = { 0.25f, 0.5f, 1.0f, 2.0f }; ///< 選べる再生の速さ
 
     ReplayData m_data; ///< 再生する記録（車の受信元はこの中のパケットを指すので、シーンが終わるまで残す）
 
@@ -75,19 +75,15 @@ private:
     DirectX::XMMATRIX m_proj = DirectX::XMMatrixIdentity();
 
     std::map<std::string, TransformData> m_objectTransforms; ///< 車パーツの基準姿勢
-    TransformData m_allOffset;  ///< 車全体の姿勢（大きさだけ使う）
+    TransformData m_allOffset;     ///< 車全体の姿勢（大きさだけ使う）
     CarPartsTransforms m_carParts; ///< 車体と各タイヤの、車の中での姿勢
 
     // ---- 再生 ----
-    double m_timeMs = 0.0;      ///< 再生中の時刻（GOからのミリ秒）
-    int32_t m_startMs = 0;      ///< 記録の最初
-    int32_t m_endMs = 0;        ///< 再生の最後
-    bool m_isPaused = false;    ///< 一時停止中か
-    int m_speedIndex = 2;       ///< 再生の速さ（SPEEDS の番号。最初は等速）
-    int m_cameraIndex = 0;      ///< 0 なら自車、1 からは他車（ID の小さい順）
+    ReplayClock m_clock;   ///< 再生の時計（今の時刻・一時停止・速さ）
+    int m_cameraIndex = 0; ///< 0 なら自車、1 からは他車（ID の小さい順）
 
     // ---- 画面 ----
-    EditorPanels m_editorPanels; ///< 右の Inspector と、ゲーム画面の下のパネル（タイトル・レースと同じ並び）
+    EditorPanels m_editorPanels;   ///< 右の Inspector と、ゲーム画面の下のパネル（タイトル・レースと同じ並び）
     ReplayGapMonitor m_gapMonitor; ///< 下のパネル：見ている車のずれ（数字とグラフ）
 
     // ---- 初期化 ----
@@ -96,11 +92,10 @@ private:
     void InitCamera(); ///< 自車を追うカメラを作る
 
     // ---- 更新 ----
-    void HandleInput();                 ///< キーとパッドの操作
-    void TogglePause();                 ///< 再生と一時停止を切り替える（最後で止まっていたら最初から）
-    void AdvanceTime(float dt);         ///< 再生の時刻を進める
-    void UpdateVisuals();               ///< 自車と他車を、描く時刻の姿勢にする
-    void UpdateCamera(float dt);        ///< 見る車を選び、置き方に合わせてカメラを動かす
+    void HandleInput();          ///< キーとパッドの操作
+    void TogglePause();          ///< 再生と一時停止を切り替える（最後で止まっていたら最初から）
+    void UpdateVisuals();        ///< 自車と他車を、描く時刻の姿勢にする
+    void UpdateCamera(float dt); ///< 見る車を選び、置き方に合わせてカメラを動かす
 
     /**
      * @brief 指定した時刻へ飛ぶ
@@ -125,11 +120,7 @@ private:
     void DrawCameraTab();        ///< 見る車・カメラの置き方・表示
     void DrawItemTab();          ///< アイテムの取り合いの出来事（「見る」を押されたら、その場面の少し前へ飛ぶ）
 
-    /// @brief 今の再生の時刻（GOからのミリ秒）
-    int32_t GetNowMs() const { return static_cast<int32_t>(m_timeMs); }
-
-    /// @brief 今の再生の速さ（一時停止なら 0）
-    float GetPlaybackRate() const { return m_isPaused ? 0.0f : SPEEDS[m_speedIndex]; }
+    int32_t GetNowMs() const { return m_clock.GetNowMs(); }
 
     /// @brief ロビーへ戻る
     void ExitReplay();

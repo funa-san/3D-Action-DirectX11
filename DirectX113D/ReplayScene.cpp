@@ -17,7 +17,6 @@
 #include <imgui.h>
 #include <algorithm>
 #include <cstdio>
-#include <iterator>
 #include <utility>
 
 ReplayScene::ReplayScene(ReplayData data)
@@ -38,9 +37,7 @@ void ReplayScene::Init(ID3D11Device* device)
 
     // 最初から再生する（GO の3秒前から。記録がそれより後から始まっていれば、記録の最初から）
     constexpr int32_t PRE_GO_MS = 3000;
-    m_startMs = (std::max)(m_data.GetStartMs(), -PRE_GO_MS);
-    m_endMs = m_data.GetEndMs() + END_MARGIN_MS;
-    m_timeMs = m_startMs;
+    m_clock.Init((std::max)(m_data.GetStartMs(), -PRE_GO_MS), m_data.GetEndMs() + END_MARGIN_MS);
 
     ParticleSystem::Instance().Clear();
 
@@ -116,13 +113,13 @@ void ReplayScene::Update()
     HandleInput();
     DrawEditorPanels();
 
-    AdvanceTime(dt);
+    m_clock.Advance(dt);
     m_carStreams.Receive(GetNowMs());
     UpdateVisuals();
     UpdateCamera(dt);
 
     // 時間が進んでいる間だけ、ずれをグラフに足す（一時停止中に同じ値が並ばないように）
-    if (!m_isPaused)
+    if (!m_clock.IsPaused())
     {
         m_gapMonitor.Record(MeasureCarGap());
     }
@@ -152,11 +149,11 @@ void ReplayScene::HandleInput()
 
     if (Input::GetKeyTrigger(VK_UP) || Input::GetButtonTrigger(XINPUT_UP))
     {
-        m_speedIndex = (std::min)(m_speedIndex + 1, static_cast<int>(std::size(SPEEDS)) - 1);
+        m_clock.SpeedUp();
     }
     if (Input::GetKeyTrigger(VK_DOWN) || Input::GetButtonTrigger(XINPUT_DOWN))
     {
-        m_speedIndex = (std::max)(m_speedIndex - 1, 0);
+        m_clock.SlowDown();
     }
 
     // 見る車を順に切り替える（自車 → 他車を ID の小さい順 → 自車）
@@ -175,26 +172,12 @@ void ReplayScene::HandleInput()
 
 void ReplayScene::TogglePause()
 {
-    // 最後まで再生して止まっている時は、最初から再生し直す
-    if (m_isPaused && GetNowMs() >= m_endMs)
+    // 最後まで再生して止まっている時は、最初から再生し直す（飛ぶのは車の通信も流し直すのでシーンで行う）
+    if (m_clock.IsStoppedAtEnd())
     {
-        SeekTo(m_startMs);
+        SeekTo(m_clock.GetStartMs());
     }
-    m_isPaused = !m_isPaused;
-}
-
-void ReplayScene::AdvanceTime(float dt)
-{
-    if (m_isPaused) return;
-
-    m_timeMs += static_cast<double>(dt) * 1000.0 * SPEEDS[m_speedIndex];
-
-    // 最後まで来たら止める
-    if (m_timeMs >= m_endMs)
-    {
-        m_timeMs = m_endMs;
-        m_isPaused = true;
-    }
+    m_clock.TogglePause();
 }
 
 void ReplayScene::UpdateVisuals()
@@ -202,7 +185,7 @@ void ReplayScene::UpdateVisuals()
     // 本編と同じく、自車も他車も「今 − 1ステップ」の時刻で描く（そろえないと並びがずれる）
     const int32_t nowMs = GetNowMs();
     m_items.Update(nowMs);
-    m_localDrive->SetDisplayTime(nowMs - static_cast<int32_t>(FixedStepTimer::STEP_MS), GetPlaybackRate());
+    m_localDrive->SetDisplayTime(nowMs - static_cast<int32_t>(FixedStepTimer::STEP_MS), m_clock.GetPlaybackRate());
     m_carStreams.UpdateDisplay(nowMs);
 
     for (auto& obj : m_gameObjects)
@@ -249,14 +232,14 @@ void ReplayScene::UpdateCamera(float dt)
 
 void ReplayScene::SeekTo(int32_t targetMs)
 {
-    targetMs = std::clamp(targetMs, m_startMs, m_endMs);
+    targetMs = m_clock.Clamp(targetMs);
 
     // 戻る時は、他車と相手の画面での自車を最初から作り直す（ずれの計測の履歴も捨てる。集計は残る）
     int32_t fromMs = GetNowMs();
     if (targetMs < fromMs)
     {
         m_carStreams.Restart();
-        fromMs = m_startMs;
+        fromMs = m_clock.GetStartMs();
     }
 
     // 途中も1ステップずつ流す（届いた時刻ごとに当てないと、なめらかにつなぐ補正の起点が変わってしまう）
@@ -265,7 +248,7 @@ void ReplayScene::SeekTo(int32_t targetMs)
         m_carStreams.Receive(t);
     }
 
-    m_timeMs = targetMs;
+    m_clock.SetNowMs(targetMs);
 
     // 飛んだ先とつながらないので、ずれのグラフは消す
     m_gapMonitor.Clear();
@@ -429,9 +412,9 @@ void ReplayScene::DrawEditorPanels()
 void ReplayScene::DrawPlaybackControls()
 {
     const float nowSec = static_cast<float>(GetNowMs()) / 1000.0f;
-    const float startSec = static_cast<float>(m_startMs) / 1000.0f;
-    const float endSec = static_cast<float>(m_endMs) / 1000.0f;
-    ImGui::Text("%s　%.1f 秒 ／ %.1f 秒（GO から）", m_isPaused ? "一時停止" : "再生中", nowSec, endSec);
+    const float startSec = static_cast<float>(m_clock.GetStartMs()) / 1000.0f;
+    const float endSec = static_cast<float>(m_clock.GetEndMs()) / 1000.0f;
+    ImGui::Text("%s　%.1f 秒 ／ %.1f 秒（GO から）", m_clock.IsPaused() ? "一時停止" : "再生中", nowSec, endSec);
 
     float seekSec = nowSec;
     ImGui::PushItemWidth(-1.0f);
@@ -441,14 +424,14 @@ void ReplayScene::DrawPlaybackControls()
     }
     ImGui::PopItemWidth();
 
-    if (ImGui::Button(m_isPaused ? "再生" : "一時停止"))
+    if (ImGui::Button(m_clock.IsPaused() ? "再生" : "一時停止"))
     {
         TogglePause();
     }
     ImGui::SameLine();
     if (ImGui::Button("最初から"))
     {
-        SeekTo(m_startMs);
+        SeekTo(m_clock.GetStartMs());
     }
     ImGui::SameLine();
     if (ImGui::Button("-5秒")) SeekTo(GetNowMs() - SEEK_STEP_MS);
@@ -456,12 +439,12 @@ void ReplayScene::DrawPlaybackControls()
     if (ImGui::Button("+5秒")) SeekTo(GetNowMs() + SEEK_STEP_MS);
 
     ImGui::TextUnformatted("速さ");
-    for (int i = 0; i < static_cast<int>(std::size(SPEEDS)); ++i)
+    for (int i = 0; i < ReplayClock::SPEED_COUNT; ++i)
     {
         ImGui::SameLine();
         char label[16];
-        snprintf(label, sizeof(label), "%.2gx##Speed", SPEEDS[i]);
-        if (ImGui::RadioButton(label, m_speedIndex == i)) m_speedIndex = i;
+        snprintf(label, sizeof(label), "%.2gx##Speed", ReplayClock::SPEEDS[i]);
+        if (ImGui::RadioButton(label, m_clock.GetSpeedIndex() == i)) m_clock.SetSpeedIndex(i);
     }
 
     if (m_carStreams.IsCarParamsMismatch())
@@ -506,7 +489,6 @@ void ReplayScene::DrawItemTab()
     if (const std::optional<int32_t> jumpMs = m_items.DrawGUI(GetNowMs()))
     {
         SeekTo(*jumpMs);
-        m_speedIndex = 0;
-        m_isPaused = false;
+        m_clock.PlayAtSlowest();
     }
 }

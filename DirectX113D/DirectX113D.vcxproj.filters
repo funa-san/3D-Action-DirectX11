@@ -447,6 +447,9 @@
     <ClCompile Include="ReplayCarStreams.cpp">
       <Filter>ソース ファイル\Network\Replay</Filter>
     </ClCompile>
+    <ClCompile Include="ReplayClock.cpp">
+      <Filter>ソース ファイル\Network\Replay</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\imgui\imconfig.h">
@@ -786,6 +789,9 @@
       <Filter>ヘッダー ファイル\Network\Replay</Filter>
     </ClInclude>
     <ClInclude Include="ReplayCarStreams.h">
+      <Filter>ヘッダー ファイル\Network\Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="ReplayClock.h">
       <Filter>ヘッダー ファイル\Network\Replay</Filter>
     </ClInclude>
   </ItemGroup>
