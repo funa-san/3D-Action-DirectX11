@@ -9,11 +9,15 @@
 #include <cstdint>
 #include <cstring>
 #include <cstddef>
+#include <optional>
+#include <string>
+#include <string_view>
 #include <type_traits>
+#include <vector>
 #include "RaceRules.h"
 
  /// @brief 通信仕様のバージョン（パケット定義を変えたら上げる）
-constexpr uint8_t PROTOCOL_VERSION = 12;
+constexpr uint8_t PROTOCOL_VERSION = 13;
 
 /// @brief トークンがまだ無いことを表す値（サーバーは 0 を発行しない）
 constexpr uint32_t NO_SESSION_TOKEN = 0;
@@ -29,6 +33,9 @@ constexpr uint8_t NO_ITEM_WINNER = 0xFF;
 
 /// @brief 操作量（-1〜1）を1バイトで送るときの目盛りの数
 constexpr float INPUT_AXIS_SCALE = 127.0f;
+
+/// @brief サーバーのログ1行に載せる文字数の上限（バイト。長い行は切る）
+constexpr size_t MAX_SERVER_LOG_TEXT = 240;
 
 /// @brief パケットの種類
 enum class PacketType : uint8_t
@@ -50,6 +57,7 @@ enum class PacketType : uint8_t
     ItemClaim = 14,    ///< アイテムの箱に触った (TCP)
     ItemResult = 15,   ///< アイテムの箱を誰が取ったか (TCP)
     ServerEcho = 16,   ///< サーバーが見ている自車（本人にだけ返す） (UDP)
+    ServerLog = 17,    ///< サーバーのコンソールのログ1行（ヘッダーの後ろに文字列が続く。長さは可変） (TCP)
 };
 
 /// @brief 入室を断った理由
@@ -304,4 +312,52 @@ bool TryParsePacket(const char* data, size_t size, T& out)
 
     std::memcpy(&out, data, sizeof(T));
     return true;
+}
+
+/**
+ * @brief サーバーのログ1行をパケットにする（ヘッダーの後ろに文字列をそのまま続ける。終わりの 0 は付けない）
+ * @details
+ * ログの長さは行ごとに違うので、決まった大きさの構造体にせず、ヘッダーの packetSize で長さを伝える（TCP は packetSize で区切っている）。
+ * MAX_SERVER_LOG_TEXT より長い行は切る。UTF-8 の文字の途中で切らないよう、続きのバイト（10xxxxxx）の前まで戻す
+ * @param text ログ1行（改行は含めない）
+ * @return 送るバイト列
+ */
+inline std::vector<char> BuildServerLogPacket(std::string_view text)
+{
+    size_t length = (std::min)(text.size(), MAX_SERVER_LOG_TEXT);
+    while (length < text.size() && length > 0 && (static_cast<unsigned char>(text[length]) & 0xC0) == 0x80)
+    {
+        --length;
+    }
+
+    const PacketHeader header = { PacketType::ServerLog, 0, static_cast<uint16_t>(sizeof(PacketHeader) + length) };
+    std::vector<char> packet(sizeof(PacketHeader) + length);
+    std::memcpy(packet.data(), &header, sizeof(PacketHeader));
+    if (length > 0) std::memcpy(packet.data() + sizeof(PacketHeader), text.data(), length);
+    return packet;
+}
+
+/**
+ * @brief 届いたサーバーのログのパケットから、文字列を取り出す
+ * @details 長さが合わない・長すぎるものは読まない。制御文字は表示が崩れないよう ? にする
+ * @param data 届いたパケット
+ * @param size その大きさ
+ * @return ログ1行（読めなければ nullopt）
+ */
+inline std::optional<std::string> ParseServerLogPacket(const char* data, size_t size)
+{
+    PacketHeader header;
+    if (!TryParsePacket(data, size, header)) return std::nullopt;
+    if (header.type != PacketType::ServerLog || header.packetSize != size) return std::nullopt;
+
+    const size_t length = size - sizeof(PacketHeader);
+    if (length > MAX_SERVER_LOG_TEXT) return std::nullopt;
+
+    std::string text(data + sizeof(PacketHeader), length);
+    for (char& ch : text)
+    {
+        const unsigned char code = static_cast<unsigned char>(ch);
+        if (code < 0x20 || code == 0x7F) ch = '?';
+    }
+    return text;
 }

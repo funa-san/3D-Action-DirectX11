@@ -381,6 +381,12 @@
     <ClCompile Include="NetworkMonitorPanel.cpp">
       <Filter>ソース ファイル\Editor</Filter>
     </ClCompile>
+    <ClCompile Include="ServerLogPanel.cpp">
+      <Filter>ソース ファイル\Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="ServerLogInbox.cpp">
+      <Filter>ソース ファイル\Network\Debug</Filter>
+    </ClCompile>
     <ClCompile Include="LobbyRoom.cpp">
       <Filter>ソース ファイル\Network\Session</Filter>
     </ClCompile>
@@ -709,6 +715,12 @@
     </ClInclude>
     <ClInclude Include="NetworkMonitorPanel.h">
       <Filter>ヘッダー ファイル\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="ServerLogPanel.h">
+      <Filter>ヘッダー ファイル\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="ServerLogInbox.h">
+      <Filter>ヘッダー ファイル\Network\Debug</Filter>
     </ClInclude>
     <ClInclude Include="JsonRead.h">
       <Filter>ヘッダー ファイル\Common</Filter>

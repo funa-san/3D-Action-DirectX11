@@ -70,6 +70,7 @@ void MultiplayerManager::HandleTcpPacket(const std::vector<char>& packetData)
     case PacketType::Countdown:    OnCountdownPacket(packetData);         break;
     case PacketType::RaceResult:   OnRaceResultPacket(packetData);        break;
     case PacketType::ItemResult:   OnItemResultPacket(packetData);        break;
+    case PacketType::ServerLog:    OnServerLogPacket(packetData);         break;
     case PacketType::Heartbeat:    break; // 受信時刻の更新だけで十分
     default:                       break; // 未知の種別は無視する
     }
@@ -172,6 +173,15 @@ void MultiplayerManager::OnItemResultPacket(const std::vector<char>& packetData)
 
     // ゲームの型に直して渡す（時刻はローカル時刻に直してある。反映と表示はゲーム側）
     m_itemOutcomes.push_back(m_itemSync.OnResult(result, GetMyClientId(), m_connection.GetClock(), NetworkClock::NowMs()));
+}
+
+void MultiplayerManager::OnServerLogPacket(const std::vector<char>& packetData)
+{
+    // 長さが合わないものは読まない（文字列の長さはヘッダーの packetSize で決まる）
+    if (std::optional<std::string> line = ParseServerLogPacket(packetData.data(), packetData.size()))
+    {
+        m_serverLog.Add(std::move(*line));
+    }
 }
 
 void MultiplayerManager::OnRaceStarted()

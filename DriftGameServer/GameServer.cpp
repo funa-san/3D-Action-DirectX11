@@ -1,4 +1,4 @@
-#include "GameServer.h"
+﻿#include "GameServer.h"
 
 #include <cstdio>
 #include <iostream>
@@ -20,6 +20,9 @@ namespace
 
 bool GameServer::Init(uint16_t port, std::optional<uint32_t> officialCarParamsHash)
 {
+    // 起動時のログからクライアントにも送れるよう、何かを出す前に std::cout を横取りする
+    m_logTap.Install();
+
     m_port = port;
     if (officialCarParamsHash) m_room.SetOfficialCarParamsHash(*officialCarParamsHash);
 
@@ -38,7 +41,7 @@ void GameServer::Run()
 
         const uint64_t nowMs = GameStateValidator::NowMs();
 
-        // 1. 届いたものを読む
+        // 届いたものを読む
         if (FD_ISSET(m_sockets.GetListenSocket(), &readfds)) AcceptNewClient(nowMs);
         if (FD_ISSET(m_sockets.GetUdpSocket(), &readfds))    m_udp.ReceiveAll(nowMs);
 
@@ -48,11 +51,41 @@ void GameServer::Run()
                 m_match.HandlePacket(session, packet, nowMs);
             });
 
-        // 2. 時間で進む処理（生存確認 → 切断した人の片付け → 試合の進行）
+        // 時間で進む処理（生存確認 → 切断した人の片付け → 試合の進行）
         m_sessions.UpdateTimeouts(nowMs);
         m_udp.LogClockRates(nowMs);
         m_sessions.RemoveClosed([this](const TcpSession& session) { OnSessionClosed(session); });
         m_match.Update(nowMs);
+
+        // このティックで出したログを、入室している人のゲーム画面にも送る
+        ForwardServerLog();
+    }
+}
+
+void GameServer::ForwardServerLog()
+{
+    // 先に、それまでの行を受け取り済みの人へ新しい行を配る
+    const std::vector<std::string> newLines = m_logTap.TakeNewLines();
+    for (const std::string& line : newLines)
+    {
+        const std::vector<char> packet = BuildServerLogPacket(line);
+        for (const auto& session : m_sessions.GetAll())
+        {
+            if (!session->IsJoined() || session->ShouldClose() || !session->HasReceivedLogHistory()) continue;
+            session->SendBytes(packet);
+        }
+    }
+
+    // 入室したばかりの人には、最近の行をまとめて送る（今配った新しい行も、この中に入っている）
+    for (const auto& session : m_sessions.GetAll())
+    {
+        if (!session->IsJoined() || session->ShouldClose() || session->HasReceivedLogHistory()) continue;
+
+        for (const std::string& line : m_logTap.GetHistory())
+        {
+            session->SendBytes(BuildServerLogPacket(line));
+        }
+        session->MarkLogHistorySent();
     }
 }
 

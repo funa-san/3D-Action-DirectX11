@@ -235,6 +235,13 @@ void DebugUIManager::DrawBottomPanelContents()
             LogConsole::Instance().DrawContents();
             ImGui::EndTabItem();
         }
+        // サーバーのコンソールに出ているログ（カウンターストライクのコンソールで、サーバーのメッセージを読むのと同じ）
+        if (ImGui::BeginTabItem("サーバー###ServerLog"))
+        {
+            const bool isOnline = m_multiplayerManager && m_multiplayerManager->IsOnlineMode();
+            m_serverLogPanel.DrawContents(isOnline ? &m_multiplayerManager->GetServerLog() : nullptr);
+            ImGui::EndTabItem();
+        }
         ImGui::EndTabBar();
     }
 }

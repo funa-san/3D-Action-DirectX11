@@ -10,6 +10,7 @@
  * - ProgressTrail   : 中継した座標の進行度の履歴（アイテムの請求を確かめる。通信を知らない）
  * - MatchController : 試合に関わる TCP のやり取り（アイテムの取り合いも）と、GO・着順・退出の通知
  * - UdpRelay        : UDP の本人確認・Ping への返事・車の状態の検証と中継
+ * - ServerLogTap    : コンソールに出したログを行ごとにためる（入室した人のゲーム画面にも送る）
  */
 #pragma once
 #include <winsock2.h>
@@ -19,6 +20,7 @@
 #include "MatchController.h"
 #include "MatchRoom.h"
 #include "ProgressTrail.h"
+#include "ServerLogTap.h"
 #include "ServerSockets.h"
 #include "UdpRelay.h"
 
@@ -48,7 +50,10 @@ private:
     uint16_t m_port = 0;
 
     // メンバーは宣言した順に作られ、逆の順に壊される。
-    // ソケット（Winsock）を最初に作って最後に壊すので、接続を全部閉じてから WSACleanup される
+    // ログの横取りを一番先に作って一番後に壊すので、ほかの担当が壊れる時に出すログも元のコンソールに残る
+    ServerLogTap m_logTap;                                    ///< コンソールに出したログ（クライアントにも送る）
+
+    // ソケット（Winsock）をその次に作って、その前に壊すので、接続を全部閉じてから WSACleanup される
     ServerSockets m_sockets;                                  ///< Winsock とソケット
     ClientSessions m_sessions;                                ///< 接続中の人の一覧
     MatchRoom m_room;                                         ///< 部屋と試合の状態
@@ -68,4 +73,10 @@ private:
 
     void AcceptNewClient(uint64_t nowMs);            ///< 新しい TCP 接続を受け取り、一覧に加える
     void OnSessionClosed(const TcpSession& session); ///< 切断した人を部屋と UDP から外す
+
+    /**
+     * @brief コンソールに出したログを、入室している人へ送る
+     * @details 入室したばかりの人には、まずそれまでの最近の行を送る（新しい行と重ならないよう、先に新しい行を配ってから）
+     */
+    void ForwardServerLog();
 };

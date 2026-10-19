@@ -10,6 +10,7 @@
 #include "TimeManager.h"
 #include "EditorPanels.h"
 #include "NetworkMonitorPanel.h"
+#include "ServerLogPanel.h"
 
 #include <d3d11.h>
 #include <string>
@@ -40,9 +41,10 @@ private:
 
     EditorPanels m_editorPanels;          ///< 右側のパネルと、ゲーム画面の下のパネル
     NetworkMonitorPanel m_networkMonitor; ///< ゲーム画面の下の通信モニター
+    ServerLogPanel m_serverLogPanel;      ///< ゲーム画面の下の、サーバーのコンソールのログ
 
     /**
-     * @brief ゲーム画面の下のパネルの中身（通信モニターとログをタブで切り替える）
+     * @brief ゲーム画面の下のパネルの中身（通信モニター・ログ・サーバーのログをタブで切り替える）
      */
     void DrawBottomPanelContents();
 

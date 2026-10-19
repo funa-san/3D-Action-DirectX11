@@ -66,6 +66,13 @@ public:
         QueueSend(reinterpret_cast<const char*>(&packet), sizeof(T));
     }
 
+    /// @brief 組み立て済みのバイト列を送る（サーバーのログのように、長さが決まっていないパケット用）
+    void SendBytes(const std::vector<char>& bytes) { QueueSend(bytes.data(), bytes.size()); }
+
+    // --- サーバーのログ ---
+    bool HasReceivedLogHistory() const { return m_hasReceivedLogHistory; } ///< それまでのログをもう送ったか
+    void MarkLogHistorySent() { m_hasReceivedLogHistory = true; }          ///< それまでのログを送った
+
     /**
      * @brief 送信キューをOSへ渡せるだけ渡す（残りは書き込み可能になってから送る）
      */
@@ -85,6 +92,7 @@ private:
     uint32_t m_sessionToken = NO_SESSION_TOKEN; ///< UDPで本人だと確かめるためのトークン
     bool m_isJoined = false;
     bool m_shouldClose = false;
+    bool m_hasReceivedLogHistory = false;       ///< 入室した後、それまでのサーバーのログを送ったか
 
     uint64_t m_connectedMs;
     uint64_t m_lastRecvMs;

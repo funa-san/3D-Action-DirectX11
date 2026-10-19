@@ -10,6 +10,7 @@
  * - SenderDeadReckoning : 受け手と同じ外挿を自分でも走らせ、受け手の画面での外れを測る
  * - ItemSync            : アイテムの請求をパケットにして預かり、サーバーの結果をゲームの型に直す
  * - ServerViewSync      : サーバーから返ってきた「サーバーが見ている自車」を預かり、ゲームの型に直す
+ * - ServerLogInbox      : サーバーのコンソールから届いたログをためる（画面の「サーバー」タブで読む）
  * このクラスに残るのは、TCPの振り分け・レースの進行（開始・GOの時刻・ゴール報告・着順）・自車の送信。
  * 接続とロビーはTCP、座標同期はUDP。入室・開始・GOの時刻・着順はサーバーが決める。
  * 描画は知らない。他車の GameObject と表示はゲーム側（RemoteCarManager）が持つ
@@ -30,6 +31,7 @@
 #include "ItemOutcome.h"
 #include "ServerViewSync.h"
 #include "ServerView.h"
+#include "ServerLogInbox.h"
 
 #include <cstdint>
 #include <optional>
@@ -192,6 +194,9 @@ public:
     /// @brief 自車の状態をサーバーに弾かれたと知らされた回数
     int GetServerRejectedCount() const { return m_serverView.GetRejectedCount(); }
 
+    /// @brief サーバーのコンソールから届いたログ（入室してから。IP アドレスはサーバー側で伏せてある）
+    const ServerLogInbox& GetServerLog() const { return m_serverLog; }
+
     /// @brief 自分のスタートグリッド番号（0〜3）
     int GetMyGridIndex() const;
 
@@ -249,6 +254,9 @@ private:
     // ---- サーバーの見え方 ----
     ServerViewSync m_serverView;                  ///< サーバーが見ている自車（返ってきた知らせ）
 
+    // ---- サーバーのログ ----
+    ServerLogInbox m_serverLog;                   ///< サーバーのコンソールから届いたログ
+
     /// 最後に送った自車の状態（デバッグの改ざんテストで、本物をもとに1か所だけ変えて送るため）
     PacketCarUpdate m_lastSentCarUpdate{};
 
@@ -261,6 +269,7 @@ private:
     void OnCountdownPacket(const std::vector<char>& packetData);  ///< GOの時刻の通知
     void OnRaceResultPacket(const std::vector<char>& packetData); ///< 確定した着順
     void OnItemResultPacket(const std::vector<char>& packetData); ///< アイテムの取り合いの結果
+    void OnServerLogPacket(const std::vector<char>& packetData);  ///< サーバーのコンソールのログ1行
     void SendDueItemClaims();                                     ///< 送る時刻が来たアイテムの請求を送る
     void OnRaceStarted();                                         ///< 開始通知を受けた時の初期化
 
