@@ -6,8 +6,6 @@
 #include "ModelFactory.h"
 #include "SkyBoxComponent.h"
 #include "CarFactory.h"
-#include "CarController.h"
-#include "CarPhysics.h"
 #include "FixedStepTimer.h"
 #include "MultiplayerManager.h"
 #include "LightingManager.h"
@@ -18,16 +16,8 @@
 
 #include <imgui.h>
 #include <algorithm>
-#include <cmath>
 #include <cstdio>
-#include <iterator>
 #include <utility>
-
-namespace
-{
-    /// 「相手に届くまでの時間」のスライダーの上限
-    constexpr int MAX_SENT_DELAY_MS = 500;
-}
 
 ReplayScene::ReplayScene(ReplayData data)
     : m_data(std::move(data))
@@ -42,14 +32,12 @@ void ReplayScene::Init(ID3D11Device* device)
     InitStage();
     InitCars();
     InitCamera();
-    InitNetwork();
+    m_carStreams.Init(m_pDevice, m_data, m_allOffset.scale, m_carParts);
     m_items.Init(m_pDevice, m_stageManager, m_data.itemEvents, m_data.myClientId);
 
     // 最初から再生する（GO の3秒前から。記録がそれより後から始まっていれば、記録の最初から）
     constexpr int32_t PRE_GO_MS = 3000;
-    m_startMs = (std::max)(m_data.GetStartMs(), -PRE_GO_MS);
-    m_endMs = m_data.GetEndMs() + END_MARGIN_MS;
-    m_timeMs = m_startMs;
+    m_clock.Init((std::max)(m_data.GetStartMs(), -PRE_GO_MS), m_data.GetEndMs() + END_MARGIN_MS);
 
     ParticleSystem::Instance().Clear();
 
@@ -105,35 +93,6 @@ void ReplayScene::InitCamera()
     m_cameraComp->SnapToTarget();
 }
 
-void ReplayScene::InitNetwork()
-{
-    // 予想に使う車の性能（本編と同じファイルを読む。他車も、相手の画面での自車も同じ値で予想する）
-    CarPhysicsParams carParams;
-    CarPhysics::LoadParams(CarPhysics::CONFIG_PATH, carParams);
-    m_remoteCars.SetCarParams(carParams);
-    m_seenLocalCar.SetCarParams(carParams);
-
-    // 記録した時と性能が違うと、物理の予想は記録した時と同じ動きにならない（再生はできるので、知らせるだけ）
-    m_isCarParamsMismatch = (CarPhysics::HashParams(carParams) != m_data.carParamsHash);
-
-    // 他車：届いたパケットを、本物の回線で届いた時刻のまま流す
-    m_receiver.Init(m_data.packets, m_data.goServerMs);
-
-    // 相手の画面での自車：送ったパケットを、送った時刻に出発させ、相手に届くまでの時間だけ遅らせて流す
-    // 相手の回線は分からないので、届くまでの時間は自分の RTT（自分→サーバー と サーバー→相手 が同じくらいとみなす）を目安にする
-    m_sentAsArrivals.clear();
-    m_sentAsArrivals.reserve(m_data.sentPackets.size());
-    for (const ReplaySentPacket& sent : m_data.sentPackets)
-    {
-        m_sentAsArrivals.push_back({ sent.sentMs, sent.packet });
-    }
-    m_sentReceiver.Init(m_sentAsArrivals, m_data.goServerMs);
-    m_sentReceiver.SetBaseDelayMs(static_cast<int>(m_data.rttMs));
-
-    // 送ったパケットが無い記録（ソロのレース）では出さない
-    m_showSeenLocalCar = !m_sentAsArrivals.empty();
-}
-
 // --------------------------------------------------------
 // 更新
 // --------------------------------------------------------
@@ -154,13 +113,13 @@ void ReplayScene::Update()
     HandleInput();
     DrawEditorPanels();
 
-    AdvanceTime(dt);
-    ReceiveNetwork(GetNowMs());
+    m_clock.Advance(dt);
+    m_carStreams.Receive(GetNowMs());
     UpdateVisuals();
     UpdateCamera(dt);
 
     // 時間が進んでいる間だけ、ずれをグラフに足す（一時停止中に同じ値が並ばないように）
-    if (!m_isPaused)
+    if (!m_clock.IsPaused())
     {
         m_gapMonitor.Record(MeasureCarGap());
     }
@@ -190,17 +149,17 @@ void ReplayScene::HandleInput()
 
     if (Input::GetKeyTrigger(VK_UP) || Input::GetButtonTrigger(XINPUT_UP))
     {
-        m_speedIndex = (std::min)(m_speedIndex + 1, static_cast<int>(std::size(SPEEDS)) - 1);
+        m_clock.SpeedUp();
     }
     if (Input::GetKeyTrigger(VK_DOWN) || Input::GetButtonTrigger(XINPUT_DOWN))
     {
-        m_speedIndex = (std::max)(m_speedIndex - 1, 0);
+        m_clock.SlowDown();
     }
 
     // 見る車を順に切り替える（自車 → 他車を ID の小さい順 → 自車）
     if (Input::GetKeyTrigger(VK_TAB) || Input::GetButtonTrigger(XINPUT_X))
     {
-        const int targetCount = 1 + static_cast<int>(m_receiver.GetCarIds().size());
+        const int targetCount = 1 + static_cast<int>(m_carStreams.GetCarIds().size());
         m_cameraIndex = (m_cameraIndex + 1) % targetCount;
     }
 
@@ -213,45 +172,12 @@ void ReplayScene::HandleInput()
 
 void ReplayScene::TogglePause()
 {
-    // 最後まで再生して止まっている時は、最初から再生し直す
-    if (m_isPaused && GetNowMs() >= m_endMs)
+    // 最後まで再生して止まっている時は、最初から再生し直す（飛ぶのは車の通信も流し直すのでシーンで行う）
+    if (m_clock.IsStoppedAtEnd())
     {
-        SeekTo(m_startMs);
+        SeekTo(m_clock.GetStartMs());
     }
-    m_isPaused = !m_isPaused;
-}
-
-void ReplayScene::AdvanceTime(float dt)
-{
-    if (m_isPaused) return;
-
-    m_timeMs += static_cast<double>(dt) * 1000.0 * SPEEDS[m_speedIndex];
-
-    // 最後まで来たら止める
-    if (m_timeMs >= m_endMs)
-    {
-        m_timeMs = m_endMs;
-        m_isPaused = true;
-    }
-}
-
-void ReplayScene::ReceiveNetwork(int32_t nowMs)
-{
-    // 他車：記録したパケットを本編と同じ受信の処理に流し、届いた状態を本編と同じ他車の処理に渡す
-    m_arrivedStates.clear();
-    m_receiver.Receive(nowMs, m_arrivedStates);
-    m_remoteCars.ApplyStates(m_arrivedStates, m_receiver.GetConditions(), m_pDevice, m_allOffset.scale, m_carParts);
-
-    // 比べる用：同じ届いた状態を、補間の方にも渡す（入力は同じで、描き方だけが違う）
-    for (const RemoteCarState& state : m_arrivedStates)
-    {
-        m_interpolators[state.clientId].AddSnapshot(state);
-    }
-
-    // 相手の画面での自車：送ったパケットを、相手と同じ受信と予想の処理に流す
-    m_arrivedStates.clear();
-    m_sentReceiver.Receive(nowMs, m_arrivedStates);
-    m_seenLocalCar.ApplyStates(m_arrivedStates, m_sentReceiver.GetConditions(), m_pDevice, m_allOffset.scale, m_carParts);
+    m_clock.TogglePause();
 }
 
 void ReplayScene::UpdateVisuals()
@@ -259,16 +185,8 @@ void ReplayScene::UpdateVisuals()
     // 本編と同じく、自車も他車も「今 − 1ステップ」の時刻で描く（そろえないと並びがずれる）
     const int32_t nowMs = GetNowMs();
     m_items.Update(nowMs);
-    m_localDrive->SetDisplayTime(nowMs - static_cast<int32_t>(FixedStepTimer::STEP_MS), GetPlaybackRate());
-    m_remoteCars.UpdateDisplay(static_cast<uint32_t>(nowMs));
-    m_seenLocalCar.UpdateDisplay(static_cast<uint32_t>(nowMs));
-
-    // 補間も同じ「今 − 1ステップ」を基準にする（再生の時刻 + GOのサーバー時刻 = 記録した時のサーバー時刻）
-    const uint32_t renderServerMs = static_cast<uint32_t>(nowMs - static_cast<int32_t>(FixedStepTimer::STEP_MS)) + m_data.goServerMs;
-    for (auto& [id, interpolator] : m_interpolators)
-    {
-        interpolator.Update(renderServerMs, m_interpolationBufferMs);
-    }
+    m_localDrive->SetDisplayTime(nowMs - static_cast<int32_t>(FixedStepTimer::STEP_MS), m_clock.GetPlaybackRate());
+    m_carStreams.UpdateDisplay(nowMs);
 
     for (auto& obj : m_gameObjects)
     {
@@ -314,27 +232,23 @@ void ReplayScene::UpdateCamera(float dt)
 
 void ReplayScene::SeekTo(int32_t targetMs)
 {
-    targetMs = std::clamp(targetMs, m_startMs, m_endMs);
+    targetMs = m_clock.Clamp(targetMs);
 
     // 戻る時は、他車と相手の画面での自車を最初から作り直す（ずれの計測の履歴も捨てる。集計は残る）
     int32_t fromMs = GetNowMs();
     if (targetMs < fromMs)
     {
-        m_receiver.Restart();
-        m_remoteCars.Clear();
-        m_sentReceiver.Restart();
-        m_seenLocalCar.Clear();
-        m_interpolators.clear();
-        fromMs = m_startMs;
+        m_carStreams.Restart();
+        fromMs = m_clock.GetStartMs();
     }
 
     // 途中も1ステップずつ流す（届いた時刻ごとに当てないと、なめらかにつなぐ補正の起点が変わってしまう）
     for (int32_t t = fromMs; t < targetMs; t += static_cast<int32_t>(FixedStepTimer::STEP_MS))
     {
-        ReceiveNetwork(t);
+        m_carStreams.Receive(t);
     }
 
-    m_timeMs = targetMs;
+    m_clock.SetNowMs(targetMs);
 
     // 飛んだ先とつながらないので、ずれのグラフは消す
     m_gapMonitor.Clear();
@@ -355,31 +269,7 @@ const RemoteCarDrive* ReplayScene::FindWatchedRemoteCar() const
 {
     if (m_cameraIndex <= 0) return nullptr;
 
-    const uint8_t id = m_receiver.GetCarIds()[m_cameraIndex - 1];
-    const auto& cars = m_remoteCars.GetCars();
-    const auto it = cars.find(id);
-    if (it == cars.end() || it->second.drive->IsTimeout()) return nullptr;
-    return it->second.drive;
-}
-
-const RemoteCarDrive* ReplayScene::FindSeenLocalCar() const
-{
-    if (!m_showSeenLocalCar) return nullptr;
-
-    const auto& cars = m_seenLocalCar.GetCars();
-    const auto it = cars.find(m_data.myClientId);
-    if (it == cars.end() || it->second.drive->IsTimeout()) return nullptr;
-    return it->second.drive;
-}
-
-std::optional<TransformData> ReplayScene::FindInterpolatedPose(uint8_t id) const
-{
-    const auto it = m_interpolators.find(id);
-    if (it == m_interpolators.end() || !it->second.GetPose()) return std::nullopt;
-
-    TransformData pose = *it->second.GetPose();
-    pose.scale = m_allOffset.scale;
-    return pose;
+    return m_carStreams.FindRemoteCar(m_carStreams.GetCarIds()[m_cameraIndex - 1]);
 }
 
 InspectionCamera::Subject ReplayScene::MakeCameraSubject() const
@@ -393,7 +283,7 @@ InspectionCamera::Subject ReplayScene::MakeCameraSubject() const
         subject.courseDeg = ReplayGapMonitor::ToCourseDeg(drive->GetVelX(), drive->GetVelZ(), drive->GetRotY());
 
         // 届いたままの位置を出している時は、それも画面に入れる
-        if (m_showGhost && !drive->IsFinished())
+        if (m_carStreams.IsGhostVisible() && !drive->IsFinished())
         {
             const TransformData ghost = drive->GetReceivedPose();
             subject.hasGhost = true;
@@ -407,7 +297,7 @@ InspectionCamera::Subject ReplayScene::MakeCameraSubject() const
     subject.courseDeg = ReplayGapMonitor::ToCourseDeg(frame.velX, frame.velZ, frame.rotY);
 
     // 相手の画面での自車も画面に入れる
-    if (const RemoteCarDrive* seen = FindSeenLocalCar())
+    if (const RemoteCarDrive* seen = m_carStreams.FindSeenLocalCar())
     {
         subject.hasGhost = true;
         subject.ghostPosition = seen->GetOwner()->GetPos();
@@ -420,15 +310,14 @@ std::optional<ReplayGapMonitor::CarGap> ReplayScene::MeasureCarGap() const
     // 他車：届いたままの位置から、予想した位置まで（補間で描いた位置とも比べる）
     if (const RemoteCarDrive* drive = FindWatchedRemoteCar())
     {
-        const auto it = m_interpolators.find(drive->GetId());
-        const SnapshotInterpolator* interpolator = (it != m_interpolators.end()) ? &it->second : nullptr;
-        return ReplayGapMonitor::MeasureRemote(*drive, interpolator, m_interpolationBufferMs);
+        return ReplayGapMonitor::MeasureRemote(*drive, m_carStreams.FindInterpolator(drive->GetId()),
+            m_carStreams.GetInterpolationBufferMs());
     }
 
     // 自車：本当の位置（記録）から、相手の画面に映っていた位置まで
     if (m_cameraIndex == 0)
     {
-        if (const RemoteCarDrive* seen = FindSeenLocalCar())
+        if (const RemoteCarDrive* seen = m_carStreams.FindSeenLocalCar())
         {
             return ReplayGapMonitor::MeasureLocal(m_localDrive->GetDisplayedFrame(), *seen, m_data.myClientId);
         }
@@ -450,29 +339,13 @@ void ReplayScene::Draw(ID3D11DeviceContext* context)
     }
 
     // 他車（届いたままの位置のゴーストも、本編と同じ描き方）
-    m_remoteCars.Draw(context, m_view, m_proj, m_showGhost);
+    m_carStreams.DrawRemoteCars(context, m_view, m_proj);
 
     // アイテムの箱（少し透けるので、不透明な物体の後に描く）
     m_items.Draw(context, m_view, m_proj, GetNowMs());
 
-    // 比べる用：補間で描いた他車（同じ車のモデルで、別の姿勢を半透明で描く）
-    if (m_showInterpolated)
-    {
-        for (const auto& [id, car] : m_remoteCars.GetCars())
-        {
-            if (car.drive->IsTimeout() || car.drive->IsFinished()) continue;
-            if (const std::optional<TransformData> pose = FindInterpolatedPose(id))
-            {
-                car.model->DrawPose(context, m_view, m_proj, *pose, INTERPOLATED_ALPHA);
-            }
-        }
-    }
-
-    // 相手の画面に映っていた自車
-    if (m_showSeenLocalCar)
-    {
-        m_seenLocalCar.Draw(context, m_view, m_proj, false, SEEN_CAR_ALPHA);
-    }
+    // 比べる用：補間で描いた他車と、相手の画面に映っていた自車（どちらも半透明なので最後に描く）
+    m_carStreams.DrawComparisons(context, m_view, m_proj);
 }
 
 // --------------------------------------------------------
@@ -501,12 +374,12 @@ void ReplayScene::DrawEditorPanels()
         }
         if (ImGui::BeginTabItem("予想###ReplayPrediction"))
         {
-            DrawPredictionTab();
+            m_carStreams.DrawPredictionGUI();
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("悪い回線###ReplayImpairment"))
         {
-            DrawNetworkTab();
+            m_carStreams.DrawNetworkGUI();
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("アイテム###ReplayItems"))
@@ -539,9 +412,9 @@ void ReplayScene::DrawEditorPanels()
 void ReplayScene::DrawPlaybackControls()
 {
     const float nowSec = static_cast<float>(GetNowMs()) / 1000.0f;
-    const float startSec = static_cast<float>(m_startMs) / 1000.0f;
-    const float endSec = static_cast<float>(m_endMs) / 1000.0f;
-    ImGui::Text("%s　%.1f 秒 ／ %.1f 秒（GO から）", m_isPaused ? "一時停止" : "再生中", nowSec, endSec);
+    const float startSec = static_cast<float>(m_clock.GetStartMs()) / 1000.0f;
+    const float endSec = static_cast<float>(m_clock.GetEndMs()) / 1000.0f;
+    ImGui::Text("%s　%.1f 秒 ／ %.1f 秒（GO から）", m_clock.IsPaused() ? "一時停止" : "再生中", nowSec, endSec);
 
     float seekSec = nowSec;
     ImGui::PushItemWidth(-1.0f);
@@ -551,14 +424,14 @@ void ReplayScene::DrawPlaybackControls()
     }
     ImGui::PopItemWidth();
 
-    if (ImGui::Button(m_isPaused ? "再生" : "一時停止"))
+    if (ImGui::Button(m_clock.IsPaused() ? "再生" : "一時停止"))
     {
         TogglePause();
     }
     ImGui::SameLine();
     if (ImGui::Button("最初から"))
     {
-        SeekTo(m_startMs);
+        SeekTo(m_clock.GetStartMs());
     }
     ImGui::SameLine();
     if (ImGui::Button("-5秒")) SeekTo(GetNowMs() - SEEK_STEP_MS);
@@ -566,15 +439,15 @@ void ReplayScene::DrawPlaybackControls()
     if (ImGui::Button("+5秒")) SeekTo(GetNowMs() + SEEK_STEP_MS);
 
     ImGui::TextUnformatted("速さ");
-    for (int i = 0; i < static_cast<int>(std::size(SPEEDS)); ++i)
+    for (int i = 0; i < ReplayClock::SPEED_COUNT; ++i)
     {
         ImGui::SameLine();
         char label[16];
-        snprintf(label, sizeof(label), "%.2gx##Speed", SPEEDS[i]);
-        if (ImGui::RadioButton(label, m_speedIndex == i)) m_speedIndex = i;
+        snprintf(label, sizeof(label), "%.2gx##Speed", ReplayClock::SPEEDS[i]);
+        if (ImGui::RadioButton(label, m_clock.GetSpeedIndex() == i)) m_clock.SetSpeedIndex(i);
     }
 
-    if (m_isCarParamsMismatch)
+    if (m_carStreams.IsCarParamsMismatch())
     {
         ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.0f, 1.0f), "記録した時と車の性能が違います（物理の予想が記録した時と変わります）");
     }
@@ -585,7 +458,7 @@ void ReplayScene::DrawCameraTab()
     // ---- 見る車 ----
     ImGui::SeparatorText("見る車");
     if (ImGui::RadioButton("自車##Watch", m_cameraIndex == 0)) m_cameraIndex = 0;
-    const std::vector<uint8_t>& remoteIds = m_receiver.GetCarIds();
+    const std::vector<uint8_t>& remoteIds = m_carStreams.GetCarIds();
     for (int i = 0; i < static_cast<int>(remoteIds.size()); ++i)
     {
         ImGui::SameLine();
@@ -606,76 +479,8 @@ void ReplayScene::DrawCameraTab()
     ImGui::SeparatorText("カメラの置き方");
     m_inspectionCamera.DrawGUI();
 
-    // ---- 表示 ----
-    ImGui::SeparatorText("表示");
-    if (!m_sentAsArrivals.empty())
-    {
-        ImGui::Checkbox("相手の画面での自車を表示", &m_showSeenLocalCar);
-        ImGui::TextDisabled("濃い車が本当の自車、薄い車が相手の画面に映っていた自車です");
-    }
-    ImGui::Checkbox("他車の、届いたままの位置を表示（ゴースト）", &m_showGhost);
-    ImGui::TextDisabled("他車は、一番薄い車が届いたままの位置（過去）、濃い車がデッドレコニングで予想した今の位置です");
-
-    // ---- 比べる用：補間 ----
-    ImGui::SeparatorText("比べる：補間で描くと");
-    ImGui::Checkbox("補間で描いた他車を表示", &m_showInterpolated);
-    ImGui::TextDisabled("少し薄い車が、届いた位置の間を過去の時刻で補間した位置です（予想しないので外れないが、いつも遅れる）");
-
-    ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.55f);
-    ImGui::SliderInt("補間の余裕 (ms)", &m_interpolationBufferMs, 0, MAX_INTERPOLATION_BUFFER_MS);
-    ImGui::PopItemWidth();
-    ImGui::TextDisabled("小さくすると今に近づくが、次のパケットが間に合わず止まって待つ回数が増えます（送る間隔は約 33ms）");
-}
-
-void ReplayScene::DrawPredictionTab()
-{
-    ImGui::TextDisabled("巻き戻すと、ずれの計測が重なります。測る時は最初から通して再生してください");
-
-    // 他車の予想（本編と同じ設定画面。切り替えると、同じ通信のまま見え方が変わる）
-    if (ImGui::CollapsingHeader("他車", ImGuiTreeNodeFlags_DefaultOpen))
-    {
-        ImGui::PushID("RemoteCars");
-        m_remoteCars.DrawDebugGUI();
-        ImGui::PopID();
-    }
-
-    // 相手の画面での自車の予想（相手が使っていた方式に合わせる）
-    if (!m_sentAsArrivals.empty() && ImGui::CollapsingHeader("相手の画面での自車"))
-    {
-        ImGui::PushID("SeenLocalCar");
-        m_seenLocalCar.DrawDebugGUI();
-        ImGui::PopID();
-    }
-}
-
-void ReplayScene::DrawNetworkTab()
-{
-    // ---- 他車 ----
-    ImGui::SeparatorText("他車（届いたパケットに足す）");
-    ImGui::TextDisabled("記録は本物の回線で届いたままです。ここで足した分だけ悪くなります");
-    ImGui::PushID("RemoteNetwork");
-    m_receiver.DrawGUI();
-    ImGui::PopID();
-
-    // ---- 相手の画面での自車 ----
-    if (m_sentAsArrivals.empty()) return;
-
-    ImGui::Spacing();
-    ImGui::SeparatorText("相手の画面での自車（送ったパケットに足す）");
-
-    int baseDelayMs = m_sentReceiver.GetBaseDelayMs();
-    ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.55f);
-    if (ImGui::SliderInt("相手に届くまでの時間 (ms)", &baseDelayMs, 0, MAX_SENT_DELAY_MS))
-    {
-        m_sentReceiver.SetBaseDelayMs(baseDelayMs);
-    }
-    ImGui::PopItemWidth();
-    ImGui::TextDisabled("記録した RTT は %u ms です。相手の回線は分からないので、自分の RTT と同じくらいとみなした目安です（変えたら、最初から再生すると全体に効きます）",
-        m_data.rttMs);
-
-    ImGui::PushID("SentNetwork");
-    m_sentReceiver.DrawGUI();
-    ImGui::PopID();
+    // ---- 表示（どの車を描くかと、補間の余裕） ----
+    m_carStreams.DrawDisplayGUI();
 }
 
 void ReplayScene::DrawItemTab()
@@ -684,7 +489,6 @@ void ReplayScene::DrawItemTab()
     if (const std::optional<int32_t> jumpMs = m_items.DrawGUI(GetNowMs()))
     {
         SeekTo(*jumpMs);
-        m_speedIndex = 0;
-        m_isPaused = false;
+        m_clock.PlayAtSlowest();
     }
 }
