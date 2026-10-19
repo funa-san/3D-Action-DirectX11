@@ -9,6 +9,7 @@
  * - CarSendScheduler    : 自車の状態をいつ送るか（決まった間隔・操作が変わった瞬間・受け手の画面での外れ）
  * - SenderDeadReckoning : 受け手と同じ外挿を自分でも走らせ、受け手の画面での外れを測る
  * - ItemSync            : アイテムの請求をパケットにして預かり、サーバーの結果をゲームの型に直す
+ * - ServerViewSync      : サーバーから返ってきた「サーバーが見ている自車」を預かり、ゲームの型に直す
  * このクラスに残るのは、TCPの振り分け・レースの進行（開始・GOの時刻・ゴール報告・着順）・自車の送信。
  * 接続とロビーはTCP、座標同期はUDP。入室・開始・GOの時刻・着順はサーバーが決める。
  * 描画は知らない。他車の GameObject と表示はゲーム側（RemoteCarManager）が持つ
@@ -27,6 +28,8 @@
 #include "SenderDeadReckoning.h"
 #include "ItemSync.h"
 #include "ItemOutcome.h"
+#include "ServerViewSync.h"
+#include "ServerView.h"
 
 #include <cstdint>
 #include <optional>
@@ -182,6 +185,13 @@ public:
     /// @brief アイテムの請求の記録（通信モニターに出す）
     const ItemSync& GetItemSync() const { return m_itemSync; }
 
+    // ---- サーバーの見え方 ----
+    /// @brief サーバーが見ている自車（最後に受け付けた状態と、弾かれたか。まだ届いていなければ nullopt）
+    const std::optional<ServerView>& GetServerView() const { return m_serverView.GetLatest(); }
+
+    /// @brief 自車の状態をサーバーに弾かれたと知らされた回数
+    int GetServerRejectedCount() const { return m_serverView.GetRejectedCount(); }
+
     /// @brief 自分のスタートグリッド番号（0〜3）
     int GetMyGridIndex() const;
 
@@ -235,6 +245,9 @@ private:
     ItemSync m_itemSync;                          ///< アイテムの請求と結果
     std::vector<ItemOutcome> m_itemOutcomes;      ///< このフレームに届いた取り合いの結果
     std::vector<PacketItemClaim> m_dueItemClaims; ///< 送る時刻が来た請求（毎フレーム使い回す）
+
+    // ---- サーバーの見え方 ----
+    ServerViewSync m_serverView;                  ///< サーバーが見ている自車（返ってきた知らせ）
 
     /// 最後に送った自車の状態（デバッグの改ざんテストで、本物をもとに1か所だけ変えて送るため）
     PacketCarUpdate m_lastSentCarUpdate{};

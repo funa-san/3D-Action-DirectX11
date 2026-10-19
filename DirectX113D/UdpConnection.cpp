@@ -142,6 +142,16 @@ void UdpConnection::DispatchDatagram(const char* data, size_t size, ReceivedPack
         break;
     }
 
+    case PacketType::ServerEcho:
+    {
+        PacketServerEcho echo;
+        if (TryParsePacket(data, size, echo))
+        {
+            out.serverEchoes.push_back(echo);
+        }
+        break;
+    }
+
     default:
         // 未知の種別は無視する（新しいパケットが増えても古いクライアントが壊れないように）
         break;
