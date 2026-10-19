@@ -116,8 +116,13 @@ void UdpRelay::RelayCarUpdate(uint8_t senderId, const char* data, size_t size, u
         {
             std::cout << "[Anti-Cheat] Rejected suspicious CarUpdate from client " << static_cast<int>(senderId) << ".\n";
         }
+
+        // 弾いたことも本人に返す（サーバーが見ている車は、最後に受け付けた位置で止まって見える）
+        SendViewEcho(senderId, update, false, nowMs);
         return;
     }
+
+    SendViewEcho(senderId, update, true, nowMs);
 
     // 進行度は未完走の順位付けと、ゴール報告の確認に使う（受信時刻も一緒に渡す）
     m_room.UpdateProgress(senderId, update.raceProgress, nowMs);
@@ -130,6 +135,15 @@ void UdpRelay::RelayCarUpdate(uint8_t senderId, const char* data, size_t size, u
     update.sessionToken = NO_SESSION_TOKEN;
     SendToAllExcept(&update, static_cast<int>(sizeof(update)), senderId);
 }
+
+void UdpRelay::SendViewEcho(uint8_t senderId, const PacketCarUpdate& update, bool isAccepted, uint64_t nowMs)
+{
+    const std::optional<PacketServerEcho> echo = m_viewEcho.OnCarUpdate(update, isAccepted, nowMs);
+    if (!echo) return;
+
+    m_sockets.SendDatagram(&*echo, static_cast<int>(sizeof(*echo)), m_endpoints[senderId]);
+}
+
 
 void UdpRelay::SendToAllExcept(const void* data, int size, uint8_t excludeId)
 {
@@ -161,6 +175,7 @@ void UdpRelay::ForgetClient(uint8_t id)
     m_stateValidator.ResetClient(id);
     m_clockMonitor.ResetClient(id);
     m_trail.Forget(id);
+    m_viewEcho.Forget(id);
 }
 
 void UdpRelay::LogClockRates(uint64_t nowMs)

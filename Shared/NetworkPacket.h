@@ -13,7 +13,7 @@
 #include "RaceRules.h"
 
  /// @brief 通信仕様のバージョン（パケット定義を変えたら上げる）
-constexpr uint8_t PROTOCOL_VERSION = 11;
+constexpr uint8_t PROTOCOL_VERSION = 12;
 
 /// @brief トークンがまだ無いことを表す値（サーバーは 0 を発行しない）
 constexpr uint32_t NO_SESSION_TOKEN = 0;
@@ -49,6 +49,7 @@ enum class PacketType : uint8_t
     RaceResult = 13,   ///< 確定した着順 (TCP)
     ItemClaim = 14,    ///< アイテムの箱に触った (TCP)
     ItemResult = 15,   ///< アイテムの箱を誰が取ったか (TCP)
+    ServerEcho = 16,   ///< サーバーが見ている自車（本人にだけ返す） (UDP)
 };
 
 /// @brief 入室を断った理由
@@ -211,6 +212,28 @@ struct PacketCarUpdate
     float raceProgress;    ///< スタートからの進行度（周回数単位。RACE_LAP_COUNT に届いたらゴール）
 };
 
+/**
+ * @brief サーバーが見ている自車（サーバーが最後に受け付けた CarUpdate を、送った本人にだけ返す）
+ * @details
+ * サーバーは物理を回さず、届いた状態を検証して中継するだけ（クライアント権威）。
+ * なので「サーバーから見た自車」は、最後に受け付けたパケットそのもの。本人の画面に重ねて、
+ * 回線でどれだけ遅れて見えているかと、検証で弾かれていないかを見せる。
+ * 受け取った時刻もサーバー時計で入れるので、「届くまでにかかった時間（上り）」も分かる
+ */
+struct PacketServerEcho
+{
+    PacketHeader header;       ///< clientId は返す相手（本人）
+    uint32_t sessionToken;     ///< UDP はヘッダーの直後にトークンを置く決まり。サーバーから出す時は NO_SESSION_TOKEN
+    uint32_t sequence;         ///< サーバーが持っている状態の連番
+    uint32_t sendTimeMs;       ///< その状態を計算した時刻（サーバー時計）
+    uint32_t receivedServerMs; ///< サーバーがその状態を受け取った時刻（サーバー時計）
+
+    float posX, posY, posZ;
+    float rotX, rotY, rotZ;
+
+    uint8_t isLastAccepted;    ///< 直近の CarUpdate を受け付けたか（0 なら弾いた。位置は最後に受け付けたもののまま）
+};
+
 #pragma pack(pop)
 
 /// @brief UDPのパケットでトークンが置かれている位置（サーバーは種類に関係なくここを読む）
@@ -230,10 +253,12 @@ static_assert(sizeof(PacketRaceResult) == 25, "PacketRaceResult size mismatch.")
 static_assert(sizeof(PacketCarUpdate) == 55, "PacketCarUpdate size mismatch.");
 static_assert(sizeof(PacketItemClaim) == 9, "PacketItemClaim size mismatch.");
 static_assert(sizeof(PacketItemResult) == 15, "PacketItemResult size mismatch.");
+static_assert(sizeof(PacketServerEcho) == 45, "PacketServerEcho size mismatch.");
 
 // UDPのパケットはすべてヘッダーの直後にトークンを置く（ずれたらビルドで気づけるようにする）
 static_assert(offsetof(PacketPing, sessionToken) == UDP_SESSION_TOKEN_OFFSET, "PacketPing token offset mismatch.");
 static_assert(offsetof(PacketCarUpdate, sessionToken) == UDP_SESSION_TOKEN_OFFSET, "PacketCarUpdate token offset mismatch.");
+static_assert(offsetof(PacketServerEcho, sessionToken) == UDP_SESSION_TOKEN_OFFSET, "PacketServerEcho token offset mismatch.");
 
 /**
  * @brief 操作量（-1〜1）を1バイトにする
