@@ -6,7 +6,7 @@
 namespace
 {
     constexpr float WINDOW_WIDTH = 260.0f;   ///< 枠の幅
-    constexpr float BOTTOM_MARGIN = 120.0f;  ///< 画面の下からの距離（スピードメーターと重ならない高さ）
+    constexpr float BOTTOM_MARGIN = 900.0f;  ///< 画面の下からの距離（スピードメーターと重ならない高さ）
     constexpr float NOTICE_GAP = 70.0f;      ///< 持ち物の枠から、お知らせまでの距離
 
     const ImVec4 YELLOW = ImVec4(1.0f, 0.84f, 0.04f, 1.0f);
