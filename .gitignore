@@ -402,3 +402,6 @@ FodyWeavers.xsd
 
 DirectX113D/Log/
 DirectX113D/Replay/
+
+# コンパイル済みのシェーダー（ビルドで .hlsl から作る。Debug ではビルドのたびにデバッグ情報が変わるので管理しない）
+*.cso
