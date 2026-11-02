@@ -319,9 +319,6 @@ void MultiplayerManager::ReceiveGameState()
 
     // 反映時刻が来た他車の状態を、ゲームの型に直して取り出す（反映と表示はゲーム側）
     m_remoteCars.TakeDueStates(NetworkClock::NowMs(), m_connection.GetClock(), m_room, m_arrivedCarStates);
-
-    // サーバーが見ている自車も、反映時刻が来たものを当てる
-    m_serverView.Update(NetworkClock::NowMs(), m_connection.GetClock());
 }
 
 void MultiplayerManager::SendLocalCar(const LocalCarSnapshot& local)
@@ -414,7 +411,6 @@ void MultiplayerManager::ClearRaceSyncState()
     m_sentCarPackets.clear();
     m_itemSync.Reset();
     m_itemOutcomes.clear();
-    m_serverView.Reset();
 
     // 次のレースの最初の状態は、間隔を待たずに送る
     m_sendScheduler.Reset();
@@ -511,16 +507,6 @@ void MultiplayerManager::QueueReceivedPackets()
 
         const uint32_t delayMs = static_cast<uint32_t>(m_diagnostics.NextPacketDelay().count());
         m_remoteCars.Enqueue(pkt, nowMs + delayMs);
-    }
-
-    // サーバーが見ている自車にも、同じ悪い回線を掛ける（届くまでの遅れの分、サーバーの見え方を知るのも遅れる）
-    for (const PacketServerEcho& echo : m_received.serverEchoes)
-    {
-        if (echo.header.clientId != myId) continue;
-        if (m_diagnostics.ShouldDropPacket()) continue;
-
-        const uint32_t delayMs = static_cast<uint32_t>(m_diagnostics.NextPacketDelay().count());
-        m_serverView.Enqueue(echo, nowMs + delayMs);
     }
 }
 

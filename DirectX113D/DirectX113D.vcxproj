@@ -55,7 +55,6 @@
     <ClCompile Include="ItemSlot.cpp" />
     <ClCompile Include="ItemSlotUI.cpp" />
     <ClCompile Include="ItemSync.cpp" />
-    <ClCompile Include="ServerViewSync.cpp" />
     <ClCompile Include="ServerLogInbox.cpp" />
     <ClCompile Include="ServerLogPanel.cpp" />
     <ClCompile Include="LightingManager.cpp" />
@@ -165,8 +164,6 @@
     <ClInclude Include="ItemSlot.h" />
     <ClInclude Include="ItemSlotUI.h" />
     <ClInclude Include="ItemSync.h" />
-    <ClInclude Include="ServerViewSync.h" />
-    <ClInclude Include="ServerView.h" />
     <ClInclude Include="ServerLogInbox.h" />
     <ClInclude Include="ServerLogPanel.h" />
     <ClInclude Include="JsonRead.h" />

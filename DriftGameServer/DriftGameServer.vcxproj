@@ -155,7 +155,6 @@
     <ClCompile Include="ProgressTrail.cpp" />
     <ClCompile Include="ServerSockets.cpp" />
     <ClCompile Include="ServerLogTap.cpp" />
-    <ClCompile Include="ServerViewEcho.cpp" />
     <ClCompile Include="TcpSession.cpp" />
     <ClCompile Include="UdpRelay.cpp" />
   </ItemGroup>
@@ -172,7 +171,6 @@
     <ClInclude Include="ProgressTrail.h" />
     <ClInclude Include="ServerSockets.h" />
     <ClInclude Include="ServerLogTap.h" />
-    <ClInclude Include="ServerViewEcho.h" />
     <ClInclude Include="TcpSession.h" />
     <ClInclude Include="UdpRelay.h" />
   </ItemGroup>

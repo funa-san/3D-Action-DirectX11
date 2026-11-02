@@ -29,7 +29,6 @@ struct ReceivedPackets
 {
     std::vector<PacketCarUpdate> carUpdates; ///< 届いた座標更新（届いた順。新旧の判定は反映する直前に行う）
     std::vector<PacketPing>      pings;      ///< Pingの応答
-    std::vector<PacketServerEcho> serverEchoes; ///< サーバーが見ている自車（本人にだけ届く）
     int datagramCount = 0;                   ///< 届いたデータグラムの総数（生存確認用）
     size_t receivedBytes = 0;                ///< 届いたバイト数の合計（捨てたものも含む。帯域の計測用）
 
@@ -38,7 +37,6 @@ struct ReceivedPackets
     {
         carUpdates.clear();
         pings.clear();
-        serverEchoes.clear();
         datagramCount = 0;
         receivedBytes = 0;
     }

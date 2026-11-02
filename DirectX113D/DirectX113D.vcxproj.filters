@@ -441,9 +441,6 @@
     <ClCompile Include="ItemSync.cpp">
       <Filter>ソース ファイル\Network\Sync</Filter>
     </ClCompile>
-    <ClCompile Include="ServerViewSync.cpp">
-      <Filter>ソース ファイル\Network\Sync</Filter>
-    </ClCompile>
     <ClCompile Include="ReplayItemTimeline.cpp">
       <Filter>ソース ファイル\Network\Replay</Filter>
     </ClCompile>
@@ -792,12 +789,6 @@
       <Filter>ヘッダー ファイル\UI</Filter>
     </ClInclude>
     <ClInclude Include="ItemSync.h">
-      <Filter>ヘッダー ファイル\Network\Sync</Filter>
-    </ClInclude>
-    <ClInclude Include="ServerViewSync.h">
-      <Filter>ヘッダー ファイル\Network\Sync</Filter>
-    </ClInclude>
-    <ClInclude Include="ServerView.h">
       <Filter>ヘッダー ファイル\Network\Sync</Filter>
     </ClInclude>
     <ClInclude Include="ReplayItemTimeline.h">

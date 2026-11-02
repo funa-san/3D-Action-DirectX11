@@ -3,8 +3,7 @@
  * @brief UDP の受け口（本人確認・Ping への返事・車の状態を検証してから中継）
  * @details
  * UDP は送り元を偽れるので、入室時に TCP で渡したトークンと IP の両方を確かめてから扱う。
- * 車の状態はクライアントが計算したもの（クライアント権威）なので、ありえない動きをサーバー側で検証してから他の人へ配る。
- * 送った本人には、サーバーが見ているその車（最後に受け付けた状態と、弾いたかどうか）を返す（ServerViewEcho）
+ * 車の状態はクライアントが計算したもの（クライアント権威）なので、ありえない動きをサーバー側で検証してから他の人へ配る
  */
 #pragma once
 #include <winsock2.h>
@@ -17,7 +16,6 @@
 #include "MatchRoom.h"
 #include "ProgressTrail.h"
 #include "ServerSockets.h"
-#include "ServerViewEcho.h"
 
 class UdpRelay
 {
@@ -84,7 +82,6 @@ private:
 
     GameStateValidator m_stateValidator; ///< 車の状態がありえる動きか（トークンバケット）
     ClockRateMonitor m_clockMonitor;     ///< 時計の進む速さ（スピードハックを見つける）
-    ServerViewEcho m_viewEcho;           ///< サーバーが見ている車を、送った本人に返す
 
     LogThrottle m_spoofLog{ WARNING_LOG_INTERVAL_MS }; ///< なりすましの警告
     LogThrottle m_cheatLog{ WARNING_LOG_INTERVAL_MS }; ///< ありえない動きの警告
@@ -102,11 +99,8 @@ private:
     /// @brief Ping に受け取った時刻を書いて返す（時計の進む速さも測る）
     void ReplyPing(const char* data, size_t size, const sockaddr_in& from, uint64_t nowMs);
 
-    /// @brief 車の状態を検証し、進行度を記録してから（履歴にも残す）、送った本人以外へ中継する。本人にはサーバーが見ている車を返す
+    /// @brief 車の状態を検証し、進行度を記録してから（履歴にも残す）、送った本人以外へ中継する
     void RelayCarUpdate(uint8_t senderId, const char* data, size_t size, uint64_t nowMs);
-
-    /// @brief サーバーが見ている車を、送った本人へ返す（返す時だけ）
-    void SendViewEcho(uint8_t senderId, const PacketCarUpdate& update, bool isAccepted, uint64_t nowMs);
 
     /// @brief 指定した ID 以外の全員へ UDP で送る
     void SendToAllExcept(const void* data, int size, uint8_t excludeId);
