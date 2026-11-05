@@ -6,6 +6,8 @@
  * 最初の請求が届いてから ITEM_DECISION_WINDOW_MS だけ待ち、その間に届いた請求のうち一番早く触った人を勝ちにする。
  * 触った時刻は本人の申告なので、受け取った時刻と矛盾しない範囲に丸め、さらに「その時刻に、本当に箱の近くを走っていたか」を
  * その車が送ってきた座標の履歴（ProgressTrail）で確かめる（クライアント権威＋サーバー側の検証。ゴールの報告と同じ形）。
+ * 請求は TCP、座標は UDP なので、触った時刻の座標より先に請求が届くことがある。その時は古い座標で判定せず、
+ * 座標が届くまで POSITION_WAIT_MS だけ待ってから判定する（待っている請求がある箱は、窓が閉じても決めない）。
  * ソケットもパケットも知らない。時刻はすべて引数でもらうので、取り合いの場面をテストプログラムで再現して確かめられる
  */
 #pragma once
@@ -19,6 +21,7 @@
 enum class ItemClaimStatus : uint8_t
 {
     Accepted,     ///< 窓に入れた（窓が閉じたら、結果を全員に配る）
+    Pending,      ///< 申告した時刻の座標がまだ届いていないので、届くのを待っている（判定は Update で出る）
     NotStarted,   ///< GO より前、またはレース中でない
     UnknownBox,   ///< ない箱の番号
     NoTrail,      ///< 申告した時刻の座標が届いていない（確かめられない）
@@ -39,9 +42,19 @@ struct ItemDecision
     uint64_t respawnMs = 0;     ///< 箱が戻るサーバー時刻
 };
 
+/// @brief 座標を待ってから判定した請求（待った後の結果を本人に返すのに使う）
+struct ItemDeferredClaim
+{
+    uint8_t clientId = 0;   ///< 請求した人
+    uint8_t boxId = 0;      ///< 箱の番号
+    ItemClaimStatus status = ItemClaimStatus::Accepted; ///< 待った後の判定
+    uint64_t waitedMs = 0;  ///< 座標を待った時間
+};
+
 /// @brief 1レース分の取り合いの記録（ログと、窓の長さを決め直すのに使う）
 struct ItemArbiterStats
 {
+    int waited = 0;    ///< 座標が届くのを待ってから判定した請求の数（増えたら、座標の届く遅れが請求より大きい）
     int decided = 0;   ///< 決めた数
     int contested = 0; ///< 2人以上の請求が窓に入った数
     int reordered = 0; ///< 届いた順と時刻順で、勝った人が変わった数
@@ -57,13 +70,21 @@ public:
     static constexpr int MAX_CLAIMS_PER_BOX = 4; ///< 1つの窓に入る請求の上限（部屋の定員と同じ）
 
     /**
+     * @brief 申告した時刻の座標が届くのを待つ上限
+     * @details
+     * 座標の届く遅れ（回線の遅れ + 送る間隔 + ロスで抜けた分）を覆える長さにする。
+     * 長いほど取り合いの結果が届くのも遅れる。過ぎたら、それまでに届いた座標で判定する
+     */
+    static constexpr uint64_t POSITION_WAIT_MS = 500;
+
+    /**
      * @brief レースを始める（GO の時刻が決まった時に呼ぶ。箱はすべて空きに戻る）
      * @param goTimeMs GO のサーバー時刻（これより前に触ったことにはできない）
      */
     void Start(uint64_t goTimeMs);
 
-    /// @brief レースを終える（以後の請求は受け付けない）
-    void Stop() { m_isActive = false; }
+    /// @brief レースを終える（以後の請求は受け付けず、待っている請求も捨てる）
+    void Stop();
 
     /**
      * @brief 請求を1つ受け取る
@@ -72,16 +93,19 @@ public:
      * @param touchServerMs 触った時刻（本人の申告。サーバー時計の下位32bit）
      * @param trail 中継した座標の履歴（申告した時刻に、箱の近くを走っていたかを確かめる）
      * @param nowMs 受け取ったサーバー時刻
-     * @return どう扱ったか
+     * @return どう扱ったか（Pending なら、判定は後の Update で出る）
      */
     ItemClaimStatus Claim(uint8_t clientId, uint8_t boxId, uint32_t touchServerMs, const ProgressTrail& trail, uint64_t nowMs);
 
     /**
-     * @brief 窓が閉じた箱を決め、時刻が来た箱を空きに戻す（毎回のループで呼ぶ）
+     * @brief 座標を待っていた請求を判定し、窓が閉じた箱を決め、時刻が来た箱を空きに戻す（毎回のループで呼ぶ）
      * @param nowMs 今のサーバー時刻
+     * @param trail 中継した座標の履歴
      * @param outDecisions 今回決まった結果の追加先
+     * @param outDeferred 今回判定した、座標を待っていた請求の追加先
      */
-    void Update(uint64_t nowMs, std::vector<ItemDecision>& outDecisions);
+    void Update(uint64_t nowMs, const ProgressTrail& trail,
+        std::vector<ItemDecision>& outDecisions, std::vector<ItemDeferredClaim>& outDeferred);
 
     /// @brief 箱が誰かの請求を待っている途中か（受け付けなかった請求に、別に返事をするかを決めるのに使う）
     bool IsDeciding(uint8_t boxId) const;
@@ -117,10 +141,33 @@ private:
         int claimCount = 0;
     };
 
+    /// @brief 座標が届くのを待っている請求
+    struct PendingClaim
+    {
+        uint8_t clientId = 0;
+        uint8_t boxId = 0;
+        uint64_t touchMs = 0;    ///< 丸めた後の、触ったサーバー時刻
+        uint64_t receivedMs = 0; ///< 請求が届いたサーバー時刻
+    };
+
     std::array<Box, ITEM_BOX_COUNT> m_boxes{};
+    std::vector<PendingClaim> m_pending; ///< 座標を待っている請求（1人1箱に1つまで）
     bool m_isActive = false; ///< レース中か
     uint64_t m_goTimeMs = 0; ///< GO のサーバー時刻
     ItemArbiterStats m_stats;
+
+    /**
+     * @brief 座標の履歴で確かめてから、箱の窓に入れる
+     * @param touchMs 丸めた後の、触ったサーバー時刻
+     * @param nowMs 今のサーバー時刻（窓を開く時刻になる）
+     */
+    ItemClaimStatus Judge(uint8_t clientId, uint8_t boxId, uint64_t touchMs, const ProgressTrail& trail, uint64_t nowMs);
+
+    /// @brief 座標が届いた、または待つ上限を過ぎた請求を判定する
+    void ResolvePending(uint64_t nowMs, const ProgressTrail& trail, std::vector<ItemDeferredClaim>& outDeferred);
+
+    /// @brief その箱に、座標を待っている請求があるか（あれば窓が閉じても決めない。先に触った人かもしれないので）
+    bool HasPending(uint8_t boxId) const;
 
     /**
      * @brief 申告された時刻を、受け取った時刻と矛盾しない範囲に丸める

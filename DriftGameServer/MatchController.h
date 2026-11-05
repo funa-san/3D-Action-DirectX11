@@ -53,6 +53,7 @@ private:
     ClientIdAllocator m_idAllocator;
     ItemArbiter m_items;                         ///< アイテムの箱の取り合い（触った時刻で決める）
     std::vector<ItemDecision> m_itemDecisions;   ///< 今回決まった取り合い（毎回使い回す）
+    std::vector<ItemDeferredClaim> m_deferredClaims; ///< 今回判定した、座標を待っていた請求（毎回使い回す）
 
     // ---- 届いたパケット ----
     void HandleJoin(TcpSession& session, const std::vector<char>& packet);
@@ -60,6 +61,14 @@ private:
     void HandleFinishReport(TcpSession& session, const std::vector<char>& packet, uint64_t nowMs);
     void HandleItemClaim(TcpSession& session, const std::vector<char>& packet, uint64_t nowMs);
     void HandleLobbyReturn(const TcpSession& session);
+
+    /**
+     * @brief 受け付けなかった請求なら、本人に「誰も取っていない」を返す（仮に取った表示を取り消してもらう）
+     * @param session 請求した人
+     * @param boxId 箱の番号
+     * @param status 請求をどう扱ったか
+     */
+    void ReplyIfRejected(TcpSession& session, uint8_t boxId, ItemClaimStatus status);
 
     // ---- 入室 ----
     /**

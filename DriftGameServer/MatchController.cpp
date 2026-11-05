@@ -41,6 +41,7 @@ namespace
         switch (status)
         {
         case ItemClaimStatus::Accepted:     return "accepted";
+        case ItemClaimStatus::Pending:      return "waiting for the position at that time";
         case ItemClaimStatus::NotStarted:   return "rejected (not in race)";
         case ItemClaimStatus::UnknownBox:   return "rejected (unknown box)";
         case ItemClaimStatus::NoTrail:      return "rejected (no position at that time)";
@@ -218,14 +219,18 @@ void MatchController::HandleItemClaim(TcpSession& session, const std::vector<cha
         static_cast<int>(id), static_cast<int>(claim.boxId), static_cast<int>(ageMs), ToString(status));
     std::cout << text;
 
+    ReplyIfRejected(session, claim.boxId, status);
+}
+
+void MatchController::ReplyIfRejected(TcpSession& session, uint8_t boxId, ItemClaimStatus status)
+{
     // 受け付けなかった請求は、本人の画面で仮に取った表示になっているので、本人にだけ「誰も取っていない」を返して取り消してもらう
     // （箱が取り合いの途中なら、窓が閉じた時の結果が全員に届くので返さない）
-    if (IsRejected(status) && !m_items.IsDeciding(claim.boxId))
-    {
-        session.Send(PacketItemResult{
-            MakeHeader<PacketItemResult>(PacketType::ItemResult, 0),
-            claim.boxId, NO_ITEM_WINNER, NO_ITEM_WINNER, 0, 0 });
-    }
+    if (!IsRejected(status) || m_items.IsDeciding(boxId)) return;
+
+    session.Send(PacketItemResult{
+        MakeHeader<PacketItemResult>(PacketType::ItemResult, 0),
+        boxId, NO_ITEM_WINNER, NO_ITEM_WINNER, 0, 0 });
 }
 
 void MatchController::HandleLobbyReturn(const TcpSession& session)
@@ -331,7 +336,24 @@ void MatchController::SendResultIfReady(uint64_t nowMs)
 void MatchController::SendItemDecisions(uint64_t nowMs)
 {
     m_itemDecisions.clear();
-    m_items.Update(nowMs, m_itemDecisions);
+    m_deferredClaims.clear();
+    m_items.Update(nowMs, m_trail, m_itemDecisions, m_deferredClaims);
+
+    // 座標を待ってから判定した請求も、届いた時と同じようにログに出し、断ったものは本人に返す
+    for (const ItemDeferredClaim& deferred : m_deferredClaims)
+    {
+        char text[160];
+        std::snprintf(text, sizeof(text), "[Item] Client %d claim for box %d (after waiting %d ms for the position): %s\n",
+            static_cast<int>(deferred.clientId), static_cast<int>(deferred.boxId), static_cast<int>(deferred.waitedMs),
+            ToString(deferred.status));
+        std::cout << text;
+
+        // 待っている間に切断した人には返さない
+        if (TcpSession* session = m_sessions.FindJoined(deferred.clientId))
+        {
+            ReplyIfRejected(*session, deferred.boxId, deferred.status);
+        }
+    }
 
     for (const ItemDecision& decision : m_itemDecisions)
     {
@@ -401,8 +423,8 @@ void MatchController::LogItemSummary() const
     char text[256];
     std::snprintf(text, sizeof(text),
         "[Item] Race summary: %d taken, %d contested, %d decided differently from arrival order, "
-        "%d missed the window, %d not near the box, %d without position, %d clamped.\n",
-        stats.decided, stats.contested, stats.reordered, stats.tooLate, stats.tooFar, stats.noTrail, stats.clamped);
+        "%d missed the window, %d not near the box, %d without position, %d clamped, %d waited for position.\n",
+        stats.decided, stats.contested, stats.reordered, stats.tooLate, stats.tooFar, stats.noTrail, stats.clamped, stats.waited);
     std::cout << text;
 }
 
