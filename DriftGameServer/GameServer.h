@@ -44,6 +44,14 @@ public:
     /// @brief メインループを回す（終了するまで戻らない）
     void Run();
 
+    /**
+     * @brief 1ティック分だけ進める（届くのを待つ → 読む → 時間で進む処理）
+     * @details Run はこれを繰り返すだけ。結合テストは、同じスレッドでサーバーとクライアントを交互に進めるためにこれを呼ぶ
+     * @param waitMs 何も届かない時に待つ上限
+     * @return 続けられるなら true（select が失敗したら false）
+     */
+    bool Tick(long waitMs = TICK_INTERVAL_MS);
+
 private:
     static constexpr long TICK_INTERVAL_MS = 50; ///< 何も届かなくても、この間隔で定期処理を回す
 
@@ -67,9 +75,10 @@ private:
      * @brief 何か届くか、一定時間たつまで待つ
      * @param readfds 読めるようになったソケット（中で作り直す）
      * @param writefds 書けるようになったソケット（中で作り直す）
+     * @param waitMs 待つ上限
      * @return 待てたら true（select が失敗したら false）
      */
-    bool WaitForEvents(fd_set& readfds, fd_set& writefds) const;
+    bool WaitForEvents(fd_set& readfds, fd_set& writefds, long waitMs) const;
 
     void AcceptNewClient(uint64_t nowMs);            ///< 新しい TCP 接続を受け取り、一覧に加える
     void OnSessionClosed(const TcpSession& session); ///< 切断した人を部屋と UDP から外す

@@ -33,33 +33,38 @@ void GameServer::Run()
 {
     PrintStartupInfo();
 
-    while (true)
+    while (Tick())
     {
-        fd_set readfds;
-        fd_set writefds;
-        if (!WaitForEvents(readfds, writefds)) break;
-
-        const uint64_t nowMs = GameStateValidator::NowMs();
-
-        // 届いたものを読む
-        if (FD_ISSET(m_sockets.GetListenSocket(), &readfds)) AcceptNewClient(nowMs);
-        if (FD_ISSET(m_sockets.GetUdpSocket(), &readfds))    m_udp.ReceiveAll(nowMs);
-
-        m_sessions.ReceiveAndFlush(readfds, writefds, nowMs,
-            [this, nowMs](TcpSession& session, const std::vector<char>& packet)
-            {
-                m_match.HandlePacket(session, packet, nowMs);
-            });
-
-        // 時間で進む処理（生存確認 → 切断した人の片付け → 試合の進行）
-        m_sessions.UpdateTimeouts(nowMs);
-        m_udp.LogClockRates(nowMs);
-        m_sessions.RemoveClosed([this](const TcpSession& session) { OnSessionClosed(session); });
-        m_match.Update(nowMs);
-
-        // このティックで出したログを、入室している人のゲーム画面にも送る
-        ForwardServerLog();
     }
+}
+
+bool GameServer::Tick(long waitMs)
+{
+    fd_set readfds;
+    fd_set writefds;
+    if (!WaitForEvents(readfds, writefds, waitMs)) return false;
+
+    const uint64_t nowMs = GameStateValidator::NowMs();
+
+    // 届いたものを読む
+    if (FD_ISSET(m_sockets.GetListenSocket(), &readfds)) AcceptNewClient(nowMs);
+    if (FD_ISSET(m_sockets.GetUdpSocket(), &readfds))    m_udp.ReceiveAll(nowMs);
+
+    m_sessions.ReceiveAndFlush(readfds, writefds, nowMs,
+        [this, nowMs](TcpSession& session, const std::vector<char>& packet)
+        {
+            m_match.HandlePacket(session, packet, nowMs);
+        });
+
+    // 時間で進む処理（生存確認 → 切断した人の片付け → 試合の進行）
+    m_sessions.UpdateTimeouts(nowMs);
+    m_udp.LogClockRates(nowMs);
+    m_sessions.RemoveClosed([this](const TcpSession& session) { OnSessionClosed(session); });
+    m_match.Update(nowMs);
+
+    // このティックで出したログを、入室している人のゲーム画面にも送る
+    ForwardServerLog();
+    return true;
 }
 
 void GameServer::ForwardServerLog()
@@ -107,7 +112,7 @@ void GameServer::PrintStartupInfo() const
     }
 }
 
-bool GameServer::WaitForEvents(fd_set& readfds, fd_set& writefds) const
+bool GameServer::WaitForEvents(fd_set& readfds, fd_set& writefds, long waitMs) const
 {
     FD_ZERO(&readfds);
     FD_ZERO(&writefds);
@@ -116,7 +121,7 @@ bool GameServer::WaitForEvents(fd_set& readfds, fd_set& writefds) const
     m_sessions.AddToFdSets(readfds, writefds);
 
     // 定期処理のため、何も届かなくても一定時間で戻る
-    timeval timeout = { 0, TICK_INTERVAL_MS * 1000 };
+    timeval timeout = { waitMs / 1000, (waitMs % 1000) * 1000 };
     if (select(0, &readfds, &writefds, nullptr, &timeout) == SOCKET_ERROR)
     {
         std::cout << "[Fatal Error] select failed. Error: " << WSAGetLastError() << "\n";
