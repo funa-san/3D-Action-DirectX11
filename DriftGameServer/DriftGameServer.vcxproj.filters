@@ -81,6 +81,12 @@
     <ClCompile Include="ServerLogTap.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="RoomDirectory.cpp">
+      <Filter>ソース ファイル\Match</Filter>
+    </ClCompile>
+    <ClCompile Include="RoomSelector.cpp">
+      <Filter>ソース ファイル\Match</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="GameServer.h">
@@ -124,6 +130,12 @@
     </ClInclude>
     <ClInclude Include="ServerLogTap.h">
       <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="RoomDirectory.h">
+      <Filter>ヘッダー ファイル\Match</Filter>
+    </ClInclude>
+    <ClInclude Include="RoomSelector.h">
+      <Filter>ヘッダー ファイル\Match</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

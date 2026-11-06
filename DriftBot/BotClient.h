@@ -69,13 +69,14 @@ public:
     bool IsFinished() const { return m_phase == Phase::Done || m_phase == Phase::Failed; } ///< もう動かないか
     bool HasFailed() const { return m_phase == Phase::Failed; }                             ///< 失敗したか
     uint8_t GetClientId() const { return m_connection.GetMyClientId(); }                   ///< サーバーが決めた ID
+    uint8_t GetRoomId() const { return m_roomId; }                                         ///< 入った部屋（まだなら NO_ROOM）
     const BotReport& GetReport() const { return m_report; }                                ///< 計測結果
 
 private:
     /// @brief 試合の流れのどこにいるか
     enum class Phase
     {
-        Joining,   ///< 入室の返事を待っている
+        Joining,   ///< 入室と、部屋に入れたかの返事を待っている
         Lobby,     ///< ロビーで準備・開始を待っている
         Loading,   ///< レース画面を読み込んでいる（ふりをしている）
         Countdown, ///< GO を待っている
@@ -106,6 +107,7 @@ private:
     BotReport m_report;
 
     Phase m_phase = Phase::Joining;
+    uint8_t m_roomId = NO_ROOM;       ///< 入った部屋（サーバーが RoomEntered で知らせた番号）
     std::vector<Member> m_members;
     bool m_hasSentReady = false;
     uint32_t m_lastStartRequestMs = 0;

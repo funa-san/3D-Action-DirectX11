@@ -13,8 +13,8 @@
 #include "ClientSessions.h"
 #include "ClockRateMonitor.h"
 #include "GameStateValidator.h"
-#include "MatchRoom.h"
 #include "ProgressTrail.h"
+#include "RoomDirectory.h"
 #include "ServerSockets.h"
 
 class UdpRelay
@@ -23,11 +23,11 @@ public:
     /**
      * @param sockets UDP を読み書きするソケット（持ち主は GameServer）
      * @param sessions 接続中の人の一覧（トークンと IP を確かめるのに使う。持ち主は GameServer）
-     * @param room 部屋と試合の状態（届いた進行度を渡す。持ち主は GameServer）
+     * @param rooms 部屋の案内（届いた進行度を、送った人のいる部屋に渡す。持ち主は GameServer）
      * @param trail 中継した座標の履歴（アイテムの請求を確かめるのに使う。持ち主は GameServer）
      */
-    UdpRelay(ServerSockets& sockets, ClientSessions& sessions, MatchRoom& room, ProgressTrail& trail)
-        : m_sockets(sockets), m_sessions(sessions), m_room(room), m_trail(trail) {
+    UdpRelay(ServerSockets& sockets, ClientSessions& sessions, RoomDirectory& rooms, ProgressTrail& trail)
+        : m_sockets(sockets), m_sessions(sessions), m_rooms(rooms), m_trail(trail) {
     }
 
     /**
@@ -74,7 +74,7 @@ private:
 
     ServerSockets& m_sockets;
     ClientSessions& m_sessions;
-    MatchRoom& m_room;
+    RoomDirectory& m_rooms;
     ProgressTrail& m_trail;
 
     std::array<sockaddr_in, MAX_PLAYERS> m_endpoints{};   ///< UDP の送り先（ID が添字）
@@ -99,11 +99,11 @@ private:
     /// @brief Ping に受け取った時刻を書いて返す（時計の進む速さも測る）
     void ReplyPing(const char* data, size_t size, const sockaddr_in& from, uint64_t nowMs);
 
-    /// @brief 車の状態を検証し、進行度を記録してから（履歴にも残す）、送った本人以外へ中継する
-    void RelayCarUpdate(uint8_t senderId, const char* data, size_t size, uint64_t nowMs);
+    /// @brief 車の状態を検証し、進行度を記録してから（履歴にも残す）、同じ部屋の送った本人以外へ中継する
+    void RelayCarUpdate(const TcpSession& sender, const char* data, size_t size, uint64_t nowMs);
 
-    /// @brief 指定した ID 以外の全員へ UDP で送る
-    void SendToAllExcept(const void* data, int size, uint8_t excludeId);
+    /// @brief 同じ部屋の、指定した ID 以外の全員へ UDP で送る（ほかの部屋の人には届かない）
+    void SendToRoomExcept(uint8_t roomId, const void* data, int size, uint8_t excludeId);
 
     /// @brief UDP で受け付ける種類の正しい大きさ（受け付けない種類は 0）
     static size_t GetExpectedSize(PacketType type);

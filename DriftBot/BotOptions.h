@@ -12,13 +12,15 @@
 
 struct BotOptions
 {
-    static constexpr int MAX_BOTS = 4; ///< 部屋の定員（サーバーの MatchRoom::MAX_MEMBERS と同じ）
+    static constexpr int MAX_BOTS = 4;  ///< 部屋の定員（サーバーの MatchRoom::MAX_MEMBERS と同じ）
+    static constexpr int MAX_ROOMS = 4; ///< 部屋の数（NetworkPacket.h の ROOM_COUNT と同じ）
 
     std::string serverIp = "127.0.0.1"; ///< 接続先
     uint16_t serverPort = 50000;        ///< ポート（TCP/UDP 共通）
     int botCount = 4;                   ///< 同時に動かす bot の数
     int raceCount = 3;                  ///< 1つの bot が走るレースの数
     uint32_t carParamsHash = 0;         ///< Join に載せる車の性能のハッシュ（サーバーが公式の値で起動しているなら合わせる）
+    uint8_t roomId = 0xFF;              ///< 入る部屋（0 から。0xFF = NO_ROOM ならおまかせ）
 
     float speedPerSec = 3000.0f;        ///< 走る速さ（サーバーが認める最高速 3450/秒 より少し遅い）
     float lapLength = 68000.0f;         ///< 1周の長さ（今のコースとほぼ同じ。短くするとレースが早く終わる）

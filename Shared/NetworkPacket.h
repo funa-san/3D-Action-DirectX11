@@ -17,13 +17,19 @@
 #include "RaceRules.h"
 
  /// @brief 通信仕様のバージョン（パケット定義を変えたら上げる）
-constexpr uint8_t PROTOCOL_VERSION = 15;
+constexpr uint8_t PROTOCOL_VERSION = 16;
 
 /// @brief トークンがまだ無いことを表す値（サーバーは 0 を発行しない）
 constexpr uint32_t NO_SESSION_TOKEN = 0;
 
 /// @brief リザルトに載せる最大人数（部屋の定員と同じ）
 constexpr int MAX_RESULT_ENTRIES = 4;
+
+/// @brief サーバーにある部屋の数（決まった数だけ用意し、作ったり消したりしない）
+constexpr int ROOM_COUNT = 4;
+
+/// @brief 部屋を指定しない（入る時は「おまかせ」、セッションでは「まだどの部屋にもいない」）
+constexpr uint8_t NO_ROOM = 0xFF;
 
 /// @brief 未完走を表すゴールタイム
 constexpr uint32_t DNF_TIME_MS = 0xFFFFFFFF;
@@ -79,6 +85,11 @@ enum class PacketType : uint8_t
     ItemResult = 15,   ///< アイテムの箱を誰が取ったか (TCP)
     // 16 は廃止した ServerEcho（サーバーが見ている自車）。3 と同じく番号は再利用しない
     ServerLog = 17,    ///< サーバーのコンソールのログ1行（ヘッダーの後ろに文字列が続く。長さは可変） (TCP)
+    RoomList = 18,          ///< 部屋の一覧（人数と状態。変わるたびに、サーバーに入っている全員へ） (TCP)
+    RoomEnter = 19,         ///< この部屋に入りたい (TCP)
+    RoomEntered = 20,       ///< 部屋に入った（本人にだけ。部屋の人の Join と Ready の後に届く） (TCP)
+    RoomEnterRejected = 21, ///< 部屋に入れなかった（サーバーからは切断しない） (TCP)
+    RoomLeave = 22,         ///< 部屋を出て一覧に戻る (TCP)
 };
 
 /// @brief 入室を断った理由
@@ -120,16 +131,52 @@ struct CarStateFlags
 };
 
 /**
- * @brief 入室要求
+ * @brief サーバーへの入室要求（ID とトークンをもらう。部屋にはまだ入らない）
  * @details
  * 他車は「相手も自分と同じ物理の式・同じ車の性能で走る」前提でデッドレコニングする。
- * その前提を入室の時に確かめるため、車の性能から作ったハッシュも送る
+ * その前提を確かめるため、車の性能から作ったハッシュも送る。公式の値とはここで、部屋の基準とは部屋に入る時に比べる
  */
 struct PacketJoin
 {
     PacketHeader header;
     uint8_t protocolVersion; ///< 通信仕様のバージョン
     uint32_t carParamsHash;  ///< 車の性能（car_physics.json の値）から作ったハッシュ。部屋の基準と違えば入れない
+};
+
+/// @brief 部屋の一覧の1部屋分
+struct RoomListEntry
+{
+    uint8_t memberCount; ///< 入っている人数
+    uint8_t isRacing;    ///< レース中か（1 ならレース中で入れない）
+};
+
+/// @brief 部屋の一覧（ROOM_COUNT 部屋分。番号は添字）
+struct PacketRoomList
+{
+    PacketHeader header;
+    RoomListEntry rooms[ROOM_COUNT];
+};
+
+/// @brief この部屋に入りたい
+struct PacketRoomEnter
+{
+    PacketHeader header;
+    uint8_t roomId; ///< 部屋の番号（NO_ROOM ならおまかせ：ロビー中で空きのある、一番人の多い部屋）
+};
+
+/// @brief 部屋に入った（本人にだけ送る）
+struct PacketRoomEntered
+{
+    PacketHeader header; ///< clientId は本人
+    uint8_t roomId;      ///< 入った部屋の番号（おまかせの時は、サーバーが選んだ部屋）
+};
+
+/// @brief 部屋に入れなかった
+struct PacketRoomEnterRejected
+{
+    PacketHeader header;
+    uint8_t roomId;          ///< 入ろうとした部屋（おまかせで入れる部屋が無ければ NO_ROOM）
+    JoinRejectReason reason; ///< 理由（満員・レース中・車の性能の違い）
 };
 
 /// @brief 入室拒否
@@ -269,6 +316,11 @@ static_assert(sizeof(QuantizedCarState) == 18, "QuantizedCarState size mismatch.
 static_assert(sizeof(PacketCarUpdate) == 37, "PacketCarUpdate size mismatch.");
 static_assert(sizeof(PacketItemClaim) == 9, "PacketItemClaim size mismatch.");
 static_assert(sizeof(PacketItemResult) == 15, "PacketItemResult size mismatch.");
+static_assert(sizeof(RoomListEntry) == 2, "RoomListEntry size mismatch.");
+static_assert(sizeof(PacketRoomList) == 4 + 2 * ROOM_COUNT, "PacketRoomList size mismatch.");
+static_assert(sizeof(PacketRoomEnter) == 5, "PacketRoomEnter size mismatch.");
+static_assert(sizeof(PacketRoomEntered) == 5, "PacketRoomEntered size mismatch.");
+static_assert(sizeof(PacketRoomEnterRejected) == 6, "PacketRoomEnterRejected size mismatch.");
 
 // UDPのパケットはすべてヘッダーの直後にトークンを置く（ずれたらビルドで気づけるようにする）
 static_assert(offsetof(PacketPing, sessionToken) == UDP_SESSION_TOKEN_OFFSET, "PacketPing token offset mismatch.");

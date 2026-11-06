@@ -188,6 +188,13 @@ public:
     /// @brief サーバーのコンソールから届いたログ（入室してから。IP アドレスはサーバー側で伏せてある）
     const ServerLogInbox& GetServerLog() const { return m_serverLog; }
 
+    // ---- 部屋 ----
+    /// @brief 今いる部屋の番号（0〜ROOM_COUNT-1。まだどの部屋にも入っていなければ NO_ROOM）
+    uint8_t GetMyRoomId() const { return m_myRoomId; }
+
+    /// @brief サーバーから届いた部屋の一覧（まだ届いていなければ空）
+    const std::optional<PacketRoomList>& GetRoomList() const { return m_roomList; }
+
     /// @brief 自分のスタートグリッド番号（0〜3）
     int GetMyGridIndex() const;
 
@@ -226,6 +233,8 @@ private:
 
     // ---- ロビー ----
     uint32_t m_lastStartRequestMs = 0; ///< 最後に開始を要求した時刻
+    uint8_t m_myRoomId = NO_ROOM;      ///< 今いる部屋（サーバーが RoomEntered で知らせた番号）
+    std::optional<PacketRoomList> m_roomList; ///< サーバーから届いた部屋の一覧（変わるたびに届く）
 
     // ---- レース ----
     ReceivedPackets m_received;                   ///< 毎フレーム使い回す受信結果
@@ -253,6 +262,9 @@ private:
     void HandleTcpPacket(const std::vector<char>& packetData);    ///< 届いたTCPパケットを種類ごとに処理する
     void OnJoinAccepted(const std::vector<char>& packetData);     ///< 入室許可（IDとトークンを受け取る）
     void OnJoinRejected(const std::vector<char>& packetData);     ///< 入室拒否
+    void OnRoomListPacket(const std::vector<char>& packetData);   ///< 部屋の一覧
+    void OnRoomEntered(const std::vector<char>& packetData);      ///< 部屋に入った
+    void OnRoomEnterRejected(const std::vector<char>& packetData); ///< 部屋に入れなかった
     void OnReadyPacket(const std::vector<char>& packetData);      ///< 準備状態・開始通知
     void OnCountdownPacket(const std::vector<char>& packetData);  ///< GOの時刻の通知
     void OnRaceResultPacket(const std::vector<char>& packetData); ///< 確定した着順

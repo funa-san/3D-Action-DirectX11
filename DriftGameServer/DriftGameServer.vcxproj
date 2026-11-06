@@ -153,6 +153,8 @@
     <ClCompile Include="MatchController.cpp" />
     <ClCompile Include="MatchRoom.cpp" />
     <ClCompile Include="ProgressTrail.cpp" />
+    <ClCompile Include="RoomDirectory.cpp" />
+    <ClCompile Include="RoomSelector.cpp" />
     <ClCompile Include="ServerSockets.cpp" />
     <ClCompile Include="ServerLogTap.cpp" />
     <ClCompile Include="TcpSession.cpp" />
@@ -169,6 +171,8 @@
     <ClInclude Include="MatchRoom.h" />
     <ClInclude Include="Packet.h" />
     <ClInclude Include="ProgressTrail.h" />
+    <ClInclude Include="RoomDirectory.h" />
+    <ClInclude Include="RoomSelector.h" />
     <ClInclude Include="ServerSockets.h" />
     <ClInclude Include="ServerLogTap.h" />
     <ClInclude Include="TcpSession.h" />

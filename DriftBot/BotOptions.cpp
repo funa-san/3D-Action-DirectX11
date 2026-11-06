@@ -75,6 +75,13 @@ std::optional<BotOptions> BotOptions::Parse(int argc, char* argv[], std::string&
         else if (name == "--delay")    ok = Assign(ParseWhole<uint32_t>(value), 0u, 2000u, options.delayMs);
         else if (name == "--jitter")   ok = Assign(ParseWhole<uint32_t>(value), 0u, 1000u, options.jitterMs);
         else if (name == "--timeout")  ok = Assign(ParseWhole<uint32_t>(value), 10u, 86400u, options.timeoutSec);
+        else if (name == "--room")
+        {
+            // 人が読む番号（1 から）で受け取り、パケットの番号（0 から）に直す
+            int roomNumber = 0;
+            ok = Assign(ParseWhole<int>(value), 1, MAX_ROOMS, roomNumber);
+            if (ok) options.roomId = static_cast<uint8_t>(roomNumber - 1);
+        }
         else if (name == "--hash")
         {
             // クライアントのコンソールに出る "Car settings hash"（16進数8桁。先頭の 0x はあってもよい）
@@ -108,6 +115,7 @@ void BotOptions::PrintUsage()
         "  --bots <1-4>       Number of bots                (default 4)\n"
         "  --races <n>        Races per bot                 (default 3)\n"
         "  --hash <hex>       Car settings hash for Join    (default 00000000)\n"
+        "  --room <1-4>       Room to enter                 (default: any, the server picks)\n"
         "  --speed <u/s>      Driving speed                 (default 3000)\n"
         "  --lap <units>      Lap length                    (default 68000)\n"
         "  --send-hz <n>      CarUpdate send rate           (default 20)\n"

@@ -2,39 +2,9 @@
 
 #include <cstdio>
 #include <iostream>
-#include <random>
 
 namespace
 {
-    /**
-     * @brief 入室ごとのトークンを作る（0 は「まだ無い」の意味なので使わない）
-     * @details std::random_device は Windows では OS の暗号用の乱数を使うので、前の値から次を推測されにくい
-     * @return 0 以外の乱数
-     */
-    uint32_t GenerateSessionToken()
-    {
-        std::random_device device;
-        uint32_t token = NO_SESSION_TOKEN;
-        while (token == NO_SESSION_TOKEN)
-        {
-            token = static_cast<uint32_t>(device());
-        }
-        return token;
-    }
-
-    /// @brief 入室を断った理由（ログ用）
-    const char* ToString(JoinRejectReason reason)
-    {
-        switch (reason)
-        {
-        case JoinRejectReason::RoomFull:            return "room is full";
-        case JoinRejectReason::RaceInProgress:      return "race in progress";
-        case JoinRejectReason::VersionMismatch:     return "protocol version mismatch";
-        case JoinRejectReason::CarSettingsMismatch: return "car settings mismatch";
-        }
-        return "unknown";
-    }
-
     /// @brief アイテムの請求をどう扱ったか（ログ用）
     const char* ToString(ItemClaimStatus status)
     {
@@ -79,15 +49,6 @@ void MatchController::HandlePacket(TcpSession& session, const std::vector<char>&
     PacketHeader header;
     if (!TryParsePacket(packet.data(), packet.size(), header)) return;
 
-    if (header.type == PacketType::Join)
-    {
-        HandleJoin(session, packet);
-        return;
-    }
-
-    // 入室前の相手からは Join 以外を受け付けない
-    if (!session.IsJoined()) return;
-
     switch (header.type)
     {
     case PacketType::Ready:        HandleReady(session, packet, nowMs);        break;
@@ -96,63 +57,11 @@ void MatchController::HandlePacket(TcpSession& session, const std::vector<char>&
     case PacketType::ItemClaim:    HandleItemClaim(session, packet, nowMs);    break;
     case PacketType::LobbyReturn:  HandleLobbyReturn(session);                 break;
 
-    case PacketType::Heartbeat:
-        // 受信時刻の更新は、読み込んだ時に TcpSession が済ませている
-        break;
-
     default:
         std::cout << "[Security] Client " << static_cast<int>(session.GetId())
             << " sent an unexpected packet type (" << static_cast<int>(header.type) << "). Dropped.\n";
         break;
     }
-}
-
-void MatchController::HandleJoin(TcpSession& session, const std::vector<char>& packet)
-{
-    if (session.IsJoined())
-    {
-        std::cout << "[Security] Duplicate Join from client " << static_cast<int>(session.GetId()) << ". Ignored.\n";
-        return;
-    }
-
-    // ビルドの食い違いは原因の分かりにくい不具合になるので、入口で弾く
-    PacketJoin join;
-    if (!TryParsePacket(packet.data(), packet.size(), join) || join.protocolVersion != PROTOCOL_VERSION)
-    {
-        Reject(session, JoinRejectReason::VersionMismatch);
-        return;
-    }
-
-    JoinRejectReason reason;
-    if (!m_room.CanJoin(join.carParamsHash, reason))
-    {
-        // 車の設定の食い違いは、どの値どうしが違ったかを残す（直す時に、どの PC のファイルかが分かる）
-        const std::optional<uint32_t> required = m_room.GetRequiredCarParamsHash();
-        if (reason == JoinRejectReason::CarSettingsMismatch && required)
-        {
-            char text[96];
-            std::snprintf(text, sizeof(text), "[Match] Car settings differ (required: %08X, client: %08X).\n",
-                *required, join.carParamsHash);
-            std::cout << text;
-        }
-        Reject(session, reason);
-        return;
-    }
-
-    uint8_t id = 0;
-    if (!m_idAllocator.Allocate(join.header.clientId, m_sessions.GetAll(), id))
-    {
-        Reject(session, JoinRejectReason::RoomFull);
-        return;
-    }
-
-    if (id != join.header.clientId)
-    {
-        std::cout << "[TCP] Client ID " << static_cast<int>(join.header.clientId)
-            << " was already in use. Reassigned to " << static_cast<int>(id) << ".\n";
-    }
-
-    Admit(session, id, join.carParamsHash);
 }
 
 void MatchController::HandleReady(TcpSession& session, const std::vector<char>& packet, uint64_t nowMs)
@@ -167,14 +76,15 @@ void MatchController::HandleReady(TcpSession& session, const std::vector<char>& 
         // ホストか・全員準備完了かはサーバーだけが判定する
         if (!m_room.TryStartRace(id, nowMs))
         {
-            std::cout << "[Match] Start request from client " << static_cast<int>(id) << " was rejected.\n";
+            std::cout << "[Match] Room " << GetRoomNumber() << ": start request from client "
+                << static_cast<int>(id) << " was rejected.\n";
             return;
         }
 
-        std::cout << "[Match] Race started. Waiting for everyone to load...\n";
+        std::cout << "[Match] Room " << GetRoomNumber() << ": race started. Waiting for everyone to load...\n";
 
         // ホスト自身にも送り、全員が同じ合図で読み込みを始める
-        m_sessions.BroadcastToJoined(PacketReady{ MakeHeader<PacketReady>(PacketType::Ready, id), ReadyState::StartGame });
+        Broadcast(PacketReady{ MakeHeader<PacketReady>(PacketType::Ready, id), ReadyState::StartGame });
         return;
     }
 
@@ -182,7 +92,7 @@ void MatchController::HandleReady(TcpSession& session, const std::vector<char>& 
     if (!m_room.SetReady(id, isReady)) return;
 
     // ID はサーバーが確定させた値に差し替え、状態も正規化してから中継する
-    m_sessions.BroadcastToJoined(PacketReady{
+    Broadcast(PacketReady{
         MakeHeader<PacketReady>(PacketType::Ready, id),
         isReady ? ReadyState::Ready : ReadyState::NotReady }, &session);
 }
@@ -241,14 +151,13 @@ void MatchController::HandleLobbyReturn(const TcpSession& session)
 }
 
 // ============================================================
-// 入室
+// 部屋に入る・出る
 // ============================================================
-void MatchController::Admit(TcpSession& session, uint8_t id, uint32_t carParamsHash)
+void MatchController::Admit(TcpSession& session)
 {
-    // UDP で本人だと確かめるためのトークンを決める（値そのものはログに出さない）
-    const uint32_t sessionToken = GenerateSessionToken();
-    session.Join(id, sessionToken);
-    std::cout << "[TCP] Client ID " << static_cast<int>(id) << " joined.\n";
+    const uint8_t id = session.GetId();
+    const uint32_t carParamsHash = session.GetCarParamsHash();
+    std::cout << "[Match] Client ID " << static_cast<int>(id) << " entered room " << GetRoomNumber() << ".\n";
 
     // 既存プレイヤーを入室順に、準備状態と一緒に教える
     // クライアントは届いた順に並べるので、この順序がそのままスタートグリッドになる
@@ -267,25 +176,28 @@ void MatchController::Admit(TcpSession& session, uint8_t id, uint32_t carParamsH
     if (isFirstMember && !m_room.GetOfficialCarParamsHash().has_value())
     {
         char text[96];
-        std::snprintf(text, sizeof(text), "[Match] Car settings of this room: %08X (set by the first player).\n", carParamsHash);
+        std::snprintf(text, sizeof(text), "[Match] Car settings of room %d: %08X (set by the first player).\n",
+            GetRoomNumber(), carParamsHash);
         std::cout << text;
     }
 
     // 既存プレイヤーの「後」に送ることで、本人のリストが「既存…→自分」の順になる
-    // トークンは TCP で本人にだけ渡す（他の人には教えない）
-    session.Send(PacketJoinAccepted{ MakeHeader<PacketJoinAccepted>(PacketType::JoinAccepted, id), sessionToken });
+    session.Send(PacketRoomEntered{ MakeHeader<PacketRoomEntered>(PacketType::RoomEntered, id), m_roomId });
 
     // 既存プレイヤーへ新規参加を通知する
-    m_sessions.BroadcastToJoined(MakeHeader<PacketHeader>(PacketType::Join, id), &session);
+    Broadcast(MakeHeader<PacketHeader>(PacketType::Join, id), &session);
 }
 
-void MatchController::Reject(TcpSession& session, JoinRejectReason reason)
+void MatchController::RemoveMember(uint8_t id)
 {
-    std::cout << "[TCP] Join rejected: " << ToString(reason) << "\n";
+    std::cout << "[Match] Client ID " << static_cast<int>(id) << " left room " << GetRoomNumber() << ".\n";
 
-    // 理由を送ってから切断する（送り残しはセッション破棄時に送る）
-    session.Send(PacketJoinRejected{ MakeHeader<PacketJoinRejected>(PacketType::JoinRejected, 0), reason });
-    session.MarkForClose();
+    const MatchPhase phaseBefore = m_room.GetPhase();
+    m_room.RemoveMember(id);
+    LogIfReturnedToLobby(phaseBefore);
+
+    // 残った全員に通知し、その人の車や参加枠を片付けさせる（出た本人はもう部屋にいないので届かない）
+    Broadcast(MakeHeader<PacketHeader>(PacketType::Leave, id));
 }
 
 // ============================================================
@@ -303,15 +215,15 @@ void MatchController::SendCountdownIfReady(uint64_t nowMs)
     const bool isEveryoneLoaded = m_room.IsEveryoneLoaded();
     if (!m_room.TryBeginCountdown(nowMs)) return;
 
-    std::cout << (isEveryoneLoaded
-        ? "[Match] Everyone loaded. Countdown started.\n"
-        : "[Match] Load timed out. Countdown started without waiting.\n");
+    std::cout << "[Match] Room " << GetRoomNumber() << (isEveryoneLoaded
+        ? ": everyone loaded. Countdown started.\n"
+        : ": load timed out. Countdown started without waiting.\n");
 
     // 箱はすべて空きに戻し、GO から取れるようにする（GO より前に触ったことにはできない）
     m_items.Start(m_room.GetGoTimeMs());
 
     // 残り時間ではなく「GO のサーバー時刻」を送る（届くまでの遅延に関係なく、全員が同じ瞬間に GO）
-    m_sessions.BroadcastToJoined(PacketCountdown{
+    Broadcast(PacketCountdown{
         MakeHeader<PacketCountdown>(PacketType::Countdown, 0),
         static_cast<uint32_t>(nowMs),
         static_cast<uint32_t>(m_room.GetGoTimeMs()) });
@@ -326,7 +238,7 @@ void MatchController::SendResultIfReady(uint64_t nowMs)
     LogResult(result);
 
     // 全員に同じ結果を配る（端末ごとに順位が食い違わない）
-    m_sessions.BroadcastToJoined(result);
+    Broadcast(result);
 
     // レースが終わったので、アイテムの請求はもう受け付けない
     LogItemSummary();
@@ -364,23 +276,11 @@ void MatchController::SendItemDecisions(uint64_t nowMs)
         std::cout << text;
 
         // 全員に同じ結果を配る。箱が戻る時刻もサーバー時刻で送るので、全員の画面で同時に戻る
-        m_sessions.BroadcastToJoined(PacketItemResult{
+        Broadcast(PacketItemResult{
             MakeHeader<PacketItemResult>(PacketType::ItemResult, 0),
             decision.boxId, decision.winnerId, decision.firstArrivedId,
             static_cast<uint32_t>(decision.winnerTouchMs), static_cast<uint32_t>(decision.respawnMs) });
     }
-}
-
-void MatchController::OnClientLeft(uint8_t id)
-{
-    std::cout << "[TCP] Client ID " << static_cast<int>(id) << " left.\n";
-
-    const MatchPhase phaseBefore = m_room.GetPhase();
-    m_room.RemoveMember(id);
-    LogIfReturnedToLobby(phaseBefore);
-
-    // 残った全員に通知し、その人の車や参加枠を片付けさせる
-    m_sessions.BroadcastToJoined(MakeHeader<PacketHeader>(PacketType::Leave, id));
 }
 
 // ============================================================
@@ -389,7 +289,7 @@ void MatchController::OnClientLeft(uint8_t id)
 void MatchController::LogResult(const PacketRaceResult& result) const
 {
     // 報告されたタイムと確定したタイムを並べて出す（進行度で補正したかがログで分かる）
-    std::cout << "[Match] Race result:\n";
+    std::cout << "[Match] Room " << GetRoomNumber() << ": race result:\n";
     for (int i = 0; i < result.entryCount; ++i)
     {
         const RaceResultEntry entry = result.entries[i];
@@ -422,9 +322,9 @@ void MatchController::LogItemSummary() const
     const ItemArbiterStats& stats = m_items.GetStats();
     char text[256];
     std::snprintf(text, sizeof(text),
-        "[Item] Race summary: %d taken, %d contested, %d decided differently from arrival order, "
+        "[Item] Room %d race summary: %d taken, %d contested, %d decided differently from arrival order, "
         "%d missed the window, %d not near the box, %d without position, %d clamped, %d waited for position.\n",
-        stats.decided, stats.contested, stats.reordered, stats.tooLate, stats.tooFar, stats.noTrail, stats.clamped, stats.waited);
+        GetRoomNumber(), stats.decided, stats.contested, stats.reordered, stats.tooLate, stats.tooFar, stats.noTrail, stats.clamped, stats.waited);
     std::cout << text;
 }
 
@@ -432,6 +332,6 @@ void MatchController::LogIfReturnedToLobby(MatchPhase phaseBefore) const
 {
     if (phaseBefore == MatchPhase::InRace && m_room.GetPhase() == MatchPhase::Lobby)
     {
-        std::cout << "[Match] Everyone is back in the lobby. Accepting new players.\n";
+        std::cout << "[Match] Room " << GetRoomNumber() << ": everyone is back in the lobby. Accepting new players.\n";
     }
 }

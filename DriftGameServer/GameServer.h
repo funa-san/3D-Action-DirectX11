@@ -6,10 +6,9 @@
  * 中身は担当ごとに分けてある
  * - ServerSockets   : Winsock と、UDP・TCP の待ち受けソケット
  * - ClientSessions  : 接続中の人の一覧（受信・生存確認・切断）
- * - MatchRoom       : 部屋と試合の決まりごと（通信を知らない）
+ * - RoomDirectory   : サーバーへの入室と部屋の案内（部屋は ROOM_COUNT 個。中に部屋ごとの MatchRoom と MatchController）
  * - ProgressTrail   : 中継した座標の進行度の履歴（アイテムの請求を確かめる。通信を知らない）
- * - MatchController : 試合に関わる TCP のやり取り（アイテムの取り合いも）と、GO・着順・退出の通知
- * - UdpRelay        : UDP の本人確認・Ping への返事・車の状態の検証と中継
+ * - UdpRelay        : UDP の本人確認・Ping への返事・車の状態の検証と、同じ部屋の人への中継
  * - ServerLogTap    : コンソールに出したログを行ごとにためる（入室した人のゲーム画面にも送る）
  */
 #pragma once
@@ -17,9 +16,8 @@
 #include <cstdint>
 #include <optional>
 #include "ClientSessions.h"
-#include "MatchController.h"
-#include "MatchRoom.h"
 #include "ProgressTrail.h"
+#include "RoomDirectory.h"
 #include "ServerLogTap.h"
 #include "ServerSockets.h"
 #include "UdpRelay.h"
@@ -64,10 +62,9 @@ private:
     // ソケット（Winsock）をその次に作って、その前に壊すので、接続を全部閉じてから WSACleanup される
     ServerSockets m_sockets;                                  ///< Winsock とソケット
     ClientSessions m_sessions;                                ///< 接続中の人の一覧
-    MatchRoom m_room;                                         ///< 部屋と試合の状態
-    ProgressTrail m_trail;                                    ///< 中継した座標の進行度の履歴（UdpRelay が書き、MatchController が読む）
-    MatchController m_match{ m_room, m_sessions, m_trail };   ///< 試合の TCP のやり取り
-    UdpRelay m_udp{ m_sockets, m_sessions, m_room, m_trail }; ///< UDP の本人確認と中継
+    ProgressTrail m_trail;                                     ///< 中継した座標の進行度の履歴（UdpRelay が書き、各部屋の MatchController が読む）
+    RoomDirectory m_rooms{ m_sessions, m_trail };              ///< 入室と部屋の案内（部屋ごとの試合も持つ）
+    UdpRelay m_udp{ m_sockets, m_sessions, m_rooms, m_trail }; ///< UDP の本人確認と、同じ部屋の人への中継
 
     void PrintStartupInfo() const; ///< 起動時の設定を表示する
 

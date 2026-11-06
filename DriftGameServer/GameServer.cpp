@@ -24,7 +24,7 @@ bool GameServer::Init(uint16_t port, std::optional<uint32_t> officialCarParamsHa
     m_logTap.Install();
 
     m_port = port;
-    if (officialCarParamsHash) m_room.SetOfficialCarParamsHash(*officialCarParamsHash);
+    if (officialCarParamsHash) m_rooms.SetOfficialCarParamsHash(*officialCarParamsHash);
 
     return m_sockets.Open(port);
 }
@@ -53,14 +53,14 @@ bool GameServer::Tick(long waitMs)
     m_sessions.ReceiveAndFlush(readfds, writefds, nowMs,
         [this, nowMs](TcpSession& session, const std::vector<char>& packet)
         {
-            m_match.HandlePacket(session, packet, nowMs);
+            m_rooms.HandlePacket(session, packet, nowMs);
         });
 
     // 時間で進む処理（生存確認 → 切断した人の片付け → 試合の進行）
     m_sessions.UpdateTimeouts(nowMs);
     m_udp.LogClockRates(nowMs);
     m_sessions.RemoveClosed([this](const TcpSession& session) { OnSessionClosed(session); });
-    m_match.Update(nowMs);
+    m_rooms.Update(nowMs);
 
     // このティックで出したログを、入室している人のゲーム画面にも送る
     ForwardServerLog();
@@ -96,11 +96,12 @@ void GameServer::ForwardServerLog()
 
 void GameServer::PrintStartupInfo() const
 {
-    const std::optional<uint32_t> officialHash = m_room.GetOfficialCarParamsHash();
+    const std::optional<uint32_t> officialHash = m_rooms.GetOfficialCarParamsHash();
 
     std::cout << "=======================================\n";
     std::cout << " Dedicated Server Started! (Port:" << m_port << ")\n";
     std::cout << " Protocol Version: " << static_cast<int>(PROTOCOL_VERSION) << "\n";
+    std::cout << " Rooms: " << ROOM_COUNT << " (up to " << MatchRoom::MAX_MEMBERS << " players each)\n";
     std::cout << " Car Settings: " << DescribeCarSettings(officialHash) << "\n";
     std::cout << "=======================================\n\n";
 
@@ -144,7 +145,6 @@ void GameServer::OnSessionClosed(const TcpSession& session)
     // 入室前に切れた人は、部屋にも UDP にも何も残っていない
     if (!session.IsJoined()) return;
 
-    const uint8_t id = session.GetId();
-    m_match.OnClientLeft(id);
-    m_udp.ForgetClient(id);
+    m_rooms.OnClientLeft(session);
+    m_udp.ForgetClient(session.GetId());
 }

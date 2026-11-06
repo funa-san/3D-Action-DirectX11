@@ -29,14 +29,24 @@ public:
 
     // --- 入室状態 ---
     /**
-     * @brief 入室させる
+     * @brief サーバーに入室させる（部屋にはまだ入っていない）
      * @param id 決まったID
      * @param sessionToken UDPで本人だと確かめるためのトークン（本人にだけTCPで渡す）
+     * @param carParamsHash 車の性能のハッシュ（部屋に入る時に、部屋の基準と比べる）
      */
-    void Join(uint8_t id, uint32_t sessionToken) { m_id = id; m_sessionToken = sessionToken; m_isJoined = true; }
+    void Join(uint8_t id, uint32_t sessionToken, uint32_t carParamsHash)
+    {
+        m_id = id; m_sessionToken = sessionToken; m_carParamsHash = carParamsHash; m_isJoined = true;
+    }
     uint8_t GetId() const { return m_id; }
     uint32_t GetSessionToken() const { return m_sessionToken; }
+    uint32_t GetCarParamsHash() const { return m_carParamsHash; }
     bool IsJoined() const { return m_isJoined; }
+
+    // --- 部屋 ---
+    uint8_t GetRoomId() const { return m_roomId; }                 ///< いる部屋（NO_ROOM なら一覧を見ている）
+    bool IsInRoom() const { return m_roomId != NO_ROOM; }          ///< どこかの部屋にいるか
+    void SetRoomId(uint8_t roomId) { m_roomId = roomId; }          ///< 入った部屋（出たら NO_ROOM）
 
     // --- 生存確認 ---
     void Touch(uint64_t nowMs) { m_lastRecvMs = nowMs; }
@@ -90,6 +100,8 @@ private:
     uint32_t m_peerIpV4;                        ///< accept時の接続元IP（UDPのなりすまし検証用）
     uint8_t m_id = 0;
     uint32_t m_sessionToken = NO_SESSION_TOKEN; ///< UDPで本人だと確かめるためのトークン
+    uint32_t m_carParamsHash = 0;               ///< 入室の時に届いた車の性能のハッシュ
+    uint8_t m_roomId = NO_ROOM;                 ///< いる部屋
     bool m_isJoined = false;
     bool m_shouldClose = false;
     bool m_hasReceivedLogHistory = false;       ///< 入室した後、それまでのサーバーのログを送ったか

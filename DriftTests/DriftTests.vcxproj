@@ -88,6 +88,7 @@
     <ClCompile Include="MatchRoomTests.cpp" />
     <ClCompile Include="PacketTests.cpp" />
     <ClCompile Include="ProgressTrailTests.cpp" />
+    <ClCompile Include="RoomSelectorTests.cpp" />
   </ItemGroup>
   <ItemGroup Label="Code under test (server)">
     <ClCompile Include="..\DriftGameServer\ClockRateMonitor.cpp" />
@@ -95,6 +96,7 @@
     <ClCompile Include="..\DriftGameServer\ItemArbiter.cpp" />
     <ClCompile Include="..\DriftGameServer\MatchRoom.cpp" />
     <ClCompile Include="..\DriftGameServer\ProgressTrail.cpp" />
+    <ClCompile Include="..\DriftGameServer\RoomSelector.cpp" />
   </ItemGroup>
   <ItemGroup Label="Code under test (client)">
     <ClCompile Include="..\DirectX113D\ClockSync.cpp" />

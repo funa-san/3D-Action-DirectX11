@@ -132,16 +132,35 @@ void BotClient::HandleTcpPacket(const std::vector<char>& packet, uint32_t nowMs)
         PacketJoinAccepted accepted;
         if (!TryParsePacket(packet.data(), packet.size(), accepted)) return;
 
+        // サーバーには入った。続けて部屋に入る（部屋の人の Join と準備状態は、入れた時に届く）
         m_connection.OnJoinAccepted(accepted.header.clientId, accepted.sessionToken);
-        m_members.push_back({ accepted.header.clientId, false });
+        m_connection.SendTcp(PacketRoomEnter{ MakeHeader<PacketRoomEnter>(PacketType::RoomEnter, GetClientId()), m_options.roomId });
+        break;
+    }
+
+    case PacketType::RoomEntered:
+    {
+        PacketRoomEntered entered;
+        if (!TryParsePacket(packet.data(), packet.size(), entered)) return;
+
+        m_members.push_back({ GetClientId(), false });
+        m_roomId = entered.roomId;
         m_phase = Phase::Lobby;
-        Log(IsHost() ? "Joined as host." : "Joined.");
+        Log(std::string(IsHost() ? "Entered as host of room " : "Entered room ") + std::to_string(m_roomId + 1) + ".");
         break;
     }
 
     case PacketType::JoinRejected:
     {
         PacketJoinRejected rejected;
+        if (TryParsePacket(packet.data(), packet.size(), rejected)) m_connection.OnJoinRejected(rejected.reason);
+        break;
+    }
+
+    case PacketType::RoomEnterRejected:
+    {
+        // bot は部屋を選び直さない。入れなければ、入室を断られた時と同じく失敗にする
+        PacketRoomEnterRejected rejected;
         if (TryParsePacket(packet.data(), packet.size(), rejected)) m_connection.OnJoinRejected(rejected.reason);
         break;
     }

@@ -89,6 +89,23 @@ public:
         }
     }
 
+    /**
+     * @brief 同じ部屋にいる全員へ TCP で送る（ほかの部屋の人には届かない）
+     * @param roomId 部屋の番号
+     * @param packet 送るパケット
+     * @param exclude 送らない相手（nullptr なら全員）
+     */
+    template <typename T>
+    void BroadcastToRoom(uint8_t roomId, const T& packet, const TcpSession* exclude = nullptr)
+    {
+        for (auto& session : m_sessions)
+        {
+            if (!session->IsJoined() || session->ShouldClose() || session.get() == exclude) continue;
+            if (session->GetRoomId() != roomId) continue;
+            session->Send(packet);
+        }
+    }
+
 private:
     SessionList m_sessions;         ///< 接続中の全員（持ち主はこのクラス）
     uint64_t m_lastHeartbeatMs = 0; ///< 最後に生存確認を送った時刻
