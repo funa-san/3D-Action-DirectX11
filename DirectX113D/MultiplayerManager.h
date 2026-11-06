@@ -283,9 +283,9 @@ private:
 
     /**
      * @brief 不正対策の確認用に、自車の状態を1か所だけ改ざんして送る（デバッグビルドのみ）
-     * @param breakPosition true なら位置を NaN に、false なら速度をありえない値にする
+     * @param warpPosition true なら位置を1万先へ飛ばし、false なら速度をありえない値にする
      */
-    void DebugSendTamperedCarUpdate(bool breakPosition);
+    void DebugSendTamperedCarUpdate(bool warpPosition);
 
 
     /**

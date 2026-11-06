@@ -120,10 +120,11 @@ void UdpRelay::RelayCarUpdate(uint8_t senderId, const char* data, size_t size, u
     }
 
     // 進行度は未完走の順位付けと、ゴール報告の確認に使う（受信時刻も一緒に渡す）
-    m_room.UpdateProgress(senderId, update.raceProgress, nowMs);
+    const float raceProgress = DequantizeRaceProgress(update.state.raceProgress);
+    m_room.UpdateProgress(senderId, raceProgress, nowMs);
 
     // アイテムの請求を確かめるため、「その状態を計算した時刻」と進行度を数秒分残す
-    m_trail.Record(senderId, update.sendTimeMs, update.raceProgress, nowMs);
+    m_trail.Record(senderId, update.sendTimeMs, raceProgress, nowMs);
 
     // トークンは本人とサーバーだけの秘密なので、消してから他の人へ中継する
     // （届いたバイト列をそのまま中継すると、他の人にトークンを配ってしまう）

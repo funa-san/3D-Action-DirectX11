@@ -23,15 +23,19 @@ namespace TestHelpers
      * @param clientId 送った人
      * @param x, z 位置
      * @param velX, velZ 速度（1/60秒あたり。パケットと同じ単位）
+     * @details 本物のクライアントと同じく 16bit に詰める（範囲の外の値は端に寄り、NaN は 0 になる）
      */
     inline PacketCarUpdate MakeCarUpdate(uint8_t clientId, float x, float z, float velX = 0.0f, float velZ = 0.0f)
     {
         PacketCarUpdate packet{};
         packet.header = MakeHeader<PacketCarUpdate>(PacketType::CarUpdate, clientId);
-        packet.posX = x;
-        packet.posZ = z;
-        packet.velX = velX;
-        packet.velZ = velZ;
+
+        CarStateValues values;
+        values.posX = x;
+        values.posZ = z;
+        values.velX = velX;
+        values.velZ = velZ;
+        packet.state = QuantizeCarState(values);
         return packet;
     }
 

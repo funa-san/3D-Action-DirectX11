@@ -71,13 +71,16 @@ RemoteMotion RemoteCarSync::ToMotion(const PacketCarUpdate& packet)
 {
     RemoteMotion motion;
 
+    // 16bit に詰めて届くので、値に戻してから使う（向きは -180〜180 に畳まれている）
+    const CarStateValues values = DequantizeCarState(packet.state);
+
     // 速度は 1/60秒あたりで届くので、秒あたりに直す
-    motion.posX = packet.posX;
-    motion.posY = packet.posY;
-    motion.posZ = packet.posZ;
-    motion.velX = packet.velX * RemotePrediction::FRAMES_PER_SEC;
-    motion.velZ = packet.velZ * RemotePrediction::FRAMES_PER_SEC;
-    motion.yawDeg = packet.rotY;
+    motion.posX = values.posX;
+    motion.posY = values.posY;
+    motion.posZ = values.posZ;
+    motion.velX = values.velX * RemotePrediction::FRAMES_PER_SEC;
+    motion.velZ = values.velZ * RemotePrediction::FRAMES_PER_SEC;
+    motion.yawDeg = values.rotY;
 
     // 操作は、送り手の CarPhysics に渡されたものと同じ形に戻す
     motion.input.accel = DecodeInputAxis(packet.accelInput);
@@ -95,9 +98,10 @@ RemoteCarState RemoteCarSync::ToRemoteCarState(const PacketCarUpdate& packet, co
     state.clientId = packet.header.clientId;
     state.motion = ToMotion(packet);
 
-    state.rotX = packet.rotX;
-    state.rotZ = packet.rotZ;
-    state.raceProgress = packet.raceProgress;
+    const CarStateValues values = DequantizeCarState(packet.state);
+    state.rotX = values.rotX;
+    state.rotZ = values.rotZ;
+    state.raceProgress = values.raceProgress;
     state.isFinished = (packet.flags.isFinished == 1);
 
     state.receivedLocalMs = nowLocalMs;

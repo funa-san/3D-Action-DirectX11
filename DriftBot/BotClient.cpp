@@ -389,15 +389,17 @@ void BotClient::SendCarUpdate(uint32_t nowMs)
     PacketCarUpdate update{};
     update.header = MakeHeader<PacketCarUpdate>(PacketType::CarUpdate, GetClientId());
     update.sendTimeMs = m_connection.GetClock().ToServerMs(nowMs); // 連番とトークンは UdpConnection が付ける
-    update.posX = pose.x;
-    update.posZ = pose.z;
-    update.rotY = pose.headingRad;
-    update.velX = std::cos(pose.headingRad) * speedPerStep;
-    update.velZ = std::sin(pose.headingRad) * speedPerStep;
+    CarStateValues values;
+    values.posX = pose.x;
+    values.posZ = pose.z;
+    values.rotY = pose.headingRad;
+    values.velX = std::cos(pose.headingRad) * speedPerStep;
+    values.velZ = std::sin(pose.headingRad) * speedPerStep;
+    values.raceProgress = m_progress;
+    update.state = QuantizeCarState(values); // 本物のクライアントと同じく 16bit に詰めて送る
     update.accelInput = EncodeInputAxis(isMoving ? -1.0f : 0.0f);
     update.flags.isOnRoad = 1;
     update.flags.isFinished = (m_phase == Phase::Finished) ? 1 : 0;
-    update.raceProgress = m_progress;
 
     if (!m_link.Push(update, nowMs)) ++m_report.carUpdatesDropped;
     m_lastSendMs = nowMs;

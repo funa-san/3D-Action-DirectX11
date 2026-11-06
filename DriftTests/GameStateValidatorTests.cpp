@@ -53,7 +53,7 @@ namespace GameStateValidatorTests
         {
             GameStateValidator validator;
             Assert::IsTrue(validator.ValidateCarUpdate(MakeCarUpdate(CLIENT, 0.0f, 0.0f), T0));
-            Assert::IsFalse(validator.ValidateCarUpdate(MakeCarUpdate(CLIENT, 50'000.0f, 0.0f), T0 + FRAME_MS));
+            Assert::IsFalse(validator.ValidateCarUpdate(MakeCarUpdate(CLIENT, 30'000.0f, 0.0f), T0 + FRAME_MS));
         }
 
         TEST_METHOD(RejectsSustainedOverspeed)
@@ -78,22 +78,20 @@ namespace GameStateValidatorTests
             Assert::IsFalse(validator.ValidateCarUpdate(MakeCarUpdate(CLIENT, 0.0f, 0.0f, 500.0f, 0.0f), T0));
         }
 
-        TEST_METHOD(RejectsBrokenNumbers)
+        TEST_METHOD(BrokenNumbersArriveAsWarpAndAreRejected)
         {
-            // NaN はどの大小比較も false になり、距離の判定を素通りする。先に弾かないと、以後の判定がすべて壊れる
+            // 量子化したので、NaN・無限大はパケットに乗らない（整数にする時に 0 になる）。
+            // 遠くを走っている車なら 0 はワープになるので、移動量の判定で弾かれる
             GameStateValidator validator;
             const float nan = std::numeric_limits<float>::quiet_NaN();
             const float inf = std::numeric_limits<float>::infinity();
 
-            Assert::IsFalse(validator.ValidateCarUpdate(MakeCarUpdate(CLIENT, nan, 0.0f), T0));
-            Assert::IsFalse(validator.ValidateCarUpdate(MakeCarUpdate(CLIENT, 0.0f, inf), T0));
+            Assert::IsTrue(validator.ValidateCarUpdate(MakeCarUpdate(CLIENT, 20'000.0f, 0.0f), T0));
+            Assert::IsFalse(validator.ValidateCarUpdate(MakeCarUpdate(CLIENT, nan, 0.0f), T0 + FRAME_MS));
+            Assert::IsFalse(validator.ValidateCarUpdate(MakeCarUpdate(CLIENT, inf, 0.0f), T0 + FRAME_MS * 2));
 
-            auto badProgress = MakeCarUpdate(CLIENT, 0.0f, 0.0f);
-            badProgress.raceProgress = nan;
-            Assert::IsFalse(validator.ValidateCarUpdate(badProgress, T0));
-
-            // 壊れた値を基準として覚えていないので、次の普通の値は受け付ける
-            Assert::IsTrue(validator.ValidateCarUpdate(MakeCarUpdate(CLIENT, 0.0f, 0.0f), T0));
+            // 弾いた値を基準として覚えていないので、元の場所の続きは受け付ける
+            Assert::IsTrue(validator.ValidateCarUpdate(MakeCarUpdate(CLIENT, 20'000.0f, 0.0f), T0 + FRAME_MS * 3));
         }
 
         TEST_METHOD(ResyncsAfterLongRejectStreak)
@@ -103,7 +101,7 @@ namespace GameStateValidatorTests
             GameStateValidator validator;
             Assert::IsTrue(validator.ValidateCarUpdate(MakeCarUpdate(CLIENT, 0.0f, 0.0f), T0));
 
-            const auto farAway = MakeCarUpdate(CLIENT, 100'000.0f, 0.0f);
+            const auto farAway = MakeCarUpdate(CLIENT, 30'000.0f, 0.0f);
             for (int i = 1; i < 30; ++i)
             {
                 Assert::IsFalse(validator.ValidateCarUpdate(farAway, T0 + FRAME_MS * i));
@@ -115,8 +113,8 @@ namespace GameStateValidatorTests
         {
             GameStateValidator validator;
             Assert::IsTrue(validator.ValidateCarUpdate(MakeCarUpdate(1, 0.0f, 0.0f), T0));
-            Assert::IsTrue(validator.ValidateCarUpdate(MakeCarUpdate(2, 80'000.0f, 0.0f), T0));
-            Assert::IsFalse(validator.ValidateCarUpdate(MakeCarUpdate(1, 80'000.0f, 0.0f), T0 + FRAME_MS));
+            Assert::IsTrue(validator.ValidateCarUpdate(MakeCarUpdate(2, 30'000.0f, 0.0f), T0));
+            Assert::IsFalse(validator.ValidateCarUpdate(MakeCarUpdate(1, 30'000.0f, 0.0f), T0 + FRAME_MS));
         }
 
         TEST_METHOD(ResetClientStartsFresh)
@@ -125,7 +123,7 @@ namespace GameStateValidatorTests
             GameStateValidator validator;
             Assert::IsTrue(validator.ValidateCarUpdate(MakeCarUpdate(CLIENT, 0.0f, 0.0f), T0));
             validator.ResetClient(CLIENT);
-            Assert::IsTrue(validator.ValidateCarUpdate(MakeCarUpdate(CLIENT, 80'000.0f, 0.0f), T0 + FRAME_MS));
+            Assert::IsTrue(validator.ValidateCarUpdate(MakeCarUpdate(CLIENT, 30'000.0f, 0.0f), T0 + FRAME_MS));
         }
     };
 }

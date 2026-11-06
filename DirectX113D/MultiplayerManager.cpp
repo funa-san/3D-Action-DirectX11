@@ -430,15 +430,18 @@ PacketCarUpdate MultiplayerManager::BuildCarUpdate(const LocalCarSnapshot& local
     const uint32_t stateTimeMs = (local.stateTimeMs != 0) ? local.stateTimeMs : NetworkClock::NowMs();
     myCarData.sendTimeMs = m_connection.GetClock().ToServerMs(stateTimeMs);
 
-    myCarData.posX = local.transform.posX;
-    myCarData.posY = local.transform.posY;
-    myCarData.posZ = local.transform.posZ;
-    myCarData.rotX = local.transform.rotX;
-    myCarData.rotY = local.transform.rotY;
-    myCarData.rotZ = local.transform.rotZ;
-
-    myCarData.velX = local.velX;
-    myCarData.velZ = local.velZ;
+    // 位置・向き・速度・進行度は 16bit に詰めて送る（目盛りは NetworkPacket.h の CAR_*_STEP）
+    CarStateValues values;
+    values.posX = local.transform.posX;
+    values.posY = local.transform.posY;
+    values.posZ = local.transform.posZ;
+    values.rotX = local.transform.rotX;
+    values.rotY = local.transform.rotY;
+    values.rotZ = local.transform.rotZ;
+    values.velX = local.velX;
+    values.velZ = local.velZ;
+    values.raceProgress = local.raceProgress;
+    myCarData.state = QuantizeCarState(values);
 
     // 操作も送る（前輪の角度は受け手が操作から作るので、角度そのものは送らない）
     myCarData.accelInput = EncodeInputAxis(local.input.accel);
@@ -448,7 +451,6 @@ PacketCarUpdate MultiplayerManager::BuildCarUpdate(const LocalCarSnapshot& local
 
     myCarData.flags.isOnRoad = local.isOnRoad ? 1 : 0;
     myCarData.flags.isFinished = local.isFinished ? 1 : 0;
-    myCarData.raceProgress = local.raceProgress;
     return myCarData;
 }
 
@@ -538,7 +540,7 @@ void MultiplayerManager::DrawDebugGUI()
 
     // サーバーが弾けば、相手の画面の自車は何も変わらない（サーバーのログに Rejected が出る）
     ImGui::TextDisabled("自車の状態を1か所だけ改ざんして1回送ります");
-    if (ImGui::Button("NaN の座標を送る"))
+    if (ImGui::Button("ワープした座標を送る"))
     {
         DebugSendTamperedCarUpdate(true);
     }
@@ -568,7 +570,7 @@ void MultiplayerManager::DebugSendFakeFinishReport(uint32_t raceTimeMs)
     std::cout << "[Debug] Sent a fake finish report: " << raceTimeMs << " ms" << std::endl;
 }
 
-void MultiplayerManager::DebugSendTamperedCarUpdate(bool breakPosition)
+void MultiplayerManager::DebugSendTamperedCarUpdate(bool warpPosition)
 {
     if (!IsOnlineMode()) return;
 
@@ -582,21 +584,27 @@ void MultiplayerManager::DebugSendTamperedCarUpdate(bool breakPosition)
     // 秒速6万（最高速度の約17倍）。相手の画面では0.3秒の先読みで約1万8千先へ飛ぶ
     constexpr float FAKE_VELOCITY_PER_FRAME = 1000.0f;
 
+    // 1回で動ける距離（最高速 × 3倍の余裕 × 0.5秒 ＝ 約5千）を大きく超える
+    constexpr float WARP_DISTANCE = 10000.0f;
+
     // 本物の最後の状態をもとに、1か所だけ変える（ほかの判定に引っかからないようにするため）
+    // 量子化したので NaN はパケットに乗らない（整数にする時に 0 になる）。代わりにワープを送る
     PacketCarUpdate tampered = m_lastSentCarUpdate;
-    if (breakPosition)
+    CarStateValues values = DequantizeCarState(tampered.state);
+    if (warpPosition)
     {
-        tampered.posX = std::numeric_limits<float>::quiet_NaN();
+        values.posX += WARP_DISTANCE;
     }
     else
     {
-        tampered.velX = FAKE_VELOCITY_PER_FRAME;
-        tampered.velZ = 0.0f;
+        values.velX = FAKE_VELOCITY_PER_FRAME;
+        values.velZ = 0.0f;
     }
+    tampered.state = QuantizeCarState(values);
 
     m_connection.SendUdp(tampered);
     std::cout << "[Debug] Sent a tampered car update: "
-        << (breakPosition ? "NaN position" : "impossible velocity") << std::endl;
+        << (warpPosition ? "warped position" : "impossible velocity") << std::endl;
 }
 
 void MultiplayerManager::DebugSendCarUpdateWithWrongToken()
