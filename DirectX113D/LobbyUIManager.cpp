@@ -91,6 +91,21 @@ void LobbyUIManager::Update(LobbyState state, int readyCount, int cursorIndex)
         break;
     }
 
+    case LobbyState::RoomSelect:
+    {
+        // 部屋の一覧を出している間は、ロゴもプレイヤーの帯も画面の外に置く
+        m_soloCurrentPos.x += (UI_HIDE_POS_X - m_soloCurrentPos.x) * lerpT;
+        m_multiCurrentPos.x += (UI_HIDE_POS_X - m_multiCurrentPos.x) * lerpT;
+        for (int i = 0; i < 4; ++i)
+        {
+            m_playerBarCurrentPos[i].x = BAR_HIDE_POS_X;
+        }
+
+        // 次に部屋へ入った時、その部屋の人数ぶん増えたとして音を鳴らす
+        m_previousPlayerCount = 0;
+        break;
+    }
+
     case LobbyState::TransitionToMulti:
     case LobbyState::WaitingForMatch:
     {
@@ -239,6 +254,18 @@ void LobbyUIManager::DrawImGui(bool isModeSelected, bool isHost, bool isMeReady,
         else
         {
             ImGui::TextUnformatted("--- 部屋の状態 ---");
+
+            // 部屋に入るまでは、画面中央の一覧で選んでいる
+            const uint8_t roomId = MultiplayerManager::Instance().GetMyRoomId();
+            if (roomId == NO_ROOM)
+            {
+                ImGui::TextUnformatted("部屋を選んでいます（画面中央の一覧）");
+                ImGui::TextUnformatted("[Esc] / [B] でモード選択に戻る");
+            }
+            else
+            {
+                ImGui::Text("部屋 %d に入っています（[Esc] / [B] で出る）", roomId + 1);
+            }
             ImGui::Text("部屋の人数: %d / %d", currentPlayers, maxPlayers);
             ImGui::Text("準備完了　: %d / %d", readyPlayers, currentPlayers);
             ImGui::Spacing();

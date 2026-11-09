@@ -30,6 +30,7 @@
 #include "ItemOutcome.h"
 #include "ServerLogInbox.h"
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -53,6 +54,13 @@ struct SentCarPacket
 {
     PacketCarUpdate packet;   ///< 送った中身（連番とトークンは、送る直前に通信の部品が付けるので入っていない）
     uint32_t sentLocalMs = 0; ///< 送ったローカル時刻
+};
+
+/// @brief 部屋の一覧の1部屋分（ゲームの型。通信の層がパケットから直す）
+struct RoomSummary
+{
+    int memberCount = 0;    ///< 入っている人数
+    bool isRacing = false;  ///< レース中か（入れない）
 };
 
 class MultiplayerManager
@@ -189,11 +197,34 @@ public:
     const ServerLogInbox& GetServerLog() const { return m_serverLog; }
 
     // ---- 部屋 ----
+    static constexpr int ROOM_CAPACITY = 4; ///< 1部屋の定員（サーバーの MatchRoom::MAX_MEMBERS と同じ）
+
     /// @brief 今いる部屋の番号（0〜ROOM_COUNT-1。まだどの部屋にも入っていなければ NO_ROOM）
     uint8_t GetMyRoomId() const { return m_myRoomId; }
 
-    /// @brief サーバーから届いた部屋の一覧（まだ届いていなければ空）
-    const std::optional<PacketRoomList>& GetRoomList() const { return m_roomList; }
+    /// @brief どこかの部屋に入っているか
+    bool IsInRoom() const { return m_myRoomId != NO_ROOM; }
+
+    /// @brief サーバーに入室できているか（部屋を選べる状態か）
+    bool IsJoinedServer() const { return m_connection.IsJoined(); }
+
+    /// @brief 部屋に入る返事を待っているか
+    bool IsEnteringRoom() const { return m_isEnteringRoom; }
+
+    /// @brief サーバーから届いた部屋の一覧（まだ届いていなければ空。添字が部屋の番号）
+    const std::optional<std::array<RoomSummary, ROOM_COUNT>>& GetRoomSummaries() const { return m_roomSummaries; }
+
+    /**
+     * @brief 部屋に入る（入れたかは後から届く。入れなかった理由は TakeRoomEnterRejection で読む）
+     * @param roomId 部屋の番号（NO_ROOM ならおまかせ：ロビー中で空きのある、一番人の多い部屋）
+     */
+    void EnterRoom(uint8_t roomId);
+
+    /// @brief 部屋を出て一覧に戻る（レースが始まった後は出られない）
+    void LeaveRoom();
+
+    /// @brief 部屋に入れなかった理由を1回だけ取り出す（無ければ空）
+    std::optional<JoinRejectReason> TakeRoomEnterRejection();
 
     /// @brief 自分のスタートグリッド番号（0〜3）
     int GetMyGridIndex() const;
@@ -234,7 +265,9 @@ private:
     // ---- ロビー ----
     uint32_t m_lastStartRequestMs = 0; ///< 最後に開始を要求した時刻
     uint8_t m_myRoomId = NO_ROOM;      ///< 今いる部屋（サーバーが RoomEntered で知らせた番号）
-    std::optional<PacketRoomList> m_roomList; ///< サーバーから届いた部屋の一覧（変わるたびに届く）
+    bool m_isEnteringRoom = false;     ///< 部屋に入る返事を待っている（二重に頼まないため）
+    std::optional<JoinRejectReason> m_roomEnterRejection; ///< 部屋に入れなかった理由（ロビーが1回だけ読む）
+    std::optional<std::array<RoomSummary, ROOM_COUNT>> m_roomSummaries; ///< 部屋の一覧（変わるたびに届く）
 
     // ---- レース ----
     ReceivedPackets m_received;                   ///< 毎フレーム使い回す受信結果

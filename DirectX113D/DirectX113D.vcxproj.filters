@@ -312,6 +312,9 @@
     <ClCompile Include="NetworkNoticeUI.cpp">
       <Filter>ソース ファイル\UI</Filter>
     </ClCompile>
+    <ClCompile Include="RoomListUI.cpp">
+      <Filter>ソース ファイル\UI</Filter>
+    </ClCompile>
     <ClCompile Include="UdpConnection.cpp">
       <Filter>ソース ファイル\Network\Transport</Filter>
     </ClCompile>
@@ -630,6 +633,9 @@
       <Filter>ヘッダー ファイル\UI</Filter>
     </ClInclude>
     <ClInclude Include="NetworkNoticeUI.h">
+      <Filter>ヘッダー ファイル\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="RoomListUI.h">
       <Filter>ヘッダー ファイル\UI</Filter>
     </ClInclude>
     <ClInclude Include="UdpConnection.h">

@@ -84,11 +84,8 @@ void MultiplayerManager::OnJoinAccepted(const std::vector<char>& packetData)
     PacketJoinAccepted accepted;
     if (!TryParsePacket(packetData.data(), packetData.size(), accepted)) return;
 
-    // IDが振り直されていれば従う（サーバーには入ったが、まだどの部屋にもいない）
+    // IDが振り直されていれば従う（サーバーには入ったが、まだどの部屋にもいない。部屋はロビーで選ぶ）
     m_connection.OnJoinAccepted(accepted.header.clientId, accepted.sessionToken);
-
-    // 今は「おまかせ」で部屋に入る（ロビー中で空きのある、一番人の多い部屋をサーバーが選ぶ）
-    m_connection.SendTcp(PacketRoomEnter{ MakeHeader<PacketRoomEnter>(PacketType::RoomEnter, GetMyClientId()), NO_ROOM });
 }
 
 void MultiplayerManager::OnJoinRejected(const std::vector<char>& packetData)
@@ -104,7 +101,14 @@ void MultiplayerManager::OnRoomListPacket(const std::vector<char>& packetData)
     PacketRoomList list;
     if (!TryParsePacket(packetData.data(), packetData.size(), list)) return;
 
-    m_roomList = list;
+    // 画面はパケットを読まないので、ゲームの型に直しておく
+    std::array<RoomSummary, ROOM_COUNT> summaries;
+    for (int i = 0; i < ROOM_COUNT; ++i)
+    {
+        summaries[i].memberCount = list.rooms[i].memberCount;
+        summaries[i].isRacing = (list.rooms[i].isRacing != 0);
+    }
+    m_roomSummaries = summaries;
 }
 
 void MultiplayerManager::OnRoomEntered(const std::vector<char>& packetData)
@@ -114,6 +118,7 @@ void MultiplayerManager::OnRoomEntered(const std::vector<char>& packetData)
 
     // 部屋にいた人の Join と準備状態は、この前に届いている。自分を最後に入れるので「既存…→自分」の順になる
     m_myRoomId = entered.roomId;
+    m_isEnteringRoom = false;
     m_room.AddPlayer(GetMyClientId());
     std::cout << "[Network] Entered room " << (static_cast<int>(m_myRoomId) + 1) << "." << std::endl;
 }
@@ -123,8 +128,39 @@ void MultiplayerManager::OnRoomEnterRejected(const std::vector<char>& packetData
     PacketRoomEnterRejected rejected;
     if (!TryParsePacket(packetData.data(), packetData.size(), rejected)) return;
 
-    // 今はおまかせで入るので、入れる部屋が無ければ、入室を断られた時と同じくモード選択に戻す
-    m_connection.OnJoinRejected(rejected.reason);
+    // サーバーからは切断されていないので、一覧に戻って選び直せる。理由はロビーが通知に出す
+    m_isEnteringRoom = false;
+    m_roomEnterRejection = rejected.reason;
+    std::cout << "[Network] Could not enter the room. Reason: " << static_cast<int>(rejected.reason) << std::endl;
+}
+
+void MultiplayerManager::EnterRoom(uint8_t roomId)
+{
+    // 入室の許可が来る前は、サーバーが部屋の頼みを受け付けない
+    if (!IsOnlineMode() || !IsJoinedServer() || IsInRoom() || m_isEnteringRoom) return;
+
+    m_isEnteringRoom = true;
+    m_connection.SendTcp(PacketRoomEnter{ MakeHeader<PacketRoomEnter>(PacketType::RoomEnter, GetMyClientId()), roomId });
+}
+
+void MultiplayerManager::LeaveRoom()
+{
+    // レースが始まった後は、出ると他の人の画面で車が消えるだけなので、ロビーにいる間だけ出られる
+    if (!IsOnlineMode() || !IsInRoom() || m_room.IsRaceStarted()) return;
+
+    m_connection.SendTcp(MakeHeader<PacketHeader>(PacketType::RoomLeave, GetMyClientId()));
+
+    // 部屋の人と準備状態の写しを捨てる（サーバーは返事を送らない。一覧は変わるので後から届く）
+    m_room.Clear();
+    ClearRaceSyncState();
+    m_myRoomId = NO_ROOM;
+}
+
+std::optional<JoinRejectReason> MultiplayerManager::TakeRoomEnterRejection()
+{
+    std::optional<JoinRejectReason> rejection = m_roomEnterRejection;
+    m_roomEnterRejection.reset();
+    return rejection;
 }
 
 void MultiplayerManager::OnReadyPacket(const std::vector<char>& packetData)
@@ -296,7 +332,9 @@ void MultiplayerManager::ResetLobbyState()
 {
     m_room.Clear();
     m_myRoomId = NO_ROOM;
-    m_roomList.reset();
+    m_isEnteringRoom = false;
+    m_roomEnterRejection.reset();
+    m_roomSummaries.reset();
     ClearRaceSyncState();
 }
 

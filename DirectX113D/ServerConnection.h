@@ -99,6 +99,7 @@ public:
     void SendTcp(const T& packet) { m_tcp.SendPacket(packet); }
 
     bool IsOnline() const { return m_state == ConnectionState::Online; } ///< 接続中か
+    bool IsJoined() const { return m_isJoined; }                         ///< サーバーへの入室が許可されたか
     ConnectionState GetState() const { return m_state; }                 ///< 接続状態
     JoinRejectReason GetRejectReason() const { return m_rejectReason; }  ///< 入室を断られた理由
     uint8_t GetMyClientId() const { return m_myClientId; }               ///< 自分のID

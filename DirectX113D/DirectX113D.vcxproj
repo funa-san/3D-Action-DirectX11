@@ -88,6 +88,7 @@
     <ClCompile Include="SnapshotInterpolator.cpp" />
     <ClCompile Include="UdpConnection.cpp" />
     <ClCompile Include="NetworkNoticeUI.cpp" />
+    <ClCompile Include="RoomListUI.cpp" />
     <ClCompile Include="ParticleSystem.cpp" />
     <ClCompile Include="PostProcess.cpp" />
     <ClCompile Include="PredictionErrorMeter.cpp" />
@@ -200,6 +201,7 @@
     <ClInclude Include="SnapshotInterpolator.h" />
     <ClInclude Include="UdpConnection.h" />
     <ClInclude Include="NetworkNoticeUI.h" />
+    <ClInclude Include="RoomListUI.h" />
     <ClInclude Include="ParticleSystem.h" />
     <ClInclude Include="PostProcess.h" />
     <ClInclude Include="PredictionErrorMeter.h" />

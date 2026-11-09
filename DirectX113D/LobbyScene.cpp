@@ -14,7 +14,10 @@
 #include "TimeManager.h"
 #include "LightingManager.h"
 #include "NetworkNoticeUI.h"
+#include "RoomListUI.h"
 
+#include <algorithm>
+#include <cmath>
 #include <iostream>
 
 LobbyScene::LobbyScene(TitleToLobbyData&& data)
@@ -171,6 +174,101 @@ void LobbyScene::ProcessStateLogic()
     case LobbyState::WaitingForMatch:
         ProcessWaitingLogic();
         break;
+
+    case LobbyState::RoomSelect:
+        ProcessRoomSelectLogic();
+        break;
+    }
+}
+
+int LobbyScene::ReadVerticalInput()
+{
+    // 十字キー または 左スティック（倒しっぱなしでは1回だけ）
+    const float stickY = Input::GetLeftAnalogStick().y;
+    const bool upInput = Input::GetKeyTrigger(VK_UP) || Input::GetButtonTrigger(XINPUT_UP) || (stickY > 0.5f && !m_stickMoved);
+    const bool downInput = Input::GetKeyTrigger(VK_DOWN) || Input::GetButtonTrigger(XINPUT_DOWN) || (stickY < -0.5f && !m_stickMoved);
+
+    if (std::abs(stickY) < 0.2f) m_stickMoved = false; // スティックが戻ったら連続入力防止を解除
+    if (std::abs(stickY) > 0.5f) m_stickMoved = true;
+
+    if (upInput) return -1;
+    if (downInput) return 1;
+    return 0;
+}
+
+bool LobbyScene::IsBackPressed()
+{
+    return Input::GetKeyTrigger(VK_ESCAPE) || Input::GetButtonTrigger(XINPUT_B);
+}
+
+// 部屋の一覧で選んでいる時のロジック
+void LobbyScene::ProcessRoomSelectLogic()
+{
+    auto& netManager = MultiplayerManager::Instance();
+
+    // TCPの受信と接続の確認（一覧はサーバーから変わるたびに届く）
+    netManager.UpdateLobby();
+
+    // 入室を断られた・通信が切れた場合はモード選択へ戻す
+    if (!netManager.IsOnlineMode())
+    {
+        ReturnToModeSelect();
+        return;
+    }
+
+    // 部屋に入れた（部屋の人の帯がスライドしてくる）
+    if (netManager.IsInRoom())
+    {
+        m_state = LobbyState::WaitingForMatch;
+        return;
+    }
+
+    // 入れなかった理由を出す（サーバーからは切断されないので、そのまま選び直せる）
+    if (const std::optional<JoinRejectReason> rejection = netManager.TakeRoomEnterRejection())
+    {
+        m_noticeText = NetworkNoticeUI::ToMessageText(ConnectionState::Rejected, *rejection);
+        m_noticeTimer = NOTICE_DISPLAY_SEC;
+        Sound::Instance().Play(SOUND_LABEL::CancelSE);
+    }
+
+    // 返事を待っている間は操作を受け付けない（二重に頼まないため）
+    if (netManager.IsEnteringRoom()) return;
+
+    // モード選択へ戻る（サーバーからも抜ける）
+    if (IsBackPressed())
+    {
+        Sound::Instance().Play(SOUND_LABEL::CancelSE);
+        netManager.LeaveOnline();
+        m_isReady = false;
+        m_state = LobbyState::ModeSelect;
+        m_waitTime = 0.5f; // 直後の決定ボタンの誤入力を防ぐ
+        return;
+    }
+
+    // 上下で行を選ぶ（端で止める）
+    const int move = ReadVerticalInput();
+    if (move != 0)
+    {
+        const int next = std::clamp(m_roomCursor + move, 0, RoomListUI::ROW_COUNT - 1);
+        if (next != m_roomCursor) Sound::Instance().Play(SOUND_LABEL::CursorSE);
+        m_roomCursor = next;
+    }
+
+    // 決定。一覧がまだ届いていなければ選ばせない
+    const auto& rooms = netManager.GetRoomSummaries();
+    if (rooms && (Input::GetKeyRelease(VK_RETURN) || Input::GetButtonRelease(XINPUT_A)))
+    {
+        const uint8_t roomId = RoomListUI::ToRoomId(m_roomCursor);
+
+        // 入れないと分かっている部屋には頼まない（最後に決めるのはサーバー。ここをすり抜けても、サーバーが理由を返す）
+        if (roomId != NO_ROOM && !RoomListUI::CanEnter((*rooms)[roomId]))
+        {
+            Sound::Instance().Play(SOUND_LABEL::CancelSE);
+            return;
+        }
+
+        Sound::Instance().Play(SOUND_LABEL::DecisionSE);
+        netManager.EnterRoom(roomId);
     }
 }
 
@@ -239,10 +337,12 @@ void LobbyScene::ProcessWaitingLogic()
 {
     auto& netManager = MultiplayerManager::Instance();
 
-    // アニメーション完了判定
+    // ロゴが退場し終わったら、部屋の一覧を出す
     if (m_state == LobbyState::TransitionToMulti && m_uiManager->IsTransitionComplete())
     {
-        m_state = LobbyState::WaitingForMatch;
+        m_state = LobbyState::RoomSelect;
+        m_roomCursor = RoomListUI::AUTO_ROW;
+        return;
     }
 
     // TCPの受信と接続の確認
@@ -257,6 +357,15 @@ void LobbyScene::ProcessWaitingLogic()
 
     if (m_state == LobbyState::WaitingForMatch)
     {
+        // 部屋を出て一覧に戻る（レースが始まった後は出られない）
+        if (IsBackPressed() && !netManager.IsGameStarted())
+        {
+            Sound::Instance().Play(SOUND_LABEL::CancelSE);
+            netManager.LeaveRoom();
+            m_state = LobbyState::RoomSelect;
+            return;
+        }
+
         const int roomCount = netManager.GetRoomMemberCount();
         const bool isEveryoneReady = (roomCount > 0) && (netManager.GetReadyMemberCount() == roomCount);
 
@@ -363,6 +472,12 @@ void LobbyScene::DrawUI(ID3D11DeviceContext* context)
     if (!m_uiManager) return;
 
     m_uiManager->Draw(m_state);
+
+    if (m_state == LobbyState::RoomSelect)
+    {
+        const auto& net = MultiplayerManager::Instance();
+        RoomListUI::Draw(net.GetRoomSummaries(), m_roomCursor, net.IsEnteringRoom());
+    }
 
     if (m_noticeTimer > 0.0f && m_noticeText != nullptr)
     {
