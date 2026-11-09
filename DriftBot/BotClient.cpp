@@ -244,6 +244,7 @@ void BotClient::ReceiveUdp(uint32_t nowMs)
     {
         if (update.header.clientId == GetClientId()) continue;
         ++m_report.carUpdatesReceived;
+        m_report.carUpdateSenders.insert(update.header.clientId);
 
         if (clock.IsSynced())
         {

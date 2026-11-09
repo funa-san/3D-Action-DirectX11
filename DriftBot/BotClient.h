@@ -15,6 +15,7 @@
 
 #include <cstdint>
 #include <random>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -34,6 +35,7 @@ struct BotReport
     uint64_t carUpdatesReceived = 0;  ///< 届いた他の bot の座標
     uint64_t carUpdatesMissing = 0;   ///< 連番が飛んでいて、届かなかったと分かる座標（送った後に消えた分。回線の再現で捨てた分は入らない）
     uint64_t carUpdatesReordered = 0; ///< 前より古い連番で届いた座標
+    std::set<uint8_t> carUpdateSenders; ///< 座標が届いた送り主の ID（同じ部屋の人だけのはず。部屋が分かれているかを確かめる）
 
     int itemClaims = 0;   ///< アイテムの箱を請求した数
     int itemWins = 0;     ///< 自分が取ったと決まった数
