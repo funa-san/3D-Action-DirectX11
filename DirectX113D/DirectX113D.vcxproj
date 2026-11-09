@@ -36,6 +36,7 @@
     <ClCompile Include="DebugUIManager.cpp" />
     <ClCompile Include="EditorCamera.cpp" />
     <ClCompile Include="CameraComponent.cpp" />
+    <ClCompile Include="CameraTuning.cpp" />
     <ClCompile Include="CarController.cpp" />
     <ClCompile Include="CarFactory.cpp" />
     <ClCompile Include="CollisionDetector.cpp" />
@@ -143,6 +144,7 @@
     <ClInclude Include="DebugUIManager.h" />
     <ClInclude Include="EditorCamera.h" />
     <ClInclude Include="CameraComponent.h" />
+    <ClInclude Include="CameraTuning.h" />
     <ClInclude Include="CarController.h" />
     <ClInclude Include="CarFactory.h" />
     <ClInclude Include="CollisionDetector.h" />

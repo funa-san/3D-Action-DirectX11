@@ -3,6 +3,7 @@
 #include <iostream>
 #include <string>
 #include <algorithm>
+#include <cmath>
 #include <d3dcompiler.h>
 #include <imgui.h>
 
@@ -138,13 +139,19 @@ void PostProcess::UpdateConstantBuffer(ID3D11DeviceContext* context, const XMFLO
     data.contrast = m_settings.contrast;
 
     // シーンが設定した値と、デバッグ用プレビューの大きい方を採用する
-    const float speed = (std::max)(m_speedNormalized, m_debugSpeedOverride);
+    const float rawSpeed = (std::max)(m_speedNormalized, m_debugSpeedOverride);
+    const float boost = (std::max)(m_boostAmount, m_debugBoostOverride);
 
-    // 速度が乗るほどブラーが強くなる
-    data.speedBlur = speed * m_settings.speedBlurScale;
+    // 効き始めの速さから最高速までを 0〜1 にし、立ち上がりのカーブを掛ける（既定値なら速度そのまま）
+    const float start = std::clamp(m_settings.speedBlurStart, 0.0f, 0.95f);
+    const float t = std::clamp((rawSpeed - start) / (1.0f - start), 0.0f, 1.0f);
+    const float speed = std::pow(t, (std::max)(m_settings.speedBlurCurve, 0.1f));
 
-    // 色収差は速度が出ている時だけ発生させる（停止中は完全にゼロ）
-    data.chromaticAberration = m_settings.chromaticAberration * speed;
+    // 速度が乗るほどブラーが強くなり、ダッシュ中はさらに足す
+    data.speedBlur = speed * m_settings.speedBlurScale + boost * m_settings.boostBlur;
+
+    // 色収差は速度が出ている時かダッシュ中だけ発生させる（停止中は完全にゼロ）
+    data.chromaticAberration = m_settings.chromaticAberration * speed + boost * m_settings.boostChromatic;
 
     data.gradeStrength = m_settings.gradeStrength;
     data.blurInnerRadius = m_settings.blurInnerRadius;
@@ -244,6 +251,11 @@ void PostProcess::SetSpeed(float normalized)
     m_speedNormalized = std::clamp(normalized, 0.0f, 1.0f);
 }
 
+void PostProcess::SetBoost(float amount)
+{
+    m_boostAmount = std::clamp(amount, 0.0f, 1.0f);
+}
+
 void PostProcess::DrawDebugGUI()
 {
     ImGui::Checkbox("ポストプロセスを使う", &m_settings.enabled);
@@ -270,14 +282,22 @@ void PostProcess::DrawDebugGUI()
     ImGui::SliderFloat("コントラスト", &m_settings.contrast, 0.5f, 2.0f);
     ImGui::SliderFloat("ティール＆オレンジ", &m_settings.gradeStrength, 0.0f, 1.0f);
 
-    ImGui::SeparatorText("速度の演出");
+    ImGui::SeparatorText("加速時の演出");
     ImGui::SliderFloat("放射ブラーの強さ", &m_settings.speedBlurScale, 0.0f, 3.0f);
     ImGui::SliderFloat("ブラーなしの中心", &m_settings.blurInnerRadius, 0.0f, 0.9f);
     ImGui::SliderFloat("色収差の強さ", &m_settings.chromaticAberration, 0.0f, 3.0f);
+    ImGui::SliderFloat("効き始める速さ", &m_settings.speedBlurStart, 0.0f, 0.95f);
+    ImGui::SliderFloat("立ち上がりのカーブ", &m_settings.speedBlurCurve, 0.2f, 4.0f);
 
     // 実際に効いている量を確認できるようにする
     ImGui::Text("今の速度（演出の量）: %.2f", m_speedNormalized);
     ImGui::SliderFloat("プレビュー用の速度", &m_debugSpeedOverride, 0.0f, 1.0f);
+
+    ImGui::SeparatorText("ダッシュ（アイテム）の演出");
+    ImGui::SliderFloat("足す放射ブラー", &m_settings.boostBlur, 0.0f, 3.0f);
+    ImGui::SliderFloat("足す色収差", &m_settings.boostChromatic, 0.0f, 3.0f);
+    ImGui::Text("今のダッシュの効き: %.2f", m_boostAmount);
+    ImGui::SliderFloat("プレビュー用のダッシュ", &m_debugBoostOverride, 0.0f, 1.0f);
 
     ImGui::PopItemWidth();
 }

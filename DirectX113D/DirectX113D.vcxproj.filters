@@ -243,6 +243,9 @@
     <ClCompile Include="CameraComponent.cpp">
       <Filter>ソース ファイル\Graphics</Filter>
     </ClCompile>
+    <ClCompile Include="CameraTuning.cpp">
+      <Filter>ソース ファイル\Graphics</Filter>
+    </ClCompile>
     <ClCompile Include="ModelFactory.cpp">
       <Filter>ソース ファイル\Graphics\Model</Filter>
     </ClCompile>
@@ -558,6 +561,9 @@
       <Filter>ヘッダー ファイル\Graphics</Filter>
     </ClInclude>
     <ClInclude Include="CameraComponent.h">
+      <Filter>ヘッダー ファイル\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="CameraTuning.h">
       <Filter>ヘッダー ファイル\Graphics</Filter>
     </ClInclude>
     <ClInclude Include="SkyBoxComponent.h">

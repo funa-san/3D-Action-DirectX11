@@ -59,6 +59,11 @@ private:
     void DrawPlayerTab();
 
     /**
+     * @brief カメラの動き方（通常・加速・曲がる・ダッシュ）の調整と、camera.json の保存・読み込み
+     */
+    void DrawCameraTuning();
+
+    /**
      * @brief ライティングとポストプロセスを表示する
      */
     void DrawGraphicsTab();

@@ -4,6 +4,7 @@
  */
 #pragma once
 #include "Component.h"
+#include "CameraTuning.h"
 #include <DirectXMath.h>
 
 class GameObject;
@@ -32,11 +33,29 @@ private:
 
     GameObject* m_followTarget = nullptr; ///< 追う GameObject（位置と向きを読む）
 
+    CameraTuning m_tuning;          ///< 動き方の調整値（camera.json と開発用の ImGui から）
+    float m_aspect = 16.0f / 9.0f;  ///< 画面の縦横比（画角を変えた時に投影を作り直すため）
+
+    float m_prevCarYaw = 0.0f;      ///< 前フレームの車の向き（曲がる速さを求める）
+    float m_cornerYaw = 0.0f;       ///< 曲がっている時に足している横の振り（ラジアン）
+    float m_carYawRateDeg = 0.0f;   ///< 車が向きを変えている速さ（度/秒、調整画面に出す）
+    float m_smoothedYawRateDeg = 0.0f; ///< 上のぶれをならしたもの（斜めの角度の目標に使う）
+    float m_yawVelocity = 0.0f;     ///< 回り込みのばねの速度（ラジアン/秒）
+    float m_cornerVelocity = 0.0f;  ///< 斜めの角度のばねの速度（ラジアン/秒）
+
+    float m_speedRatio = 0.0f;      ///< 加速の効き（0〜1、調整画面に出す）
+    bool m_isBoosting = false;      ///< ダッシュ中か（GameScene が毎フレーム渡す）
+    float m_boostBlend = 0.0f;      ///< ダッシュの効き（0〜1。始まりと終わりをなめらかにする）
+    float m_currentFovDeg = 45.0f;  ///< 今の画角（度）
+
     /**
      * @brief 現在のヨーと距離から、視点・注視点・ビュー行列を組み立てる
      * @param followPos 追従対象の位置
      */
     void ApplyView(const DirectX::XMFLOAT3& followPos);
+
+    /// @brief 今の画角で投影の行列を作り直す
+    void ApplyProjection();
 
 public:
     /**
@@ -74,6 +93,21 @@ public:
     // 演出モードの切り替え
     void SetCinematicMode(bool enable) { m_isCinematicMode = enable; }
     bool IsCinematicMode() const { return m_isCinematicMode; }
+
+    // 動き方の調整値（開発用の ImGui がその場で書き換え、camera.json に保存する）
+    CameraTuning& GetTuning() { return m_tuning; }
+    const CameraTuning& GetTuning() const { return m_tuning; }
+
+    /// @brief ダッシュ中かを伝える（毎フレーム、カメラの Update の前に呼ぶ）
+    void SetBoosting(bool isBoosting) { m_isBoosting = isBoosting; }
+
+    // 調整画面に出す今の値
+    float GetSpeedRatio() const { return m_speedRatio; }
+    float GetCarYawRateDeg() const { return m_carYawRateDeg; }
+    float GetCornerYawDeg() const { return DirectX::XMConvertToDegrees(m_cornerYaw); }
+    float GetBoostBlend() const { return m_boostBlend; }
+    float GetCurrentFovDeg() const { return m_currentFovDeg; }
+    float GetCurrentDistance() const { return m_currentDistance; }
 
     /**
      * @brief カメラの現在の回転角度（Yaw）を強制的に上書きする

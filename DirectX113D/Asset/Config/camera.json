@@ -1,0 +1,30 @@
+{
+    "boost": {
+        "distance_add": 195.64999389648438,
+        "follow_in": 0.2199999988079071,
+        "follow_out": 0.05000000074505806,
+        "fov_add": 0.0,
+        "height_add": 0.47999998927116394
+    },
+    "corner": {
+        "full_yaw_rate_deg": 90.0,
+        "smooth_time": 0.6000000238418579,
+        "yaw_deg": 17.170000076293945
+    },
+    "normal": {
+        "distance": 400.0,
+        "fov_deg": 46.93000030517578,
+        "fov_follow": 0.07999999821186066,
+        "height": 105.80000305175781,
+        "look_height_ratio": 0.25,
+        "yaw_smooth_time": 0.3499999940395355,
+        "yaw_smooth_time_cinematic": 1.0
+    },
+    "speed": {
+        "distance_follow": 0.05000000074505806,
+        "fov_add": 0.0,
+        "pullback_full_speed": 57.5,
+        "pullback_max": 300.0,
+        "pullback_start_ratio": 0.30000001192092896
+    }
+}

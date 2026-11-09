@@ -190,6 +190,11 @@ bool DebugUIManager::Draw()
         {
             GameConfig::SaveTransformConfig(m_savePath, m_cameraComp, *m_pAllOffset, *m_pObjectTransforms);
         }
+        if (m_cameraComp)
+        {
+            CameraTuningFile::Save(CameraTuningFile::DEFAULT_PATH, m_cameraComp->GetTuning(),
+                m_cameraComp->GetDistance(), m_cameraComp->GetHeight());
+        }
         if (m_carController) m_carController->SaveConfig();
     }
 
@@ -337,11 +342,70 @@ void DebugUIManager::DrawPlayerTab()
             m_cameraComp->GetEye() = { 0.0f, 200.0f, -600.0f };
             m_cameraComp->GetTarget() = { 0.0f, 0.0f, 0.0f };
         }
+
+        DrawCameraTuning();
     }
 
     if (m_carController && ImGui::CollapsingHeader("車の挙動", ImGuiTreeNodeFlags_DefaultOpen))
     {
         m_carController->DrawDebugGUI();
+    }
+}
+
+void DebugUIManager::DrawCameraTuning()
+{
+    CameraTuning& tuning = m_cameraComp->GetTuning();
+
+    // 今の効き（走りながら、どの状態がどれだけ効いているかを見て調整する）
+    ImGui::Spacing();
+    ImGui::SeparatorText("今の値");
+    ImGui::Text("加速の効き %.2f　曲がる速さ %.0f 度/秒　ダッシュの効き %.2f",
+        m_cameraComp->GetSpeedRatio(), m_cameraComp->GetCarYawRateDeg(), m_cameraComp->GetBoostBlend());
+    ImGui::Text("距離 %.0f　画角 %.1f 度　斜めの角度 %.1f 度", m_cameraComp->GetCurrentDistance(),
+        m_cameraComp->GetCurrentFovDeg(), m_cameraComp->GetCornerYawDeg());
+
+    ImGui::SeparatorText("通常");
+    DrawInspectorFloat("画角（度）", &tuning.fovDeg, 20.0f, 100.0f);
+    DrawInspectorFloat("注視点の高さ", &tuning.lookHeightRatio, 0.0f, 1.5f);
+    DrawInspectorFloat("真後ろへの時間(秒)", &tuning.yawSmoothTime, 0.05f, 2.0f);
+    DrawInspectorFloat("演出の回り込み(秒)", &tuning.yawSmoothTimeCinematic, 0.1f, 4.0f);
+    DrawInspectorFloat("画角の追従", &tuning.fovFollow, 0.005f, 1.0f);
+
+    ImGui::SeparatorText("加速");
+    DrawInspectorFloat("引く距離", &tuning.pullbackMax, 0.0f, 1000.0f);
+    DrawInspectorFloat("引き始め", &tuning.pullbackStartRatio, 0.0f, 0.95f);
+    DrawInspectorFloat("最大になる速さ", &tuning.pullbackFullSpeed, 5.0f, 150.0f);
+    DrawInspectorFloat("距離の追従", &tuning.distanceFollow, 0.005f, 1.0f);
+    DrawInspectorFloat("広げる画角", &tuning.speedFovAdd, -20.0f, 40.0f);
+
+    ImGui::SeparatorText("曲がる（斜め後ろから側面を見る）");
+    DrawInspectorFloat("斜めの角度", &tuning.cornerYawDeg, -45.0f, 45.0f);
+    DrawInspectorFloat("最大の曲がる速さ", &tuning.cornerFullYawRateDeg, 10.0f, 360.0f);
+    DrawInspectorFloat("斜めになる時間(秒)", &tuning.cornerSmoothTime, 0.05f, 2.0f);
+
+    ImGui::SeparatorText("ダッシュ（アイテム）");
+    DrawInspectorFloat("足す距離", &tuning.boostDistanceAdd, -300.0f, 600.0f);
+    DrawInspectorFloat("足す高さ", &tuning.boostHeightAdd, -200.0f, 300.0f);
+    DrawInspectorFloat("ダッシュの画角", &tuning.boostFovAdd, -20.0f, 40.0f);
+    DrawInspectorFloat("効き始め", &tuning.boostFollowIn, 0.005f, 1.0f);
+    DrawInspectorFloat("戻り", &tuning.boostFollowOut, 0.005f, 1.0f);
+
+    ImGui::Spacing();
+    const float half = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
+    if (ImGui::Button("camera.json に保存", ImVec2(half, 24)))
+    {
+        CameraTuningFile::Save(CameraTuningFile::DEFAULT_PATH, tuning,
+            m_cameraComp->GetDistance(), m_cameraComp->GetHeight());
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("camera.json から読む", ImVec2(half, 24)))
+    {
+        CameraTuningFile::Load(CameraTuningFile::DEFAULT_PATH, tuning,
+            m_cameraComp->GetDistance(), m_cameraComp->GetHeight());
+    }
+    if (ImGui::Button("動き方を既定値に戻す", ImVec2(-1, 24)))
+    {
+        tuning = CameraTuning{};
     }
 }
 
