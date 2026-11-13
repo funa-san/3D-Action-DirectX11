@@ -727,12 +727,15 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
     if (AreItemsEnabled() && m_carController && (raceState == RaceState::Go || raceState == RaceState::Racing))
     {
         const uint32_t nowMs = NetworkClock::NowMs();
-        ItemSlotUI::Draw(m_itemSlot, nowMs, m_carController->IsBoosting());
+
+        // 2D の HUD と同じ描画領域に合わせる（ウィンドウの大きさや縦横比が変わっても、ゲーム画面の中で同じ場所に出る）
+        const ScreenLayout& layout = SpriteManager::Instance().GetScreenLayout();
+        ItemSlotUI::Draw(m_itemSlot, nowMs, m_carController->IsBoosting(), layout);
 
         // 「届いた順なら○P、触った時刻で○P」は、少しの間だけ出す
         if (m_itemNotice && static_cast<int32_t>(nowMs - m_itemNotice->untilLocalMs) < 0)
         {
-            ItemSlotUI::DrawDecisionNotice(m_itemNotice->winnerSlot, m_itemNotice->firstArrivedSlot);
+            ItemSlotUI::DrawDecisionNotice(m_itemNotice->winnerSlot, m_itemNotice->firstArrivedSlot, layout);
         }
     }
 
