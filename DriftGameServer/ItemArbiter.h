@@ -64,9 +64,28 @@ struct ItemArbiterStats
     int clamped = 0;   ///< 触った時刻が届いた時刻と矛盾していて、丸めた数
 };
 
+/// @brief 申告した時刻の座標が届くのを待つ上限の、ふだんの値
+constexpr uint64_t ITEM_POSITION_WAIT_MS = 500;
+
+/**
+ * @brief 取り合いの閾値（ふだんは ItemRules.h などの値のまま）
+ * @details 窓の長さを変えながら「公平さ」と「待ち時間」を測る時だけ、測定用のテストが別の値を渡す。
+ * 閾値を定数のままにすると、値を変えるたびにビルドし直しになり、組み合わせを一度に測れない
+ */
+struct ItemArbiterConfig
+{
+    uint32_t decisionWindowMs = ITEM_DECISION_WINDOW_MS; ///< 最初の請求が届いてから、結果を決めるまで待つ長さ
+    uint64_t positionWaitMs = ITEM_POSITION_WAIT_MS;     ///< 触った時刻の座標が届くのを待つ上限
+};
+
 class ItemArbiter
 {
 public:
+    ItemArbiter() = default;
+
+    /// @param config 閾値（測定用。ふだんは引数なしで作る）
+    explicit ItemArbiter(const ItemArbiterConfig& config) : m_config(config) {}
+
     static constexpr int MAX_CLAIMS_PER_BOX = 4; ///< 1つの窓に入る請求の上限（部屋の定員と同じ）
 
     /**
@@ -75,7 +94,7 @@ public:
      * 座標の届く遅れ（回線の遅れ + 送る間隔 + ロスで抜けた分）を覆える長さにする。
      * 長いほど取り合いの結果が届くのも遅れる。過ぎたら、それまでに届いた座標で判定する
      */
-    static constexpr uint64_t POSITION_WAIT_MS = 500;
+    static constexpr uint64_t POSITION_WAIT_MS = ITEM_POSITION_WAIT_MS;
 
     /**
      * @brief レースを始める（GO の時刻が決まった時に呼ぶ。箱はすべて空きに戻る）
@@ -150,6 +169,7 @@ private:
         uint64_t receivedMs = 0; ///< 請求が届いたサーバー時刻
     };
 
+    ItemArbiterConfig m_config; ///< 閾値（窓の長さと、座標を待つ上限）
     std::array<Box, ITEM_BOX_COUNT> m_boxes{};
     std::vector<PendingClaim> m_pending; ///< 座標を待っている請求（1人1箱に1つまで）
     bool m_isActive = false; ///< レース中か

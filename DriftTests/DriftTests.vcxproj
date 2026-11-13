@@ -85,6 +85,7 @@
     <ClCompile Include="ClockSyncTests.cpp" />
     <ClCompile Include="GameStateValidatorTests.cpp" />
     <ClCompile Include="ItemArbiterTests.cpp" />
+    <ClCompile Include="ItemWindowSweepTests.cpp" />
     <ClCompile Include="MatchRoomTests.cpp" />
     <ClCompile Include="PacketTests.cpp" />
     <ClCompile Include="ProgressTrailTests.cpp" />

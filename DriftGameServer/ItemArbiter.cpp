@@ -82,7 +82,7 @@ ItemClaimStatus ItemArbiter::Judge(uint8_t clientId, uint8_t boxId, uint64_t tou
     {
         // 最初の請求が届いた時から窓を開く（届くのを待つのは、ここから決まった時間だけ）
         box.phase = BoxPhase::Deciding;
-        box.decideAtMs = nowMs + ITEM_DECISION_WINDOW_MS;
+        box.decideAtMs = nowMs + m_config.decisionWindowMs;
         box.claimCount = 0;
     }
 
@@ -141,7 +141,7 @@ void ItemArbiter::ResolvePending(uint64_t nowMs, const ProgressTrail& trail, std
         {
             const bool hasArrived = trail.HasStateAtOrAfter(pending.clientId, pending.touchMs);
             const uint64_t waitedMs = nowMs - pending.receivedMs;
-            if (!hasArrived && waitedMs < POSITION_WAIT_MS) return false;
+            if (!hasArrived && waitedMs < m_config.positionWaitMs) return false;
 
             // 待つ上限を過ぎた時は、それまでに届いた座標で判定する（少し前の値で答えられる範囲なら判定でき、無ければ断る）
             const ItemClaimStatus status = Judge(pending.clientId, pending.boxId, pending.touchMs, trail, nowMs);
