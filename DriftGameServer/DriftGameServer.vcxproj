@@ -111,7 +111,7 @@
       <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalOptions>/utf-8 /FS %(AdditionalOptions)</AdditionalOptions>
       <AdditionalIncludeDirectories>$(ProjectDir)..\Shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
@@ -153,7 +153,10 @@
     <ClCompile Include="MatchController.cpp" />
     <ClCompile Include="MatchRoom.cpp" />
     <ClCompile Include="ProgressTrail.cpp" />
+    <ClCompile Include="RoomDirectory.cpp" />
+    <ClCompile Include="RoomSelector.cpp" />
     <ClCompile Include="ServerSockets.cpp" />
+    <ClCompile Include="ServerLogTap.cpp" />
     <ClCompile Include="TcpSession.cpp" />
     <ClCompile Include="UdpRelay.cpp" />
   </ItemGroup>
@@ -168,7 +171,10 @@
     <ClInclude Include="MatchRoom.h" />
     <ClInclude Include="Packet.h" />
     <ClInclude Include="ProgressTrail.h" />
+    <ClInclude Include="RoomDirectory.h" />
+    <ClInclude Include="RoomSelector.h" />
     <ClInclude Include="ServerSockets.h" />
+    <ClInclude Include="ServerLogTap.h" />
     <ClInclude Include="TcpSession.h" />
     <ClInclude Include="UdpRelay.h" />
   </ItemGroup>

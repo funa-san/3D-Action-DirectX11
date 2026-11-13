@@ -243,6 +243,9 @@
     <ClCompile Include="CameraComponent.cpp">
       <Filter>ソース ファイル\Graphics</Filter>
     </ClCompile>
+    <ClCompile Include="CameraTuning.cpp">
+      <Filter>ソース ファイル\Graphics</Filter>
+    </ClCompile>
     <ClCompile Include="ModelFactory.cpp">
       <Filter>ソース ファイル\Graphics\Model</Filter>
     </ClCompile>
@@ -310,6 +313,9 @@
       <Filter>ソース ファイル\UI</Filter>
     </ClCompile>
     <ClCompile Include="NetworkNoticeUI.cpp">
+      <Filter>ソース ファイル\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="RoomListUI.cpp">
       <Filter>ソース ファイル\UI</Filter>
     </ClCompile>
     <ClCompile Include="UdpConnection.cpp">
@@ -380,6 +386,12 @@
     </ClCompile>
     <ClCompile Include="NetworkMonitorPanel.cpp">
       <Filter>ソース ファイル\Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="ServerLogPanel.cpp">
+      <Filter>ソース ファイル\Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="ServerLogInbox.cpp">
+      <Filter>ソース ファイル\Network\Debug</Filter>
     </ClCompile>
     <ClCompile Include="LobbyRoom.cpp">
       <Filter>ソース ファイル\Network\Session</Filter>
@@ -551,6 +563,9 @@
     <ClInclude Include="CameraComponent.h">
       <Filter>ヘッダー ファイル\Graphics</Filter>
     </ClInclude>
+    <ClInclude Include="CameraTuning.h">
+      <Filter>ヘッダー ファイル\Graphics</Filter>
+    </ClInclude>
     <ClInclude Include="SkyBoxComponent.h">
       <Filter>ヘッダー ファイル\Graphics\Model</Filter>
     </ClInclude>
@@ -624,6 +639,9 @@
       <Filter>ヘッダー ファイル\UI</Filter>
     </ClInclude>
     <ClInclude Include="NetworkNoticeUI.h">
+      <Filter>ヘッダー ファイル\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="RoomListUI.h">
       <Filter>ヘッダー ファイル\UI</Filter>
     </ClInclude>
     <ClInclude Include="UdpConnection.h">
@@ -706,6 +724,12 @@
     </ClInclude>
     <ClInclude Include="NetworkMonitorPanel.h">
       <Filter>ヘッダー ファイル\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="ServerLogPanel.h">
+      <Filter>ヘッダー ファイル\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="ServerLogInbox.h">
+      <Filter>ヘッダー ファイル\Network\Debug</Filter>
     </ClInclude>
     <ClInclude Include="JsonRead.h">
       <Filter>ヘッダー ファイル\Common</Filter>

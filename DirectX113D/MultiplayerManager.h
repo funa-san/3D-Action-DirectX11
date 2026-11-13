@@ -9,6 +9,7 @@
  * - CarSendScheduler    : 自車の状態をいつ送るか（決まった間隔・操作が変わった瞬間・受け手の画面での外れ）
  * - SenderDeadReckoning : 受け手と同じ外挿を自分でも走らせ、受け手の画面での外れを測る
  * - ItemSync            : アイテムの請求をパケットにして預かり、サーバーの結果をゲームの型に直す
+ * - ServerLogInbox      : サーバーのコンソールから届いたログをためる（画面の「サーバー」タブで読む）
  * このクラスに残るのは、TCPの振り分け・レースの進行（開始・GOの時刻・ゴール報告・着順）・自車の送信。
  * 接続とロビーはTCP、座標同期はUDP。入室・開始・GOの時刻・着順はサーバーが決める。
  * 描画は知らない。他車の GameObject と表示はゲーム側（RemoteCarManager）が持つ
@@ -27,7 +28,9 @@
 #include "SenderDeadReckoning.h"
 #include "ItemSync.h"
 #include "ItemOutcome.h"
+#include "ServerLogInbox.h"
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -51,6 +54,13 @@ struct SentCarPacket
 {
     PacketCarUpdate packet;   ///< 送った中身（連番とトークンは、送る直前に通信の部品が付けるので入っていない）
     uint32_t sentLocalMs = 0; ///< 送ったローカル時刻
+};
+
+/// @brief 部屋の一覧の1部屋分（ゲームの型。通信の層がパケットから直す）
+struct RoomSummary
+{
+    int memberCount = 0;    ///< 入っている人数
+    bool isRacing = false;  ///< レース中か（入れない）
 };
 
 class MultiplayerManager
@@ -182,6 +192,40 @@ public:
     /// @brief アイテムの請求の記録（通信モニターに出す）
     const ItemSync& GetItemSync() const { return m_itemSync; }
 
+    // ---- サーバーのログ ----
+    /// @brief サーバーのコンソールから届いたログ（入室してから。IP アドレスはサーバー側で伏せてある）
+    const ServerLogInbox& GetServerLog() const { return m_serverLog; }
+
+    // ---- 部屋 ----
+    static constexpr int ROOM_CAPACITY = 4; ///< 1部屋の定員（サーバーの MatchRoom::MAX_MEMBERS と同じ）
+
+    /// @brief 今いる部屋の番号（0〜ROOM_COUNT-1。まだどの部屋にも入っていなければ NO_ROOM）
+    uint8_t GetMyRoomId() const { return m_myRoomId; }
+
+    /// @brief どこかの部屋に入っているか
+    bool IsInRoom() const { return m_myRoomId != NO_ROOM; }
+
+    /// @brief サーバーに入室できているか（部屋を選べる状態か）
+    bool IsJoinedServer() const { return m_connection.IsJoined(); }
+
+    /// @brief 部屋に入る返事を待っているか
+    bool IsEnteringRoom() const { return m_isEnteringRoom; }
+
+    /// @brief サーバーから届いた部屋の一覧（まだ届いていなければ空。添字が部屋の番号）
+    const std::optional<std::array<RoomSummary, ROOM_COUNT>>& GetRoomSummaries() const { return m_roomSummaries; }
+
+    /**
+     * @brief 部屋に入る（入れたかは後から届く。入れなかった理由は TakeRoomEnterRejection で読む）
+     * @param roomId 部屋の番号（NO_ROOM ならおまかせ：ロビー中で空きのある、一番人の多い部屋）
+     */
+    void EnterRoom(uint8_t roomId);
+
+    /// @brief 部屋を出て一覧に戻る（レースが始まった後は出られない）
+    void LeaveRoom();
+
+    /// @brief 部屋に入れなかった理由を1回だけ取り出す（無ければ空）
+    std::optional<JoinRejectReason> TakeRoomEnterRejection();
+
     /// @brief 自分のスタートグリッド番号（0〜3）
     int GetMyGridIndex() const;
 
@@ -220,6 +264,10 @@ private:
 
     // ---- ロビー ----
     uint32_t m_lastStartRequestMs = 0; ///< 最後に開始を要求した時刻
+    uint8_t m_myRoomId = NO_ROOM;      ///< 今いる部屋（サーバーが RoomEntered で知らせた番号）
+    bool m_isEnteringRoom = false;     ///< 部屋に入る返事を待っている（二重に頼まないため）
+    std::optional<JoinRejectReason> m_roomEnterRejection; ///< 部屋に入れなかった理由（ロビーが1回だけ読む）
+    std::optional<std::array<RoomSummary, ROOM_COUNT>> m_roomSummaries; ///< 部屋の一覧（変わるたびに届く）
 
     // ---- レース ----
     ReceivedPackets m_received;                   ///< 毎フレーム使い回す受信結果
@@ -236,6 +284,9 @@ private:
     std::vector<ItemOutcome> m_itemOutcomes;      ///< このフレームに届いた取り合いの結果
     std::vector<PacketItemClaim> m_dueItemClaims; ///< 送る時刻が来た請求（毎フレーム使い回す）
 
+    // ---- サーバーのログ ----
+    ServerLogInbox m_serverLog;                   ///< サーバーのコンソールから届いたログ
+
     /// 最後に送った自車の状態（デバッグの改ざんテストで、本物をもとに1か所だけ変えて送るため）
     PacketCarUpdate m_lastSentCarUpdate{};
 
@@ -244,10 +295,14 @@ private:
     void HandleTcpPacket(const std::vector<char>& packetData);    ///< 届いたTCPパケットを種類ごとに処理する
     void OnJoinAccepted(const std::vector<char>& packetData);     ///< 入室許可（IDとトークンを受け取る）
     void OnJoinRejected(const std::vector<char>& packetData);     ///< 入室拒否
+    void OnRoomListPacket(const std::vector<char>& packetData);   ///< 部屋の一覧
+    void OnRoomEntered(const std::vector<char>& packetData);      ///< 部屋に入った
+    void OnRoomEnterRejected(const std::vector<char>& packetData); ///< 部屋に入れなかった
     void OnReadyPacket(const std::vector<char>& packetData);      ///< 準備状態・開始通知
     void OnCountdownPacket(const std::vector<char>& packetData);  ///< GOの時刻の通知
     void OnRaceResultPacket(const std::vector<char>& packetData); ///< 確定した着順
     void OnItemResultPacket(const std::vector<char>& packetData); ///< アイテムの取り合いの結果
+    void OnServerLogPacket(const std::vector<char>& packetData);  ///< サーバーのコンソールのログ1行
     void SendDueItemClaims();                                     ///< 送る時刻が来たアイテムの請求を送る
     void OnRaceStarted();                                         ///< 開始通知を受けた時の初期化
 
@@ -273,9 +328,9 @@ private:
 
     /**
      * @brief 不正対策の確認用に、自車の状態を1か所だけ改ざんして送る（デバッグビルドのみ）
-     * @param breakPosition true なら位置を NaN に、false なら速度をありえない値にする
+     * @param warpPosition true なら位置を1万先へ飛ばし、false なら速度をありえない値にする
      */
-    void DebugSendTamperedCarUpdate(bool breakPosition);
+    void DebugSendTamperedCarUpdate(bool warpPosition);
 
 
     /**

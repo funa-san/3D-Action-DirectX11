@@ -55,6 +55,12 @@ std::optional<float> ProgressTrail::GetProgressAt(uint8_t clientId, uint64_t tim
     return newest.progress;
 }
 
+bool ProgressTrail::HasStateAtOrAfter(uint8_t clientId, uint64_t timeMs) const
+{
+    const Trail& trail = m_trails[clientId];
+    return trail.count > 0 && At(trail, trail.count - 1).timeMs >= timeMs;
+}
+
 void ProgressTrail::Forget(uint8_t clientId)
 {
     m_trails[clientId] = Trail{};

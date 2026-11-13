@@ -68,10 +68,10 @@ private:
     std::array<ClientState, MAX_PLAYERS> m_states;
 
     /**
-     * @brief 数値が壊れていないか、速度が上限以内かを確かめる
-     * @details NaN はどの大小比較も false になり、移動量の判定を素通りしてしまうので先に弾く
-     * @param packet 受信したCarUpdateパケット
+     * @brief 速度が上限以内かを確かめる
+     * @details 以前は NaN・無限大もここで弾いていた。量子化して整数で送るようにしたので、戻した値はいつも有限
+     * @param values パケットから戻した車の状態
      * @return そのまま使える値なら true
      */
-    static bool HasSaneValues(const PacketCarUpdate& packet);
+    static bool HasSaneVelocity(const CarStateValues& values);
 };

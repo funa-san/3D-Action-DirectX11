@@ -16,8 +16,9 @@
 enum class LobbyState
 {
     ModeSelect,         // モード選択画面（ソロ/マルチロゴ表示中）
-    TransitionToMulti,  // マルチ選択直後（ロゴ退場 ＆ バー入場アニメーション中）
-    WaitingForMatch     // マッチング待機中（プログレスバー表示中）
+    TransitionToMulti,  // マルチ選択直後（ロゴ退場アニメーション中）
+    RoomSelect,         // 部屋の一覧から入る部屋を選んでいる
+    WaitingForMatch     // 部屋の中でマッチング待機中（プレイヤーの帯を表示中）
 };
 
 /**
@@ -36,6 +37,7 @@ private:
 
     // カーソルの状態（0 = ソロモード、1 = マルチモード）
     int m_cursorIndex = 0;
+    int m_roomCursor = 0;      // 部屋の一覧で選んでいる行（0 = おまかせ、1〜 = 部屋）
     bool m_stickMoved = false; // スティックの連続入力を防ぐフラグ
 
     // 現在のUIの状態を管理する変数
@@ -89,6 +91,20 @@ private:
      * @brief マルチプレイ待機中のネットワーク受信およびゲーム開始ロジックを処理する
      */
     void ProcessWaitingLogic();
+
+    /**
+     * @brief 部屋の一覧で選ぶ・入る・モード選択へ戻る
+     */
+    void ProcessRoomSelectLogic();
+
+    /**
+     * @brief 上下の入力を1回分だけ取る（押しっぱなし・スティックの倒しっぱなしで連続しない）
+     * @return 上なら -1、下なら +1、どちらでもなければ 0
+     */
+    int ReadVerticalInput();
+
+    /// @brief 戻るの入力（Esc / B ボタン）
+    static bool IsBackPressed();
 
     // 背景や車をセットアップする関数
     void SetupShowroom(ID3D11Device* device);

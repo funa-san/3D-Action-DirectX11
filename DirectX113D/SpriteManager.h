@@ -56,4 +56,10 @@ public:
      * @brief 描画領域を設定する（ウィンドウサイズが変わったときに呼ぶ）
      */
     void SetScreenLayout(const ScreenLayout& layout) { m_layout = layout; }
+
+    /**
+     * @brief 今の描画領域（黒帯を除いたゲーム画面の位置と倍率）
+     * @details ImGui で HUD を出す時も、2D の絵と同じ場所・同じ大きさにそろえるために使う
+     */
+    const ScreenLayout& GetScreenLayout() const { return m_layout; }
 };

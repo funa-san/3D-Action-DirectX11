@@ -64,12 +64,16 @@ void MultiplayerManager::HandleTcpPacket(const std::vector<char>& packetData)
     {
     case PacketType::JoinAccepted: OnJoinAccepted(packetData);            break;
     case PacketType::JoinRejected: OnJoinRejected(packetData);            break;
+    case PacketType::RoomList:     OnRoomListPacket(packetData);          break;
+    case PacketType::RoomEntered:  OnRoomEntered(packetData);             break;
+    case PacketType::RoomEnterRejected: OnRoomEnterRejected(packetData);  break;
     case PacketType::Join:         m_room.AddPlayer(header.clientId);     break;
     case PacketType::Leave:        RemovePlayerFromRoom(header.clientId); break;
     case PacketType::Ready:        OnReadyPacket(packetData);             break;
     case PacketType::Countdown:    OnCountdownPacket(packetData);         break;
     case PacketType::RaceResult:   OnRaceResultPacket(packetData);        break;
     case PacketType::ItemResult:   OnItemResultPacket(packetData);        break;
+    case PacketType::ServerLog:    OnServerLogPacket(packetData);         break;
     case PacketType::Heartbeat:    break; // 受信時刻の更新だけで十分
     default:                       break; // 未知の種別は無視する
     }
@@ -80,9 +84,8 @@ void MultiplayerManager::OnJoinAccepted(const std::vector<char>& packetData)
     PacketJoinAccepted accepted;
     if (!TryParsePacket(packetData.data(), packetData.size(), accepted)) return;
 
-    // IDが振り直されていれば従ってから、自分を部屋に入れる
+    // IDが振り直されていれば従う（サーバーには入ったが、まだどの部屋にもいない。部屋はロビーで選ぶ）
     m_connection.OnJoinAccepted(accepted.header.clientId, accepted.sessionToken);
-    m_room.AddPlayer(GetMyClientId());
 }
 
 void MultiplayerManager::OnJoinRejected(const std::vector<char>& packetData)
@@ -91,6 +94,73 @@ void MultiplayerManager::OnJoinRejected(const std::vector<char>& packetData)
     if (!TryParsePacket(packetData.data(), packetData.size(), rejected)) return;
 
     m_connection.OnJoinRejected(rejected.reason);
+}
+
+void MultiplayerManager::OnRoomListPacket(const std::vector<char>& packetData)
+{
+    PacketRoomList list;
+    if (!TryParsePacket(packetData.data(), packetData.size(), list)) return;
+
+    // 画面はパケットを読まないので、ゲームの型に直しておく
+    std::array<RoomSummary, ROOM_COUNT> summaries;
+    for (int i = 0; i < ROOM_COUNT; ++i)
+    {
+        summaries[i].memberCount = list.rooms[i].memberCount;
+        summaries[i].isRacing = (list.rooms[i].isRacing != 0);
+    }
+    m_roomSummaries = summaries;
+}
+
+void MultiplayerManager::OnRoomEntered(const std::vector<char>& packetData)
+{
+    PacketRoomEntered entered;
+    if (!TryParsePacket(packetData.data(), packetData.size(), entered)) return;
+
+    // 部屋にいた人の Join と準備状態は、この前に届いている。自分を最後に入れるので「既存…→自分」の順になる
+    m_myRoomId = entered.roomId;
+    m_isEnteringRoom = false;
+    m_room.AddPlayer(GetMyClientId());
+    std::cout << "[Network] Entered room " << (static_cast<int>(m_myRoomId) + 1) << "." << std::endl;
+}
+
+void MultiplayerManager::OnRoomEnterRejected(const std::vector<char>& packetData)
+{
+    PacketRoomEnterRejected rejected;
+    if (!TryParsePacket(packetData.data(), packetData.size(), rejected)) return;
+
+    // サーバーからは切断されていないので、一覧に戻って選び直せる。理由はロビーが通知に出す
+    m_isEnteringRoom = false;
+    m_roomEnterRejection = rejected.reason;
+    std::cout << "[Network] Could not enter the room. Reason: " << static_cast<int>(rejected.reason) << std::endl;
+}
+
+void MultiplayerManager::EnterRoom(uint8_t roomId)
+{
+    // 入室の許可が来る前は、サーバーが部屋の頼みを受け付けない
+    if (!IsOnlineMode() || !IsJoinedServer() || IsInRoom() || m_isEnteringRoom) return;
+
+    m_isEnteringRoom = true;
+    m_connection.SendTcp(PacketRoomEnter{ MakeHeader<PacketRoomEnter>(PacketType::RoomEnter, GetMyClientId()), roomId });
+}
+
+void MultiplayerManager::LeaveRoom()
+{
+    // レースが始まった後は、出ると他の人の画面で車が消えるだけなので、ロビーにいる間だけ出られる
+    if (!IsOnlineMode() || !IsInRoom() || m_room.IsRaceStarted()) return;
+
+    m_connection.SendTcp(MakeHeader<PacketHeader>(PacketType::RoomLeave, GetMyClientId()));
+
+    // 部屋の人と準備状態の写しを捨てる（サーバーは返事を送らない。一覧は変わるので後から届く）
+    m_room.Clear();
+    ClearRaceSyncState();
+    m_myRoomId = NO_ROOM;
+}
+
+std::optional<JoinRejectReason> MultiplayerManager::TakeRoomEnterRejection()
+{
+    std::optional<JoinRejectReason> rejection = m_roomEnterRejection;
+    m_roomEnterRejection.reset();
+    return rejection;
 }
 
 void MultiplayerManager::OnReadyPacket(const std::vector<char>& packetData)
@@ -174,6 +244,15 @@ void MultiplayerManager::OnItemResultPacket(const std::vector<char>& packetData)
     m_itemOutcomes.push_back(m_itemSync.OnResult(result, GetMyClientId(), m_connection.GetClock(), NetworkClock::NowMs()));
 }
 
+void MultiplayerManager::OnServerLogPacket(const std::vector<char>& packetData)
+{
+    // 長さが合わないものは読まない（文字列の長さはヘッダーの packetSize で決まる）
+    if (std::optional<std::string> line = ParseServerLogPacket(packetData.data(), packetData.size()))
+    {
+        m_serverLog.Add(std::move(*line));
+    }
+}
+
 void MultiplayerManager::OnRaceStarted()
 {
     m_hasGoTime = false;
@@ -252,6 +331,10 @@ void MultiplayerManager::SendGameStartSignal()
 void MultiplayerManager::ResetLobbyState()
 {
     m_room.Clear();
+    m_myRoomId = NO_ROOM;
+    m_isEnteringRoom = false;
+    m_roomEnterRejection.reset();
+    m_roomSummaries.reset();
     ClearRaceSyncState();
 }
 
@@ -420,15 +503,18 @@ PacketCarUpdate MultiplayerManager::BuildCarUpdate(const LocalCarSnapshot& local
     const uint32_t stateTimeMs = (local.stateTimeMs != 0) ? local.stateTimeMs : NetworkClock::NowMs();
     myCarData.sendTimeMs = m_connection.GetClock().ToServerMs(stateTimeMs);
 
-    myCarData.posX = local.transform.posX;
-    myCarData.posY = local.transform.posY;
-    myCarData.posZ = local.transform.posZ;
-    myCarData.rotX = local.transform.rotX;
-    myCarData.rotY = local.transform.rotY;
-    myCarData.rotZ = local.transform.rotZ;
-
-    myCarData.velX = local.velX;
-    myCarData.velZ = local.velZ;
+    // 位置・向き・速度・進行度は 16bit に詰めて送る（目盛りは NetworkPacket.h の CAR_*_STEP）
+    CarStateValues values;
+    values.posX = local.transform.posX;
+    values.posY = local.transform.posY;
+    values.posZ = local.transform.posZ;
+    values.rotX = local.transform.rotX;
+    values.rotY = local.transform.rotY;
+    values.rotZ = local.transform.rotZ;
+    values.velX = local.velX;
+    values.velZ = local.velZ;
+    values.raceProgress = local.raceProgress;
+    myCarData.state = QuantizeCarState(values);
 
     // 操作も送る（前輪の角度は受け手が操作から作るので、角度そのものは送らない）
     myCarData.accelInput = EncodeInputAxis(local.input.accel);
@@ -438,7 +524,6 @@ PacketCarUpdate MultiplayerManager::BuildCarUpdate(const LocalCarSnapshot& local
 
     myCarData.flags.isOnRoad = local.isOnRoad ? 1 : 0;
     myCarData.flags.isFinished = local.isFinished ? 1 : 0;
-    myCarData.raceProgress = local.raceProgress;
     return myCarData;
 }
 
@@ -528,7 +613,7 @@ void MultiplayerManager::DrawDebugGUI()
 
     // サーバーが弾けば、相手の画面の自車は何も変わらない（サーバーのログに Rejected が出る）
     ImGui::TextDisabled("自車の状態を1か所だけ改ざんして1回送ります");
-    if (ImGui::Button("NaN の座標を送る"))
+    if (ImGui::Button("ワープした座標を送る"))
     {
         DebugSendTamperedCarUpdate(true);
     }
@@ -558,7 +643,7 @@ void MultiplayerManager::DebugSendFakeFinishReport(uint32_t raceTimeMs)
     std::cout << "[Debug] Sent a fake finish report: " << raceTimeMs << " ms" << std::endl;
 }
 
-void MultiplayerManager::DebugSendTamperedCarUpdate(bool breakPosition)
+void MultiplayerManager::DebugSendTamperedCarUpdate(bool warpPosition)
 {
     if (!IsOnlineMode()) return;
 
@@ -572,21 +657,27 @@ void MultiplayerManager::DebugSendTamperedCarUpdate(bool breakPosition)
     // 秒速6万（最高速度の約17倍）。相手の画面では0.3秒の先読みで約1万8千先へ飛ぶ
     constexpr float FAKE_VELOCITY_PER_FRAME = 1000.0f;
 
+    // 1回で動ける距離（最高速 × 3倍の余裕 × 0.5秒 ＝ 約5千）を大きく超える
+    constexpr float WARP_DISTANCE = 10000.0f;
+
     // 本物の最後の状態をもとに、1か所だけ変える（ほかの判定に引っかからないようにするため）
+    // 量子化したので NaN はパケットに乗らない（整数にする時に 0 になる）。代わりにワープを送る
     PacketCarUpdate tampered = m_lastSentCarUpdate;
-    if (breakPosition)
+    CarStateValues values = DequantizeCarState(tampered.state);
+    if (warpPosition)
     {
-        tampered.posX = std::numeric_limits<float>::quiet_NaN();
+        values.posX += WARP_DISTANCE;
     }
     else
     {
-        tampered.velX = FAKE_VELOCITY_PER_FRAME;
-        tampered.velZ = 0.0f;
+        values.velX = FAKE_VELOCITY_PER_FRAME;
+        values.velZ = 0.0f;
     }
+    tampered.state = QuantizeCarState(values);
 
     m_connection.SendUdp(tampered);
     std::cout << "[Debug] Sent a tampered car update: "
-        << (breakPosition ? "NaN position" : "impossible velocity") << std::endl;
+        << (warpPosition ? "warped position" : "impossible velocity") << std::endl;
 }
 
 void MultiplayerManager::DebugSendCarUpdateWithWrongToken()

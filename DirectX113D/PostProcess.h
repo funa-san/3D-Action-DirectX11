@@ -34,6 +34,14 @@ public:
         float blurInnerRadius = 0.35f;     ///< この半径の内側は効果を掛けない（中央を鮮明に保つ）
         float chromaticAberration = 0.40f; ///< 色収差の強さ（0で無効）
         float gradeStrength = 0.20f;       ///< カラーグレードの適用量（0で無効）
+
+        // ---- 加速時（速度で効かせ方を変える）----
+        float speedBlurStart = 0.0f;       ///< この速さ（最高速に対する割合）からブラーと色収差を効かせ始める
+        float speedBlurCurve = 1.0f;       ///< 効き始めから最高速までの立ち上がり（1で一定、大きいほど速い所で急に強くなる）
+
+        // ---- ダッシュ（アイテム）中に足す ----
+        float boostBlur = 0.0f;            ///< ダッシュ中に足す放射ブラー
+        float boostChromatic = 0.0f;       ///< ダッシュ中に足す色収差
     };
 
 private:
@@ -96,8 +104,12 @@ private:
     // フレーム先頭で0に戻るため、設定しないシーンでは自動的に無効になる
     float m_speedNormalized = 0.0f;
 
+    // シーンが毎フレーム設定するダッシュの効き（0.0:なし ～ 1.0:ダッシュ中）。速度と同じくフレーム先頭で0に戻る
+    float m_boostAmount = 0.0f;
+
     // ImGuiのプレビュー用。こちらは毎フレームのリセット対象にしない
     float m_debugSpeedOverride = 0.0f;
+    float m_debugBoostOverride = 0.0f;
 
     /**
      * @brief 全画面三角形を1回描画する（1パス分）
@@ -133,12 +145,18 @@ public:
      * 前のシーンが設定した値が残り続けるのを防ぐため、
      * 毎フレーム設定されなければ効果なしという扱いにしています。
      */
-    void BeginFrame() { m_speedNormalized = 0.0f; }
+    void BeginFrame() { m_speedNormalized = 0.0f; m_boostAmount = 0.0f; }
 
     /**
      * @brief 速度に応じた演出量を設定する（毎フレーム呼ぶ）
      */
     void SetSpeed(float normalized);
+
+    /**
+     * @brief ダッシュ（アイテム）の効きを設定する（毎フレーム呼ぶ）
+     * @param amount 0.0（なし）～ 1.0（ダッシュ中）。始まりと終わりはなめらかにした値を渡す
+     */
+    void SetBoost(float amount);
 
     /**
      * @brief パラメータを実行中に調整するためのデバッグUI

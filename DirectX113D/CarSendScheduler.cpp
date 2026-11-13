@@ -144,6 +144,13 @@ void CarSendScheduler::DrawDebugGUI()
     const float actualKbps = static_cast<float>(sendsPerSec * sizeof(PacketCarUpdate)) / 1024.0f;
     ImGui::Text("座標の通信量: %.2f KB/s（%d バイト × 回数）", actualKbps, static_cast<int>(sizeof(PacketCarUpdate)));
 
+    // 回線には、中身のほかに IPv4（20バイト）と UDP（8バイト）のヘッダーが毎回付く。
+    // 量子化で中身を 55→37バイトにしても、回線の上では 83→65バイト（約2割減）。回数を減らす方が効くのはこのため
+    constexpr int UDP_IP_HEADER_BYTES = 28;
+    const int wireBytes = static_cast<int>(sizeof(PacketCarUpdate)) + UDP_IP_HEADER_BYTES;
+    const float wireKbps = static_cast<float>(sendsPerSec * wireBytes) / 1024.0f;
+    ImGui::Text("回線の上では: %.2f KB/s（ヘッダー込み %d バイト × 回数）", wireKbps, wireBytes);
+
     // 物理の直後に送っているので、1フレームより短くなる（物理の前に送ると1フレーム分多くなる）
     ImGui::Text("送った状態の古さ: 平均 %.1f ms（物理が計算してから送るまで）", m_averageStalenessMs);
 

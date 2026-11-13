@@ -36,6 +36,7 @@
     <ClCompile Include="DebugUIManager.cpp" />
     <ClCompile Include="EditorCamera.cpp" />
     <ClCompile Include="CameraComponent.cpp" />
+    <ClCompile Include="CameraTuning.cpp" />
     <ClCompile Include="CarController.cpp" />
     <ClCompile Include="CarFactory.cpp" />
     <ClCompile Include="CollisionDetector.cpp" />
@@ -55,6 +56,8 @@
     <ClCompile Include="ItemSlot.cpp" />
     <ClCompile Include="ItemSlotUI.cpp" />
     <ClCompile Include="ItemSync.cpp" />
+    <ClCompile Include="ServerLogInbox.cpp" />
+    <ClCompile Include="ServerLogPanel.cpp" />
     <ClCompile Include="LightingManager.cpp" />
     <ClCompile Include="LobbyRoom.cpp" />
     <ClCompile Include="LobbyScene.cpp" />
@@ -86,6 +89,7 @@
     <ClCompile Include="SnapshotInterpolator.cpp" />
     <ClCompile Include="UdpConnection.cpp" />
     <ClCompile Include="NetworkNoticeUI.cpp" />
+    <ClCompile Include="RoomListUI.cpp" />
     <ClCompile Include="ParticleSystem.cpp" />
     <ClCompile Include="PostProcess.cpp" />
     <ClCompile Include="PredictionErrorMeter.cpp" />
@@ -140,6 +144,7 @@
     <ClInclude Include="DebugUIManager.h" />
     <ClInclude Include="EditorCamera.h" />
     <ClInclude Include="CameraComponent.h" />
+    <ClInclude Include="CameraTuning.h" />
     <ClInclude Include="CarController.h" />
     <ClInclude Include="CarFactory.h" />
     <ClInclude Include="CollisionDetector.h" />
@@ -162,6 +167,8 @@
     <ClInclude Include="ItemSlot.h" />
     <ClInclude Include="ItemSlotUI.h" />
     <ClInclude Include="ItemSync.h" />
+    <ClInclude Include="ServerLogInbox.h" />
+    <ClInclude Include="ServerLogPanel.h" />
     <ClInclude Include="JsonRead.h" />
     <ClInclude Include="LightingManager.h" />
     <ClInclude Include="LobbyRoom.h" />
@@ -196,6 +203,7 @@
     <ClInclude Include="SnapshotInterpolator.h" />
     <ClInclude Include="UdpConnection.h" />
     <ClInclude Include="NetworkNoticeUI.h" />
+    <ClInclude Include="RoomListUI.h" />
     <ClInclude Include="ParticleSystem.h" />
     <ClInclude Include="PostProcess.h" />
     <ClInclude Include="PredictionErrorMeter.h" />
@@ -392,13 +400,13 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <WholeProgramOptimization>true</WholeProgramOptimization>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
@@ -465,7 +473,7 @@
       <AdditionalIncludeDirectories>$(SolutionDir)imgui;$(SolutionDir)imgui\backends;$(ProjectDir)..\Shared</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
-      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalOptions>/utf-8 /FS %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>

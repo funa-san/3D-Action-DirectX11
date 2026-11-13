@@ -10,6 +10,7 @@
 #include "TimeManager.h"
 #include "EditorPanels.h"
 #include "NetworkMonitorPanel.h"
+#include "ServerLogPanel.h"
 
 #include <d3d11.h>
 #include <string>
@@ -40,9 +41,10 @@ private:
 
     EditorPanels m_editorPanels;          ///< 右側のパネルと、ゲーム画面の下のパネル
     NetworkMonitorPanel m_networkMonitor; ///< ゲーム画面の下の通信モニター
+    ServerLogPanel m_serverLogPanel;      ///< ゲーム画面の下の、サーバーのコンソールのログ
 
     /**
-     * @brief ゲーム画面の下のパネルの中身（通信モニターとログをタブで切り替える）
+     * @brief ゲーム画面の下のパネルの中身（通信モニター・ログ・サーバーのログをタブで切り替える）
      */
     void DrawBottomPanelContents();
 
@@ -55,6 +57,11 @@ private:
      * @brief 自車のTransform・カメラ・物理パラメータを表示する
      */
     void DrawPlayerTab();
+
+    /**
+     * @brief カメラの動き方（通常・加速・曲がる・ダッシュ）の調整と、camera.json の保存・読み込み
+     */
+    void DrawCameraTuning();
 
     /**
      * @brief ライティングとポストプロセスを表示する

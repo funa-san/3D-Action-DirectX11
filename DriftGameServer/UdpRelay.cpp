@@ -57,7 +57,7 @@ void UdpRelay::HandleDatagram(const char* data, size_t size, const sockaddr_in& 
     switch (header.type)
     {
     case PacketType::Ping:      ReplyPing(data, size, from, nowMs);                   break;
-    case PacketType::CarUpdate: RelayCarUpdate(header.clientId, data, size, nowMs); break;
+    case PacketType::CarUpdate: RelayCarUpdate(*owner, data, size, nowMs);            break;
     default:                    break;
     }
 }
@@ -105,8 +105,13 @@ void UdpRelay::ReplyPing(const char* data, size_t size, const sockaddr_in& from,
     m_sockets.SendDatagram(&ping, static_cast<int>(sizeof(ping)), from);
 }
 
-void UdpRelay::RelayCarUpdate(uint8_t senderId, const char* data, size_t size, uint64_t nowMs)
+void UdpRelay::RelayCarUpdate(const TcpSession& sender, const char* data, size_t size, uint64_t nowMs)
 {
+    // 部屋にいない人（一覧を見ている人）の座標は、渡す相手がいない
+    MatchRoom* room = m_rooms.FindRoom(sender.GetRoomId());
+    if (room == nullptr) return;
+
+    const uint8_t senderId = sender.GetId();
     PacketCarUpdate update;
     TryParsePacket(data, size, update);
 
@@ -120,22 +125,26 @@ void UdpRelay::RelayCarUpdate(uint8_t senderId, const char* data, size_t size, u
     }
 
     // 進行度は未完走の順位付けと、ゴール報告の確認に使う（受信時刻も一緒に渡す）
-    m_room.UpdateProgress(senderId, update.raceProgress, nowMs);
+    const float raceProgress = DequantizeRaceProgress(update.state.raceProgress);
+    room->UpdateProgress(senderId, raceProgress, nowMs);
 
     // アイテムの請求を確かめるため、「その状態を計算した時刻」と進行度を数秒分残す
-    m_trail.Record(senderId, update.sendTimeMs, update.raceProgress, nowMs);
+    m_trail.Record(senderId, update.sendTimeMs, raceProgress, nowMs);
 
     // トークンは本人とサーバーだけの秘密なので、消してから他の人へ中継する
     // （届いたバイト列をそのまま中継すると、他の人にトークンを配ってしまう）
     update.sessionToken = NO_SESSION_TOKEN;
-    SendToAllExcept(&update, static_cast<int>(sizeof(update)), senderId);
+    SendToRoomExcept(sender.GetRoomId(), &update, static_cast<int>(sizeof(update)), senderId);
 }
 
-void UdpRelay::SendToAllExcept(const void* data, int size, uint8_t excludeId)
+void UdpRelay::SendToRoomExcept(uint8_t roomId, const void* data, int size, uint8_t excludeId)
 {
-    for (int id = 0; id < MAX_PLAYERS; ++id)
+    for (const auto& session : m_sessions.GetAll())
     {
-        if (m_isEndpointActive[id] && id != excludeId)
+        if (!session->IsJoined() || session->ShouldClose() || session->GetRoomId() != roomId) continue;
+
+        const uint8_t id = session->GetId();
+        if (id != excludeId && m_isEndpointActive[id])
         {
             m_sockets.SendDatagram(data, size, m_endpoints[id]);
         }

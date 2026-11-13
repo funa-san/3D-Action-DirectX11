@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  結合テスト：本物のサーバー（GameServer）と bot（BotClient）を同じプロセスで動かし、ループバックの TCP/UDP で1レースを通す
+
+  ユニットテスト（DriftTests）とは分けている。
+  - DriftTests はソケットを使わず、1秒かからずに終わる（何度でも気軽に回す）
+  - こちらは本物のソケットを使い、1件に十数秒かかる（入室から結果までがつながっているかを確かめる）
+  サーバーは main.cpp 以外をそのまま含める。どちらもスレッドを使わず、1つのループでサーバーとクライアントを交互に進める
+-->
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>18.0</VCProjectVersion>
+    <ProjectGuid>{C84E2B17-9D3A-4A5F-B0E6-1F7A3C5D9E22}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>DriftIntegrationTests</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <ProjectSubType>NativeUnitTestProject</ProjectSubType>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <UseOfMfc>false</UseOfMfc>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+    <UseOfMfc>false</UseOfMfc>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalOptions>/utf-8 /FS %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalIncludeDirectories>$(VCInstallDir)Auxiliary\VS\UnitTest\include;$(ProjectDir)..\DriftBot;$(ProjectDir)..\DriftGameServer;$(ProjectDir)..\DirectX113D;$(ProjectDir)..\Shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalLibraryDirectories>$(VCInstallDir)Auxiliary\VS\UnitTest\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>ws2_32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup Label="Tests">
+    <ClCompile Include="LoopbackRaceTests.cpp" />
+  </ItemGroup>
+  <ItemGroup Label="Server (everything except main.cpp)">
+    <ClCompile Include="..\DriftGameServer\ClientIdAllocator.cpp" />
+    <ClCompile Include="..\DriftGameServer\ClientSessions.cpp" />
+    <ClCompile Include="..\DriftGameServer\ClockRateMonitor.cpp" />
+    <ClCompile Include="..\DriftGameServer\GameServer.cpp" />
+    <ClCompile Include="..\DriftGameServer\GameStateValidator.cpp" />
+    <ClCompile Include="..\DriftGameServer\ItemArbiter.cpp" />
+    <ClCompile Include="..\DriftGameServer\MatchController.cpp" />
+    <ClCompile Include="..\DriftGameServer\MatchRoom.cpp" />
+    <ClCompile Include="..\DriftGameServer\ProgressTrail.cpp" />
+    <ClCompile Include="..\DriftGameServer\RoomDirectory.cpp" />
+    <ClCompile Include="..\DriftGameServer\RoomSelector.cpp" />
+    <ClCompile Include="..\DriftGameServer\ServerLogTap.cpp" />
+    <ClCompile Include="..\DriftGameServer\ServerSockets.cpp" />
+    <ClCompile Include="..\DriftGameServer\TcpSession.cpp" />
+    <ClCompile Include="..\DriftGameServer\UdpRelay.cpp" />
+  </ItemGroup>
+  <ItemGroup Label="Bot and the network layer shared with the game client">
+    <ClCompile Include="..\DriftBot\BotClient.cpp" />
+    <ClCompile Include="..\DirectX113D\ClockSync.cpp" />
+    <ClCompile Include="..\DirectX113D\ServerConnection.cpp" />
+    <ClCompile Include="..\DirectX113D\TcpConnection.cpp" />
+    <ClCompile Include="..\DirectX113D\UdpConnection.cpp" />
+    <ClCompile Include="..\DirectX113D\WinsockScope.cpp" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

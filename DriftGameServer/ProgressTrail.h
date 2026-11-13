@@ -43,6 +43,14 @@ public:
      */
     std::optional<float> GetProgressAt(uint8_t clientId, uint64_t timeMs) const;
 
+    /**
+     * @brief その時刻か、それより後の状態がもう届いているか
+     * @details 届いていれば、その時刻の進行度は前後の2つから補間できる（最後の値で答える「推測」にならない）
+     * @param clientId 調べる人
+     * @param timeMs 調べるサーバー時刻
+     */
+    bool HasStateAtOrAfter(uint8_t clientId, uint64_t timeMs) const;
+
     /// @brief その人の履歴を消す（切断した時）
     void Forget(uint8_t clientId);
 

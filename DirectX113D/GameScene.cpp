@@ -186,6 +186,10 @@ void GameScene::InitCamera()
     m_cameraComp->GetDistance() = m_cameraDistance;
     m_cameraComp->GetHeight() = m_cameraHeight;
 
+    // 動き方の調整値（無ければ既定値のまま。距離と高さもあれば transform.json より優先する）
+    CameraTuningFile::Load(CameraTuningFile::DEFAULT_PATH, m_cameraComp->GetTuning(),
+        m_cameraComp->GetDistance(), m_cameraComp->GetHeight());
+
     // カメラは自車の GameObject を追う（見た目の部品が、補間した表示用の姿勢を書き込んでいる）
     if (m_playerCarObject != nullptr)
     {
@@ -548,6 +552,12 @@ void GameScene::UpdateCameraAndUI()
         m_gameUI->UpdateRankingTimer(TimeManager::Instance().GetDeltaTime(), isRanking);
     }
 
+    // ダッシュ中はカメラの距離・高さ・画角を変える（量は camera.json）
+    if (m_cameraComp && m_carController)
+    {
+        m_cameraComp->SetBoosting(m_carController->IsBoosting());
+    }
+
     m_cameraObject->Update();
     m_view = m_cameraComp->GetView();
     m_proj = m_cameraComp->GetProj();
@@ -564,6 +574,9 @@ void GameScene::UpdateCameraAndUI()
         const float maxSpeed = m_carController->GetMaxSpeed();
         const float speed = m_carController->GetForwardDriveSpeed();
         pp->SetSpeed(maxSpeed > 0.0f ? speed / maxSpeed : 0.0f);
+
+        // ダッシュの効きはカメラと同じ値を使う（始まりと終わりのなめらかさを camera.json でそろえる）
+        if (m_cameraComp) pp->SetBoost(m_cameraComp->GetBoostBlend());
     }
 
 #ifdef _DEBUG
@@ -714,12 +727,15 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
     if (AreItemsEnabled() && m_carController && (raceState == RaceState::Go || raceState == RaceState::Racing))
     {
         const uint32_t nowMs = NetworkClock::NowMs();
-        ItemSlotUI::Draw(m_itemSlot, nowMs, m_carController->IsBoosting());
+
+        // 2D の HUD と同じ描画領域に合わせる（ウィンドウの大きさや縦横比が変わっても、ゲーム画面の中で同じ場所に出る）
+        const ScreenLayout& layout = SpriteManager::Instance().GetScreenLayout();
+        ItemSlotUI::Draw(m_itemSlot, nowMs, m_carController->IsBoosting(), layout);
 
         // 「届いた順なら○P、触った時刻で○P」は、少しの間だけ出す
         if (m_itemNotice && static_cast<int32_t>(nowMs - m_itemNotice->untilLocalMs) < 0)
         {
-            ItemSlotUI::DrawDecisionNotice(m_itemNotice->winnerSlot, m_itemNotice->firstArrivedSlot);
+            ItemSlotUI::DrawDecisionNotice(m_itemNotice->winnerSlot, m_itemNotice->firstArrivedSlot, layout);
         }
     }
 

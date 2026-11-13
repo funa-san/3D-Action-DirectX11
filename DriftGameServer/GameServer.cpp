@@ -1,4 +1,4 @@
-#include "GameServer.h"
+﻿#include "GameServer.h"
 
 #include <cstdio>
 #include <iostream>
@@ -20,8 +20,11 @@ namespace
 
 bool GameServer::Init(uint16_t port, std::optional<uint32_t> officialCarParamsHash)
 {
+    // 起動時のログからクライアントにも送れるよう、何かを出す前に std::cout を横取りする
+    m_logTap.Install();
+
     m_port = port;
-    if (officialCarParamsHash) m_room.SetOfficialCarParamsHash(*officialCarParamsHash);
+    if (officialCarParamsHash) m_rooms.SetOfficialCarParamsHash(*officialCarParamsHash);
 
     return m_sockets.Open(port);
 }
@@ -30,39 +33,75 @@ void GameServer::Run()
 {
     PrintStartupInfo();
 
-    while (true)
+    while (Tick())
     {
-        fd_set readfds;
-        fd_set writefds;
-        if (!WaitForEvents(readfds, writefds)) break;
+    }
+}
 
-        const uint64_t nowMs = GameStateValidator::NowMs();
+bool GameServer::Tick(long waitMs)
+{
+    fd_set readfds;
+    fd_set writefds;
+    if (!WaitForEvents(readfds, writefds, waitMs)) return false;
 
-        // 1. 届いたものを読む
-        if (FD_ISSET(m_sockets.GetListenSocket(), &readfds)) AcceptNewClient(nowMs);
-        if (FD_ISSET(m_sockets.GetUdpSocket(), &readfds))    m_udp.ReceiveAll(nowMs);
+    const uint64_t nowMs = GameStateValidator::NowMs();
 
-        m_sessions.ReceiveAndFlush(readfds, writefds, nowMs,
-            [this, nowMs](TcpSession& session, const std::vector<char>& packet)
-            {
-                m_match.HandlePacket(session, packet, nowMs);
-            });
+    // 届いたものを読む
+    if (FD_ISSET(m_sockets.GetListenSocket(), &readfds)) AcceptNewClient(nowMs);
+    if (FD_ISSET(m_sockets.GetUdpSocket(), &readfds))    m_udp.ReceiveAll(nowMs);
 
-        // 2. 時間で進む処理（生存確認 → 切断した人の片付け → 試合の進行）
-        m_sessions.UpdateTimeouts(nowMs);
-        m_udp.LogClockRates(nowMs);
-        m_sessions.RemoveClosed([this](const TcpSession& session) { OnSessionClosed(session); });
-        m_match.Update(nowMs);
+    m_sessions.ReceiveAndFlush(readfds, writefds, nowMs,
+        [this, nowMs](TcpSession& session, const std::vector<char>& packet)
+        {
+            m_rooms.HandlePacket(session, packet, nowMs);
+        });
+
+    // 時間で進む処理（生存確認 → 切断した人の片付け → 試合の進行）
+    m_sessions.UpdateTimeouts(nowMs);
+    m_udp.LogClockRates(nowMs);
+    m_sessions.RemoveClosed([this](const TcpSession& session) { OnSessionClosed(session); });
+    m_rooms.Update(nowMs);
+
+    // このティックで出したログを、入室している人のゲーム画面にも送る
+    ForwardServerLog();
+    return true;
+}
+
+void GameServer::ForwardServerLog()
+{
+    // 先に、それまでの行を受け取り済みの人へ新しい行を配る
+    const std::vector<std::string> newLines = m_logTap.TakeNewLines();
+    for (const std::string& line : newLines)
+    {
+        const std::vector<char> packet = BuildServerLogPacket(line);
+        for (const auto& session : m_sessions.GetAll())
+        {
+            if (!session->IsJoined() || session->ShouldClose() || !session->HasReceivedLogHistory()) continue;
+            session->SendBytes(packet);
+        }
+    }
+
+    // 入室したばかりの人には、最近の行をまとめて送る（今配った新しい行も、この中に入っている）
+    for (const auto& session : m_sessions.GetAll())
+    {
+        if (!session->IsJoined() || session->ShouldClose() || session->HasReceivedLogHistory()) continue;
+
+        for (const std::string& line : m_logTap.GetHistory())
+        {
+            session->SendBytes(BuildServerLogPacket(line));
+        }
+        session->MarkLogHistorySent();
     }
 }
 
 void GameServer::PrintStartupInfo() const
 {
-    const std::optional<uint32_t> officialHash = m_room.GetOfficialCarParamsHash();
+    const std::optional<uint32_t> officialHash = m_rooms.GetOfficialCarParamsHash();
 
     std::cout << "=======================================\n";
     std::cout << " Dedicated Server Started! (Port:" << m_port << ")\n";
     std::cout << " Protocol Version: " << static_cast<int>(PROTOCOL_VERSION) << "\n";
+    std::cout << " Rooms: " << ROOM_COUNT << " (up to " << MatchRoom::MAX_MEMBERS << " players each)\n";
     std::cout << " Car Settings: " << DescribeCarSettings(officialHash) << "\n";
     std::cout << "=======================================\n\n";
 
@@ -74,7 +113,7 @@ void GameServer::PrintStartupInfo() const
     }
 }
 
-bool GameServer::WaitForEvents(fd_set& readfds, fd_set& writefds) const
+bool GameServer::WaitForEvents(fd_set& readfds, fd_set& writefds, long waitMs) const
 {
     FD_ZERO(&readfds);
     FD_ZERO(&writefds);
@@ -83,7 +122,7 @@ bool GameServer::WaitForEvents(fd_set& readfds, fd_set& writefds) const
     m_sessions.AddToFdSets(readfds, writefds);
 
     // 定期処理のため、何も届かなくても一定時間で戻る
-    timeval timeout = { 0, TICK_INTERVAL_MS * 1000 };
+    timeval timeout = { waitMs / 1000, (waitMs % 1000) * 1000 };
     if (select(0, &readfds, &writefds, nullptr, &timeout) == SOCKET_ERROR)
     {
         std::cout << "[Fatal Error] select failed. Error: " << WSAGetLastError() << "\n";
@@ -106,7 +145,6 @@ void GameServer::OnSessionClosed(const TcpSession& session)
     // 入室前に切れた人は、部屋にも UDP にも何も残っていない
     if (!session.IsJoined()) return;
 
-    const uint8_t id = session.GetId();
-    m_match.OnClientLeft(id);
-    m_udp.ForgetClient(id);
+    m_rooms.OnClientLeft(session);
+    m_udp.ForgetClient(session.GetId());
 }
