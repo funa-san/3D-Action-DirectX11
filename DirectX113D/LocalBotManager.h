@@ -1,0 +1,75 @@
+/**
+ * @file LocalBotManager.h
+ * @brief ゲームの中で走る bot をまとめて持つ（シングルトン）
+ * @details
+ * PC1台で、自分を含めて最大4人のレースを見せるためのもの。
+ * bot は自分のいる部屋に、本物のクライアントと同じ通信で入る。サーバーは bot と人を区別しない。
+ * シーン（ロビー・レース）をまたいで生きるので、Application のループから毎フレーム Update を呼ぶ。
+ * コースはレースの画面が読み込んだものを、値だけ写して受け取る（SetCourse）
+ */
+#pragma once
+#include "BotCourseLine.h"
+#include "LocalBot.h"
+#include "NetworkPacket.h"
+
+#include <array>
+#include <memory>
+#include <optional>
+#include <vector>
+
+class StageManager;
+
+class LocalBotManager
+{
+public:
+    static constexpr int MAX_BOTS = 3; ///< 自分を入れて1部屋の定員（4人）まで
+
+    /// @brief インスタンスを取得する
+    static LocalBotManager& Instance()
+    {
+        static LocalBotManager instance;
+        return instance;
+    }
+
+    /// @brief 毎フレーム呼ぶ（自分が部屋を出たら、bot も外す）
+    void Update();
+
+    /**
+     * @brief レースの画面が読み込んだコースを写す（GameScene の初期化で、読み込みの完了を伝える前に呼ぶ）
+     * @details bot は、これが届くまでスタート位置に並ばず、読み込みの完了も伝えない
+     */
+    void SetCourse(const StageManager& stage);
+
+    /// @brief bot を足せるか（自分が部屋にいて、レース前で、部屋に空きがある）
+    bool CanAddBot() const;
+
+    /// @brief bot を1台足す（自分のいる部屋に入る）
+    void AddBot();
+
+    /// @brief bot をすべて外す
+    void RemoveAll();
+
+    /// @brief bot の数
+    int GetBotCount() const { return static_cast<int>(m_bots.size()); }
+
+    /// @brief bot の追加と、bot ごとの悪い回線の設定を出す（ロビーとレースの右のパネルから呼ぶ）
+    void DrawDebugGUI();
+
+private:
+    std::vector<std::unique_ptr<LocalBot>> m_bots;
+    std::optional<BotCourseLine> m_course; ///< レースの画面が渡したコース（同じマップなので、次のレースでも使える）
+    uint8_t m_roomId = NO_ROOM;            ///< bot を入れた部屋（自分がこの部屋を出たら、bot も外す）
+    int m_nextNumber = 1;                  ///< 次に足す bot の番号
+
+    /// @brief 何台目に足すかで変える、最初の設定（良い回線・普通・悪い回線の3台が並ぶように）
+    static LocalBotSettings DefaultSettings(int slot);
+
+    /// @brief bot 1台分の設定と様子を出す
+    /// @return 「外す」が押されたら true
+    static bool DrawBot(LocalBot& bot);
+
+    LocalBotManager() = default;
+    ~LocalBotManager() = default;
+    LocalBotManager(const LocalBotManager&) = delete;
+    LocalBotManager& operator=(const LocalBotManager&) = delete;
+};

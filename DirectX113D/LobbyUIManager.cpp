@@ -1,6 +1,7 @@
 #include "LobbyUIManager.h"
 #include "LobbyScene.h"
 #include "MultiplayerManager.h"
+#include "LocalBotManager.h"
 #include "SpriteManager.h"
 #include "Sound.h"
 #include "TimeManager.h"
@@ -303,6 +304,14 @@ void LobbyUIManager::DrawImGui(bool isModeSelected, bool isHost, bool isMeReady,
                 ImGui::TextUnformatted("[参加者] [Enter] で準備完了／取り消し");
             }
         }
+    }
+
+    // ----------------------------------------
+    // bot（PC1台で、自分を入れて最大4人で走る）
+    // ----------------------------------------
+    if (ImGui::CollapsingHeader("bot（PC1台で対戦）", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        LocalBotManager::Instance().DrawDebugGUI();
     }
 
     // ----------------------------------------

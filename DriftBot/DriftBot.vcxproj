@@ -86,7 +86,7 @@
     <ClInclude Include="BotOptions.h" />
     <ClInclude Include="BotSummary.h" />
     <ClInclude Include="LatencySamples.h" />
-    <ClInclude Include="SimulatedLink.h" />
+    <ClInclude Include="..\DirectX113D\SimulatedLink.h" />
   </ItemGroup>
   <ItemGroup Label="Network layer shared with the game client">
     <ClCompile Include="..\DirectX113D\ClockSync.cpp" />

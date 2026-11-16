@@ -1,5 +1,6 @@
 #include "Application.h"
 #include "SceneManager.h"
+#include "LocalBotManager.h"
 #include "TitleScene.h"
 #include "GameScene.h"
 #include "Sound.h"
@@ -99,6 +100,9 @@ bool Application::GameLoop()
     m_postProcess.BeginFrame();
 
     SceneManager::Instance().Update();
+
+    // ゲームの中の bot は、ロビーとレースをまたいで走るので、シーンの外で毎フレーム進める
+    LocalBotManager::Instance().Update();
 
     // F11でボーダーレス全画面を切り替える
     if (Input::GetKeyTrigger(VK_F11))

@@ -22,6 +22,7 @@
 #include "MathUtility.h"
 #include "ReplayScene.h"
 #include "ItemSlotUI.h"
+#include "LocalBotManager.h"
 
 #include <imgui.h>
 #include <fstream>
@@ -71,6 +72,9 @@ void GameScene::Init(ID3D11Device* device)
     m_raceFlow.Init(&m_raceManager, m_carController, m_cameraComp, &m_allOffset, m_pDevice);
 
     ParticleSystem::Instance().Clear();
+
+    // ゲームの中の bot にコースを渡す（bot はこれでスタート位置に並び、読み込みの完了を伝える）
+    LocalBotManager::Instance().SetCourse(m_stageManager);
 
     // 重い初期化がすべて終わってから伝える（サーバーは全員分そろうのを待ってGOの時刻を決める）
     MultiplayerManager::Instance().NotifyLoadComplete();

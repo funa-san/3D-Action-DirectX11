@@ -3,7 +3,8 @@
  * @brief 送る側で、悪い回線（遅れ・揺れ・ロス）を再現する
  * @details
  * クライアントの NetworkDiagnostics は「受け取る側」で遅れとロスを掛ける（自分の画面の見え方を確かめるため）。
- * bot はサーバーを試すのが目的なので、「送る側」で掛けて、サーバーに悪い回線のパケットを届ける。
+ * bot は「送る側」で掛けて、サーバーに悪い回線のパケットを届ける（DriftBot と、ゲームの中の LocalBot が使う）。
+ * ゲームの中の bot は、走っている途中で条件を変えられる（SetConditions）。
  * 連番は送る瞬間に UdpConnection が付ける。なので、ここで捨てたパケットは連番を使わず、受け手からは抜けに見えない
  * （受け手の「届かなかった数」は、送った後に回線やサーバーで消えた分だけになる。ここで捨てた数は別に数える）。
  * 同じ理由で、ここで順番を入れ替えても連番の上では入れ替わりに見えないので、順番は保つ。
@@ -71,6 +72,22 @@ public:
 
     /// @brief 預かっているパケットを捨てる（レースの合間や切断の時）
     void Clear() { m_queue.clear(); }
+
+    /**
+     * @brief 条件を変える（これから預けるパケットから効く。預かり中のものは、決まった時刻に出す）
+     * @param lossRate 捨てる割合（0〜1）
+     * @param delayMs 遅らせる時間
+     * @param jitterMs 遅らせる時間に足す揺れの最大
+     */
+    void SetConditions(float lossRate, uint32_t delayMs, uint32_t jitterMs)
+    {
+        m_lossRate = lossRate;
+        m_delayMs = delayMs;
+        m_jitterMs = jitterMs;
+    }
+
+    /// @brief 預かっていて、まだ出していないパケットの数
+    size_t GetQueuedCount() const { return m_queue.size(); }
 
 private:
     struct Entry

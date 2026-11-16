@@ -154,6 +154,12 @@
     <Filter Include="ソース ファイル\Network\Replay">
       <UniqueIdentifier>{facc4b3e-14f1-482e-860a-7239248ee8c8}</UniqueIdentifier>
     </Filter>
+    <Filter Include="ソース ファイル\Bot">
+      <UniqueIdentifier>{3c1f6a52-8e47-4b9d-9a0e-5d2b7c41e8a1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ヘッダー ファイル\Bot">
+      <UniqueIdentifier>{9b4e2d17-6f3a-4c58-b1e2-0a7d9c35f6b4}</UniqueIdentifier>
+    </Filter>
     <Filter Include="ソース ファイル\Item">
       <UniqueIdentifier>{7598be05-d9c9-4f55-b4bd-ab6b4e60f2ea}</UniqueIdentifier>
     </Filter>
@@ -393,6 +399,33 @@
     <ClCompile Include="ServerLogInbox.cpp">
       <Filter>ソース ファイル\Network\Debug</Filter>
     </ClCompile>
+    <ClCompile Include="BotDriver.cpp">
+      <Filter>ソース ファイル\Bot</Filter>
+    </ClCompile>
+    <ClCompile Include="BotCourseLine.cpp">
+      <Filter>ソース ファイル\Bot</Filter>
+    </ClCompile>
+    <ClCompile Include="LocalBot.cpp">
+      <Filter>ソース ファイル\Bot</Filter>
+    </ClCompile>
+    <ClCompile Include="LocalBotManager.cpp">
+      <Filter>ソース ファイル\Bot</Filter>
+    </ClCompile>
+    <ClInclude Include="BotDriver.h">
+      <Filter>ヘッダー ファイル\Bot</Filter>
+    </ClInclude>
+    <ClInclude Include="BotCourseLine.h">
+      <Filter>ヘッダー ファイル\Bot</Filter>
+    </ClInclude>
+    <ClInclude Include="LocalBot.h">
+      <Filter>ヘッダー ファイル\Bot</Filter>
+    </ClInclude>
+    <ClInclude Include="LocalBotManager.h">
+      <Filter>ヘッダー ファイル\Bot</Filter>
+    </ClInclude>
+    <ClInclude Include="SimulatedLink.h">
+      <Filter>ヘッダー ファイル\Bot</Filter>
+    </ClInclude>
     <ClCompile Include="LobbyRoom.cpp">
       <Filter>ソース ファイル\Network\Session</Filter>
     </ClCompile>

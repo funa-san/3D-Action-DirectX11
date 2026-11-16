@@ -60,6 +60,10 @@
     <ClCompile Include="ServerLogPanel.cpp" />
     <ClCompile Include="LightingManager.cpp" />
     <ClCompile Include="LobbyRoom.cpp" />
+    <ClCompile Include="BotCourseLine.cpp" />
+    <ClCompile Include="BotDriver.cpp" />
+    <ClCompile Include="LocalBot.cpp" />
+    <ClCompile Include="LocalBotManager.cpp" />
     <ClCompile Include="LobbyScene.cpp" />
     <ClCompile Include="LobbyUIManager.cpp" />
     <ClCompile Include="LogConsole.cpp" />
@@ -172,6 +176,11 @@
     <ClInclude Include="JsonRead.h" />
     <ClInclude Include="LightingManager.h" />
     <ClInclude Include="LobbyRoom.h" />
+    <ClInclude Include="BotCourseLine.h" />
+    <ClInclude Include="BotDriver.h" />
+    <ClInclude Include="LocalBot.h" />
+    <ClInclude Include="LocalBotManager.h" />
+    <ClInclude Include="SimulatedLink.h" />
     <ClInclude Include="LobbyScene.h" />
     <ClInclude Include="LobbyUIManager.h" />
     <ClInclude Include="LogConsole.h" />

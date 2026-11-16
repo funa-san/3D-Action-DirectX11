@@ -12,6 +12,7 @@
 #include "ParticleSystem.h"
 #include "GraphicsConfig.h"
 #include "LogConsole.h"
+#include "LocalBotManager.h"
 
 #include <imgui.h>
 
@@ -163,6 +164,12 @@ bool DebugUIManager::Draw()
         if (ImGui::BeginTabItem("プレイヤー###Player"))
         {
             DrawPlayerTab();
+            ImGui::EndTabItem();
+        }
+        // ゲームの中の bot（走っている途中でも、bot ごとの回線を変えられる）
+        if (ImGui::BeginTabItem("bot###Bot"))
+        {
+            LocalBotManager::Instance().DrawDebugGUI();
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("グラフィック###Graphics"))
