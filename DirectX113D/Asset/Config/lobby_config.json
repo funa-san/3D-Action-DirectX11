@@ -11,7 +11,6 @@
     "solo": { "scale": [0.5, 0.5], "targetPos": [310.0, 163.0] },
     "startPrompt": { "pos": [640.0, 640.0], "scale": [0.7, 0.7] },
     "text": {
-        "titlePos": [40.0, 80.0], "titleScale": 0.8,
         "hintPos": [40.0, 410.0], "hintScale": 0.5,
         "nameOffsetX": 96.0, "pingOffsetX": 300.0, "rowTextScale": 0.44
     }

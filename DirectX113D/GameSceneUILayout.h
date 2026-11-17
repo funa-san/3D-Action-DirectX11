@@ -96,6 +96,10 @@ struct GameSceneUILayout
     float itemTextScale = 0.42f;                                ///< 文字の大きさ（下の小さい行はこの 0.8 倍）
     DirectX::XMFLOAT2 itemNoticeOffset = { 0.0f, -50.0f };     ///< お知らせの板の位置（アイテムの板の左上から）
 
+    // --- 先読みの見比べ（上の真ん中。F3 の時だけ） ---
+    DirectX::XMFLOAT2 comparePos = { 640.0f, 20.0f };          ///< 板の上の真ん中
+    float compareScale = 0.5f;                                  ///< 方式の名前の大きさ（下の行はこの 0.8 倍）
+
     // --- カウントダウンとゴールの帯 ---
     DirectX::XMFLOAT2 bandPos = { 640.0f, 300.0f };            ///< 帯の中心
     DirectX::XMFLOAT2 bandScale = { 1.0f, 0.55f };

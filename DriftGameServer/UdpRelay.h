@@ -14,6 +14,7 @@
 #include "ClockRateMonitor.h"
 #include "GameStateValidator.h"
 #include "ProgressTrail.h"
+#include "ReliableLinks.h"
 #include "RoomDirectory.h"
 #include "ServerSockets.h"
 
@@ -25,9 +26,10 @@ public:
      * @param sessions 接続中の人の一覧（トークンと IP を確かめるのに使う。持ち主は GameServer）
      * @param rooms 部屋の案内（届いた進行度を、送った人のいる部屋に渡す。持ち主は GameServer）
      * @param trail 中継した座標の履歴（アイテムの請求を確かめるのに使う。持ち主は GameServer）
+     * @param reliable 各クライアントとの RUDP（届いた知らせの番号と確認・送り直し。持ち主は GameServer）
      */
-    UdpRelay(ServerSockets& sockets, ClientSessions& sessions, RoomDirectory& rooms, ProgressTrail& trail)
-        : m_sockets(sockets), m_sessions(sessions), m_rooms(rooms), m_trail(trail) {
+    UdpRelay(ServerSockets& sockets, ClientSessions& sessions, RoomDirectory& rooms, ProgressTrail& trail, ReliableLinks& reliable)
+        : m_sockets(sockets), m_sessions(sessions), m_rooms(rooms), m_trail(trail), m_reliable(reliable) {
     }
 
     /**
@@ -41,6 +43,12 @@ public:
      * @param id 切断した人の ID
      */
     void ForgetClient(uint8_t id);
+
+    /**
+     * @brief RUDP の送るもの（初めて・送り直し・確認だけ）を、送り先が分かっている人へ送る（毎ティック呼ぶ）
+     * @param nowMs 今の時刻
+     */
+    void FlushReliable(uint64_t nowMs);
 
     /**
      * @brief 各クライアントの時計の進む速さを、一定の間隔でログに出す（ずれが大きければ警告）
@@ -76,6 +84,8 @@ private:
     ClientSessions& m_sessions;
     RoomDirectory& m_rooms;
     ProgressTrail& m_trail;
+    ReliableLinks& m_reliable;
+    std::vector<ReliableLinks::Outgoing> m_reliableOut; ///< 送る RUDP のデータグラム（毎回使い回す）
 
     std::array<sockaddr_in, MAX_PLAYERS> m_endpoints{};   ///< UDP の送り先（ID が添字）
     std::array<bool, MAX_PLAYERS> m_isEndpointActive{};   ///< 送り先が分かっているか
@@ -98,6 +108,9 @@ private:
 
     /// @brief Ping に受け取った時刻を書いて返す（時計の進む速さも測る）
     void ReplyPing(const char* data, size_t size, const sockaddr_in& from, uint64_t nowMs);
+
+    /// @brief RUDP のデータグラムの番号と確認を処理し、初めて届いた知らせを部屋の担当へ渡す（TCP で届いた時と同じ入口）
+    void HandleReliable(TcpSession& sender, const char* data, size_t size, uint64_t nowMs);
 
     /// @brief 車の状態を検証し、進行度を記録してから（履歴にも残す）、同じ部屋の送った本人以外へ中継する
     void RelayCarUpdate(const TcpSession& sender, const char* data, size_t size, uint64_t nowMs);

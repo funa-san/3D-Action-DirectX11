@@ -40,9 +40,20 @@ void UdpRelay::HandleDatagram(const char* data, size_t size, const sockaddr_in& 
     PacketHeader header;
     if (!TryParsePacket(data, size, header)) return;
 
-    // 宣言サイズ・実サイズ・種類ごとの正しいサイズがすべて一致するものだけ扱う
-    const size_t expectedSize = GetExpectedSize(header.type);
-    if (expectedSize == 0 || header.packetSize != expectedSize || size != expectedSize) return;
+    if (header.type == PacketType::Reliable)
+    {
+        // RUDP は長さが決まっていないので、長さ・フラグ・中の知らせの長さがすべて合うものだけ扱う
+        PacketReliable head;
+        size_t payloadOffset = 0;
+        size_t payloadSize = 0;
+        if (!ParseReliablePacket(data, size, head, payloadOffset, payloadSize)) return;
+    }
+    else
+    {
+        // 宣言サイズ・実サイズ・種類ごとの正しいサイズがすべて一致するものだけ扱う
+        const size_t expectedSize = GetExpectedSize(header.type);
+        if (expectedSize == 0 || header.packetSize != expectedSize || size != expectedSize) return;
+    }
 
     TcpSession* owner = Authenticate(header, data, from, nowMs);
     if (owner == nullptr) return;
@@ -58,6 +69,7 @@ void UdpRelay::HandleDatagram(const char* data, size_t size, const sockaddr_in& 
     {
     case PacketType::Ping:      ReplyPing(data, size, from, nowMs);                   break;
     case PacketType::CarUpdate: RelayCarUpdate(*owner, data, size, nowMs);            break;
+    case PacketType::Reliable:  HandleReliable(*owner, data, size, nowMs);            break;
     default:                    break;
     }
 }
@@ -137,6 +149,54 @@ void UdpRelay::RelayCarUpdate(const TcpSession& sender, const char* data, size_t
     SendToRoomExcept(sender.GetRoomId(), &update, static_cast<int>(sizeof(update)), senderId);
 }
 
+void UdpRelay::HandleReliable(TcpSession& sender, const char* data, size_t size, uint64_t nowMs)
+{
+    PacketReliable head;
+    size_t payloadOffset = 0;
+    size_t payloadSize = 0;
+    ParseReliablePacket(data, size, head, payloadOffset, payloadSize);
+
+    const uint8_t senderId = sender.GetId();
+    if (!m_reliable.OnReceive(senderId, head, nowMs)) return; // 確認だけ・重複
+
+    // RUDP で受け付けるのは、レース中の落とせない知らせだけ（入室や部屋の出入りを UDP で送らせない）
+    PacketHeader inner;
+    TryParsePacket(data + payloadOffset, payloadSize, inner);
+    if (!IsAllowedOverReliable(inner.type) || inner.clientId != senderId)
+    {
+        if (m_spoofLog.ShouldLog(nowMs))
+        {
+            std::cout << "[Security] Rejected RUDP message of type " << static_cast<int>(inner.type)
+                << " from client " << static_cast<int>(senderId) << ".\n";
+        }
+        return;
+    }
+
+    // TCP で届いた時と同じ入口へ渡す（中身の大きさは、種類ごとの処理で確かめる）
+    m_rooms.HandlePacket(sender, std::vector<char>(data + payloadOffset, data + payloadOffset + payloadSize), nowMs);
+}
+
+void UdpRelay::FlushReliable(uint64_t nowMs)
+{
+    m_reliable.CollectOutgoing(nowMs, m_reliableOut);
+    for (const ReliableLinks::Outgoing& out : m_reliableOut)
+    {
+        // 送り先がまだ分からない人（UDP が1つも届いていない人）には送れない。確認が来ないので、後で送り直しになる
+        if (!m_isEndpointActive[out.clientId]) continue;
+
+        const ReliableChannel::Outgoing& datagram = out.datagram;
+        PacketReliable head{};
+        head.sequence = datagram.sequence;
+        head.ack = datagram.ack;
+        head.ackBits = datagram.ackBits;
+        head.flags = static_cast<uint8_t>((datagram.hasMessage ? RELIABLE_HAS_MESSAGE : 0) | (datagram.hasAck ? RELIABLE_HAS_ACK : 0));
+
+        // サーバーから出すパケットの送り主は 0、トークンは載せない（Ping と同じ）
+        const std::vector<char> bytes = BuildReliablePacket(0, head, datagram.payload.data(), datagram.payload.size());
+        m_sockets.SendDatagram(bytes.data(), static_cast<int>(bytes.size()), m_endpoints[out.clientId]);
+    }
+}
+
 void UdpRelay::SendToRoomExcept(uint8_t roomId, const void* data, int size, uint8_t excludeId)
 {
     for (const auto& session : m_sessions.GetAll())
@@ -167,6 +227,7 @@ size_t UdpRelay::GetExpectedSize(PacketType type)
 void UdpRelay::ForgetClient(uint8_t id)
 {
     m_isEndpointActive[id] = false;
+    m_reliable.Forget(id);
     m_stateValidator.ResetClient(id);
     m_clockMonitor.ResetClient(id);
     m_trail.Forget(id);

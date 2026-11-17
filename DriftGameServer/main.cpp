@@ -2,8 +2,9 @@
  * @file main.cpp
  * @brief 専用サーバー（Dedicated Server）のエントリーポイント
  * @details
- * 起動の仕方: DriftGameServer.exe [ポート] [公式の車の性能のハッシュ]
+ * 起動の仕方: DriftGameServer.exe [ポート] [公式の車の性能のハッシュ] [アイテムの知らせの送り方 rudp / tcp]
  * 例: DriftGameServer.exe 50000 5321667E（5321667E は 2026-10-07 時点の car_physics.json の値）
+ * - アイテムの知らせはふだん RUDP。TCP と比べる時だけ 3つ目に tcp を付ける（入室した全員がサーバーに従う。RUDP_DESIGN.md）
  * - ポートを変えた時は、クライアントの Asset/Config/network.json の serverPort も合わせる
  * - ハッシュは car_physics.json から作った値（16進数8桁。クライアントのコンソールに「Car settings hash」として出る）。
  *   渡すと、最初に入る人も含めて全員がこの値と同じでなければ入れない。
@@ -81,8 +82,21 @@ int main(int argc, char* argv[])
         }
     }
 
+    // 比べるための設定なので、読めない値は黙ってふだんの方にせず、起動しない（比べたつもりで比べていない、を防ぐ）
+    ItemTransport itemTransport = ItemTransport::Rudp;
+    if (argc >= 4)
+    {
+        const std::string_view text = argv[3];
+        if (text == "tcp")       itemTransport = ItemTransport::Tcp;
+        else if (text != "rudp")
+        {
+            std::cout << "[Fatal Error] Invalid item transport \"" << argv[3] << "\". Use rudp or tcp.\n";
+            return 1;
+        }
+    }
+
     GameServer server;
-    if (!server.Init(port, officialCarParamsHash))
+    if (!server.Init(port, officialCarParamsHash, itemTransport))
     {
         std::cout << "[Fatal Error] Failed to start the server. Port " << port
             << " might be in use by another application.\n";

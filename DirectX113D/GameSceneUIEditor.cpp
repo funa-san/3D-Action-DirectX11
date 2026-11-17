@@ -144,6 +144,10 @@ void GameSceneUIEditor::Draw(GameSceneUI& ui)
         ImGui::DragFloat("文字の大きさ##Item", &layout.itemTextScale, 0.01f);
         ImGui::DragFloat2("お知らせの位置##Item", &layout.itemNoticeOffset.x, 1.0f);
 
+        ImGui::SeparatorText("先読みの見比べ（F3）");
+        ImGui::DragFloat2("上の真ん中##Compare", &layout.comparePos.x, 1.0f);
+        ImGui::DragFloat("文字の大きさ##Compare", &layout.compareScale, 0.01f);
+
         ImGui::SeparatorText("カウントダウンとゴールの帯");
         ImGui::DragFloat2("中心##Band", &layout.bandPos.x, 1.0f);
         ImGui::DragFloat2("大きさ##Band", &layout.bandScale.x, 0.01f);

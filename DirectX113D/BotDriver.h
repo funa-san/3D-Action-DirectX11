@@ -92,6 +92,14 @@ private:
     // ---- 点の付け方（単位は道のりの距離。先へ進めた分が +）----
     static constexpr float ROAD_SAFE_HALF_WIDTH = 1600.0f; ///< 中心線からここまでは安全（道の半分の幅は 2000）
     static constexpr float OFF_ROAD_WEIGHT = 20.0f;        ///< 安全な幅を超えた分への罰（1ステップ・距離 1 あたり）
+    /**
+     * 遅い時は、安全な幅を超えた分への罰を軽くする（この速さで元の重さ。止まっている時は MIN_OFF_ROAD_RATE 倍）。
+     * この車は動いていないと曲がれないので、スピンで道の外へ滑って外を向いて止まると、
+     * 走り出すと一度もっと外へ出てしまう。罰が重いままだと「止まっているのが一番まし」になって動けなくなる
+     */
+    static constexpr float OFF_ROAD_FULL_SPEED = 25.0f;
+    static constexpr float MIN_OFF_ROAD_RATE = 0.02f;
+    static constexpr float STALL_SPEED = 3.0f;             ///< これより遅い時は、アクセルを踏む操作だけから選ぶ（1フレームあたり）
     static constexpr float LANE_WEIGHT = 0.02f;            ///< 走る線から離れた分への罰（1ステップ・距離 1 あたり）
     static constexpr float OVERSPEED_WEIGHT = 80.0f;       ///< 終わった時に、次のカーブに入れる速さを超えていた分への罰（速さ 1 あたり）
     static constexpr float HEADING_WEIGHT = 800.0f;        ///< 終わった時に、進む向きがコースの向きからずれていた分への罰（1ラジアンあたり）

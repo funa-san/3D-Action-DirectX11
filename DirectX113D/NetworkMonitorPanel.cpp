@@ -234,6 +234,19 @@ void NetworkMonitorPanel::DrawItemColumn(const MultiplayerManager& network) cons
 
     // 届いた順で決めていたら、取った人が違っていた回数（時刻で決めた効果が出た回数）
     ImGui::Text("届いた順と違う人が取った %d 回", stats.decidedByTime);
+
+    // 請求と結果を何で送っているか（サーバーの起動引数で決まる）。RUDP なら、送り直しが起きた数も出す
+    if (network.GetItemTransport() == ItemTransport::Tcp)
+    {
+        ImGui::TextDisabled("送り方 TCP（比べるための設定）");
+        return;
+    }
+
+    const ReliableChannel& reliable = network.GetReliableChannel();
+    const ReliableChannelStats& rudp = reliable.GetStats();
+    ImGui::Text("送り方 RUDP");
+    ImGui::TextDisabled("送り直し %llu ／ 重複 %llu ／ 往復 %.0f ms",
+        static_cast<unsigned long long>(rudp.resends), static_cast<unsigned long long>(rudp.duplicates), reliable.GetRttMs());
 }
 
 void NetworkMonitorPanel::DrawSimulationColumn(const MultiplayerManager& network) const

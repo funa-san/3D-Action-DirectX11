@@ -381,6 +381,9 @@
     <ClCompile Include="RemoteCarManager.cpp">
       <Filter>ソース ファイル\Car\RemoteCar</Filter>
     </ClCompile>
+    <ClCompile Include="PredictionCompareDemo.cpp">
+      <Filter>ソース ファイル\Car\RemoteCar</Filter>
+    </ClCompile>
     <ClCompile Include="RemoteCarCollision.cpp">
       <Filter>ソース ファイル\Car\RemoteCar</Filter>
     </ClCompile>
@@ -470,6 +473,15 @@
     </ClCompile>
     <ClCompile Include="ItemBoxField.cpp">
       <Filter>ソース ファイル\Item</Filter>
+    </ClCompile>
+    <ClCompile Include="OilSpots.cpp">
+      <Filter>ソース ファイル\Item</Filter>
+    </ClCompile>
+    <ClCompile Include="OilRenderer.cpp">
+      <Filter>ソース ファイル\Item</Filter>
+    </ClCompile>
+    <ClCompile Include="OilSync.cpp">
+      <Filter>ソース ファイル\Network\Sync</Filter>
     </ClCompile>
     <ClCompile Include="ItemSlot.cpp">
       <Filter>ソース ファイル\Item</Filter>
@@ -746,6 +758,12 @@
     <ClInclude Include="RemoteCarManager.h">
       <Filter>ヘッダー ファイル\Car\RemoteCar</Filter>
     </ClInclude>
+    <ClInclude Include="PredictionCompareDemo.h">
+      <Filter>ヘッダー ファイル\Car\RemoteCar</Filter>
+    </ClInclude>
+    <ClInclude Include="PredictionCompareView.h">
+      <Filter>ヘッダー ファイル\Car\RemoteCar</Filter>
+    </ClInclude>
     <ClInclude Include="RemoteCarState.h">
       <Filter>ヘッダー ファイル\Car\RemoteCar</Filter>
     </ClInclude>
@@ -823,6 +841,15 @@
     </ClInclude>
     <ClInclude Include="ItemBoxField.h">
       <Filter>ヘッダー ファイル\Item</Filter>
+    </ClInclude>
+    <ClInclude Include="OilSpots.h">
+      <Filter>ヘッダー ファイル\Item</Filter>
+    </ClInclude>
+    <ClInclude Include="OilRenderer.h">
+      <Filter>ヘッダー ファイル\Item</Filter>
+    </ClInclude>
+    <ClInclude Include="OilSync.h">
+      <Filter>ヘッダー ファイル\Network\Sync</Filter>
     </ClInclude>
     <ClInclude Include="ItemOutcome.h">
       <Filter>ヘッダー ファイル\Item</Filter>

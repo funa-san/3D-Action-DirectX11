@@ -90,6 +90,18 @@ public:
      */
     float GetNearestDistance(float posX, float posZ) const;
 
+    /**
+     * @brief 表示に使う先読みの方式を、今いる車にもこれから現れる車にも設定する
+     * @param mode 方式
+     */
+    void SetPredictionMode(RemotePrediction::Mode mode);
+
+    /// @brief 表示に使っている先読みの方式
+    RemotePrediction::Mode GetPredictionMode() const { return m_predictionMode; }
+
+    /// @brief 最後の UpdateDisplay で他車を描いた時刻（見比べのデモで、本当の位置を同じ時刻で求めるため）
+    uint32_t GetDisplayMs() const { return m_displayMs; }
+
 private:
     static constexpr float FINISHED_ALPHA = 0.2f; ///< ゴールした車の不透明度（すり抜けることが見て分かるように）
     static constexpr float GHOST_ALPHA = 0.3f;    ///< 届いたままの位置に描く車の不透明度
@@ -101,6 +113,7 @@ private:
     RemotePrediction::Mode m_predictionMode = RemotePrediction::Mode::Physics;
     /// 他車を自車と同じ時刻で描くか（切ると「今」で描く。デバッグUIで違いを見せるため）
     bool m_isAlignedWithLocalCar = true;
+    uint32_t m_displayMs = 0; ///< 最後に他車を描いた時刻
 
     /**
      * @brief その人の車を探し、いなければ作る

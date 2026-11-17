@@ -53,8 +53,12 @@
     <ClCompile Include="Input.cpp" />
     <ClCompile Include="InspectionCamera.cpp" />
     <ClCompile Include="ItemBoxField.cpp" />
+    <ClCompile Include="OilSpots.cpp" />
+    <ClCompile Include="OilRenderer.cpp" />
+    <ClCompile Include="OilSync.cpp" />
     <ClCompile Include="ItemSlot.cpp" />
     <ClCompile Include="UI2Text.cpp" />
+    <ClCompile Include="PredictionCompareDemo.cpp" />
     <ClCompile Include="ItemSync.cpp" />
     <ClCompile Include="ServerLogInbox.cpp" />
     <ClCompile Include="ServerLogPanel.cpp" />
@@ -167,9 +171,14 @@
     <ClInclude Include="InspectionCamera.h" />
     <ClInclude Include="IRaceVehicle.h" />
     <ClInclude Include="ItemBoxField.h" />
+    <ClInclude Include="OilSpots.h" />
+    <ClInclude Include="OilRenderer.h" />
+    <ClInclude Include="OilSync.h" />
     <ClInclude Include="ItemOutcome.h" />
     <ClInclude Include="ItemSlot.h" />
     <ClInclude Include="UI2Text.h" />
+    <ClInclude Include="PredictionCompareDemo.h" />
+    <ClInclude Include="PredictionCompareView.h" />
     <ClInclude Include="ItemSync.h" />
     <ClInclude Include="ServerLogInbox.h" />
     <ClInclude Include="ServerLogPanel.h" />

@@ -293,6 +293,9 @@ void GameSceneUI::Draw(int state)
     // --- 左下のアイテム（走っている間だけ。出すかは GameScene が UpdateItem で決める） ---
     DrawItem();
 
+    // --- 上の真ん中の、先読みの見比べ（F3 の時だけ） ---
+    DrawCompare();
+
     // --- ラップカウンターの描画 ---
     if (m_lapSprite && showRankAndLap)
     {
@@ -834,6 +837,7 @@ namespace
     constexpr UI2Text::Color LINK_FAIR = { 0.95f, 0.76f, 0.19f, 1.0f };
     constexpr UI2Text::Color LINK_BAD = { 0.90f, 0.22f, 0.23f, 1.0f };
     constexpr UI2Text::Color LINK_DIM = { 1.0f, 1.0f, 1.0f, 0.8f }; // 薄すぎると後ろのコースに負けて読めない
+    constexpr UI2Text::Color OIL_COLOR = { 0.72f, 0.56f, 1.0f, 1.0f }; // オイル（ダッシュの黄・1P の赤と見分けられる紫）
 
     constexpr float DELAY_FAIR_MS = 100.0f; ///< 遅れがこれを超えたら黄
     constexpr float DELAY_BAD_MS = 200.0f;  ///< 遅れがこれを超えたら赤
@@ -921,12 +925,41 @@ void GameSceneUI::DrawItem()
         m_text.DrawWord(UI2Text::Word::NoticeWins, cursor, ty, s, LINK_FAIR);
     }
 
+    // 「スピン！」「○P がスピン！」（取り合いのお知らせが出ていれば、その上に重ねずに出す）
+    if (m_oilNotice)
+    {
+        const float s = m_layout.itemTextScale * 0.9f;
+        const float rowH = UI2Text::WORD_ROW_HEIGHT * s;
+        const float plateH2 = rowH + 14.0f;
+        const float nx = x + m_layout.itemNoticeOffset.x;
+        const float ny = y + m_layout.itemNoticeOffset.y - (m_itemNotice ? plateH2 + 8.0f : 0.0f);
+        const bool isMe = (m_oilNotice->victimSlot <= 0);
+        const float chipS = 0.5f;
+        const float chipW = m_playerUISprite->GetWidth() * chipS;
+        const float chipH = (m_playerUISprite->GetHeight() / 4.0f) * chipS;
+
+        const UI2Text::Word word = isMe ? UI2Text::Word::Spin : UI2Text::Word::SpinOther;
+        const float width = 36.0f + (isMe ? 0.0f : chipW) + m_text.GetWordWidth(word, s);
+        DrawTinted(m_plateSprite.get(), nx, ny, width / m_plateSprite->GetWidth(), plateH2 / m_plateSprite->GetHeight(),
+            PLATE_COLOR.r, PLATE_COLOR.g, PLATE_COLOR.b, m_layout.plateAlpha);
+
+        float cursor = nx + 18.0f;
+        if (!isMe)
+        {
+            // 自分のオイルで、ほかの人が滑った
+            SetPlayerUV(m_playerUISprite.get(), std::clamp(m_oilNotice->victimSlot - 1, 0, 3));
+            DrawTinted(m_playerUISprite.get(), cursor, ny + (plateH2 - chipH) * 0.5f, chipS, chipS, 1.0f, 1.0f, 1.0f, 1.0f);
+            cursor += chipW;
+        }
+        m_text.DrawWord(word, cursor, ny + 7.0f, s, isMe ? LINK_BAD : OIL_COLOR);
+    }
+
     // 黒い板
     DrawTinted(m_plateSprite.get(), x, y, m_layout.itemPlateScale.x, m_layout.itemPlateScale.y,
         PLATE_COLOR.r, PLATE_COLOR.g, PLATE_COLOR.b, m_layout.plateAlpha);
 
     // 何を出すか（ダッシュ中は持ち物より優先）
-    enum Icon { None = 0, Question = 1, Dash = 2 };
+    enum Icon { None = 0, Question = 1, Dash = 2, Oil = 3 };
     Icon icon = Question;
     UI2Text::Word title = UI2Text::Word::ItemNone;
     std::optional<UI2Text::Word> sub;
@@ -950,7 +983,14 @@ void GameSceneUI::DrawItem()
             title = UI2Text::Word::ItemPicking; iconColor = { 1.0f, 1.0f, 1.0f, 0.6f }; showGauge = true;
             break;
         case ItemSlotState::Holding:
-            icon = Dash; title = UI2Text::Word::ItemDash; sub = UI2Text::Word::ItemUse; titleColor = LINK_FAIR; iconColor = LINK_FAIR;
+            if (m_item.kind == ItemKind::Oil)
+            {
+                icon = Oil; title = UI2Text::Word::ItemOil; sub = UI2Text::Word::ItemUse; titleColor = OIL_COLOR; iconColor = OIL_COLOR;
+            }
+            else
+            {
+                icon = Dash; title = UI2Text::Word::ItemDash; sub = UI2Text::Word::ItemUse; titleColor = LINK_FAIR; iconColor = LINK_FAIR;
+            }
             break;
         case ItemSlotState::Lost:
             title = UI2Text::Word::ItemLost; titleColor = LINK_BAD; iconColor = LINK_BAD;
@@ -1022,4 +1062,70 @@ void GameSceneUI::ToggleRankingPreview()
         m_rankingAnimTimer = 0.0f;
         m_rankingSePlayed.fill(false); // プレビューのたびにSEも最初から鳴らす
     }
+}
+void GameSceneUI::DrawCompare()
+{
+    if (!m_compare.isVisible || !m_plateSprite) return;
+
+    // 1行目：今の方式。左から手当てが少ない順（1〜4 のキーと同じ並び）
+    UI2Text::Word modeWord = UI2Text::Word::PredictPhysics;
+    switch (m_compare.mode)
+    {
+    case RemotePrediction::Mode::None:      modeWord = UI2Text::Word::PredictNone; break;
+    case RemotePrediction::Mode::Linear:    modeWord = UI2Text::Word::PredictLinear; break;
+    case RemotePrediction::Mode::ArcCourse: modeWord = UI2Text::Word::PredictArc; break;
+    case RemotePrediction::Mode::Physics:   modeWord = UI2Text::Word::PredictPhysics; break;
+    }
+
+    // 2行目：本当の位置とのずれ（車の何台分か）。1台分を超えると、ぶつかったかどうかが2人の画面で食い違う
+    constexpr float GAP_FAIR_CARS = 0.3f; ///< これ以上なら黄
+    constexpr float GAP_BAD_CARS = 1.0f;  ///< これ以上なら赤
+    char gapText[16] = "--";
+    UI2Text::Color gapColor = LINK_DIM;
+    if (m_compare.hasGap)
+    {
+        std::snprintf(gapText, sizeof(gapText), "%.1f", m_compare.gapCars);
+        gapColor = (m_compare.gapCars >= GAP_BAD_CARS) ? LINK_BAD : (m_compare.gapCars >= GAP_FAIR_CARS) ? LINK_FAIR : LINK_GOOD;
+    }
+
+    const float s1 = m_layout.compareScale;
+    const float s2 = s1 * 0.8f;
+    const float s3 = s1 * 0.6f;
+    constexpr float NUMBER_RATIO = 0.75f; // 数字は少し大きめにして、まずそこに目が行くようにする
+    constexpr float GAP_SPACE = 8.0f;
+
+    const float line1W = m_text.GetWordWidth(modeWord, s1);
+    const float line2W = m_text.GetWordWidth(UI2Text::Word::TrueGap, s2) + GAP_SPACE
+        + m_text.GetNumberInlineWidth(gapText, s2, NUMBER_RATIO)
+        + m_text.GetWordWidth(UI2Text::Word::CarLengths, s2);
+    const float line3W = m_text.GetWordWidth(UI2Text::Word::TrueCarHint, s3);
+
+    const float row1H = UI2Text::WORD_ROW_HEIGHT * s1;
+    const float row2H = UI2Text::WORD_ROW_HEIGHT * s2;
+    const float row3H = UI2Text::WORD_ROW_HEIGHT * s3;
+    constexpr float PADDING_X = 40.0f; // 板の両端は斜めなので、文字が角にかからないように広めに空ける
+    constexpr float PADDING_Y = 6.0f;
+
+    const float plateW = (std::max)({ line1W, line2W, line3W }) + PADDING_X * 2.0f;
+    const float plateH = row1H + row2H + row3H + PADDING_Y * 2.0f;
+    const float left = m_layout.comparePos.x - plateW * 0.5f;
+    const float top = m_layout.comparePos.y;
+
+    DrawTinted(m_plateSprite.get(), left, top, plateW / m_plateSprite->GetWidth(), plateH / m_plateSprite->GetHeight(),
+        PLATE_COLOR.r, PLATE_COLOR.g, PLATE_COLOR.b, m_layout.plateAlpha);
+
+    // どの行も真ん中にそろえる
+    const float centerX = m_layout.comparePos.x;
+    float y = top + PADDING_Y;
+    m_text.DrawWord(modeWord, centerX - line1W * 0.5f, y, s1, {});
+    y += row1H;
+
+    float cursor = centerX - line2W * 0.5f;
+    cursor += m_text.DrawWord(UI2Text::Word::TrueGap, cursor, y, s2, LINK_DIM);
+    cursor += GAP_SPACE;
+    cursor += m_text.DrawNumberInline(gapText, cursor, y, s2, gapColor, NUMBER_RATIO);
+    m_text.DrawWord(UI2Text::Word::CarLengths, cursor, y, s2, LINK_DIM);
+    y += row2H;
+
+    m_text.DrawWord(UI2Text::Word::TrueCarHint, centerX - line3W * 0.5f, y, s3, LINK_DIM);
 }

@@ -11,6 +11,7 @@ struct CarInputState
     float turn = 0.0f;       // ハンドル操作量（-1.0で右、1.0で左）
     bool handbrake = false;  // サイドブレーキのON/OFF
     bool boost = false;      // ダッシュ中か（アイテムを使った時。操作と同じように送り、受け手も同じ式で予想する）
+    bool spin = false;       // オイルでスピン中か（ほかの操作は効かない。ダッシュと同じく送り、受け手も同じ式で回す）
 };
 
 /**

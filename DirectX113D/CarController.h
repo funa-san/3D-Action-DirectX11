@@ -48,6 +48,7 @@ private:
     bool m_hasLoggedControlStart = false;     ///< 動き出したステップの時刻をログに出したか
     uint32_t m_physicsTimeMs = 0;             ///< 今の位置を計算した時刻（ゴールした瞬間の補間に使う）
     std::optional<uint32_t> m_boostEndMs;     ///< ダッシュが終わる時刻（使っていなければ空）
+    std::optional<uint32_t> m_spinEndMs;      ///< スピンが終わる時刻（踏んでいなければ空）
 
     /**
      * @brief このステップで操作を受け付けるか（GO の時刻から始まるステップか）
@@ -189,4 +190,14 @@ public:
 
     /// @brief 最後の物理ステップでダッシュしていたか（表示用）
     bool IsBoosting() const { return m_currentInput.boost; }
+
+    /**
+     * @brief オイルでスピンを始める（踏んだ時。自分の画面で決める）
+     * @details スピン中は操作もダッシュも効かない。終わりは物理のステップの時刻で決める（ダッシュと同じ）
+     * @param endLocalMs スピンが終わるローカル時刻
+     */
+    void StartSpin(uint32_t endLocalMs) { m_spinEndMs = endLocalMs; }
+
+    /// @brief 最後の物理ステップでスピンしていたか
+    bool IsSpinning() const { return m_currentInput.spin; }
 };

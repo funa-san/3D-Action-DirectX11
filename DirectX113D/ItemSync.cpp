@@ -44,6 +44,7 @@ ItemOutcome ItemSync::OnResult(const PacketItemResult& result, uint8_t myId, con
     ItemOutcome outcome;
     outcome.boxId = result.boxId;
     outcome.firstArrivedId = result.firstArrivedId;
+    outcome.itemKind = result.itemKind; // 何が出たかはサーバーが決めている
 
     if (result.winnerId != NO_ITEM_WINNER)
     {

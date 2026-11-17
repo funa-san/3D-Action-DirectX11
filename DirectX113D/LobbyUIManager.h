@@ -78,8 +78,6 @@ private:
     std::unique_ptr<Sprite2D> m_segSprite;   ///< 選んでいる行の左の赤い線（板の斜めの辺に沿う）
     DirectX::XMFLOAT2 m_roomListPos = { 400.0f, 150.0f }; ///< 部屋の一覧の左上（見出しの位置）
     float m_roomRowSpacing = 62.0f;                        ///< 部屋の一覧の行の間隔
-    DirectX::XMFLOAT2 m_titlePos = { 40.0f, 80.0f };   ///< 「部屋 1」の左上
-    float m_titleScale = 0.8f;                         ///< 「部屋 1」の大きさ
     DirectX::XMFLOAT2 m_hintPos = { 40.0f, 455.0f };   ///< 操作の案内の左上
     float m_hintScale = 0.5f;                          ///< 操作の案内の大きさ
     float m_nameOffsetX = 96.0f;                       ///< 名前の位置（帯の左端から）

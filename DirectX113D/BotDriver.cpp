@@ -43,6 +43,9 @@ CarInputState BotDriver::Decide(const BotCourseLine& course, const CarPhysicsSta
         return ToInput(m_plan, car, speedScale);
     }
 
+    // スピンの後などで止まりかけているか
+    const bool isStalled = std::hypot(car.velX, car.velZ) < STALL_SPEED;
+
     // 30 通りを試して、一番点の高い操作を選ぶ
     Candidate best;
     float bestScore = -1.0e30f;
@@ -52,6 +55,9 @@ CarInputState BotDriver::Decide(const BotCourseLine& course, const CarPhysicsSta
         {
             for (Throttle throttle : { Throttle::Gas, Throttle::Coast, Throttle::Brake })
             {
+                // 止まりかけの時は、アクセルを踏む操作だけから選ぶ（止まったままでは、いつまでも前へ進めない）
+                if (isStalled && throttle != Throttle::Gas) continue;
+
                 const Candidate candidate{ turn, handbrake, throttle };
                 float score = Evaluate(course, car, candidate, speedScale);
                 if (m_hasPlan && !(candidate == m_plan)) score -= CHANGE_COST;
@@ -106,6 +112,12 @@ float BotDriver::Evaluate(const BotCourseLine& course, const CarPhysicsState& ca
     int index = m_closestIndex;
     const float startDistance = course.GetDistanceFromGoal(car.posX, car.posZ, index, CLOSEST_SEARCH_RANGE);
 
+    // 遅い時（スピンの後など）は、道の外へ出る罰を軽くして、外へ回り込んででも走り出せるようにする
+    const float startSpeed = std::hypot(car.velX, car.velZ);
+    const float slowRate = std::clamp(startSpeed / OFF_ROAD_FULL_SPEED, MIN_OFF_ROAD_RATE, 1.0f);
+    const float offRoadWeight = OFF_ROAD_WEIGHT * slowRate;
+    const float laneWeight = LANE_WEIGHT * slowRate;
+
     float score = 0.0f;
     for (int step = 0; step < HORIZON_STEPS; ++step)
     {
@@ -116,8 +128,8 @@ float BotDriver::Evaluate(const BotCourseLine& course, const CarPhysicsState& ca
         // 道の端に近づいたら大きく減点、走る線から離れたら少し減点
         const float lateral = course.GetLateralOffset(state.posX, state.posZ, index);
         const float overEdge = std::abs(lateral) - ROAD_SAFE_HALF_WIDTH;
-        if (overEdge > 0.0f) score -= OFF_ROAD_WEIGHT * overEdge;
-        score -= LANE_WEIGHT * std::abs(lateral - m_laneOffset);
+        if (overEdge > 0.0f) score -= offRoadWeight * overEdge;
+        score -= laneWeight * std::abs(lateral - m_laneOffset);
     }
 
     // どれだけ先へ進めたか（道のり）
@@ -130,12 +142,21 @@ float BotDriver::Evaluate(const BotCourseLine& course, const CarPhysicsState& ca
     if (speed > cornerSpeed) score -= OVERSPEED_WEIGHT * (speed - cornerSpeed);
 
     // 終わった時に、進む向きがコースの向きに合っているか（速さの分だけ少し先のコースの向きと比べる）
+    // ほとんど止まっている時は、車の向き（アクセルで進む向き＝向き＋180°）で比べる。
+    // 速さで比べるだけだと、外を向いて止まっていれば罰が無く、止まったままが一番いい点になってしまう
+    DirectX::XMFLOAT2 travelDir;
     if (speed > 1.0f)
     {
-        const DirectX::XMFLOAT2 courseDir = course.FindDirectionAhead(index, speed * 10.0f);
-        const float dot = std::clamp((state.velX * courseDir.x + state.velZ * courseDir.y) / speed, -1.0f, 1.0f);
-        score -= HEADING_WEIGHT * std::acos(dot);
+        travelDir = { state.velX / speed, state.velZ / speed };
     }
+    else
+    {
+        const float yawRad = DirectX::XMConvertToRadians(state.yawDeg);
+        travelDir = { -std::sin(yawRad), -std::cos(yawRad) };
+    }
+    const DirectX::XMFLOAT2 courseDir = course.FindDirectionAhead(index, (std::max)(speed, 1.0f) * 10.0f);
+    const float dot = std::clamp(travelDir.x * courseDir.x + travelDir.y * courseDir.y, -1.0f, 1.0f);
+    score -= HEADING_WEIGHT * std::acos(dot);
     return score;
 }
 

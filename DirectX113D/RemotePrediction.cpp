@@ -169,6 +169,10 @@ namespace RemotePrediction
             // 最後の操作のまま自車と同じ物理で進める（計測では、前後と横を合わせたずれが円弧の約3割になった）
             return PredictPhysics(last, ageSec, params);
 
+        case Mode::None:
+            // 届いたまま（遅れの分だけ後ろに見える）
+            return last;
+
         case Mode::ArcCourse:
             // 進む向きの変化で回す（計測では、ドリフト中の横のずれが直線の約1/4になった）
             return PredictArc(last, ageSec, last.courseRateDeg);

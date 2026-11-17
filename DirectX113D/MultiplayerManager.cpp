@@ -29,6 +29,9 @@ bool MultiplayerManager::StartOnline(uint32_t carParamsHash)
 
     // 前回の切断テストが残っていると、接続した直後に送受信が止まってしまう
     m_diagnostics.StopDisconnectSimulation();
+
+    // 悪い回線の再現（ロス）を RUDP のデータグラムにも掛ける（送り直しで届くことを、画面で確かめられるように）
+    m_connection.SetReliableLossSimulation([this]() { return m_diagnostics.ShouldDropPacket(); });
     return true;
 }
 
@@ -73,6 +76,8 @@ void MultiplayerManager::HandleTcpPacket(const std::vector<char>& packetData)
     case PacketType::Countdown:    OnCountdownPacket(packetData);         break;
     case PacketType::RaceResult:   OnRaceResultPacket(packetData);        break;
     case PacketType::ItemResult:   OnItemResultPacket(packetData);        break;
+    case PacketType::OilPlaced:    OnOilPlacedPacket(packetData);         break;
+    case PacketType::OilHit:       OnOilHitPacket(packetData);            break;
     case PacketType::ServerLog:    OnServerLogPacket(packetData);         break;
     case PacketType::Heartbeat:    break; // 受信時刻の更新だけで十分
     default:                       break; // 未知の種別は無視する
@@ -85,7 +90,7 @@ void MultiplayerManager::OnJoinAccepted(const std::vector<char>& packetData)
     if (!TryParsePacket(packetData.data(), packetData.size(), accepted)) return;
 
     // IDが振り直されていれば従う（サーバーには入ったが、まだどの部屋にもいない。部屋はロビーで選ぶ）
-    m_connection.OnJoinAccepted(accepted.header.clientId, accepted.sessionToken);
+    m_connection.OnJoinAccepted(accepted);
 }
 
 void MultiplayerManager::OnJoinRejected(const std::vector<char>& packetData)
@@ -244,6 +249,34 @@ void MultiplayerManager::OnItemResultPacket(const std::vector<char>& packetData)
     m_itemOutcomes.push_back(m_itemSync.OnResult(result, GetMyClientId(), m_connection.GetClock(), NetworkClock::NowMs()));
 }
 
+void MultiplayerManager::OnOilPlacedPacket(const std::vector<char>& packetData)
+{
+    PacketOilPlaced placed;
+    if (!TryParsePacket(packetData.data(), packetData.size(), placed)) return;
+
+    // ゲームの型に直して渡す（効き始めと消える時刻は、ローカル時刻に直してある）
+    m_oilPlacements.push_back(OilSync::ToPlacement(placed, m_connection.GetClock()));
+}
+
+void MultiplayerManager::OnOilHitPacket(const std::vector<char>& packetData)
+{
+    PacketOilHit hit;
+    if (!TryParsePacket(packetData.data(), packetData.size(), hit)) return;
+    m_oilHits.push_back({ hit.header.clientId, hit.oilId });
+}
+
+void MultiplayerManager::SendOilPlace(uint8_t placeSeq, const DirectX::XMFLOAT3& pos, uint32_t placeLocalMs)
+{
+    if (!IsOnlineMode()) return;
+    m_connection.SendItemMessage(OilSync::MakePlace(GetMyClientId(), placeSeq, pos, placeLocalMs, m_connection.GetClock()));
+}
+
+void MultiplayerManager::SendOilHit(uint16_t oilId, uint32_t hitLocalMs)
+{
+    if (!IsOnlineMode()) return;
+    m_connection.SendItemMessage(OilSync::MakeHit(GetMyClientId(), oilId, hitLocalMs, m_connection.GetClock()));
+}
+
 void MultiplayerManager::OnServerLogPacket(const std::vector<char>& packetData)
 {
     // 長さが合わないものは読まない（文字列の長さはヘッダーの packetSize で決まる）
@@ -373,6 +406,8 @@ void MultiplayerManager::ReceiveGameState()
     m_arrivedCarStates.clear();
     m_capturedCarPackets.clear();
     m_itemOutcomes.clear();
+    m_oilPlacements.clear();
+    m_oilHits.clear();
 
     if (!IsOnlineMode()) return;
 
@@ -456,10 +491,11 @@ void MultiplayerManager::SendDueItemClaims()
 {
     m_itemSync.TakeDueClaims(NetworkClock::NowMs(), m_dueItemClaims);
 
-    // 一度きりで必ず届いてほしいので TCP で送る（触れた時刻はパケットの中にあるので、届くのが遅れても公平さは変わらない）
+    // 一度きりで必ず届いてほしいので、ふだんは RUDP で送る（比べる時はサーバーの起動引数で TCP にする）
+    // 触れた時刻はパケットの中にあるので、届くのが遅れても公平さは変わらない。変わるのは、確定するまで待つ時間
     for (const PacketItemClaim& claim : m_dueItemClaims)
     {
-        m_connection.SendTcp(claim);
+        m_connection.SendItemMessage(claim);
     }
 }
 
@@ -521,6 +557,7 @@ PacketCarUpdate MultiplayerManager::BuildCarUpdate(const LocalCarSnapshot& local
     myCarData.turnInput = EncodeInputAxis(local.input.turn);
     myCarData.flags.isHandbrake = local.input.handbrake ? 1 : 0;
     myCarData.flags.isBoosting = local.input.boost ? 1 : 0; // ダッシュも操作と同じく送る（受け手が同じ倍率で先を予想する）
+    myCarData.flags.isSpinning = local.input.spin ? 1 : 0;  // スピンも同じ（受け手が同じ速さで回して先を予想する）
 
     myCarData.flags.isOnRoad = local.isOnRoad ? 1 : 0;
     myCarData.flags.isFinished = local.isFinished ? 1 : 0;
@@ -553,6 +590,12 @@ void MultiplayerManager::ReceiveUdp(float dt)
     // 受信と時計合わせは接続の担当。ここでは帯域とRTTを記録する
     m_received.Clear();
     m_connection.ReceiveUdp(m_received);
+
+    // RUDP で届いた知らせは、TCP で届いたものと同じ形なので同じ処理に渡す（次のフレームまで待たせない）
+    for (const std::vector<char>& message : m_connection.TakeReliableMessages())
+    {
+        HandleTcpPacket(message);
+    }
 
     // 帯域は届いたバイト数そのもので数える
     // 帯域の計測はロビーでもレース中でも毎フレーム行う

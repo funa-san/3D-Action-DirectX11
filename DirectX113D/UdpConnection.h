@@ -29,6 +29,7 @@ struct ReceivedPackets
 {
     std::vector<PacketCarUpdate> carUpdates; ///< 届いた座標更新（届いた順。新旧の判定は反映する直前に行う）
     std::vector<PacketPing>      pings;      ///< Pingの応答
+    std::vector<std::vector<char>> reliable; ///< RUDP のデータグラム（形は確かめてある。番号と確認の処理は ServerConnection）
     int datagramCount = 0;                   ///< 届いたデータグラムの総数（生存確認用）
     size_t receivedBytes = 0;                ///< 届いたバイト数の合計（捨てたものも含む。帯域の計測用）
 
@@ -37,6 +38,7 @@ struct ReceivedPackets
     {
         carUpdates.clear();
         pings.clear();
+        reliable.clear();
         datagramCount = 0;
         receivedBytes = 0;
     }
@@ -132,6 +134,13 @@ public:
         const int result = send(m_socket, reinterpret_cast<const char*>(&packet), sizeof(T), 0);
         return result != SOCKET_ERROR;
     }
+
+    /**
+     * @brief 組み立て済みのバイト列を送る（RUDP のように長さが決まっていないパケット用）
+     * @details 入室時のトークンを、ヘッダーの直後（UDP のパケットで決まった位置）に書き込んでから送る
+     * @param bytes 送るパケット（ヘッダーとトークンの欄から始まること）
+     */
+    bool SendBytesWithToken(std::vector<char> bytes);
 
     /**
      * @brief ソケットのOSバッファに届いているすべてのUDPパケットを一括受信する

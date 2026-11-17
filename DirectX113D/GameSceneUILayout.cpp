@@ -136,6 +136,8 @@ GameSceneUILayout GameSceneUILayout::LoadOrDefault(const std::string& path)
         layout.itemIconScale = u.value("itemIconScale", layout.itemIconScale);
         layout.itemTextScale = u.value("itemTextScale", layout.itemTextScale);
         readF2(u, "itemNoticeOffset", layout.itemNoticeOffset);
+        readF2(u, "comparePos", layout.comparePos);
+        layout.compareScale = u.value("compareScale", layout.compareScale);
         readF2(u, "bandPos", layout.bandPos);
         readF2(u, "bandScale", layout.bandScale);
         layout.bandRotationDeg = u.value("bandRotationDeg", layout.bandRotationDeg);
@@ -230,6 +232,8 @@ bool GameSceneUILayout::Save(const std::string& path) const
     u["itemIconScale"] = itemIconScale;
     u["itemTextScale"] = itemTextScale;
     u["itemNoticeOffset"] = f2(itemNoticeOffset);
+    u["comparePos"] = f2(comparePos);
+    u["compareScale"] = compareScale;
     u["bandPos"] = f2(bandPos);
     u["bandScale"] = f2(bandScale);
     u["bandRotationDeg"] = bandRotationDeg;

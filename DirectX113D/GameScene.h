@@ -14,6 +14,7 @@
 #include "MultiplayerManager.h"
 #include "RemoteCarManager.h"
 #include "RemoteCarCollision.h"
+#include "PredictionCompareDemo.h"
 #include "TransformData.h"
 #include "DebugUIManager.h"
 #include "RaceManager.h"
@@ -24,10 +25,13 @@
 #include "ReplayRecorder.h"
 #include "ItemBoxField.h"
 #include "ItemSlot.h"
+#include "OilSpots.h"
+#include "OilRenderer.h"
 
 #include <vector>
 #include <map>
 #include <memory>
+#include <random>
 #include <string>
 
 class CarController;
@@ -65,6 +69,7 @@ private:
     static constexpr float MAX_SPEED_KMH = 220.0f;     ///< 速度表示の上限
     static constexpr float ACCELERATION_CURVE = 0.04f; ///< 速度表示の立ち上がり
     static constexpr uint32_t ITEM_NOTICE_SHOW_MS = 2500; ///< 「届いた順なら○P、触った時刻で○P」を出しておく時間
+    static constexpr uint32_t OIL_NOTICE_SHOW_MS = 1500;  ///< 「スピン！」「○P がスピン！」を出しておく時間
 
     CarController* m_carController = nullptr; ///< 自車を動かす部品（持ち主は自車の GameObject）
     GameObject* m_playerCarObject = nullptr;  ///< 自車（1台 = 1つの GameObject。カメラの追従先）
@@ -105,6 +110,7 @@ private:
     ReplayRecorder m_replayRecorder; ///< 自車の物理の結果と、届いた他車のパケットを集める
     bool m_isReplaySaved = false;    ///< このレースの記録をファイルに書いたか（2回書かないように）
     bool m_isShowMode = false;       ///< 見せるモード（F2）。開発用の窓とパネルを全部隠す（審査やデモ用）
+    PredictionCompareDemo m_compareDemo; ///< 先読みの見比べ（F3。bot の本当の位置を薄い車で重ね、1〜4 で方式を切り替える）
 
     /// @brief 左上の順位表に渡す並び（自分と他車を進行度の順に並べる。RaceManager::CalculateRank と同じ決め方）
     void UpdateStandingsUI();
@@ -121,6 +127,20 @@ private:
         uint32_t untilLocalMs = 0;///< 出しておく時刻
     };
     std::optional<ItemDecisionNotice> m_itemNotice;
+
+    // ---- オイル ----
+    OilSpots m_oils;             ///< コースに置かれたオイル（自分が置いたもの・届いたもの。踏んだかもここで調べる）
+    OilRenderer m_oilRenderer;   ///< オイルの見た目
+    uint8_t m_oilPlaceSeq = 0;   ///< 自分が置いたオイルに付ける番号（サーバーの返事と結び付ける）
+    std::mt19937 m_soloDice{ std::random_device{}() }; ///< ソロで箱から何が出るかを決める（オンラインはサーバーが決める）
+
+    /// @brief 「スピン！」「○P がスピン！」のお知らせ
+    struct OilNotice
+    {
+        int victimSlot = 0;        ///< 滑った人（何P。1始まり。0 なら自分）
+        uint32_t untilLocalMs = 0; ///< 出しておく時刻
+    };
+    std::optional<OilNotice> m_oilNotice;
 
     // ---- 初期化 ----
     void InitStage();  ///< スカイボックスとコースを読み込む
@@ -175,6 +195,24 @@ private:
      * @param nowLocalMs 今のローカル時刻
      */
     void ApplyItemOutcome(const ItemOutcome& outcome, uint32_t nowLocalMs);
+
+    /**
+     * @brief 持っているオイルを車の後ろに置く（自分の画面にはすぐ出し、オンラインならサーバーに伝える）
+     * @param nowLocalMs 置いたローカル時刻
+     */
+    void PlaceOil(uint32_t nowLocalMs);
+
+    /**
+     * @brief 物理の1ステップでオイルを踏んだかを調べ、踏んだらスピンを始める（自分の画面で決める）
+     * @param step このステップの時間と、表す時刻
+     */
+    void CheckOilHit(const FixedStepInfo& step);
+
+    /**
+     * @brief 届いたオイルの知らせを反映する（置かれたオイルを出す・自分のオイルで誰かが滑ったら知らせる）
+     * @param nowLocalMs 今のローカル時刻
+     */
+    void ApplyOilUpdates(uint32_t nowLocalMs);
 
     /// @brief アイテムを使えるか（オンラインは、時計合わせが済んでから。触れた時刻をサーバー時刻に直せないため）
     bool AreItemsEnabled() const;

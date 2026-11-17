@@ -44,6 +44,8 @@ namespace
         case PacketType::LoadComplete:
         case PacketType::FinishReport:
         case PacketType::ItemClaim:
+        case PacketType::OilPlace:
+        case PacketType::OilHit:
         case PacketType::LobbyReturn:
             return true;
         default:
@@ -58,12 +60,13 @@ namespace
     }
 }
 
-RoomDirectory::RoomDirectory(ClientSessions& sessions, const ProgressTrail& trail)
+RoomDirectory::RoomDirectory(ClientSessions& sessions, const ProgressTrail& trail, ReliableLinks& reliable)
     : m_sessions(sessions)
+    , m_reliable(reliable)
 {
     for (size_t i = 0; i < m_rooms.size(); ++i)
     {
-        m_controllers[i] = std::make_unique<MatchController>(static_cast<uint8_t>(i), m_rooms[i], sessions, trail);
+        m_controllers[i] = std::make_unique<MatchController>(static_cast<uint8_t>(i), m_rooms[i], sessions, trail, reliable);
     }
 }
 
@@ -165,7 +168,7 @@ void RoomDirectory::HandleJoin(TcpSession& session, const std::vector<char>& pac
     std::cout << "[TCP] Client ID " << static_cast<int>(id) << " joined the server.\n";
 
     // トークンは TCP で本人にだけ渡す（他の人には教えない）
-    session.Send(PacketJoinAccepted{ MakeHeader<PacketJoinAccepted>(PacketType::JoinAccepted, id), sessionToken });
+    session.Send(PacketJoinAccepted{ MakeHeader<PacketJoinAccepted>(PacketType::JoinAccepted, id), sessionToken, m_reliable.GetItemTransport() });
 
     // 入ったばかりの人にはすぐ一覧を送る（一覧が変わるまで待たせない）
     session.Send(MakeRoomList());

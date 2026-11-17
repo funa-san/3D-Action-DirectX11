@@ -10,6 +10,7 @@
 #include "UI2Text.h"
 #include "ItemSlot.h"
 #include "RemoteCarState.h"
+#include "PredictionCompareView.h"
 
 #include <optional>
 
@@ -28,6 +29,13 @@ struct ItemView
     ItemSlotState state = ItemSlotState::Empty;
     float pickupRate = 0.0f; ///< 取得中のゲージ（0〜1）
     bool isBoosting = false; ///< ダッシュ中か
+    ItemKind kind = ItemKind::Dash; ///< 持っているアイテム（Holding の時に使う）
+};
+
+/// @brief 「スピン！」「○P がスピン！」
+struct OilNoticeView
+{
+    int victimSlot = 0; ///< 滑った人（何P。1始まり。0 なら自分）
 };
 
 /// @brief その人（1P〜4P）の名前の出し方（自分は YOU、bot は BOT 1 など）
@@ -91,6 +99,12 @@ private:
     ItemView m_item;
     bool m_isItemVisible = false;
     std::optional<ItemNoticeView> m_itemNotice;
+
+    // 先読みの見比べ（上の真ん中。F3 の時だけ）
+    PredictionCompareView m_compare;
+
+    // オイルで滑った知らせ（アイテムの板の上）
+    std::optional<OilNoticeView> m_oilNotice;
 
     // リザルトで「YOU」を出す行（自分が何Pか。-1 なら分からない）
     int m_localSlot = -1;
@@ -172,6 +186,9 @@ private:
     /// @brief 左下のアイテムの枠と、その上のお知らせ
     void DrawItem();
 
+    /// @brief 先読みの方式と、本当の位置とのずれ（上の真ん中）
+    void DrawCompare();
+
 public:
     GameSceneUI() = default;
     ~GameSceneUI() = default;
@@ -231,6 +248,12 @@ public:
 
     /// @brief 1P〜4P の名前を更新する（リザルトの行に YOU / BOT 1 などを出す）
     void UpdatePlayerNames(const std::array<PlayerName, 4>& names) { m_slotNames = names; }
+
+    /// @brief 先読みの見比べに出すもの（見比べ中でなければ何も描かない）
+    void UpdateCompare(const PredictionCompareView& view) { m_compare = view; }
+
+    /// @brief オイルで滑った知らせ（出さない時は nullopt）
+    void UpdateOilNotice(const std::optional<OilNoticeView>& notice) { m_oilNotice = notice; }
 
     /**
      * @brief すべてのUI要素を描画する

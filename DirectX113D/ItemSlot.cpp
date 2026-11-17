@@ -18,9 +18,10 @@ void ItemSlot::BeginPickup(uint8_t boxId, uint32_t touchLocalMs)
     m_isConfirmed = false;
 }
 
-void ItemSlot::Confirm(uint8_t boxId)
+void ItemSlot::Confirm(uint8_t boxId, ItemKind kind)
 {
     if (m_state != ItemSlotState::Picking || boxId != m_boxId) return;
+    m_kind = kind;
 
     // すぐには持ち物に入れない（ゲージが終わるまで待つ。Update で入れる）
     m_isConfirmed = true;
@@ -75,12 +76,12 @@ std::optional<uint8_t> ItemSlot::Update(uint32_t nowLocalMs)
     }
 }
 
-bool ItemSlot::TryUse()
+std::optional<ItemKind> ItemSlot::TryUse()
 {
-    if (m_state != ItemSlotState::Holding) return false;
+    if (m_state != ItemSlotState::Holding) return std::nullopt;
 
     m_state = ItemSlotState::Empty;
-    return true;
+    return m_kind;
 }
 
 std::optional<uint8_t> ItemSlot::GetPickingBox() const

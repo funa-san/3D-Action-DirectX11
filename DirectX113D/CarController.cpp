@@ -46,6 +46,13 @@ void CarController::FixedUpdate(const FixedStepInfo& step)
 
         // ダッシュは使った時から終わりの時刻まで（このステップの時刻で決める）
         m_currentInput.boost = m_boostEndMs && static_cast<int32_t>(step.timeMs - *m_boostEndMs) < 0;
+
+        // スピン中は、ほかの操作もダッシュも効かない（物理が回して減速させる）
+        if (m_spinEndMs && static_cast<int32_t>(step.timeMs - *m_spinEndMs) < 0)
+        {
+            m_currentInput = CarInputState();
+            m_currentInput.spin = true;
+        }
     }
     else
     {

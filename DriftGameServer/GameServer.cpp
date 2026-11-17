@@ -18,12 +18,13 @@ namespace
     }
 }
 
-bool GameServer::Init(uint16_t port, std::optional<uint32_t> officialCarParamsHash)
+bool GameServer::Init(uint16_t port, std::optional<uint32_t> officialCarParamsHash, ItemTransport itemTransport)
 {
     // 起動時のログからクライアントにも送れるよう、何かを出す前に std::cout を横取りする
     m_logTap.Install();
 
     m_port = port;
+    m_reliable.SetItemTransport(itemTransport);
     if (officialCarParamsHash) m_rooms.SetOfficialCarParamsHash(*officialCarParamsHash);
 
     return m_sockets.Open(port);
@@ -61,6 +62,9 @@ bool GameServer::Tick(long waitMs)
     m_udp.LogClockRates(nowMs);
     m_sessions.RemoveClosed([this](const TcpSession& session) { OnSessionClosed(session); });
     m_rooms.Update(nowMs);
+
+    // RUDP：このティックで預けた知らせ・送り直す時になった知らせ・まだ返していない確認を送る
+    m_udp.FlushReliable(nowMs);
 
     // このティックで出したログを、入室している人のゲーム画面にも送る
     ForwardServerLog();
@@ -103,6 +107,7 @@ void GameServer::PrintStartupInfo() const
     std::cout << " Protocol Version: " << static_cast<int>(PROTOCOL_VERSION) << "\n";
     std::cout << " Rooms: " << ROOM_COUNT << " (up to " << MatchRoom::MAX_MEMBERS << " players each)\n";
     std::cout << " Car Settings: " << DescribeCarSettings(officialHash) << "\n";
+    std::cout << " Item Messages: " << ((m_reliable.GetItemTransport() == ItemTransport::Tcp) ? "TCP (for comparison)" : "RUDP") << "\n";
     std::cout << "=======================================\n\n";
 
     // 公式の値が無いと、車の性能を書き換えた人が最初に入れば、その値が部屋の基準になってしまう

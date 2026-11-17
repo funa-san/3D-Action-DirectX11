@@ -67,7 +67,8 @@ CarPhysicsState CarPhysics::Step(const CarPhysicsParams& params, const CarPhysic
 
     // ダッシュ中はアクセル全開（-1 が前進）を BOOST_ACCEL_SCALE 倍にし、最高速も上げる
     // 倍率は ItemRules.h にあり、受け手のデッドレコニングも同じ式を回すので、他車のダッシュも同じように予想できる
-    const float accelInput = input.boost ? -BOOST_ACCEL_SCALE : input.accel;
+    // スピン中はアクセルが効かない（スピンも ItemRules.h の値で回すので、受け手の先読みも同じ式で回る）
+    const float accelInput = input.spin ? 0.0f : (input.boost ? -BOOST_ACCEL_SCALE : input.accel);
     const float maxSpeed = input.boost ? params.maxSpeed * BOOST_MAX_SPEED_SCALE : params.maxSpeed;
 
     // アクセル入力によるワールド速度の加算（加速量は経過時間に比例する）
@@ -103,9 +104,16 @@ CarPhysicsState CarPhysics::Step(const CarPhysicsParams& params, const CarPhysic
 
     lateralSpeed *= std::pow(lateralFriction, frames);
 
+    if (input.spin)
+    {
+        // オイルでスピン：ハンドルは効かず、車がくるくる回りながら、前にも横にも速さを失う
+        forwardSpeed *= std::pow(OIL_SPIN_SPEED_KEEP, frames);
+        lateralSpeed *= std::pow(OIL_SPIN_SPEED_KEEP, frames);
+        next.yawDeg += OIL_SPIN_DEG_PER_SEC * dt;
+    }
     // ステアリング操作（一定の速度が出ていないと曲がれない仕様）
     // 旋回量も経過時間に比例させる
-    if (std::abs(forwardSpeed) > MIN_TURN_SPEED)
+    else if (std::abs(forwardSpeed) > MIN_TURN_SPEED)
     {
         const float turnPower = (forwardSpeed > 0.0f) ? 1.0f : -1.0f; // 後退時は逆ハンドルになるよう補正
         const float driftOversteer = (input.handbrake) ? params.driftOversteer : 1.0f;

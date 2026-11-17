@@ -11,8 +11,10 @@
 #include "NetworkConfig.h"
 #include "NetworkPacket.h"
 #include "ClockSync.h"
+#include "ReliableChannel.h"
 
 #include <cstdint>
+#include <functional>
 #include <vector>
 
  /// @brief サーバーとの接続状態
@@ -48,9 +50,48 @@ public:
 
     /**
      * @brief 届いたTCPパケットを受け取る（何か届けばサーバーは生きているとみなす）
+     * @details RUDP で届いてまだ取り出されていない知らせも、後ろに付けて返す（中身は同じ形なので、同じ処理で扱える）
      * @return 届いたパケット（1つずつ、ヘッダーから始まる）
      */
     std::vector<std::vector<char>> ReceiveTcp();
+
+    /**
+     * @brief RUDP で届いた知らせを取り出す（ReceiveUdp の後に呼ぶと、そのフレームのうちに扱える）
+     * @return 届いた知らせ（1つずつ、ヘッダーから始まる。TCP で届いたものと同じ形）
+     */
+    std::vector<std::vector<char>> TakeReliableMessages();
+
+    /**
+     * @brief RUDP で送る（確認が来るまで、ReceiveUdp のたびに送り直す）
+     * @param packet 送る知らせ（MAX_RELIABLE_PAYLOAD まで）
+     */
+    template <typename T>
+    void SendReliable(const T& packet)
+    {
+        static_assert(sizeof(T) <= MAX_RELIABLE_PAYLOAD, "Too large for RUDP. Send it over TCP.");
+        m_reliable.Queue(&packet, sizeof(T));
+        FlushReliable(); // 待たせずに、すぐ1回目を送る
+    }
+
+    /**
+     * @brief アイテムの知らせを、サーバーが決めた方法（RUDP か TCP）で送る
+     * @param packet 送る知らせ
+     */
+    template <typename T>
+    void SendItemMessage(const T& packet)
+    {
+        if (m_itemTransport == ItemTransport::Rudp) SendReliable(packet);
+        else SendTcp(packet);
+    }
+
+    /**
+     * @brief RUDP のデータグラムを、悪い回線の再現で落とすかを決める関数を渡す（行きも帰りも、1つごとに聞く）
+     * @param shouldDrop 落とすなら true を返す関数（空なら落とさない）
+     */
+    void SetReliableLossSimulation(std::function<bool()> shouldDrop) { m_shouldDropReliable = std::move(shouldDrop); }
+
+    const ReliableChannel& GetReliableChannel() const { return m_reliable; } ///< RUDP の記録（通信モニターに出す）
+    ItemTransport GetItemTransport() const { return m_itemTransport; }       ///< アイテムの知らせの送り方
 
     /**
      * @brief 接続が続いているかを確かめ、必要なら生存確認を送る
@@ -60,11 +101,10 @@ public:
     bool CheckAlive();
 
     /**
-     * @brief 入室が許可された（IDが振り直されていれば従い、UDPに載せるトークンを覚える）
-     * @param assignedId サーバーが決めたID
-     * @param sessionToken サーバーが決めたトークン（本人だけが知っている）
+     * @brief 入室が許可された（IDが振り直されていれば従い、UDPに載せるトークンとアイテムの知らせの送り方を覚える）
+     * @param accepted 届いた入室許可
      */
-    void OnJoinAccepted(uint8_t assignedId, uint32_t sessionToken);
+    void OnJoinAccepted(const PacketJoinAccepted& accepted);
 
     /**
      * @brief 入室を断られた
@@ -74,6 +114,7 @@ public:
 
     /**
      * @brief UDPを受信し、Pingを時計合わせに使う（何か届けばサーバーは生きているとみなす）
+     * @details RUDP のデータグラムもここで処理し（確認を読み・新しい知らせを預かる）、送り直しと確認の返事を送る
      * @param out 受信結果の書き込み先
      */
     void ReceiveUdp(ReceivedPackets& out);
@@ -130,5 +171,17 @@ private:
     uint32_t m_lastHeartbeatSentMs = 0;
     uint32_t m_lastPingSentMs = 0;
 
+    ReliableChannel m_reliable;                         ///< RUDP（サーバーとの間の、落とせない知らせ）
+    std::vector<std::vector<char>> m_reliableInbox;     ///< RUDP で届き、まだ取り出されていない知らせ
+    std::vector<ReliableChannel::Outgoing> m_reliableOut; ///< 送るデータグラム（毎回使い回す）
+    std::function<bool()> m_shouldDropReliable;         ///< 悪い回線の再現（空なら落とさない）
+    ItemTransport m_itemTransport = ItemTransport::Rudp; ///< アイテムの知らせの送り方（入室許可で決まる）
+
     void CloseSockets(); ///< ソケットを閉じる
+
+    /// @brief 届いた RUDP のデータグラムを処理する（新しい知らせだけ m_reliableInbox へ）
+    void HandleReliableDatagram(const std::vector<char>& datagram, uint32_t nowMs);
+
+    /// @brief 送る時になった RUDP のデータグラムを送る（初めて・送り直し・確認だけ）
+    void FlushReliable();
 };

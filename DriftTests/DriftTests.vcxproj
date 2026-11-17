@@ -88,6 +88,8 @@
     <ClCompile Include="ItemWindowSweepTests.cpp" />
     <ClCompile Include="MatchRoomTests.cpp" />
     <ClCompile Include="PacketTests.cpp" />
+    <ClCompile Include="ReliableChannelTests.cpp" />
+    <ClCompile Include="OilTests.cpp" />
     <ClCompile Include="ProgressTrailTests.cpp" />
     <ClCompile Include="RoomSelectorTests.cpp" />
   </ItemGroup>
@@ -95,12 +97,14 @@
     <ClCompile Include="..\DriftGameServer\ClockRateMonitor.cpp" />
     <ClCompile Include="..\DriftGameServer\GameStateValidator.cpp" />
     <ClCompile Include="..\DriftGameServer\ItemArbiter.cpp" />
+    <ClCompile Include="..\DriftGameServer\OilRegistry.cpp" />
     <ClCompile Include="..\DriftGameServer\MatchRoom.cpp" />
     <ClCompile Include="..\DriftGameServer\ProgressTrail.cpp" />
     <ClCompile Include="..\DriftGameServer\RoomSelector.cpp" />
   </ItemGroup>
   <ItemGroup Label="Code under test (client)">
     <ClCompile Include="..\DirectX113D\ClockSync.cpp" />
+    <ClCompile Include="..\DirectX113D\OilSpots.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="TestHelpers.h" />

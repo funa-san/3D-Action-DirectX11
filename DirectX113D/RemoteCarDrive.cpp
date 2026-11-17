@@ -136,6 +136,9 @@ RemoteCarDrive::Motion RemoteCarDrive::ComputeRenderMotion(uint32_t localMs) con
 {
     const Motion target = PredictLatest(localMs);
 
+    // 先読みしない時は、滑らかに寄せることもしない（届くたびに飛ぶ、手当てがない時の見え方にする）
+    if (m_predictionMode == RemotePrediction::Mode::None) return target;
+
     // 補正を始めてからの時間（補正を始める前の時刻なら負になり、古い動きを巻き戻した位置になる）
     const float elapsedSec = static_cast<float>(DiffMs(localMs, m_blendStartLocalMs)) / 1000.0f;
     const float extendSec = std::min(elapsedSec, BLEND_SEC);

@@ -44,6 +44,11 @@ bool ServerConnection::Connect(const NetworkConfig& config, uint32_t carParamsHa
     // 接続し直したら時計合わせもやり直す
     m_clockSync.Reset();
 
+    // RUDP の番号も、相手（サーバー）は新しい接続として数え直す
+    m_reliable.Reset();
+    m_reliableInbox.clear();
+    m_itemTransport = ItemTransport::Rudp;
+
     const uint32_t now = NetworkClock::NowMs();
     m_lastServerResponseMs = now;
     m_lastHeartbeatSentMs = now;
@@ -71,7 +76,58 @@ std::vector<std::vector<char>> ServerConnection::ReceiveTcp()
     // 何か届いた＝サーバーは生きている
     if (!packets.empty()) m_lastServerResponseMs = NetworkClock::NowMs();
 
+    // RUDP で届いて、まだ取り出されていない知らせも渡す（同じ形なので、受け手は区別しなくていい）
+    for (std::vector<char>& message : TakeReliableMessages())
+    {
+        packets.push_back(std::move(message));
+    }
     return packets;
+}
+
+std::vector<std::vector<char>> ServerConnection::TakeReliableMessages()
+{
+    std::vector<std::vector<char>> messages;
+    messages.swap(m_reliableInbox);
+    return messages;
+}
+
+void ServerConnection::HandleReliableDatagram(const std::vector<char>& datagram, uint32_t nowMs)
+{
+    // 悪い回線の再現（届いたものを落とす）。落ちた知らせは、サーバーが送り直してくる
+    if (m_shouldDropReliable && m_shouldDropReliable()) return;
+
+    // 形は UdpConnection で確かめてあるので、読み取りは必ず成功する
+    PacketReliable head;
+    size_t payloadOffset = 0;
+    size_t payloadSize = 0;
+    if (!ParseReliablePacket(datagram.data(), datagram.size(), head, payloadOffset, payloadSize)) return;
+
+    const bool hasMessage = (head.flags & RELIABLE_HAS_MESSAGE) != 0;
+    const bool hasAck = (head.flags & RELIABLE_HAS_ACK) != 0;
+    if (m_reliable.OnReceive(hasMessage, head.sequence, hasAck, head.ack, head.ackBits, nowMs))
+    {
+        m_reliableInbox.emplace_back(datagram.begin() + payloadOffset, datagram.begin() + payloadOffset + payloadSize);
+    }
+}
+
+void ServerConnection::FlushReliable()
+{
+    // 入室が許可されるまではトークンが無く、サーバーに弾かれるので送らない（預かったまま待つ）
+    if (!m_isJoined) return;
+
+    m_reliable.CollectOutgoing(NetworkClock::NowMs(), m_reliableOut);
+    for (const ReliableChannel::Outgoing& datagram : m_reliableOut)
+    {
+        // 悪い回線の再現（送ったものが落ちる）。確認が来ないので、送り直しになる
+        if (m_shouldDropReliable && m_shouldDropReliable()) continue;
+
+        PacketReliable head{};
+        head.sequence = datagram.sequence;
+        head.ack = datagram.ack;
+        head.ackBits = datagram.ackBits;
+        head.flags = static_cast<uint8_t>((datagram.hasMessage ? RELIABLE_HAS_MESSAGE : 0) | (datagram.hasAck ? RELIABLE_HAS_ACK : 0));
+        m_udp.SendBytesWithToken(BuildReliablePacket(m_myClientId, head, datagram.payload.data(), datagram.payload.size()));
+    }
 }
 
 bool ServerConnection::CheckAlive()
@@ -101,8 +157,14 @@ bool ServerConnection::CheckAlive()
     return true;
 }
 
-void ServerConnection::OnJoinAccepted(uint8_t assignedId, uint32_t sessionToken)
+void ServerConnection::OnJoinAccepted(const PacketJoinAccepted& accepted)
 {
+    const uint8_t assignedId = accepted.header.clientId;
+    const uint32_t sessionToken = accepted.sessionToken;
+
+    // アイテムの知らせの送り方はサーバーが決める（比べる時に、サーバーの起動引数だけで全員を切り替えられるように）
+    m_itemTransport = (accepted.itemTransport == ItemTransport::Tcp) ? ItemTransport::Tcp : ItemTransport::Rudp;
+
     if (m_myClientId != assignedId)
     {
         std::cout << "[Network] Client ID was reassigned by server: "
@@ -138,7 +200,16 @@ void ServerConnection::ReceiveUdp(ReceivedPackets& out)
         {
             m_clockSync.AddSample(ping, now);
         }
+
+        // RUDP：相手の確認を読み、新しい知らせを預かる
+        for (const std::vector<char>& datagram : out.reliable)
+        {
+            HandleReliableDatagram(datagram, now);
+        }
     }
+
+    // 送り直す時間になったもの・まだ返していない確認を送る（毎フレーム呼ばれるので、送り直しの時計はここで回る）
+    FlushReliable();
 
     // 使う時差を、求めた時差へ少しずつ寄せる（何も届かなかったフレームも進める）
     m_clockSync.Update(now);

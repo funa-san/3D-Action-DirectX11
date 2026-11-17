@@ -16,12 +16,14 @@
 #include "CarPhysics.h"
 #include "CarSendScheduler.h"
 #include "LobbyRoom.h"
+#include "OilSpots.h"
 #include "NetworkConfig.h"
 #include "SenderDeadReckoning.h"
 #include "ServerConnection.h"
 #include "SimulatedLink.h"
 
 #include <cstdint>
+#include <optional>
 #include <random>
 #include <string>
 
@@ -47,6 +49,13 @@ struct LocalBotStatus
     uint64_t carUpdatesDropped = 0; ///< 悪い回線の再現で捨てた座標
     size_t carUpdatesQueued = 0;  ///< 遅れの再現で、まだ出していない座標
     std::string failure;          ///< 失敗した理由（空なら失敗していない）
+};
+
+/// @brief bot の本当の位置と向き（自分の画面に描いている、届いた座標から先読みした車と比べるため）
+struct BotTruePose
+{
+    float posX = 0.0f, posY = 0.0f, posZ = 0.0f;
+    float yawDeg = 0.0f;
 };
 
 class LocalBot
@@ -88,6 +97,14 @@ public:
     bool IsInRoom() const;                                             ///< 部屋に入れたか
     LocalBotStatus GetStatus() const;                                  ///< 画面に出す様子
 
+    /**
+     * @brief 指定した時刻の、本当の位置と向き（前後のステップの間を混ぜる。自車の描き方と同じ考え）
+     * @details bot は同じ PC で動いているので、通信を通らない「正解」が分かる。見比べのデモで使う
+     * @param localMs 知りたい時刻（他車を描いた時刻を渡すと、同じ時刻どうしで比べられる）
+     * @return スタート位置に並んでから走り終わるまでの間だけ値がある
+     */
+    std::optional<BotTruePose> GetTruePoseAt(uint32_t localMs) const;
+
 private:
     /// @brief 試合の流れのどこにいるか
     enum class Phase
@@ -110,6 +127,10 @@ private:
     static constexpr uint32_t MIN_LOAD_MS = 200;           ///< 読み込みにかかるふりの時間（bot ごとに少し変える）
     static constexpr uint32_t MAX_LOAD_MS = 800;
     static constexpr uint32_t RESULT_VIEW_MS = 2000;       ///< 結果を見てからロビーへ戻るまで
+    static constexpr float MAX_TRUE_POSE_AHEAD_MS = 50.0f; ///< 本当の位置を、最後のステップより先へ速度で延ばしてよい上限
+    static constexpr uint32_t MIN_ITEM_USE_DELAY_MS = 800;  ///< アイテムを取ってから使うまでの時間（bot ごとに少し変える）
+    static constexpr uint32_t MAX_ITEM_USE_DELAY_MS = 2500;
+    static constexpr uint32_t ITEM_CLAIM_TIMEOUT_MS = 2000; ///< 請求の結果がこれだけ来なければあきらめる（自分の画面の ItemSlot と同じ）
     static constexpr float FAR_CAR_DISTANCE = 1.0e9f;      ///< 送る判断に使う「他車までの距離」（bot は他車を見ないので遠いことにする）
 
     const int m_number;
@@ -145,10 +166,21 @@ private:
     uint32_t m_resultAtMs = 0;       ///< 結果が届いた時刻
 
     CarPhysicsState m_car;           ///< 車の状態（自分の車と同じ形）
+    CarPhysicsState m_prevCar;       ///< 1つ前のステップの状態（本当の位置を、ステップの間の時刻で求めるため）
     float m_posY = 0.0f;             ///< 高さ（スタート位置の高さのまま）
     CarInputState m_input;           ///< 最後に使った操作（送る判断と、受け手の先読みに使う）
     BotDriver m_driver;              ///< 運転（操作と進行度を決める）
     float m_raceProgress = 0.0f;     ///< 進行度（周）
+
+    // ---- アイテム（自分の画面の車と同じ決まりで、箱を取って使い、オイルを踏んだら滑る） ----
+    std::optional<uint8_t> m_claimedBox;     ///< 結果を待っている箱
+    uint32_t m_claimSentMs = 0;              ///< 請求を送った時刻（結果が来なければあきらめる）
+    std::optional<ItemKind> m_heldItem;      ///< 持っているアイテム
+    uint32_t m_useItemAtMs = 0;              ///< 持っているアイテムを使う時刻（取ってから少し待つ）
+    std::optional<uint32_t> m_boostEndMs;    ///< ダッシュが終わる時刻
+    std::optional<uint32_t> m_spinEndMs;     ///< スピンが終わる時刻
+    OilSpots m_oils;                         ///< この bot の画面にあるオイル（踏んだかは bot の画面で決める）
+    uint8_t m_oilPlaceSeq = 0;               ///< 置いたオイルに付ける番号
 
     // ---- 受信 ----
     void ReceiveTcp(uint32_t nowMs);
@@ -166,6 +198,11 @@ private:
     // ---- 車 ----
     uint32_t StepEndMs(uint32_t stepIndex) const;              ///< ステップを進め終わった時刻
     void StepCar(const BotCourseLine& course, uint32_t stepIndex); ///< 物理を1ステップ進める
+    void ResetItems();                                         ///< 持ち物とオイルを消す（レースの始め）
+    void TryClaimBox(float progressBefore, uint32_t stepIndex); ///< 真ん中の列の箱を通り過ぎたら、触ったとして請求する
+    void CheckOilHit(uint32_t stepIndex);                       ///< オイルを踏んだら滑り、サーバーに知らせる
+    void UseItemIfDue(uint32_t nowMs);                          ///< 使う時刻が来たら、持っているアイテムを使う
+    void OnItemResult(const PacketItemResult& result, uint32_t nowMs); ///< 請求の結果（取れたら持つ）
 
     // ---- 送信 ----
     void SendCarIfDue(uint32_t nowMs);

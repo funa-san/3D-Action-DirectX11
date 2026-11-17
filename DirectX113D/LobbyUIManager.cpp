@@ -233,22 +233,10 @@ void LobbyUIManager::Draw(LobbyState state)
             }
         }
 
-        // 部屋の名前と操作の案内（1行目の帯と一緒に滑り込む）
+        // 操作の案内（1行目の帯と一緒に滑り込む）
         if (m_playerBarCurrentPos[0].x > -1500.0f)
         {
             const float slideX = m_playerBarCurrentPos[0].x - m_playerBarTargetPos[0].x;
-            const uint8_t roomId = net.GetMyRoomId();
-            if (roomId != NO_ROOM)
-            {
-                const UI2Text::Color white{};
-                float cursor = m_titlePos.x + slideX;
-                cursor += m_text.DrawWord(UI2Text::Word::Room, cursor, m_titlePos.y, m_titleScale, white);
-                cursor += 8.0f * m_titleScale;
-
-                // 数字はことばと字の高さをそろえ、縦の真ん中を合わせる
-                m_text.DrawNumberInline(std::to_string(roomId + 1), cursor, m_titlePos.y, m_titleScale, white, 0.75f);
-            }
-
             m_text.DrawWord(UI2Text::Word::LobbyHint, m_hintPos.x + slideX, m_hintPos.y, m_hintScale, { 1.0f, 1.0f, 1.0f, 0.85f });
         }
         // ホスト＆全員準備完了時にスタートプロンプトを表示
@@ -555,8 +543,6 @@ void LobbyUIManager::DrawImGui(bool isModeSelected, bool isHost, bool isMeReady,
 
     if (ImGui::CollapsingHeader("部屋の名前・名前・往復の時間", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        ImGui::DragFloat2("「部屋 1」の位置##Text", &m_titlePos.x, 1.0f);
-        ImGui::DragFloat("「部屋 1」の大きさ##Text", &m_titleScale, 0.01f);
         ImGui::DragFloat2("操作の案内の位置##Text", &m_hintPos.x, 1.0f);
         ImGui::DragFloat("操作の案内の大きさ##Text", &m_hintScale, 0.01f);
         ImGui::DragFloat("名前の位置（帯の左端から）##Text", &m_nameOffsetX, 1.0f);
@@ -623,8 +609,6 @@ void LobbyUIManager::SaveConfig()
     }
     j["bars"]["scale"] = { m_playerBarScale.x, m_playerBarScale.y };
 
-    j["text"]["titlePos"] = { m_titlePos.x, m_titlePos.y };
-    j["text"]["titleScale"] = m_titleScale;
     j["text"]["hintPos"] = { m_hintPos.x, m_hintPos.y };
     j["text"]["hintScale"] = m_hintScale;
     j["text"]["nameOffsetX"] = m_nameOffsetX;
@@ -671,8 +655,6 @@ void LobbyUIManager::LoadConfig()
     JsonRead::Float2(JsonRead::Child(bars, "scale"), m_playerBarScale);
 
     const json& text = JsonRead::Child(j, "text");
-    JsonRead::Float2(JsonRead::Child(text, "titlePos"), m_titlePos);
-    JsonRead::Float(JsonRead::Child(text, "titleScale"), m_titleScale);
     JsonRead::Float2(JsonRead::Child(text, "hintPos"), m_hintPos);
     JsonRead::Float(JsonRead::Child(text, "hintScale"), m_hintScale);
     JsonRead::Float(JsonRead::Child(text, "nameOffsetX"), m_nameOffsetX);

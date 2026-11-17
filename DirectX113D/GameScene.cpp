@@ -127,6 +127,7 @@ void GameScene::InitStage()
 
     // アイテムの箱は、コースの中心線をもとに置く（コースを読み込んだ後）
     m_itemBoxes.Init(m_pDevice, m_stageManager);
+    m_oilRenderer.Init(m_pDevice);
 }
 
 void GameScene::InitPlayer()
@@ -340,6 +341,9 @@ void GameScene::UpdatePhysics(float dt, uint32_t frameNowMs)
         // 押し戻しまで終わった位置で、箱に触れたかを調べる（触れた瞬間の時刻はステップの中で補間する）
         CheckItemTouch(posBeforeStep, step);
 
+        // オイルを踏んだかも、同じ位置と時刻で調べる（踏んだかは自分の画面で決める）
+        CheckOilHit(step);
+
         // 押し戻しまで終わった、このステップの結果を記録する（リプレイでは物理を回さず、これをなぞる）
         m_replayRecorder.RecordLocalStep(step.timeMs, m_allOffset,
             m_carController->GetVelocityX(), m_carController->GetVelocityZ(), m_carController->GetCurrentInput());
@@ -364,6 +368,10 @@ void GameScene::UpdateItems(uint32_t frameNowMs)
         m_replayRecorder.RecordItemResult(outcome, frameNowMs);
     }
 
+    // 届いたオイルを出し、消える時刻が来たオイルを消す
+    ApplyOilUpdates(frameNowMs);
+    m_oils.RemoveExpired(frameNowMs);
+
     // 戻る時刻が来た箱を出す
     m_itemBoxes.Update(frameNowMs);
 
@@ -373,11 +381,65 @@ void GameScene::UpdateItems(uint32_t frameNowMs)
         m_itemBoxes.MarkAvailable(*timedOutBox);
     }
 
-    // 持っているアイテムを使う（操作できる間だけ。ダッシュはこのフレームの物理から効く）
+    // 持っているアイテムを使う（操作できる間だけ。スピン中は使えない。ダッシュはこのフレームの物理から効く）
     const bool isUsePressed = Input::GetKeyTrigger(VK_E) || Input::GetButtonTrigger(XINPUT_LEFT_SHOULDER);
-    if (isUsePressed && m_carController->IsControlEnabled() && m_itemSlot.TryUse())
+    if (!isUsePressed || !m_carController->IsControlEnabled() || m_carController->IsSpinning()) return;
+
+    if (const std::optional<ItemKind> used = m_itemSlot.TryUse())
     {
-        m_carController->StartBoost(frameNowMs + BOOST_DURATION_MS);
+        if (*used == ItemKind::Oil) PlaceOil(frameNowMs);
+        else m_carController->StartBoost(frameNowMs + BOOST_DURATION_MS);
+    }
+}
+
+void GameScene::PlaceOil(uint32_t nowLocalMs)
+{
+    // 車の真後ろに置く。この車はアクセルで (sin(向き), cos(向き)) と逆の向きへ進むので、後ろは +(sin, cos) の側
+    // （置いた瞬間に自分で踏まない距離）
+    const float yawRad = DirectX::XMConvertToRadians(m_allOffset.rotY);
+    const DirectX::XMFLOAT3 pos = {
+        m_allOffset.posX + std::sin(yawRad) * OIL_DROP_BEHIND,
+        m_allOffset.posY,
+        m_allOffset.posZ + std::cos(yawRad) * OIL_DROP_BEHIND };
+
+    // 自分の画面には、サーバーの返事を待たずにすぐ出す（手応えを遅らせない）。オンラインならサーバーに伝える
+    auto& net = MultiplayerManager::Instance();
+    const uint8_t placeSeq = ++m_oilPlaceSeq;
+    m_oils.AddOwn(net.GetMyClientId(), placeSeq, pos, nowLocalMs);
+    net.SendOilPlace(placeSeq, pos, nowLocalMs);
+}
+
+void GameScene::CheckOilHit(const FixedStepInfo& step)
+{
+    if (!m_carController->IsControlEnabled() || m_carController->IsFinished() || m_carController->IsSpinning()) return;
+
+    // 踏んだかは自分の画面で決める（オイルは動かないので先読みが要らず、自分の車の位置がいちばん正確なのはこの画面）
+    const std::optional<OilHit> hit = m_oils.FindHit(m_allOffset.posX, m_allOffset.posZ, step.timeMs);
+    if (!hit) return;
+
+    m_carController->StartSpin(step.timeMs + OIL_SPIN_MS);
+    m_oilNotice = OilNotice{ 0, step.timeMs + OIL_NOTICE_SHOW_MS };
+
+    // サーバーに伝えて、置いた人にも知らせてもらう（自分が置いたばかりで、まだ番号の無いオイルは伝えない）
+    if (hit->oilId) MultiplayerManager::Instance().SendOilHit(*hit->oilId, step.timeMs);
+}
+
+void GameScene::ApplyOilUpdates(uint32_t nowLocalMs)
+{
+    auto& net = MultiplayerManager::Instance();
+    const uint8_t myId = net.GetMyClientId();
+
+    for (const OilPlacement& placement : net.GetOilPlacements())
+    {
+        m_oils.Apply(placement, myId, nowLocalMs);
+    }
+
+    // 自分のオイルで誰かが滑ったら知らせる（滑った車の動きそのものは、その人の車の状態で届く）
+    for (const OilHitNotice& hit : net.GetOilHits())
+    {
+        if (hit.victimId == myId) continue;
+        if (m_oils.FindOwner(hit.oilId) != std::optional<uint8_t>(myId)) continue;
+        m_oilNotice = OilNotice{ net.GetRaceSlot(hit.victimId) + 1, nowLocalMs + OIL_NOTICE_SHOW_MS };
     }
 }
 
@@ -413,8 +475,12 @@ void GameScene::CheckItemTouch(const DirectX::XMFLOAT2& from, const FixedStepInf
     soloOutcome.firstArrivedId = net.GetMyClientId();
     soloOutcome.respawnLocalMs = touch->touchLocalMs + ITEM_RESPAWN_MS;
 
+    // 何が出るかは、ソロでは自分で決める（オンラインと同じ割合）
+    std::uniform_int_distribution<int> percent(0, 99);
+    soloOutcome.itemKind = (percent(m_soloDice) < OIL_CHANCE_PERCENT) ? ItemKind::Oil : ItemKind::Dash;
+
     m_itemBoxes.MarkTaken(soloOutcome.boxId, soloOutcome.respawnLocalMs);
-    m_itemSlot.Confirm(soloOutcome.boxId);
+    m_itemSlot.Confirm(soloOutcome.boxId, soloOutcome.itemKind);
     m_replayRecorder.RecordItemResult(soloOutcome, touch->touchLocalMs);
 }
 
@@ -437,7 +503,7 @@ void GameScene::ApplyItemOutcome(const ItemOutcome& outcome, uint32_t nowLocalMs
     // 取得中の箱でなければ、どちらも何もしない
     if (*outcome.winnerId == net.GetMyClientId())
     {
-        m_itemSlot.Confirm(outcome.boxId);
+        m_itemSlot.Confirm(outcome.boxId, outcome.itemKind);
     }
     else
     {
@@ -520,6 +586,9 @@ void GameScene::UpdateVisuals(uint32_t frameNowMs)
     // 他車も自車と同じ時刻で描く（そろえないと、並んで走っていても他車だけ前に見える）
     m_remoteCars.UpdateDisplay(frameNowMs);
 
+    // 見比べ中は、描いた他車と同じ時刻の bot の本当の位置を求めて、ずれを測る
+    m_compareDemo.Update(m_remoteCars, frameNowMs);
+
     for (auto& obj : m_gameObjects)
     {
         obj->Update();
@@ -590,6 +659,9 @@ void GameScene::UpdateCameraAndUI()
     {
         m_isShowMode = !m_isShowMode;
     }
+
+    // F3 で先読みの見比べ（見比べ中は 1〜4 で方式を切り替える）。見せるモードと一緒に使う想定
+    m_compareDemo.HandleInput(m_remoteCars);
 
 #ifdef _DEBUG
     if (!m_isShowMode)
@@ -756,12 +828,20 @@ void GameScene::Draw(ID3D11DeviceContext* context)
     }
 
     // 他車（半透明のゴーストは空の後に描くので、空の上に正しく重なる）
-    m_remoteCars.Draw(context, m_view, m_proj, MultiplayerManager::Instance().GetDiagnostics().IsGhostVisible());
+    // 見比べ中は、届いたままの位置のゴーストは出さない（薄い車が2種類あると、どれが本当の位置か分からない）
+    m_remoteCars.Draw(context, m_view, m_proj,
+        MultiplayerManager::Instance().GetDiagnostics().IsGhostVisible() && !m_compareDemo.IsEnabled());
+
+    // 見比べ中は、bot の本当の位置に薄い車を重ねる
+    m_compareDemo.Draw(context, m_view, m_proj, m_remoteCars);
 
     // アイテムの箱（少し透けるので、不透明な物体の後に描く）
     if (AreItemsEnabled())
     {
         m_itemBoxes.Draw(context, m_view, m_proj, NetworkClock::NowMs());
+
+        // 置かれたオイル（半透明。道の少し上に平たく描く）
+        m_oilRenderer.Draw(context, m_view, m_proj, m_oils, NetworkClock::NowMs());
     }
 
     // パーティクルは半透明なので、不透明な物体をすべて描いた後に重ねる
@@ -786,8 +866,17 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
             item.state = m_itemSlot.GetState();
             item.pickupRate = m_itemSlot.GetPickupRate(nowMs);
             item.isBoosting = m_carController->IsBoosting();
+            item.kind = m_itemSlot.GetKind();
         }
         m_gameUI->UpdateItem(showItem, item);
+
+        // 「スピン！」「○P がスピン！」は、少しの間だけ出す
+        std::optional<OilNoticeView> oilNotice;
+        if (showItem && m_oilNotice && static_cast<int32_t>(nowMs - m_oilNotice->untilLocalMs) < 0)
+        {
+            oilNotice = OilNoticeView{ m_oilNotice->victimSlot };
+        }
+        m_gameUI->UpdateOilNotice(oilNotice);
 
         // 「届いた順なら○P、触った時刻で○P」は、少しの間だけ出す
         std::optional<ItemNoticeView> notice;
@@ -796,6 +885,9 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
             notice = ItemNoticeView{ m_itemNotice->winnerSlot, m_itemNotice->firstArrivedSlot };
         }
         m_gameUI->UpdateItemNotice(notice);
+
+        // 見比べ中は、先読みの方式と本当の位置とのずれを上に出す
+        m_gameUI->UpdateCompare(m_compareDemo.GetView(m_remoteCars.GetPredictionMode()));
 
         // スピード・ラップ・順位・アイテム
         m_gameUI->Draw(static_cast<int>(state));

@@ -28,6 +28,7 @@
 #include "SenderDeadReckoning.h"
 #include "ItemSync.h"
 #include "ItemOutcome.h"
+#include "OilSync.h"
 #include "ServerLogInbox.h"
 
 #include <array>
@@ -189,8 +190,31 @@ public:
     /// @brief このフレームに届いたアイテムの取り合いの結果（ReceiveGameState で入れ替わる）
     const std::vector<ItemOutcome>& GetItemOutcomes() const { return m_itemOutcomes; }
 
+    /**
+     * @brief オイルを置いたことをサーバーに伝える（自分の画面には、呼ぶ側がもう出してある）
+     * @param placeSeq 自分が付けた番号（返ってきたオイルと結び付ける）
+     * @param pos 置いた場所
+     * @param placeLocalMs 置いたローカル時刻
+     */
+    void SendOilPlace(uint8_t placeSeq, const DirectX::XMFLOAT3& pos, uint32_t placeLocalMs);
+
+    /**
+     * @brief オイルを踏んだことをサーバーに伝える（滑るのは、呼ぶ側がもう始めている）
+     * @param oilId 踏んだオイル
+     * @param hitLocalMs 踏んだローカル時刻（物理のステップの時刻）
+     */
+    void SendOilHit(uint16_t oilId, uint32_t hitLocalMs);
+
+    /// @brief このフレームに届いた、置かれたオイル（ReceiveGameState で入れ替わる）
+    const std::vector<OilPlacement>& GetOilPlacements() const { return m_oilPlacements; }
+
+    /// @brief このフレームに届いた、誰かが滑った知らせ（ReceiveGameState で入れ替わる）
+    const std::vector<OilHitNotice>& GetOilHits() const { return m_oilHits; }
+
     /// @brief アイテムの請求の記録（通信モニターに出す）
     const ItemSync& GetItemSync() const { return m_itemSync; }
+    const ReliableChannel& GetReliableChannel() const { return m_connection.GetReliableChannel(); } ///< RUDP の記録（通信モニターに出す）
+    ItemTransport GetItemTransport() const { return m_connection.GetItemTransport(); }              ///< アイテムの知らせの送り方
 
     // ---- サーバーのログ ----
     /// @brief サーバーのコンソールから届いたログ（入室してから。IP アドレスはサーバー側で伏せてある）
@@ -284,6 +308,8 @@ private:
     ItemSync m_itemSync;                          ///< アイテムの請求と結果
     std::vector<ItemOutcome> m_itemOutcomes;      ///< このフレームに届いた取り合いの結果
     std::vector<PacketItemClaim> m_dueItemClaims; ///< 送る時刻が来た請求（毎フレーム使い回す）
+    std::vector<OilPlacement> m_oilPlacements;    ///< このフレームに届いた、置かれたオイル
+    std::vector<OilHitNotice> m_oilHits;          ///< このフレームに届いた、誰かが滑った知らせ
 
     // ---- サーバーのログ ----
     ServerLogInbox m_serverLog;                   ///< サーバーのコンソールから届いたログ
@@ -303,6 +329,8 @@ private:
     void OnCountdownPacket(const std::vector<char>& packetData);  ///< GOの時刻の通知
     void OnRaceResultPacket(const std::vector<char>& packetData); ///< 確定した着順
     void OnItemResultPacket(const std::vector<char>& packetData); ///< アイテムの取り合いの結果
+    void OnOilPlacedPacket(const std::vector<char>& packetData);  ///< オイルが置かれた
+    void OnOilHitPacket(const std::vector<char>& packetData);     ///< 誰かがオイルで滑った
     void OnServerLogPacket(const std::vector<char>& packetData);  ///< サーバーのコンソールのログ1行
     void SendDueItemClaims();                                     ///< 送る時刻が来たアイテムの請求を送る
     void OnRaceStarted();                                         ///< 開始通知を受けた時の初期化

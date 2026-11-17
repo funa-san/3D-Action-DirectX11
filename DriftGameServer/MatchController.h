@@ -12,7 +12,9 @@
 #include "ClientSessions.h"
 #include "ItemArbiter.h"
 #include "MatchRoom.h"
+#include "OilRegistry.h"
 #include "ProgressTrail.h"
+#include "ReliableLinks.h"
 
 class MatchController
 {
@@ -22,9 +24,10 @@ public:
      * @param room 部屋と試合の状態（持ち主は RoomDirectory）
      * @param sessions 接続中の人の一覧（送る相手を探すのに使う。持ち主は GameServer）
      * @param trail 中継した座標の履歴（アイテムの請求を確かめるのに読む。書くのは UdpRelay。持ち主は GameServer）
+     * @param reliable 各クライアントとの RUDP（アイテムの知らせを送る。持ち主は GameServer）
      */
-    MatchController(uint8_t roomId, MatchRoom& room, ClientSessions& sessions, const ProgressTrail& trail)
-        : m_roomId(roomId), m_room(room), m_sessions(sessions), m_trail(trail) {
+    MatchController(uint8_t roomId, MatchRoom& room, ClientSessions& sessions, const ProgressTrail& trail, ReliableLinks& reliable)
+        : m_roomId(roomId), m_room(room), m_sessions(sessions), m_trail(trail), m_reliable(reliable) {
     }
 
     /**
@@ -59,14 +62,18 @@ private:
     MatchRoom& m_room;
     ClientSessions& m_sessions;
     const ProgressTrail& m_trail;
+    ReliableLinks& m_reliable;                   ///< アイテムの知らせを RUDP で送る（TCP で比べる時は使わない）
     ItemArbiter m_items;                         ///< アイテムの箱の取り合い（触った時刻で決める。部屋ごと）
     std::vector<ItemDecision> m_itemDecisions;   ///< 今回決まった取り合い（毎回使い回す）
     std::vector<ItemDeferredClaim> m_deferredClaims; ///< 今回判定した、座標を待っていた請求（毎回使い回す）
+    OilRegistry m_oils;                          ///< 誰が何を持っているかと、置かれたオイル（部屋ごと）
 
     // ---- 届いたパケット ----
     void HandleReady(TcpSession& session, const std::vector<char>& packet, uint64_t nowMs);
     void HandleFinishReport(TcpSession& session, const std::vector<char>& packet, uint64_t nowMs);
     void HandleItemClaim(TcpSession& session, const std::vector<char>& packet, uint64_t nowMs);
+    void HandleOilPlace(TcpSession& session, const std::vector<char>& packet, uint64_t nowMs); ///< オイルを持っていれば受け付け、番号を付けて部屋の全員に配る
+    void HandleOilHit(TcpSession& session, const std::vector<char>& packet, uint64_t nowMs);   ///< そのオイルがその時刻に効いていたら、部屋の全員に知らせる
     void HandleLobbyReturn(const TcpSession& session);
 
     /**
@@ -85,6 +92,29 @@ private:
     /// @brief この部屋にいる全員へ TCP で送る
     template <typename T>
     void Broadcast(const T& packet, const TcpSession* exclude = nullptr) { m_sessions.BroadcastToRoom(m_roomId, packet, exclude); }
+
+    /**
+     * @brief アイテムの知らせを1人に送る（起動引数で決めた方法で。ふだんは RUDP）
+     * @param session 送る相手
+     * @param packet 知らせ
+     */
+    template <typename T>
+    void SendItemMessage(TcpSession& session, const T& packet)
+    {
+        if (m_reliable.GetItemTransport() == ItemTransport::Rudp) m_reliable.Send(session.GetId(), &packet, sizeof(T));
+        else session.Send(packet);
+    }
+
+    /// @brief アイテムの知らせを、この部屋にいる全員へ送る
+    template <typename T>
+    void BroadcastItemMessage(const T& packet)
+    {
+        for (const auto& session : m_sessions.GetAll())
+        {
+            if (!session->IsJoined() || session->ShouldClose() || session->GetRoomId() != m_roomId) continue;
+            SendItemMessage(*session, packet);
+        }
+    }
 
     // ---- ログ ----
     int GetRoomNumber() const { return m_roomId + 1; }       ///< ログに出す部屋の番号（人が読むので 1 から）

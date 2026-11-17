@@ -70,6 +70,23 @@ public:
     /// @brief 届いたままの姿勢（遅延ぶん後ろにある。ゴーストの表示用）
     TransformData GetReceivedPose() const { return MakeWorldTransform(m_latest.motion); }
 
+    /**
+     * @brief この車の大きさと傾きのまま、指定した位置と向きの姿勢を作る（見比べのデモで、本当の位置に描くため）
+     * @param posX 位置X
+     * @param posY 位置Y
+     * @param posZ 位置Z
+     * @param yawDeg 向き（度）
+     */
+    TransformData MakePoseAt(float posX, float posY, float posZ, float yawDeg) const
+    {
+        Motion motion;
+        motion.posX = posX;
+        motion.posY = posY;
+        motion.posZ = posZ;
+        motion.yawDeg = yawDeg;
+        return MakeWorldTransform(motion);
+    }
+
     float GetPosX() const { return m_render.posX; }                                     ///< 表示中の位置X
     float GetPosZ() const { return m_render.posZ; }                                     ///< 表示中の位置Z
     float GetRotY() const { return m_render.yawDeg; }                                   ///< 表示中の向き（度）

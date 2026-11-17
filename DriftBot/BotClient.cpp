@@ -133,7 +133,7 @@ void BotClient::HandleTcpPacket(const std::vector<char>& packet, uint32_t nowMs)
         if (!TryParsePacket(packet.data(), packet.size(), accepted)) return;
 
         // サーバーには入った。続けて部屋に入る（部屋の人の Join と準備状態は、入れた時に届く）
-        m_connection.OnJoinAccepted(accepted.header.clientId, accepted.sessionToken);
+        m_connection.OnJoinAccepted(accepted);
         m_connection.SendTcp(PacketRoomEnter{ MakeHeader<PacketRoomEnter>(PacketType::RoomEnter, GetClientId()), m_options.roomId });
         break;
     }
@@ -436,7 +436,8 @@ void BotClient::ClaimItemsPassed(float previousProgress, uint32_t nowMs)
         // 箱の場所を通り過ぎた回数が増えたら、その瞬間に触った
         if (std::floor(m_progress - box.lapPoint) <= std::floor(previousProgress - box.lapPoint)) continue;
 
-        m_connection.SendTcp(PacketItemClaim{
+        // サーバーが決めた方法（ふだんは RUDP、比べる時は TCP）で送る
+        m_connection.SendItemMessage(PacketItemClaim{
             MakeHeader<PacketItemClaim>(PacketType::ItemClaim, GetClientId()),
             static_cast<uint8_t>(boxId),
             m_connection.GetClock().ToServerMs(nowMs) });

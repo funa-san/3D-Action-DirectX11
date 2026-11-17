@@ -9,6 +9,8 @@
  * 確定が CLAIM_TIMEOUT_MS たっても来なければあきらめる。通信は知らない（確定・取り消しはシーンが伝える）
  */
 #pragma once
+#include "ItemRules.h"
+
 #include <cstdint>
 #include <optional>
 
@@ -44,8 +46,9 @@ public:
     /**
      * @brief 取ったことが確定した
      * @param boxId 確定した箱（取得中の箱と違えば何もしない）
+     * @param kind 手に入れたアイテム（サーバーが決めたもの）
      */
-    void Confirm(uint8_t boxId);
+    void Confirm(uint8_t boxId, ItemKind kind);
 
     /**
      * @brief 取れなかった
@@ -64,9 +67,12 @@ public:
 
     /**
      * @brief 持っているアイテムを使う
-     * @return 使えたら true（持っていなければ false）
+     * @return 使ったアイテム（持っていなければ nullopt）
      */
-    bool TryUse();
+    std::optional<ItemKind> TryUse();
+
+    /// @brief 手に入れた（入れようとしている）アイテム。取得中・持っている時に意味がある
+    ItemKind GetKind() const { return m_kind; }
 
     ItemSlotState GetState() const { return m_state; } ///< 今の状態
 
@@ -81,6 +87,7 @@ private:
     uint8_t m_boxId = 0;          ///< 取得中の箱
     uint32_t m_pickupStartMs = 0; ///< ゲージを始めた時刻
     bool m_isConfirmed = false;   ///< 取ったことが確定したか
+    ItemKind m_kind = ItemKind::Dash; ///< 手に入れたアイテム
     uint32_t m_lostStartMs = 0;   ///< 「取られた！」を出し始めた時刻
 
     /// @brief from から今までの経過時間（32bit の時刻が一周しても正しい。from が少し先なら 0）

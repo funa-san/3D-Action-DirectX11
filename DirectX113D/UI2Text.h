@@ -54,6 +54,16 @@ public:
         RoomSelectHint,///< ↑↓ 選ぶ　Enter / A 入る　Esc / B 戻る
         RoomEntering,  ///< 部屋に入っています…
         RoomLoading,   ///< 部屋の一覧を受け取っています…
+        PredictNone,   ///< 先読みなし
+        PredictLinear, ///< 直線で先読み
+        PredictArc,    ///< 円弧で先読み
+        PredictPhysics,///< 物理で先読み
+        TrueGap,       ///< 本当の位置とのずれ
+        CarLengths,    ///< 台分
+        TrueCarHint,   ///< 薄い車が本当の位置
+        ItemOil,       ///< オイル
+        Spin,          ///< スピン！
+        SpinOther,     ///< がスピン！
     };
 
     /// @brief 色（0〜1）

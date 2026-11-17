@@ -23,6 +23,19 @@ namespace
         return "unknown";
     }
 
+    /// @brief オイルを踏んだ知らせをどう扱ったか（ログ用）
+    const char* ToString(OilHitStatus status)
+    {
+        switch (status)
+        {
+        case OilHitStatus::Accepted:   return "accepted";
+        case OilHitStatus::UnknownOil: return "rejected (unknown oil)";
+        case OilHitStatus::NotActive:  return "rejected (oil was not active at that time)";
+        case OilHitStatus::AlreadyHit: return "ignored (already slipped on this oil)";
+        }
+        return "unknown";
+    }
+
     /// @brief 受け付けなかった請求か（本人の仮の取得を取り消してもらう必要がある）
     bool IsRejected(ItemClaimStatus status)
     {
@@ -55,6 +68,8 @@ void MatchController::HandlePacket(TcpSession& session, const std::vector<char>&
     case PacketType::LoadComplete: m_room.MarkLoaded(session.GetId());          break;
     case PacketType::FinishReport: HandleFinishReport(session, packet, nowMs); break;
     case PacketType::ItemClaim:    HandleItemClaim(session, packet, nowMs);    break;
+    case PacketType::OilPlace:     HandleOilPlace(session, packet, nowMs);     break;
+    case PacketType::OilHit:       HandleOilHit(session, packet, nowMs);       break;
     case PacketType::LobbyReturn:  HandleLobbyReturn(session);                 break;
 
     default:
@@ -132,15 +147,55 @@ void MatchController::HandleItemClaim(TcpSession& session, const std::vector<cha
     ReplyIfRejected(session, claim.boxId, status);
 }
 
+void MatchController::HandleOilPlace(TcpSession& session, const std::vector<char>& packet, uint64_t nowMs)
+{
+    PacketOilPlace place;
+    if (!TryParsePacket(packet.data(), packet.size(), place)) return;
+
+    const uint8_t id = session.GetId();
+    const std::optional<OilRecord> oil = m_oils.Place(id, place.placeServerMs, static_cast<uint32_t>(nowMs));
+    if (!oil)
+    {
+        // 持っていないのに置いた（改造や、取得の確定より先に使った）。本人の画面には残るが、ほかの人には出さない
+        std::cout << "[Item] Client " << static_cast<int>(id) << " placed oil without holding one. Ignored.\n";
+        return;
+    }
+
+    std::cout << "[Item] Client " << static_cast<int>(id) << " placed oil " << oil->oilId << ".\n";
+
+    // 置いた本人にも送る（自分の画面に先に出したオイルに、番号とサーバーの時刻を付けてもらう）
+    BroadcastItemMessage(PacketOilPlaced{
+        MakeHeader<PacketOilPlaced>(PacketType::OilPlaced, id),
+        place.placeSeq, oil->oilId, place.posX, place.posY, place.posZ, oil->activeMs, oil->expireMs });
+}
+
+void MatchController::HandleOilHit(TcpSession& session, const std::vector<char>& packet, uint64_t nowMs)
+{
+    PacketOilHit hit;
+    if (!TryParsePacket(packet.data(), packet.size(), hit)) return;
+
+    // 滑ったかは本人の画面で決めてある。サーバーは、そのオイルがその時刻に効いていたかだけを確かめる
+    const uint8_t id = session.GetId();
+    const OilHitStatus status = m_oils.Hit(id, hit.oilId, hit.hitServerMs);
+    const int32_t ageMs = static_cast<int32_t>(static_cast<uint32_t>(nowMs) - hit.hitServerMs);
+    std::cout << "[Item] Client " << static_cast<int>(id) << " slipped on oil " << hit.oilId
+        << " (" << ageMs << " ms ago): " << ToString(status) << "\n";
+    if (status != OilHitStatus::Accepted) return;
+
+    // 部屋の全員に知らせる（置いた人の画面に「○P がスピン！」を出す。スピンそのものは車の状態で届く）
+    hit.header = MakeHeader<PacketOilHit>(PacketType::OilHit, id);
+    BroadcastItemMessage(hit);
+}
+
 void MatchController::ReplyIfRejected(TcpSession& session, uint8_t boxId, ItemClaimStatus status)
 {
     // 受け付けなかった請求は、本人の画面で仮に取った表示になっているので、本人にだけ「誰も取っていない」を返して取り消してもらう
     // （箱が取り合いの途中なら、窓が閉じた時の結果が全員に届くので返さない）
     if (!IsRejected(status) || m_items.IsDeciding(boxId)) return;
 
-    session.Send(PacketItemResult{
+    SendItemMessage(session, PacketItemResult{
         MakeHeader<PacketItemResult>(PacketType::ItemResult, 0),
-        boxId, NO_ITEM_WINNER, NO_ITEM_WINNER, 0, 0 });
+        boxId, NO_ITEM_WINNER, NO_ITEM_WINNER, 0, 0, ItemKind::Dash });
 }
 
 void MatchController::HandleLobbyReturn(const TcpSession& session)
@@ -208,6 +263,7 @@ void MatchController::Update(uint64_t nowMs)
     SendCountdownIfReady(nowMs);
     SendItemDecisions(nowMs);
     SendResultIfReady(nowMs);
+    m_oils.RemoveExpired(static_cast<uint32_t>(nowMs));
 }
 
 void MatchController::SendCountdownIfReady(uint64_t nowMs)
@@ -221,6 +277,9 @@ void MatchController::SendCountdownIfReady(uint64_t nowMs)
 
     // 箱はすべて空きに戻し、GO から取れるようにする（GO より前に触ったことにはできない）
     m_items.Start(m_room.GetGoTimeMs());
+
+    // 持ち物とオイルもレースごとに消す
+    m_oils.Reset();
 
     // 残り時間ではなく「GO のサーバー時刻」を送る（届くまでの遅延に関係なく、全員が同じ瞬間に GO）
     Broadcast(PacketCountdown{
@@ -269,17 +328,21 @@ void MatchController::SendItemDecisions(uint64_t nowMs)
 
     for (const ItemDecision& decision : m_itemDecisions)
     {
+        // 何が出るかは、ここで1回だけサイコロを振る（全員に同じ結果を配る）
+        const ItemKind kind = m_oils.GiveItem(decision.winnerId);
+
         char text[192];
-        std::snprintf(text, sizeof(text), "[Item] Box %d -> client %d (%d claim(s)).%s\n",
+        std::snprintf(text, sizeof(text), "[Item] Box %d -> client %d (%d claim(s)): %s.%s\n",
             static_cast<int>(decision.boxId), static_cast<int>(decision.winnerId), static_cast<int>(decision.claimCount),
+            (kind == ItemKind::Oil) ? "oil" : "dash",
             (decision.winnerId != decision.firstArrivedId) ? " Decided by touch time, not by arrival order." : "");
         std::cout << text;
 
         // 全員に同じ結果を配る。箱が戻る時刻もサーバー時刻で送るので、全員の画面で同時に戻る
-        Broadcast(PacketItemResult{
+        BroadcastItemMessage(PacketItemResult{
             MakeHeader<PacketItemResult>(PacketType::ItemResult, 0),
             decision.boxId, decision.winnerId, decision.firstArrivedId,
-            static_cast<uint32_t>(decision.winnerTouchMs), static_cast<uint32_t>(decision.respawnMs) });
+            static_cast<uint32_t>(decision.winnerTouchMs), static_cast<uint32_t>(decision.respawnMs), kind });
     }
 }
 

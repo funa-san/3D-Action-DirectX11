@@ -57,6 +57,7 @@ void RemoteCarManager::UpdateDisplay(uint32_t frameNowMs)
     const uint32_t displayMs = m_isAlignedWithLocalCar
         ? FixedStepTimer::GetRenderTimeMs(frameNowMs)
         : frameNowMs;
+    m_displayMs = displayMs;
 
     for (auto& [id, car] : m_cars)
     {
@@ -102,6 +103,16 @@ void RemoteCarManager::Clear()
     m_predictionMeter.ClearHistory();
 }
 
+void RemoteCarManager::SetPredictionMode(RemotePrediction::Mode mode)
+{
+    // これから現れる車も、今いる車も同じ方式にする
+    m_predictionMode = mode;
+    for (auto& [id, car] : m_cars)
+    {
+        car.drive->SetPredictionMode(mode);
+    }
+}
+
 void RemoteCarManager::DrawDebugGUI()
 {
     // ---- 他車の表示に使う先読み ----
@@ -109,33 +120,29 @@ void RemoteCarManager::DrawDebugGUI()
     ImGui::Spacing();
     ImGui::SeparatorText("他車の表示に使う先読み");
 
-    bool isModeChanged = false;
-    if (ImGui::RadioButton("直線##DisplayPrediction", m_predictionMode == RemotePrediction::Mode::Linear))
+    RemotePrediction::Mode selected = m_predictionMode;
+    if (ImGui::RadioButton("なし##DisplayPrediction", selected == RemotePrediction::Mode::None))
     {
-        m_predictionMode = RemotePrediction::Mode::Linear;
-        isModeChanged = true;
+        selected = RemotePrediction::Mode::None;
     }
     ImGui::SameLine();
-    if (ImGui::RadioButton("円弧（進む向き）##DisplayPrediction", m_predictionMode == RemotePrediction::Mode::ArcCourse))
+    if (ImGui::RadioButton("直線##DisplayPrediction", selected == RemotePrediction::Mode::Linear))
     {
-        m_predictionMode = RemotePrediction::Mode::ArcCourse;
-        isModeChanged = true;
+        selected = RemotePrediction::Mode::Linear;
     }
     ImGui::SameLine();
-    if (ImGui::RadioButton("物理（操作つき）##DisplayPrediction", m_predictionMode == RemotePrediction::Mode::Physics))
+    if (ImGui::RadioButton("円弧（進む向き）##DisplayPrediction", selected == RemotePrediction::Mode::ArcCourse))
     {
-        m_predictionMode = RemotePrediction::Mode::Physics;
-        isModeChanged = true;
+        selected = RemotePrediction::Mode::ArcCourse;
     }
-    ImGui::TextDisabled("人工遅延を 200ms 以上にして切り替えると違いが分かります");
+    ImGui::SameLine();
+    if (ImGui::RadioButton("物理（操作つき）##DisplayPrediction", selected == RemotePrediction::Mode::Physics))
+    {
+        selected = RemotePrediction::Mode::Physics;
+    }
+    ImGui::TextDisabled("人工遅延を 200ms 以上にして切り替えると違いが分かります（レース中は F3 の見比べでも切り替えられます）");
 
-    if (isModeChanged)
-    {
-        for (auto& [id, car] : m_cars)
-        {
-            car.drive->SetPredictionMode(m_predictionMode);
-        }
-    }
+    if (selected != m_predictionMode) SetPredictionMode(selected);
 
     // ---- 他車を描く時刻 ----
     // 走っている他車を見ながら切り替えると、他車が1ステップぶんの距離だけ前後に動く

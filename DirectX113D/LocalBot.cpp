@@ -1,5 +1,8 @@
 #include "LocalBot.h"
 #include "FixedStepTimer.h"
+#include "MathUtility.h"
+#include "ItemRules.h"
+#include "OilSync.h"
 #include "RaceRules.h"
 #include "RemoteCarSync.h"
 
@@ -137,7 +140,7 @@ void LocalBot::HandleTcpPacket(const std::vector<char>& packet, uint32_t nowMs)
         if (!TryParsePacket(packet.data(), packet.size(), accepted)) return;
 
         // サーバーには入った。続けて、自分（プレイヤー）のいる部屋に入る
-        m_connection.OnJoinAccepted(accepted.header.clientId, accepted.sessionToken);
+        m_connection.OnJoinAccepted(accepted);
         m_connection.SendTcp(PacketRoomEnter{
             MakeHeader<PacketRoomEnter>(PacketType::RoomEnter, m_connection.GetMyClientId()), m_roomId });
         break;
@@ -199,6 +202,24 @@ void LocalBot::HandleTcpPacket(const std::vector<char>& packet, uint32_t nowMs)
         break;
     }
 
+    case PacketType::ItemResult:
+    {
+        PacketItemResult result;
+        if (TryParsePacket(packet.data(), packet.size(), result)) OnItemResult(result, nowMs);
+        break;
+    }
+
+    case PacketType::OilPlaced:
+    {
+        // 自分の画面と同じく、置かれたオイルを一覧に入れる（踏んだかは、この bot の車で決める）
+        PacketOilPlaced placed;
+        if (TryParsePacket(packet.data(), packet.size(), placed))
+        {
+            m_oils.Apply(OilSync::ToPlacement(placed, m_connection.GetClock()), m_connection.GetMyClientId(), nowMs);
+        }
+        break;
+    }
+
     case PacketType::RaceResult:
         if (m_phase == Phase::Racing || m_phase == Phase::Finished || m_phase == Phase::Countdown || m_phase == Phase::Loading)
         {
@@ -254,6 +275,7 @@ void LocalBot::OnRaceStarted(uint32_t nowMs)
     m_stepIndex = 0;
     m_stateTimeMs = 0;
     m_input = CarInputState{};
+    ResetItems();
 
     // 前のレースの送信の記録と、預かっていた座標を捨てる
     m_sendScheduler.Reset();
@@ -295,6 +317,7 @@ void LocalBot::PlaceOnGrid(const BotCourseLine& course)
     m_car.posZ = pose.pos.z;
     m_car.yawDeg = pose.rotYDeg;
     m_posY = pose.pos.y;
+    m_prevCar = m_car;
 
     // 走る線と進行度を、スタート位置から数え直す
     m_driver.Reset(course, m_car.posX, m_car.posZ);
@@ -319,6 +342,10 @@ void LocalBot::UpdateRace(uint32_t nowMs, const BotCourseLine& course)
         StepCar(course, m_stepIndex);
         ++m_stepIndex;
     }
+
+    // 取ってから少し待って、持っているアイテムを使う。消える時刻が来たオイルは消す
+    UseItemIfDue(nowMs);
+    m_oils.RemoveExpired(nowMs);
 
     if (m_stepIndex > 0) m_stateTimeMs = StepEndMs(m_stepIndex);
     SendCarIfDue(nowMs);
@@ -351,12 +378,26 @@ void LocalBot::StepCar(const BotCourseLine& course, uint32_t stepIndex)
     const float speedScale = m_settings.speedPercent / 100.0f;
     m_input = m_driver.Decide(course, m_car, (m_phase == Phase::Racing) ? speedScale : (std::min)(speedScale, AFTER_FINISH_SPEED_SCALE));
 
+    // ダッシュとスピンは、自分の画面の車と同じく操作として入れる（受け手も同じ式で先読みする）
+    const uint32_t stepTimeMs = StepEndMs(stepIndex + 1);
+    m_input.boost = m_boostEndMs && static_cast<int32_t>(stepTimeMs - *m_boostEndMs) < 0;
+    if (m_spinEndMs && static_cast<int32_t>(stepTimeMs - *m_spinEndMs) < 0)
+    {
+        m_input = CarInputState();
+        m_input.spin = true;
+    }
+
     const float progressBefore = m_raceProgress;
+    m_prevCar = m_car;
 
     // 自分の車と同じ式で進める（受け手も同じ式で先読みするので、操作が届いていれば予想が当たる）
     // bot は道の上から出ないように走るので、道路の上を走っていることにする
     m_car = CarPhysics::Step(m_carParams, m_car, m_input, true, FixedStepTimer::STEP_SEC);
     m_raceProgress = m_driver.UpdateProgress(course, m_car.posX, m_car.posZ);
+
+    // 動いた後の位置で、箱とオイルを調べる（自分の画面の車と同じく、物理のステップごと）
+    TryClaimBox(progressBefore, stepIndex);
+    CheckOilHit(stepIndex);
 
     if (m_phase != Phase::Racing) return;
     if (m_raceProgress < static_cast<float>(RACE_LAP_COUNT)) return;
@@ -424,6 +465,8 @@ PacketCarUpdate LocalBot::BuildCarUpdate() const
 
     packet.accelInput = EncodeInputAxis(m_input.accel);
     packet.turnInput = EncodeInputAxis(m_input.turn);
+    packet.flags.isBoosting = m_input.boost ? 1 : 0;
+    packet.flags.isSpinning = m_input.spin ? 1 : 0;
     packet.flags.isOnRoad = 1;
     packet.flags.isFinished = (m_phase == Phase::Finished || m_phase == Phase::Result) ? 1 : 0;
     return packet;
@@ -461,4 +504,145 @@ LocalBotStatus LocalBot::GetStatus() const
     status.carUpdatesQueued = m_link.GetQueuedCount();
     status.failure = m_failure;
     return status;
+}
+
+std::optional<BotTruePose> LocalBot::GetTruePoseAt(uint32_t localMs) const
+{
+    // 走っていない間（ロビー・読み込み中・結果）は、画面に bot の車がいない
+    const bool isOnTrack = (m_phase == Phase::Countdown || m_phase == Phase::Racing || m_phase == Phase::Finished);
+    if (!isOnTrack || !m_isPlacedOnGrid) return std::nullopt;
+
+    BotTruePose pose;
+    pose.posY = m_posY;
+
+    // GO の前は止まっている
+    if (m_phase == Phase::Countdown || m_stepIndex == 0)
+    {
+        pose.posX = m_car.posX;
+        pose.posZ = m_car.posZ;
+        pose.yawDeg = m_car.yawDeg;
+        return pose;
+    }
+
+    // 1つ前のステップと今のステップの間を混ぜる（自車を描く時の補間と同じ）
+    const uint32_t prevMs = StepEndMs(m_stepIndex - 1);
+    const uint32_t lastMs = StepEndMs(m_stepIndex);
+    const float stepMs = static_cast<float>(lastMs - prevMs);
+    const float sinceLastMs = static_cast<float>(static_cast<int32_t>(localMs - lastMs));
+
+    if (sinceLastMs <= 0.0f)
+    {
+        const float alpha = std::clamp(1.0f + sinceLastMs / stepMs, 0.0f, 1.0f);
+        pose.posX = std::lerp(m_prevCar.posX, m_car.posX, alpha);
+        pose.posZ = std::lerp(m_prevCar.posZ, m_car.posZ, alpha);
+        pose.yawDeg = MathUtility::WrapDegrees(
+            m_prevCar.yawDeg + MathUtility::ShortestAngleDeltaDeg(m_prevCar.yawDeg, m_car.yawDeg) * alpha);
+        return pose;
+    }
+
+    // 最後のステップより後を聞かれたら（bot はシーンの後に進むので、少しだけ起こる）、速度のまま少しだけ進める
+    const float aheadSteps = (std::min)(sinceLastMs, MAX_TRUE_POSE_AHEAD_MS) / stepMs;
+    pose.posX = m_car.posX + m_car.velX * aheadSteps; // 速度は1ステップあたり
+    pose.posZ = m_car.posZ + m_car.velZ * aheadSteps;
+    pose.yawDeg = m_car.yawDeg;
+    return pose;
+}
+
+// ============================================================
+// アイテム（自分の画面の車と同じ決まりで取り、使い、滑る）
+// ============================================================
+void LocalBot::ResetItems()
+{
+    m_claimedBox.reset();
+    m_heldItem.reset();
+    m_boostEndMs.reset();
+    m_spinEndMs.reset();
+    m_oils.Reset();
+}
+
+void LocalBot::TryClaimBox(float progressBefore, uint32_t stepIndex)
+{
+    // 走っている間だけ。持っている間と、結果を待っている間は取らない（自分の画面の ItemSlot と同じ）
+    if (m_phase != Phase::Racing || m_heldItem || m_claimedBox) return;
+
+    for (size_t boxId = 0; boxId < ITEM_BOXES.size(); ++boxId)
+    {
+        // bot は道の真ん中を走るので、真ん中の列の箱だけを取りに行く（DriftBot と同じ）
+        const ItemBoxPlacement& box = ITEM_BOXES[boxId];
+        if (box.lateralOffset != 0.0f) continue;
+
+        // 箱の場所を通り過ぎた回数が増えたら、このステップで触った
+        if (std::floor(m_raceProgress - box.lapPoint) <= std::floor(progressBefore - box.lapPoint)) continue;
+
+        const uint32_t touchMs = StepEndMs(stepIndex + 1);
+        m_connection.SendItemMessage(PacketItemClaim{
+            MakeHeader<PacketItemClaim>(PacketType::ItemClaim, m_connection.GetMyClientId()),
+            static_cast<uint8_t>(boxId),
+            m_connection.GetClock().ToServerMs(touchMs) });
+        m_claimedBox = static_cast<uint8_t>(boxId);
+        m_claimSentMs = touchMs;
+        return;
+    }
+}
+
+void LocalBot::OnItemResult(const PacketItemResult& result, uint32_t nowMs)
+{
+    if (!m_claimedBox || *m_claimedBox != result.boxId) return;
+    m_claimedBox.reset();
+
+    // 取れなかった（取られた・受け付けられなかった）なら、次の箱へ
+    if (result.winnerId != m_connection.GetMyClientId()) return;
+
+    // 取れたら、少し待ってから使う（取った瞬間に使うと、人の動きに見えない）
+    m_heldItem = result.itemKind;
+    m_useItemAtMs = nowMs + std::uniform_int_distribution<uint32_t>(MIN_ITEM_USE_DELAY_MS, MAX_ITEM_USE_DELAY_MS)(m_random);
+}
+
+void LocalBot::UseItemIfDue(uint32_t nowMs)
+{
+    // 結果がいつまでも来ない請求はあきらめる
+    if (m_claimedBox && static_cast<int32_t>(nowMs - m_claimSentMs) >= static_cast<int32_t>(ITEM_CLAIM_TIMEOUT_MS))
+    {
+        m_claimedBox.reset();
+    }
+
+    if (!m_heldItem || static_cast<int32_t>(nowMs - m_useItemAtMs) < 0) return;
+    if (m_spinEndMs && static_cast<int32_t>(nowMs - *m_spinEndMs) < 0) return; // スピン中は使えない
+
+    const ItemKind kind = *m_heldItem;
+    m_heldItem.reset();
+
+    if (kind == ItemKind::Dash)
+    {
+        m_boostEndMs = nowMs + BOOST_DURATION_MS;
+        return;
+    }
+
+    // オイルは車の真後ろに置く（自分の画面の車と同じ。進む向きは向き＋180° なので、後ろは +(sin, cos) の側）
+    // この bot の画面にはすぐ出し、サーバーに伝える
+    const float yawRad = DirectX::XMConvertToRadians(m_car.yawDeg);
+    const DirectX::XMFLOAT3 pos = {
+        m_car.posX + std::sin(yawRad) * OIL_DROP_BEHIND,
+        m_posY,
+        m_car.posZ + std::cos(yawRad) * OIL_DROP_BEHIND };
+    const uint8_t myId = m_connection.GetMyClientId();
+    const uint8_t placeSeq = ++m_oilPlaceSeq;
+    m_oils.AddOwn(myId, placeSeq, pos, nowMs);
+    m_connection.SendItemMessage(OilSync::MakePlace(myId, placeSeq, pos, nowMs, m_connection.GetClock()));
+}
+
+void LocalBot::CheckOilHit(uint32_t stepIndex)
+{
+    const uint32_t stepTimeMs = StepEndMs(stepIndex + 1);
+    if (m_spinEndMs && static_cast<int32_t>(stepTimeMs - *m_spinEndMs) < 0) return; // もう滑っている
+
+    // 踏んだかは、この bot の画面（この bot の車の位置）で決める
+    const std::optional<OilHit> hit = m_oils.FindHit(m_car.posX, m_car.posZ, stepTimeMs);
+    if (!hit) return;
+
+    m_spinEndMs = stepTimeMs + OIL_SPIN_MS;
+    if (hit->oilId)
+    {
+        m_connection.SendItemMessage(OilSync::MakeHit(m_connection.GetMyClientId(), *hit->oilId, stepTimeMs, m_connection.GetClock()));
+    }
 }

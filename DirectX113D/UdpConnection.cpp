@@ -73,6 +73,17 @@ void UdpConnection::Release()
     m_winsock.Shutdown();
 }
 
+bool UdpConnection::SendBytesWithToken(std::vector<char> bytes)
+{
+    if (!m_isInitialized || bytes.size() < UDP_SESSION_TOKEN_OFFSET + sizeof(m_sessionToken)) return false;
+
+    // UDPは送信元を偽れるので、入室時にTCPで本人にだけ渡されたトークンを載せる（固定の大きさのパケットと同じ位置）
+    std::memcpy(bytes.data() + UDP_SESSION_TOKEN_OFFSET, &m_sessionToken, sizeof(m_sessionToken));
+
+    const int result = send(m_socket, bytes.data(), static_cast<int>(bytes.size()), 0);
+    return result != SOCKET_ERROR;
+}
+
 void UdpConnection::ReceivePackets(ReceivedPackets& out)
 {
     if (!m_isInitialized) return;
@@ -138,6 +149,23 @@ void UdpConnection::DispatchDatagram(const char* data, size_t size, ReceivedPack
         if (TryParsePacket(data, size, ping))
         {
             out.pings.push_back(ping);
+        }
+        break;
+    }
+
+    case PacketType::Reliable:
+    {
+        // 長さ・フラグ・中の知らせの長さが合うものだけ渡す（番号と確認は ServerConnection が見る）
+        PacketReliable head;
+        size_t payloadOffset = 0;
+        size_t payloadSize = 0;
+        if (ParseReliablePacket(data, size, head, payloadOffset, payloadSize))
+        {
+            out.reliable.emplace_back(data, data + size);
+        }
+        else
+        {
+            m_malformedPackets++;
         }
         break;
     }

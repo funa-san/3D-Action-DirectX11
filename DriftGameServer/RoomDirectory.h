@@ -24,8 +24,9 @@ public:
     /**
      * @param sessions 接続中の人の一覧（持ち主は GameServer）
      * @param trail 中継した座標の履歴（各部屋のアイテムの請求を確かめるのに読む。持ち主は GameServer）
+     * @param reliable 各クライアントとの RUDP（アイテムの知らせの送り方も、入室許可で伝える。持ち主は GameServer）
      */
-    RoomDirectory(ClientSessions& sessions, const ProgressTrail& trail);
+    RoomDirectory(ClientSessions& sessions, const ProgressTrail& trail, ReliableLinks& reliable);
 
     // 部屋ごとの担当がこのクラスの部屋を参照で持っているので、コピーしない
     RoomDirectory(const RoomDirectory&) = delete;
@@ -68,6 +69,7 @@ public:
 
 private:
     ClientSessions& m_sessions;
+    ReliableLinks& m_reliable; ///< 入室許可で、アイテムの知らせの送り方を伝える
     ClientIdAllocator m_idAllocator;
     RoomArray m_rooms;                                                       ///< 部屋の状態（添字が番号）
     std::array<std::unique_ptr<MatchController>, ROOM_COUNT> m_controllers; ///< 部屋ごとの試合の担当（m_rooms と同じ添字）

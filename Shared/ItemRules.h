@@ -65,6 +65,57 @@ constexpr float BOOST_MAX_SPEED_SCALE = 1.3f;
 /// @brief ダッシュ中の加速の倍率
 constexpr float BOOST_ACCEL_SCALE = 2.0f;
 
+// ============================================================
+// アイテムの種類とオイル（RUDP_DESIGN.md）
+// ============================================================
+
+/**
+ * @brief 箱から出るアイテム
+ * @details どれが出るかはサーバーが決めて、取った結果と一緒に送る（運はゲームの楽しさだが、サイコロは1か所で振る）
+ */
+enum class ItemKind : uint8_t
+{
+    Dash = 0, ///< ダッシュ（使った本人だけに効く。サーバーは何もしない）
+    Oil = 1,  ///< オイル（車の後ろに置き、踏んだ車がスピンする）
+};
+
+/// @brief 箱からオイルが出る割合（%。残りはダッシュ）
+constexpr int OIL_CHANCE_PERCENT = 50;
+
+/**
+ * @brief オイルを置いてから効き始めるまで（サーバー時刻で数える）
+ * @details 置いた知らせが全員の画面に届く前に効くと、相手の画面に無いもので滑ってしまう。
+ * 届くまでの時間を「落ちて広がる」演出で隠す（取得中のゲージと同じ考え）。片道の遅れがこれより長い人には、効き始めてから届く
+ */
+constexpr uint32_t OIL_ARM_MS = 300;
+
+/// @brief 効き始めてから消えるまで（残り続け、踏んだ人全員に効く。1回で消すと「誰が先に踏んだか」の取り合いになる）
+constexpr uint32_t OIL_LIFETIME_MS = 8000;
+
+/// @brief オイルの見た目の半径
+constexpr float OIL_RADIUS = 150.0f;
+
+/// @brief 車の中心とオイルの中心がこれより近づいたら踏んだ（オイルの半径 ＋ 車の幅の半分くらい）
+constexpr float OIL_HIT_DISTANCE = 200.0f;
+
+/// @brief 置く場所（車の中心から真後ろへ。車の長さの半分 140 ＋ オイルの半径 ＋ 少しの余裕。置いた瞬間に自分で踏まない）
+constexpr float OIL_DROP_BEHIND = 330.0f;
+
+/// @brief 踏んだ車がスピンしている時間
+constexpr uint32_t OIL_SPIN_MS = 1000;
+
+/// @brief スピン中に車が回る速さ（度/秒）
+constexpr float OIL_SPIN_DEG_PER_SEC = 720.0f;
+
+/**
+ * @brief スピン中、1/60秒ごとに残る速さの割合（0.3 秒ほどでほぼ止まる）
+ * @details 0.95 だと 1秒かけて止まるので、カーブでは道の外まで滑ってしまった。ほぼその場で止める（滑る距離は 最高速 ÷ 0.12 ＝ 約 400）
+ */
+constexpr float OIL_SPIN_SPEED_KEEP = 0.88f;
+
+/// @brief 踏んだ時刻が、効いている間からこれだけ外れていても認める（時計合わせの誤差の分）
+constexpr uint32_t OIL_HIT_TIME_TOLERANCE_MS = 200;
+
 /**
  * @brief 進行度と、1周のうちのある場所との近さ（1周の割合。0〜0.5）
  * @details 進行度は周回数を含む（2.25 は3周目の 1/4）。ゴールラインをまたぐ所（0.99 と 0.01）も近いと分かるよう、短い方の向きで測る
