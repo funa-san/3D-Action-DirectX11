@@ -83,6 +83,7 @@ public:
 
     const LocalBotSettings& GetSettings() const { return m_settings; } ///< 今の設定
     int GetNumber() const { return m_number; }                         ///< 画面に出す番号
+    uint8_t GetClientId() const { return m_connection.GetMyClientId(); } ///< サーバーが決めた ID（入室前は 0）
     bool HasFailed() const { return m_phase == Phase::Failed; }        ///< 失敗したか
     bool IsInRoom() const;                                             ///< 部屋に入れたか
     LocalBotStatus GetStatus() const;                                  ///< 画面に出す様子

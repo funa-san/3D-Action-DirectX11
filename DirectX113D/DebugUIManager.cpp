@@ -77,18 +77,22 @@ static void DrawInspectorFloat(const char* label, float* value, float min = 0.0f
 
 bool DebugUIManager::Draw()
 {
-    // レース情報
-    if (m_carController)
-    {
-        ImGui::SetNextWindowPos(ImVec2(16, 16), ImGuiCond_Always);
-        ImGui::SetNextWindowBgAlpha(0.4f);
-        ImGui::Begin("HUD_Overlay", nullptr,
-            ImGuiWindowFlags_NoDecoration |
-            ImGuiWindowFlags_AlwaysAutoResize |
-            ImGuiWindowFlags_NoFocusOnAppearing |
-            ImGuiWindowFlags_NoNav);
+    // 右側に固定したパネル（幅は左端のドラッグで変えられ、タイトル・ロビーと同じ幅を使う）
+    m_editorPanels.BeginInspector("Inspector");
 
-        // 一番上にFPSを表示
+    // 下部のボタン領域を確保し、残りをタブに割り当てる
+    // （高さを負で指定すると「下から◯ピクセル空ける」意味になる）
+    const float footerHeight = ImGui::GetFrameHeightWithSpacing() * 2.0f + 24.0f;
+
+    ImGui::BeginChild("InspectorBody", ImVec2(0.0f, -footerHeight));
+
+    // 折り返しの位置はウィンドウごとの設定なので、子ウィンドウの中でももう一度決める（長い説明が右で切れない）
+    ImGui::PushTextWrapPos(0.0f);
+
+    // FPS とラップ（前はゲーム画面の左上に重ねていたが、順位表とかぶるので、パネルの一番上に移した）
+    // 周回はゲーム画面の右上に出ているので、ここには出さない
+    if (m_carController && ImGui::CollapsingHeader("FPS とラップ###FrameRate", ImGuiTreeNodeFlags_DefaultOpen))
+    {
         ImGui::TextColored(ImVec4(1.0f, 1.0f, 1.0f, 1.0f), "FPS: %.0f", ImGui::GetIO().Framerate);
 
         // フレームレート非依存の検証用コントロール
@@ -124,34 +128,18 @@ bool DebugUIManager::Draw()
             }
         }
 
-        ImGui::Separator();
-
-        ImGui::TextColored(ImVec4(0.2f, 0.8f, 1.0f, 1.0f), "レース情報");
-        ImGui::Separator();
-        ImGui::Text("周回: %d / %d", m_carController->GetRaceData().GetCurrentLap(), RACE_LAP_COUNT);
         ImGui::Text("ラップ: %.2f 秒", m_carController->GetRaceData().GetCurrentLapTime());
+        ImGui::SameLine();
 
         float bestTime = m_carController->GetRaceData().GetBestLapTime();
         if (bestTime < 9000.0f) {
-            ImGui::TextColored(ImVec4(1.0f, 0.84f, 0.0f, 1.0f), "ベストラップ: %.2f 秒", bestTime);
+            ImGui::TextColored(ImVec4(1.0f, 0.84f, 0.0f, 1.0f), "ベスト: %.2f 秒", bestTime);
         }
         else {
-            ImGui::TextDisabled("ベストラップ: --.--");
+            ImGui::TextDisabled("ベスト: --.--");
         }
-        ImGui::End();
+        ImGui::Spacing();
     }
-
-    // 右側に固定したパネル（幅は左端のドラッグで変えられ、タイトル・ロビーと同じ幅を使う）
-    m_editorPanels.BeginInspector("Inspector");
-
-    // 下部のボタン領域を確保し、残りをタブに割り当てる
-    // （高さを負で指定すると「下から◯ピクセル空ける」意味になる）
-    const float footerHeight = ImGui::GetFrameHeightWithSpacing() * 2.0f + 24.0f;
-
-    ImGui::BeginChild("InspectorBody", ImVec2(0.0f, -footerHeight));
-
-    // 折り返しの位置はウィンドウごとの設定なので、子ウィンドウの中でももう一度決める（長い説明が右で切れない）
-    ImGui::PushTextWrapPos(0.0f);
 
     // 表示は日本語、### の後ろは識別名（表示の言葉を変えても動作に影響しない）
     if (ImGui::BeginTabBar("InspectorTabs"))

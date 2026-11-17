@@ -38,9 +38,9 @@ void GameSceneUIEditor::Draw(GameSceneUI& ui)
 
     if (ImGui::CollapsingHeader("カウントダウン", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        ImGui::DragFloat2("位置##Countdown", &layout.countdownPos.x, 1.0f);
+        ImGui::DragFloat2("中心（帯の中心と同じにする）##Countdown", &layout.countdownPos.x, 1.0f);
         ImGui::DragFloat("拡大率##Countdown", &layout.countdownBaseScale, 0.01f);
-        ImGui::DragFloat2("「GO!!」の位置のずれ##Countdown", &layout.goOffset.x, 1.0f);
+        ImGui::DragFloat2("「GO!」の中心からのずれ##Countdown", &layout.goOffset.x, 1.0f);
 
         // ボタンを押すとUIのプレビュー再生が始まる
         if (ImGui::Button("カウントダウンを再生", ImVec2(-1, 30)))
@@ -51,9 +51,9 @@ void GameSceneUIEditor::Draw(GameSceneUI& ui)
 
     if (ImGui::CollapsingHeader("ゴール演出", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        ImGui::DragFloat2("位置##Goal", &layout.goalPos.x, 1.0f);
+        ImGui::DragFloat2("中心（帯の中心と同じにする）##Goal", &layout.goalPos.x, 1.0f);
         ImGui::DragFloat("拡大率##Goal", &layout.goalScale, 0.01f);
-        ImGui::DragFloat2("位置のずれ（中央合わせ）##Goal", &layout.goalOffset.x, 1.0f);
+        ImGui::DragFloat2("中心からのずれ##Goal", &layout.goalOffset.x, 1.0f);
 
         if (ImGui::Button("ゴール演出を再生", ImVec2(-1, 30)))
         {
@@ -103,6 +103,55 @@ void GameSceneUIEditor::Draw(GameSceneUI& ui)
         ImGui::DragFloat2("位置##Select", &layout.selectBasePos.x, 1.0f);
         ImGui::DragFloat("間隔##Select", &layout.selectSpacing, 1.0f);
         ImGui::DragFloat("拡大率##Select", &layout.selectScale, 0.01f);
+    }
+
+    if (ImGui::CollapsingHeader("板・帯・順位表（UI2）", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        ImGui::SliderFloat("板の濃さ##UI2", &layout.plateAlpha, 0.0f, 1.0f);
+        ImGui::DragFloat("小さな文字の大きさ##UI2", &layout.labelScale, 0.01f);
+
+        ImGui::SeparatorText("周回の板");
+        ImGui::DragFloat2("位置##LapPlate", &layout.lapPlatePos.x, 1.0f);
+        ImGui::DragFloat2("大きさ##LapPlate", &layout.lapPlateScale.x, 0.01f);
+        ImGui::DragFloat2("「LAP」の位置##LapPlate", &layout.lapLabelPos.x, 1.0f);
+
+        ImGui::SeparatorText("速度の板と目盛り");
+        ImGui::DragFloat2("位置##SpeedPlate", &layout.speedPlatePos.x, 1.0f);
+        ImGui::DragFloat2("大きさ##SpeedPlate", &layout.speedPlateScale.x, 0.01f);
+        ImGui::DragFloat2("「km/h」の位置##SpeedPlate", &layout.speedUnitPos.x, 1.0f);
+        ImGui::DragFloat2("目盛りの位置##SpeedPlate", &layout.speedBarPos.x, 1.0f);
+        ImGui::DragFloat("目盛りの間隔##SpeedPlate", &layout.speedBarSpacing, 0.5f);
+        ImGui::DragFloat("目盛りの大きさ##SpeedPlate", &layout.speedBarScale, 0.01f);
+
+        ImGui::SeparatorText("順位の板");
+        ImGui::DragFloat2("位置##RankPlate", &layout.rankPlatePos.x, 1.0f);
+        ImGui::DragFloat2("大きさ##RankPlate", &layout.rankPlateScale.x, 0.01f);
+
+        ImGui::SeparatorText("順位表（左上）");
+        ImGui::DragFloat2("1行目の位置##Standings", &layout.standingsPos.x, 1.0f);
+        ImGui::DragFloat("行の間隔##Standings", &layout.standingsRowSpacing, 0.5f);
+        ImGui::DragFloat("右へずらす量##Standings", &layout.standingsRowShift, 0.5f);
+        ImGui::DragFloat2("板の大きさ##Standings", &layout.standingsPlateScale.x, 0.01f);
+        ImGui::DragFloat("数字の大きさ##Standings", &layout.standingsDigitScale, 0.01f);
+        ImGui::DragFloat("P の札の大きさ##Standings", &layout.standingsChipScale, 0.01f);
+        ImGui::DragFloat("回線の様子の位置##Standings", &layout.standingsLinkX, 1.0f);
+        ImGui::DragFloat("回線の様子の大きさ##Standings", &layout.standingsTextScale, 0.01f);
+
+        ImGui::SeparatorText("アイテム（左下）");
+        ImGui::DragFloat2("板の位置##Item", &layout.itemPos.x, 1.0f);
+        ImGui::DragFloat2("板の大きさ##Item", &layout.itemPlateScale.x, 0.01f);
+        ImGui::DragFloat("枠の大きさ##Item", &layout.itemIconScale, 0.01f);
+        ImGui::DragFloat("文字の大きさ##Item", &layout.itemTextScale, 0.01f);
+        ImGui::DragFloat2("お知らせの位置##Item", &layout.itemNoticeOffset.x, 1.0f);
+
+        ImGui::SeparatorText("カウントダウンとゴールの帯");
+        ImGui::DragFloat2("中心##Band", &layout.bandPos.x, 1.0f);
+        ImGui::DragFloat2("大きさ##Band", &layout.bandScale.x, 0.01f);
+        ImGui::DragFloat("傾き（度）##Band", &layout.bandRotationDeg, 0.1f);
+
+        ImGui::SeparatorText("リザルト");
+        ImGui::SliderFloat("後ろを暗くする量##Result", &layout.resultDimAlpha, 0.0f, 1.0f);
+        ImGui::DragFloat2("名前（YOU / BOT）の位置のずれ##Result", &layout.resultYouOffset.x, 1.0f);
     }
 
     ImGui::PopItemWidth();

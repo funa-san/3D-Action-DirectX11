@@ -51,6 +51,16 @@ void LocalBotManager::SetCourse(const StageManager& stage)
     m_course = BotCourseLine(std::move(points), stage.GetGoalLineIndex(), starts);
 }
 
+const LocalBot* LocalBotManager::FindByClientId(uint8_t clientId) const
+{
+    for (const auto& bot : m_bots)
+    {
+        // 入室前の bot は ID が決まっていない（0）ので、部屋に入れたものだけ比べる
+        if (bot && bot->IsInRoom() && bot->GetClientId() == clientId) return bot.get();
+    }
+    return nullptr;
+}
+
 bool LocalBotManager::CanAddBot() const
 {
     const MultiplayerManager& net = MultiplayerManager::Instance();

@@ -1,47 +1,88 @@
 #include "GameSceneUI.h"
 #include "Sound.h"
 
-#include <algorithm> 
+#include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <string>
+
+namespace
+{
+    /// @brief 色（r, g, b）
+    struct Rgb { float r, g, b; };
+
+    // 誰か（1P〜4P）と、何位か（金・銀・銅・灰）の色。画像（ui2_player / ui2_rank）と同じ値
+    constexpr Rgb RANK_COLORS[4] = { { 0.94f, 0.77f, 0.23f }, { 0.83f, 0.85f, 0.87f }, { 0.82f, 0.52f, 0.28f }, { 0.55f, 0.58f, 0.64f } };
+    constexpr Rgb PLATE_COLOR = { 0.04f, 0.05f, 0.06f }; // ほぼ黒
+    constexpr Rgb INK_COLOR = { 0.04f, 0.05f, 0.06f };   // 白い板の上の文字
+    constexpr Rgb SPEED_HOT = { 0.85f, 0.15f, 0.17f };   // 速度の目盛りの上の方（赤）
+
+    constexpr int SPEED_SEGMENTS = 12;        ///< 速度の目盛りの数
+    constexpr int SPEED_HOT_SEGMENTS = 2;     ///< 上から何個を赤にするか
+    constexpr float SPEED_MAX_KMH = 220.0f;   ///< 目盛りがいっぱいになる速さ（UpdateSpeed の上限と同じ）
+}
+
 
 void GameSceneUI::Init(ID3D11Device* device)
 {
     // レイアウトをJSONから読み込む（無ければ既定値）
     m_layout = GameSceneUILayout::LoadOrDefault(m_uiConfigPath);
 
-    // スピードメーターUIの初期化
+    // 画像の並び（格子）は前の画像と同じにしてあるので、切り出し方はそのまま使える（UI2 の画像）
+    // スピードメーターUIの初期化（1〜9, 0 が横に並ぶ）
     m_speedSprite = std::make_unique<Sprite2D>();
-    m_speedSprite->Load(device, "Asset/Texture/Speedometer1.png");
+    m_speedSprite->Load(device, "Asset/Texture/UI2/ui2_speed_digits.png");
 
-    // ラップカウンターUIの初期化
+    // ラップカウンターUIの初期化（1, 2, 3, / が横に並ぶ）
     m_lapSprite = std::make_unique<Sprite2D>();
-    m_lapSprite->Load(device, "Asset/Texture/Lapcount.png");
+    m_lapSprite->Load(device, "Asset/Texture/UI2/ui2_lap_digits.png");
 
-    // ランキングUIの初期化
+    // ランキングUIの初期化（2×2 で 1位〜4位）
     m_rankSprite = std::make_unique<Sprite2D>();
-    m_rankSprite->Load(device, "Asset/Texture/Ranking.png");
+    m_rankSprite->Load(device, "Asset/Texture/UI2/ui2_rank.png");
 
-    // カウントダウンUIの初期化
+    // カウントダウンUIの初期化（上の段に 3, 2, 1、下の段に GO!）
     m_countdownSprite = std::make_unique<Sprite2D>();
-    m_countdownSprite->Load(device, "Asset/Texture/Countdown.png");
+    m_countdownSprite->Load(device, "Asset/Texture/UI2/ui2_countdown.png");
 
 	// ゴールUIの初期化
     m_goalSprite = std::make_unique<Sprite2D>();
-    m_goalSprite->Load(device, "Asset/Texture/Goal.png");
+    m_goalSprite->Load(device, "Asset/Texture/UI2/ui2_finish.png");
 
-    // ランキングUIの初期化
+    // ランキングUIの初期化（縦に 1P〜4P）
     m_playerUISprite = std::make_unique<Sprite2D>();
-    m_playerUISprite->Load(device, "Asset/Texture/PlayerUI.png");
+    m_playerUISprite->Load(device, "Asset/Texture/UI2/ui2_player.png");
 
+    // 縦に 1位〜4位の帯
     m_rankingBarSprite = std::make_unique<Sprite2D>();
-    m_rankingBarSprite->Load(device, "Asset/Texture/RankingberUI.png");
+    m_rankingBarSprite->Load(device, "Asset/Texture/UI2/ui2_result_bar.png");
 
+    // タイムの数字（7×2。「.」と「+」を足した）
     m_timeUISprite = std::make_unique<Sprite2D>();
-    m_timeUISprite->Load(device, "Asset/Texture/TimeUI.png");
+    m_timeUISprite->Load(device, "Asset/Texture/UI2/ui2_time_digits.png");
+
+    // 板・帯・目盛り・小さな文字（白い画像は描く時に色を掛ける）
+    m_plateSprite = std::make_unique<Sprite2D>();
+    m_plateSprite->Load(device, "Asset/Texture/UI2/ui2_plate.png");
+    m_plateLeftSprite = std::make_unique<Sprite2D>();
+    m_plateLeftSprite->Load(device, "Asset/Texture/UI2/ui2_plate_left.png");
+    m_bandSprite = std::make_unique<Sprite2D>();
+    m_bandSprite->Load(device, "Asset/Texture/UI2/ui2_band.png");
+    m_bandSprite->SetOriginCenter(); // 中心で傾ける
+    m_segSprite = std::make_unique<Sprite2D>();
+    m_segSprite->Load(device, "Asset/Texture/UI2/ui2_seg.png");
+    m_labelSprite = std::make_unique<Sprite2D>();
+    m_labelSprite->Load(device, "Asset/Texture/UI2/ui2_labels.png");
+    m_whiteSprite = std::make_unique<Sprite2D>();
+    m_whiteSprite->Load(device, "Asset/Texture/UI2/ui2_white.png");
+    m_edgeSprite = std::make_unique<Sprite2D>();
+    m_edgeSprite->Load(device, "Asset/Texture/UI2/ui2_edge.png");
+    m_itemIconSprite = std::make_unique<Sprite2D>();
+    m_itemIconSprite->Load(device, "Asset/Texture/UI2/ui2_item_icons.png");
+    m_text.Init(device);
 
     m_selectUISprite = std::make_unique<Sprite2D>();
-    m_selectUISprite->Load(device, "Asset/Texture/SelectUI.png");
-    m_selectUISprite->SetOriginCenter();
+    m_selectUISprite->Load(device, "Asset/Texture/UI2/ui2_select.png"); // 文字だけ（縦に3つ）。板は描く時に敷く
 
     // 初期状態の表示設定
     UpdateLap(1);
@@ -183,8 +224,8 @@ void GameSceneUI::SetTimeUV(Sprite2D* sprite, char character)
 {
     if (!sprite) return;
 
-    // 横6列、縦2行 (1枠の幅1/6、高さ1/2)
-    const float w = 1.0f / 6.0f;
+    // 横7列、縦2行 (1枠の幅1/7、高さ1/2)。上の段 1〜6, +、下の段 7, 8, 9, 0, :, -, .
+    const float w = 1.0f / 7.0f;
     const float h = 1.0f / 2.0f;
 
     int col = 0;
@@ -194,6 +235,16 @@ void GameSceneUI::SetTimeUV(Sprite2D* sprite, char character)
     {
         col = character - '1';
         row = 0;
+    }
+    else if (character == '+')
+    {
+        col = 6;
+        row = 0;
+    }
+    else if (character == '.')
+    {
+        col = 6;
+        row = 1;
     }
     else if (character >= '7' && character <= '9')
     {
@@ -227,29 +278,29 @@ void GameSceneUI::Draw(int state)
     // ラップと順位はカウントダウン(1)～ゴール直後(4)まで表示
     bool showRankAndLap = (state >= 1 && state <= 4);
 
-    // --- スピードメーターの描画 ---
+    // --- スピードメーターの描画（板・数字・km/h・目盛り） ---
     if (m_speedSprite && showSpeed)
     {
-        m_speedSprite->SetScale(m_layout.speedScale, m_layout.speedScale);
-        m_speedSprite->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
-
-        int digits[3];
-        digits[0] = (m_currentSpeedKmH / 100) % 10;
-        digits[1] = (m_currentSpeedKmH / 10) % 10;
-        digits[2] = m_currentSpeedKmH % 10;
-
-        // 同じ画像を3回、位置とUVを変えながら使い回して描画する
-        for (int i = 0; i < 3; ++i)
-        {
-            m_speedSprite->SetPos(m_layout.speedPos.x + (i * m_layout.speedSpacing), m_layout.speedPos.y);
-            SetSpeedUV(m_speedSprite.get(), digits[i]);
-            m_speedSprite->Draw();
-        }
+        DrawSpeed();
     }
+
+    // --- 左上の順位表 ---
+    if (showRankAndLap)
+    {
+        DrawStandings();
+    }
+
+    // --- 左下のアイテム（走っている間だけ。出すかは GameScene が UpdateItem で決める） ---
+    DrawItem();
 
     // --- ラップカウンターの描画 ---
     if (m_lapSprite && showRankAndLap)
     {
+        // 数字の下に黒い板を敷き、左に「LAP」
+        DrawTinted(m_plateSprite.get(), m_layout.lapPlatePos.x, m_layout.lapPlatePos.y,
+            m_layout.lapPlateScale.x, m_layout.lapPlateScale.y, 0.04f, 0.05f, 0.06f, m_layout.plateAlpha);
+        DrawLabel(Label::Lap, m_layout.lapLabelPos.x, m_layout.lapLabelPos.y, 1.0f, 1.0f, 1.0f, 0.7f);
+
         m_lapSprite->SetScale(m_layout.lapScale, m_layout.lapScale);
         m_lapSprite->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
 
@@ -275,9 +326,12 @@ void GameSceneUI::Draw(int state)
         m_lapSprite->Draw();
     }
 
-    // 順位の描画
+    // 順位の描画（右端に付けた板の上）
     if (m_rankSprite && showRankAndLap)
     {
+        DrawTinted(m_plateLeftSprite.get(), m_layout.rankPlatePos.x, m_layout.rankPlatePos.y,
+            m_layout.rankPlateScale.x, m_layout.rankPlateScale.y, 0.04f, 0.05f, 0.06f, m_layout.plateAlpha);
+
         m_rankSprite->SetScale(m_layout.rankScale, m_layout.rankScale);
         m_rankSprite->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
         m_rankSprite->SetPos(m_layout.rankPos.x, m_layout.rankPos.y);
@@ -306,42 +360,129 @@ void GameSceneUI::Draw(int state)
     }
 }
 
+namespace
+{
+    // ---- 演出の動き（0〜1 の進み具合を、動きの形に変える） ----
+    float Clamp01(float t) { return std::clamp(t, 0.0f, 1.0f); }
+    float Lerp(float a, float b, float t) { return a + (b - a) * t; }
+
+    /// @brief 速く出て、ゆっくり止まる
+    float EaseOutCubic(float t)
+    {
+        const float u = 1.0f - Clamp01(t);
+        return 1.0f - u * u * u;
+    }
+
+    /// @brief 少し行き過ぎてから戻って止まる（叩きつけるような出方）
+    float EaseOutBack(float t)
+    {
+        constexpr float OVERSHOOT = 1.70158f;
+        const float u = Clamp01(t) - 1.0f;
+        return 1.0f + (OVERSHOOT + 1.0f) * u * u * u + OVERSHOOT * u * u;
+    }
+
+    constexpr float COUNTDOWN_TOTAL_SEC = 3.0f; ///< カウントダウンの長さ（RaceFlowController の COUNTDOWN_SEC と同じ）
+    constexpr float GOAL_TOTAL_SEC = 3.0f;      ///< ゴール演出の長さ（タイマーは 3 から 0 へ減る）
+}
+
 void GameSceneUI::DrawCountdown(int state, float timer)
 {
     // 状態が 1(Countdown) か 2(Go!!) の時以外は確実に描画をスキップする
     if (!m_countdownSprite || (state != 1 && state != 2)) return;
 
-    // 画面中央に配置
-    m_countdownSprite->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
-
-    // 小数部分を使ったポップアップアニメーション
-    float fraction = timer - std::floor(timer);
-    float animScale = m_layout.countdownBaseScale * (1.0f + (fraction * 0.5f));
+    // 画像は上の段に 3, 2, 1（1マスは幅の 1/3）、下の段に GO!（幅いっぱい）。どちらも高さは半分
+    const float cellW = m_countdownSprite->GetWidth() / 3.0f;
+    const float cellH = m_countdownSprite->GetHeight() * 0.5f;
+    const float baseRot = DirectX::XMConvertToRadians(m_layout.bandRotationDeg);
+    const float cx = m_layout.countdownPos.x;
+    const float cy = m_layout.countdownPos.y;
 
     if (state == 1) // Countdown (3, 2, 1)
     {
-        m_countdownSprite->SetPos(m_layout.countdownPos.x, m_layout.countdownPos.y);
-        m_countdownSprite->SetScale(animScale, animScale);
+        // 帯：最初の 0.25 秒で真ん中から横へ開き、そのあとはゆっくり横へ流れる
+        const float elapsed = COUNTDOWN_TOTAL_SEC - timer;
+        const float open = EaseOutCubic(elapsed / 0.25f);
+        const float drift = -30.0f * Clamp01(elapsed / COUNTDOWN_TOTAL_SEC);
+
+        // 数字が変わった瞬間からの時間（0〜1 秒）。変わった瞬間に帯を少し揺らす
+        const float sinceTick = 1.0f - (timer - std::floor(timer));
+        const float shake = (sinceTick < 0.25f) ? std::sin(sinceTick * 60.0f) * 6.0f * (1.0f - sinceTick / 0.25f) : 0.0f;
+        DrawBand(1.0f, open, drift, shake, 1.0f);
 
         // タイマーの整数部分で描画する数字を切り替える
-        int second = static_cast<int>(timer) + 1;
-        if (second == 3) m_countdownSprite->SetUVRect(0.0f, 0.0f, 0.333f, 0.5f);
-        else if (second == 2) m_countdownSprite->SetUVRect(0.333f, 0.0f, 0.333f, 0.5f);
-        else if (second == 1) m_countdownSprite->SetUVRect(0.666f, 0.0f, 0.334f, 0.5f);
-    }
-    else if (state == 2) // Go!!
-    {
-        m_countdownSprite->SetPos(m_layout.countdownPos.x - m_layout.goOffset.x, m_layout.countdownPos.y - m_layout.goOffset.y);
+        const int second = static_cast<int>(timer) + 1;
+        const float u = (second == 3) ? 0.0f : (second == 2) ? 0.333f : 0.666f;
+        m_countdownSprite->SetUVRect(u, 0.0f, (second == 1) ? 0.334f : 0.333f, 0.5f);
 
-        // GO!! は大きめに表示し、フェードアウトして消えるようにする
-        float alpha = std::clamp(timer + 1.0f, 0.0f, 1.0f);
+        // 切り取った1マスの中心を原点にして、帯の中心に置く（拡大しても中心から外れない）
+        m_countdownSprite->SetOrigin(cellW * 0.5f, cellH * 0.5f);
+        m_countdownSprite->SetPos(cx + drift, cy + shake);
+
+        // 残像：叩きつけた瞬間に、大きく広がりながら消える
+        if (sinceTick < 0.35f)
+        {
+            const float k = sinceTick / 0.35f;
+            const float echo = m_layout.countdownBaseScale * (1.0f + k * 1.6f);
+            m_countdownSprite->SetScale(echo, echo);
+            m_countdownSprite->SetRotation(baseRot);
+            m_countdownSprite->SetColor(1.0f, 1.0f, 1.0f, 0.4f * (1.0f - k));
+            m_countdownSprite->Draw();
+        }
+
+        // 本体：大きいところから行き過ぎ気味に縮んで止まり、少し傾きを戻す。次の数字の直前に膨らんで消える
+        const float in = Clamp01(sinceTick / 0.18f);
+        float scale = m_layout.countdownBaseScale * Lerp(1.9f, 1.0f, EaseOutBack(in));
+        float alpha = Clamp01(sinceTick / 0.06f);
+        if (sinceTick > 0.82f)
+        {
+            const float k = (sinceTick - 0.82f) / 0.18f;
+            scale *= 1.0f + 0.25f * k;
+            alpha *= 1.0f - k;
+        }
+        m_countdownSprite->SetScale(scale, scale);
+        m_countdownSprite->SetRotation(baseRot + DirectX::XMConvertToRadians(-10.0f) * (1.0f - EaseOutCubic(in)));
         m_countdownSprite->SetColor(1.0f, 1.0f, 1.0f, alpha);
-
-        float goScale = m_layout.countdownBaseScale * 1.2f;
-        m_countdownSprite->SetScale(goScale, goScale);
-        m_countdownSprite->SetUVRect(0.0f, 0.5f, 1.0f, 0.5f);
+        m_countdownSprite->Draw();
+        return;
     }
 
+    // ---- GO!（タイマーは 0 から -1 へ減る） ----
+    const float t = Clamp01(-timer);
+
+    // 帯：GO! の後半で上下に縮んで閉じる
+    const float squash = (t < 0.6f) ? 1.0f : 1.0f - EaseOutCubic((t - 0.6f) / 0.4f);
+    DrawBand(1.0f, 1.0f, -30.0f, 0.0f, squash);
+
+    // 画面全体を一瞬白く光らせる
+    DrawFlash(0.45f * (1.0f - Clamp01(t / 0.2f)));
+
+    // GO! も切り取った範囲（下の段）の中心で、帯の中心に置く
+    m_countdownSprite->SetUVRect(0.0f, 0.5f, 1.0f, 0.5f);
+    m_countdownSprite->SetOrigin(m_countdownSprite->GetWidth() * 0.5f, cellH * 0.5f);
+    m_countdownSprite->SetPos(cx + m_layout.goOffset.x, cy + m_layout.goOffset.y);
+    m_countdownSprite->SetRotation(baseRot);
+
+    const float goScale = m_layout.countdownBaseScale * 1.2f;
+    if (t < 0.35f)
+    {
+        const float k = t / 0.35f;
+        const float echo = goScale * (1.0f + k * 1.4f);
+        m_countdownSprite->SetScale(echo, echo);
+        m_countdownSprite->SetColor(1.0f, 1.0f, 1.0f, 0.45f * (1.0f - k));
+        m_countdownSprite->Draw();
+    }
+
+    // 大きいところから叩きつけ、後半は手前へ飛んでくるように大きくなりながら消える
+    float scale = goScale * Lerp(2.2f, 1.0f, EaseOutBack(t / 0.15f));
+    float alpha = Clamp01(t / 0.05f);
+    if (t > 0.6f)
+    {
+        const float k = (t - 0.6f) / 0.4f;
+        scale *= 1.0f + 0.6f * EaseOutCubic(k);
+        alpha *= 1.0f - k;
+    }
+    m_countdownSprite->SetScale(scale, scale);
+    m_countdownSprite->SetColor(1.0f, 1.0f, 1.0f, alpha);
     m_countdownSprite->Draw();
 }
 
@@ -349,25 +490,57 @@ void GameSceneUI::DrawGoal(float timer)
 {
     if (!m_goalSprite || timer <= 0.0f) return;
 
-    // フェードアウト
-    float alpha = std::clamp(timer, 0.0f, 1.0f);
+    const float t = GOAL_TOTAL_SEC - timer; // ゴールしてからの時間
+    const float fade = Clamp01(timer);      // 最後の 1 秒で消える
 
-    // ズームイン
-    float currentScale = m_layout.goalScale + (3.0f - timer) * 0.1f;
+    // 帯：真ん中から開き、終わりぎわに上下に縮んで閉じる
+    const float open = EaseOutCubic(t / 0.3f);
+    const float squash = (timer < 0.4f) ? EaseOutCubic(timer / 0.4f) : 1.0f;
+    const float drift = 20.0f - 40.0f * Clamp01(t / GOAL_TOTAL_SEC);
+    DrawBand(1.0f, open, drift, 0.0f, squash);
 
-    m_goalSprite->SetPos(m_layout.goalPos.x - m_layout.goalOffset.x, m_layout.goalPos.y - m_layout.goalOffset.y);
-    m_goalSprite->SetScale(currentScale, currentScale);
-    m_goalSprite->SetColor(1.0f, 1.0f, 1.0f, alpha);
+    DrawFlash(0.4f * (1.0f - Clamp01(t / 0.25f)));
 
-    // UVRectは画像全体を使うためリセットしておく
+    // FINISH：右から滑り込んで止まり、そのあとはゆっくり大きくなる
+    const float in = Clamp01((t - 0.05f) / 0.45f);
+    const float slide = 900.0f * (1.0f - EaseOutCubic(in));
+    const float scale = m_layout.goalScale * (1.0f + 0.06f * t);
+
+    // 画像の中心を原点にして、拡大しても FINISH が帯の中心から外れないようにする
     m_goalSprite->SetUVRect(0.0f, 0.0f, 1.0f, 1.0f);
+    m_goalSprite->SetOriginCenter();
+    m_goalSprite->SetRotation(DirectX::XMConvertToRadians(m_layout.bandRotationDeg));
+    m_goalSprite->SetScale(scale, scale);
 
+    const float x = m_layout.goalPos.x + m_layout.goalOffset.x + drift;
+    const float y = m_layout.goalPos.y + m_layout.goalOffset.y;
+
+    // 滑り込んでいる間は、後ろに残像を2つ引く
+    if (in < 1.0f)
+    {
+        const float trail = 1.0f - in;
+        for (int i = 2; i >= 1; --i)
+        {
+            m_goalSprite->SetPos(x + slide + 90.0f * i * trail, y);
+            m_goalSprite->SetColor(1.0f, 1.0f, 1.0f, 0.22f / i * trail);
+            m_goalSprite->Draw();
+        }
+    }
+
+    m_goalSprite->SetPos(x + slide, y);
+    m_goalSprite->SetColor(1.0f, 1.0f, 1.0f, fade);
     m_goalSprite->Draw();
 }
 
 void GameSceneUI::DrawRanking(const std::array<int, 4>& finalRanking, const std::array<float, 4>& finalTimes)
 {
     if (!m_rankingBarSprite || !m_playerUISprite || !m_timeUISprite) return;
+
+    // 後ろのレース画面を暗くして、表を読む画面にする（内部解像度 1280x720 いっぱい）
+    if (m_whiteSprite)
+    {
+        DrawTinted(m_whiteSprite.get(), 0.0f, 0.0f, 1280.0f / 8.0f, 720.0f / 8.0f, 0.0f, 0.0f, 0.0f, m_layout.resultDimAlpha);
+    }
 
     for (int i = 0; i < 4; ++i)
     {
@@ -427,12 +600,32 @@ void GameSceneUI::DrawRanking(const std::array<int, 4>& finalRanking, const std:
             float seconds = std::fmod(time, 60.0f);
             int centiseconds = static_cast<int>(std::fmod(time, 1.0f) * 100.0f); // 1/100秒
 
-            std::snprintf(timeStr, sizeof(timeStr), "%02d:%02d:%02d", minutes, static_cast<int>(seconds), centiseconds);
+            // 分:秒.1/100秒（例 1:03.64）
+            std::snprintf(timeStr, sizeof(timeStr), "%d:%02d.%02d", minutes, static_cast<int>(seconds), centiseconds);
         }
         else
         {
             // タイムが決まらなかった場合はハイフンにする
-            std::snprintf(timeStr, sizeof(timeStr), "--:--:--");
+            std::snprintf(timeStr, sizeof(timeStr), "-:--.--");
+        }
+
+        // 名前（自分は YOU、bot は BOT 1 など。ほかの PC の人は P の札だけ）
+        const PlayerName& name = m_slotNames[std::clamp(playerIndex, 0, 3)];
+        if (playerIndex == m_localSlot || name.isBot)
+        {
+            constexpr float NAME_S = 0.55f;
+            const float nx = baseX + m_layout.resultYouOffset.x;
+            const float ny = baseY + m_layout.resultYouOffset.y;
+            const UI2Text::Color white{};
+            if (playerIndex == m_localSlot)
+            {
+                m_text.DrawWord(UI2Text::Word::You, nx, ny, NAME_S, white);
+            }
+            else
+            {
+                const float w = m_text.DrawWord(UI2Text::Word::Bot, nx, ny, NAME_S, white);
+                m_text.DrawNumberInline(std::to_string(name.botNumber), nx + w, ny, NAME_S, white);
+            }
         }
 
         // タイム描画のスタート座標 (ベース座標 ＋ オフセット)
@@ -454,30 +647,43 @@ void GameSceneUI::DrawRanking(const std::array<int, 4>& finalRanking, const std:
 
 void GameSceneUI::DrawResultSelect(int cursorIndex)
 {
-    if (!m_selectUISprite) return;
+    if (!m_selectUISprite || !m_plateSprite) return;
 
-    // 画像は縦に3分割されているため、ループで回してUVをずらす
+    // 画像は縦に3分割（タイトル・モードセレクト・もう一度）。文字だけの画像なので、下に板を敷く
+    const float rowW = m_selectUISprite->GetWidth();
+    const float rowH = m_selectUISprite->GetHeight() / 3.0f;
+    const float s = m_layout.selectScale;
+
+    // 1段の中心を原点にする（画像全体の中心だと、1段だけ切り出した時に原点が段の外に出てずれる）
+    m_selectUISprite->SetOrigin(rowW * 0.5f, rowH * 0.5f);
+
     for (int i = 0; i < 3; ++i)
     {
-        // 基準座標から上下にずらして配置する
-        float posY = m_layout.selectBasePos.y + (i - 1) * m_layout.selectSpacing;
+        const bool isSelected = (i == cursorIndex);
 
-        m_selectUISprite->SetPos(m_layout.selectBasePos.x, posY);
-        m_selectUISprite->SetScale(m_layout.selectScale, m_layout.selectScale);
+        // 選んでいる行だけ少し右へ出し、白い板に黒い文字。ほかは黒い板に白い文字
+        const float cx = m_layout.selectBasePos.x + (isSelected ? 18.0f : 0.0f);
+        const float cy = m_layout.selectBasePos.y + (i - 1) * m_layout.selectSpacing;
+        const float plateSX = rowW * s / m_plateSprite->GetWidth();
+        const float plateSY = rowH * 0.8f * s / m_plateSprite->GetHeight();
+        const float left = cx - rowW * s * 0.5f;
+        const float top = cy - rowH * 0.4f * s;
 
-        // UV設定 (高さを 1/3 ずつ切り取る)
-        float vTop = i * (1.0f / 3.0f);
-        m_selectUISprite->SetUVRect(0.0f, vTop, 1.0f, (1.0f / 3.0f));
+        if (isSelected)
+        {
+            DrawTinted(m_plateSprite.get(), left, top, plateSX, plateSY, 0.96f, 0.96f, 0.97f, 1.0f);
 
-        // 選択されているインデックスだけ不透明、それ以外は半透明にする
-        if (i == cursorIndex) {
-            m_selectUISprite->SetColor(1.0f, 1.0f, 1.0f, 1.0f); // 選択中
+            // 左に赤い線（板の左の斜めの辺に沿わせる。線の画像は板と同じ傾きなので、板と同じ倍率で描く）
+            DrawTinted(m_edgeSprite.get(), left - 18.0f * plateSX, top, plateSX, plateSY, SPEED_HOT.r, SPEED_HOT.g, SPEED_HOT.b, 1.0f);
         }
-        else {
-            m_selectUISprite->SetColor(0.5f, 0.5f, 0.5f, 0.5f); // 選択外(半透明)
+        else
+        {
+            DrawTinted(m_plateSprite.get(), left, top, plateSX, plateSY, PLATE_COLOR.r, PLATE_COLOR.g, PLATE_COLOR.b, m_layout.plateAlpha);
         }
 
-        m_selectUISprite->Draw();
+        m_selectUISprite->SetUVRect(0.0f, i / 3.0f, 1.0f, 1.0f / 3.0f);
+        const Rgb ink = isSelected ? INK_COLOR : Rgb{ 1.0f, 1.0f, 1.0f };
+        DrawTinted(m_selectUISprite.get(), cx, cy, s, s, ink.r, ink.g, ink.b, isSelected ? 1.0f : 0.7f);
     }
 }
 
@@ -492,6 +698,320 @@ void GameSceneUI::StartGoalPreview()
     // ゴール後の余韻である3.0秒からタイマーをスタートさせる
     m_testGoalTimer = 3.0f;
     m_isTestGoalPlaying = true;
+}
+
+// ============================================================
+// UI2：板・帯・目盛り・順位表
+// ============================================================
+void GameSceneUI::DrawTinted(Sprite2D* sprite, float x, float y, float sx, float sy, float r, float g, float b, float a)
+{
+    if (!sprite) return;
+    sprite->SetPos(x, y);
+    sprite->SetScale(sx, sy);
+    sprite->SetColor(r, g, b, a);
+    sprite->Draw();
+}
+
+void GameSceneUI::DrawLabel(Label label, float x, float y, float r, float g, float b, float a)
+{
+    if (!m_labelSprite) return;
+    m_labelSprite->SetVerticalFrame(static_cast<int>(label), 3);
+    DrawTinted(m_labelSprite.get(), x, y, m_layout.labelScale, m_layout.labelScale, r, g, b, a);
+}
+
+void GameSceneUI::UpdateStandings(const std::array<StandingRow, 4>& rowsInOrder, int count, int localSlot)
+{
+    m_standingRows = rowsInOrder;
+    m_standingCount = std::clamp(count, 0, 4);
+    m_localSlot = localSlot;
+}
+
+void GameSceneUI::UpdateItem(bool isVisible, const ItemView& item)
+{
+    m_isItemVisible = isVisible;
+    m_item = item;
+}
+
+void GameSceneUI::DrawSpeed()
+{
+    // 右下の角まで届く板
+    DrawTinted(m_plateLeftSprite.get(), m_layout.speedPlatePos.x, m_layout.speedPlatePos.y,
+        m_layout.speedPlateScale.x, m_layout.speedPlateScale.y, PLATE_COLOR.r, PLATE_COLOR.g, PLATE_COLOR.b, m_layout.plateAlpha);
+
+    // 数字（前と同じく、同じ画像を3回、位置とUVを変えながら使い回す）
+    m_speedSprite->SetScale(m_layout.speedScale, m_layout.speedScale);
+    m_speedSprite->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
+    const int digits[3] = { (m_currentSpeedKmH / 100) % 10, (m_currentSpeedKmH / 10) % 10, m_currentSpeedKmH % 10 };
+    for (int i = 0; i < 3; ++i)
+    {
+        m_speedSprite->SetPos(m_layout.speedPos.x + (i * m_layout.speedSpacing), m_layout.speedPos.y);
+        SetSpeedUV(m_speedSprite.get(), digits[i]);
+        m_speedSprite->Draw();
+    }
+
+    DrawLabel(Label::KmH, m_layout.speedUnitPos.x, m_layout.speedUnitPos.y, 1.0f, 1.0f, 1.0f, 0.6f);
+
+    // 斜めの目盛り：速さの分だけ白く、上の2つは赤
+    const int lit = static_cast<int>(std::round(static_cast<float>(m_currentSpeedKmH) / SPEED_MAX_KMH * SPEED_SEGMENTS));
+    for (int i = 0; i < SPEED_SEGMENTS; ++i)
+    {
+        const float x = m_layout.speedBarPos.x + i * m_layout.speedBarSpacing;
+        const float s = m_layout.speedBarScale;
+        if (i >= lit)
+        {
+            DrawTinted(m_segSprite.get(), x, m_layout.speedBarPos.y, s, s, 1.0f, 1.0f, 1.0f, 0.14f);
+        }
+        else if (i >= SPEED_SEGMENTS - SPEED_HOT_SEGMENTS)
+        {
+            DrawTinted(m_segSprite.get(), x, m_layout.speedBarPos.y, s, s, SPEED_HOT.r, SPEED_HOT.g, SPEED_HOT.b, 1.0f);
+        }
+        else
+        {
+            DrawTinted(m_segSprite.get(), x, m_layout.speedBarPos.y, s, s, 1.0f, 1.0f, 1.0f, 1.0f);
+        }
+    }
+}
+
+void GameSceneUI::DrawStandings()
+{
+    // 1人（ソロ）なら出さない
+    if (m_standingCount < 2 || !m_plateSprite || !m_speedSprite || !m_playerUISprite) return;
+
+    for (int i = 0; i < m_standingCount; ++i)
+    {
+        const StandingRow& row = m_standingRows[i];
+        const int slot = std::clamp(row.slot, 0, 3);
+        const bool isMe = row.isMe;
+
+        // 下の行ほど少し右へずらして、斜めの流れにする
+        const float x = m_layout.standingsPos.x + i * m_layout.standingsRowShift;
+        const float y = m_layout.standingsPos.y + i * m_layout.standingsRowSpacing;
+
+        // 自分の行だけ白い板
+        if (isMe)
+        {
+            DrawTinted(m_plateSprite.get(), x, y, m_layout.standingsPlateScale.x, m_layout.standingsPlateScale.y, 0.96f, 0.96f, 0.97f, 1.0f);
+        }
+        else
+        {
+            DrawTinted(m_plateSprite.get(), x, y, m_layout.standingsPlateScale.x, m_layout.standingsPlateScale.y,
+                PLATE_COLOR.r, PLATE_COLOR.g, PLATE_COLOR.b, m_layout.plateAlpha);
+        }
+
+        // 中身はどれも板の縦の真ん中にそろえる（板の高さを変えても、はみ出したりずれたりしない）
+        const float centerY = y + m_plateSprite->GetHeight() * m_layout.standingsPlateScale.y * 0.5f;
+
+        // 順位の数字（速度の数字の画像を使い回し、順位の色を掛ける。白い板の上では黒）
+        const Rgb c = isMe ? INK_COLOR : RANK_COLORS[i];
+        const float digitS = m_layout.standingsDigitScale;
+        const float digitH = m_speedSprite->GetHeight() * digitS;
+        SetSpeedUV(m_speedSprite.get(), i + 1);
+        DrawTinted(m_speedSprite.get(), x + 16.0f, centerY - digitH * 0.5f, digitS, digitS, c.r, c.g, c.b, 1.0f);
+
+        // P の札（1マスは画像の高さの 1/4）
+        const float chipS = m_layout.standingsChipScale;
+        const float chipX = x + 16.0f + (m_speedSprite->GetWidth() / 10.0f) * digitS + 4.0f; // 数字1マスの右（速度の数字は横に10マス）
+        SetPlayerUV(m_playerUISprite.get(), slot);
+        DrawTinted(m_playerUISprite.get(), chipX, centerY - m_playerUISprite->GetHeight() * 0.25f * chipS * 0.5f, chipS, chipS, 1.0f, 1.0f, 1.0f, 1.0f);
+
+        const float afterChipX = chipX + m_playerUISprite->GetWidth() * chipS + 8.0f;
+        if (isMe)
+        {
+            m_text.DrawWord(UI2Text::Word::You, afterChipX, centerY - UI2Text::WORD_ROW_HEIGHT * m_layout.standingsTextScale * 1.2f * 0.5f,
+                m_layout.standingsTextScale * 1.2f, { INK_COLOR.r, INK_COLOR.g, INK_COLOR.b, 1.0f });
+        }
+        else
+        {
+            DrawLinkStats(row, x + m_layout.standingsLinkX, centerY);
+        }
+    }
+}
+
+namespace
+{
+    // 回線の様子の色：良い（白）・少し悪い（黄）・悪い（赤）。黄と赤は 3P と 1P の色と同じ
+    constexpr UI2Text::Color LINK_GOOD = { 1.0f, 1.0f, 1.0f, 0.9f };
+    constexpr UI2Text::Color LINK_FAIR = { 0.95f, 0.76f, 0.19f, 1.0f };
+    constexpr UI2Text::Color LINK_BAD = { 0.90f, 0.22f, 0.23f, 1.0f };
+    constexpr UI2Text::Color LINK_DIM = { 1.0f, 1.0f, 1.0f, 0.8f }; // 薄すぎると後ろのコースに負けて読めない
+
+    constexpr float DELAY_FAIR_MS = 100.0f; ///< 遅れがこれを超えたら黄
+    constexpr float DELAY_BAD_MS = 200.0f;  ///< 遅れがこれを超えたら赤
+    constexpr float LOSS_SHOW_PERCENT = 1.0f;///< ロスがこれ以上の時だけ出す
+    constexpr float LOSS_BAD_PERCENT = 10.0f;///< ロスがこれ以上なら赤（未満は黄）
+}
+
+void GameSceneUI::DrawLinkStats(const StandingRow& row, float x, float centerY)
+{
+    const float s = m_layout.standingsTextScale;
+    const float digitY = centerY - UI2Text::DIGIT_CELL_HEIGHT * s * 0.5f;                // 数字の上端（縦の真ん中を行にそろえる）
+    const float wordY = digitY + (UI2Text::DIGIT_CELL_HEIGHT - UI2Text::WORD_ROW_HEIGHT) * s - 2.0f; // 小さな字を数字の下にそろえる
+
+    // しばらく何も届いていない時は、数字の代わりに「通信なし」
+    if (row.isTimeout)
+    {
+        m_text.DrawWord(UI2Text::Word::NoSignal, x, wordY, s * 1.1f, LINK_BAD);
+        return;
+    }
+
+    // 遅れ（時計が合うまでは測れないので「--」）
+    float cursor = x;
+    if (row.link.hasDelay)
+    {
+        const float delay = row.link.delayMs;
+        const UI2Text::Color& c = (delay > DELAY_BAD_MS) ? LINK_BAD : (delay > DELAY_FAIR_MS) ? LINK_FAIR : LINK_GOOD;
+        cursor += m_text.DrawNumber(std::to_string(static_cast<int>(std::lround(delay))), cursor, digitY, s, c);
+        cursor += m_text.DrawWord(UI2Text::Word::Ms, cursor, wordY, s, LINK_DIM);
+    }
+    else
+    {
+        cursor += m_text.DrawNumber("--", cursor, digitY, s, LINK_DIM);
+        cursor += m_text.DrawWord(UI2Text::Word::Ms, cursor, wordY, s, LINK_DIM);
+    }
+
+    // ロス（落ちている時だけ出す。出ていなければ回線は良い）
+    if (row.link.lossPercent >= LOSS_SHOW_PERCENT)
+    {
+        cursor += 10.0f * s;
+        const UI2Text::Color& c = (row.link.lossPercent >= LOSS_BAD_PERCENT) ? LINK_BAD : LINK_FAIR;
+        cursor += m_text.DrawWord(UI2Text::Word::Loss, cursor, wordY, s, LINK_DIM);
+        cursor += m_text.DrawNumber(std::to_string(static_cast<int>(std::lround(row.link.lossPercent))), cursor, digitY, s, c);
+        m_text.DrawWord(UI2Text::Word::Percent, cursor, wordY, s, c);
+    }
+}
+
+void GameSceneUI::DrawItem()
+{
+    if (!m_isItemVisible || !m_plateSprite || !m_itemIconSprite) return;
+
+    const float x = m_layout.itemPos.x;
+    const float y = m_layout.itemPos.y;
+    const float plateH = m_plateSprite->GetHeight() * m_layout.itemPlateScale.y;
+
+    // 「届いた順なら○P、触った時刻で○P の勝ち」（アイテムの板の上に、短い間だけ）
+    if (m_itemNotice)
+    {
+        const float s = m_layout.itemTextScale * 0.8f;
+        const float nx = x + m_layout.itemNoticeOffset.x;
+        const float ny = y + m_layout.itemNoticeOffset.y;
+        const float rowH = UI2Text::WORD_ROW_HEIGHT * s;
+        const float chipS = 0.5f;
+        const float chipW = (m_playerUISprite->GetWidth() * chipS);
+        const float chipH = (m_playerUISprite->GetHeight() / 4.0f) * chipS;
+
+        const float width = 36.0f
+            + m_text.GetWordWidth(UI2Text::Word::NoticeArrived, s) + chipW
+            + m_text.GetWordWidth(UI2Text::Word::NoticeTouched, s) + chipW
+            + m_text.GetWordWidth(UI2Text::Word::NoticeWins, s);
+        const float plateH2 = rowH + 14.0f;
+        DrawTinted(m_plateSprite.get(), nx, ny, width / m_plateSprite->GetWidth(), plateH2 / m_plateSprite->GetHeight(),
+            PLATE_COLOR.r, PLATE_COLOR.g, PLATE_COLOR.b, m_layout.plateAlpha);
+
+        const float ty = ny + 7.0f;
+        const float chipY = ny + (plateH2 - chipH) * 0.5f;
+        float cursor = nx + 18.0f;
+        cursor += m_text.DrawWord(UI2Text::Word::NoticeArrived, cursor, ty, s, {});
+        SetPlayerUV(m_playerUISprite.get(), std::clamp(m_itemNotice->firstArrivedSlot - 1, 0, 3));
+        DrawTinted(m_playerUISprite.get(), cursor, chipY, chipS, chipS, 1.0f, 1.0f, 1.0f, 1.0f);
+        cursor += chipW;
+        cursor += m_text.DrawWord(UI2Text::Word::NoticeTouched, cursor, ty, s, {});
+        SetPlayerUV(m_playerUISprite.get(), std::clamp(m_itemNotice->winnerSlot - 1, 0, 3));
+        DrawTinted(m_playerUISprite.get(), cursor, chipY, chipS, chipS, 1.0f, 1.0f, 1.0f, 1.0f);
+        cursor += chipW;
+        m_text.DrawWord(UI2Text::Word::NoticeWins, cursor, ty, s, LINK_FAIR);
+    }
+
+    // 黒い板
+    DrawTinted(m_plateSprite.get(), x, y, m_layout.itemPlateScale.x, m_layout.itemPlateScale.y,
+        PLATE_COLOR.r, PLATE_COLOR.g, PLATE_COLOR.b, m_layout.plateAlpha);
+
+    // 何を出すか（ダッシュ中は持ち物より優先）
+    enum Icon { None = 0, Question = 1, Dash = 2 };
+    Icon icon = Question;
+    UI2Text::Word title = UI2Text::Word::ItemNone;
+    std::optional<UI2Text::Word> sub;
+    UI2Text::Color titleColor{};
+    UI2Text::Color iconColor = { 1.0f, 1.0f, 1.0f, 0.3f };
+    bool showGauge = false;
+
+    if (m_item.isBoosting)
+    {
+        icon = Dash; title = UI2Text::Word::ItemBoosting; titleColor = LINK_FAIR; iconColor = LINK_FAIR;
+    }
+    else
+    {
+        switch (m_item.state)
+        {
+        case ItemSlotState::Empty:
+            // 説明（「箱に触れると取れる」）は出さない。名前だけ
+            break;
+        case ItemSlotState::Picking:
+            // 結果が早く届いても、ゲージは決まった時間だけ見せる（回線の速さが見た目に出ないように）
+            title = UI2Text::Word::ItemPicking; iconColor = { 1.0f, 1.0f, 1.0f, 0.6f }; showGauge = true;
+            break;
+        case ItemSlotState::Holding:
+            icon = Dash; title = UI2Text::Word::ItemDash; sub = UI2Text::Word::ItemUse; titleColor = LINK_FAIR; iconColor = LINK_FAIR;
+            break;
+        case ItemSlotState::Lost:
+            title = UI2Text::Word::ItemLost; titleColor = LINK_BAD; iconColor = LINK_BAD;
+            break;
+        }
+    }
+
+    // 斜めの枠と、中の印（枠・？・ダッシュは横に並んだ 1マスずつ）
+    const float cell = m_itemIconSprite->GetHeight();
+    const float iconS = m_layout.itemIconScale;
+    const float iconX = x + 22.0f;
+    const float iconY = y + (plateH - cell * iconS) * 0.5f;
+    m_itemIconSprite->SetSourceRect(0, 0, static_cast<long>(cell), static_cast<long>(cell));
+    DrawTinted(m_itemIconSprite.get(), iconX, iconY, iconS, iconS, 1.0f, 1.0f, 1.0f, 0.35f);
+    if (icon != None)
+    {
+        m_itemIconSprite->SetSourceRect(static_cast<long>(cell * static_cast<float>(icon)), 0, static_cast<long>(cell), static_cast<long>(cell));
+        DrawTinted(m_itemIconSprite.get(), iconX, iconY, iconS, iconS, iconColor.r, iconColor.g, iconColor.b, iconColor.a);
+    }
+
+    // 名前と、その下の小さな説明（またはゲージ）
+    const float s = m_layout.itemTextScale;
+    const float textX = iconX + cell * iconS + 18.0f;
+    const bool hasSecondLine = sub.has_value() || showGauge;
+    const float titleY = hasSecondLine ? y + plateH * 0.5f - UI2Text::WORD_ROW_HEIGHT * s : y + (plateH - UI2Text::WORD_ROW_HEIGHT * s) * 0.5f;
+    m_text.DrawWord(title, textX, titleY, s, titleColor);
+
+    const float secondY = y + plateH * 0.5f + 2.0f;
+    if (sub)
+    {
+        m_text.DrawWord(*sub, textX, secondY, s * 0.8f, LINK_DIM);
+    }
+    if (showGauge && m_whiteSprite)
+    {
+        // 白い四角（8x8）を伸ばしてゲージにする
+        const float gaugeW = 170.0f;
+        const float gaugeH = 10.0f;
+        const float gy = secondY + 8.0f;
+        const float px = 1.0f / m_whiteSprite->GetWidth();
+        DrawTinted(m_whiteSprite.get(), textX, gy, gaugeW * px, gaugeH * px, 1.0f, 1.0f, 1.0f, 0.18f);
+        const float rate = std::clamp(m_item.pickupRate, 0.0f, 1.0f);
+        DrawTinted(m_whiteSprite.get(), textX, gy, gaugeW * rate * px, gaugeH * px, LINK_FAIR.r, LINK_FAIR.g, LINK_FAIR.b, 1.0f);
+    }
+}
+
+void GameSceneUI::DrawBand(float alpha, float openRate, float offsetX, float offsetY, float squash)
+{
+    if (!m_bandSprite || alpha <= 0.0f || openRate <= 0.0f || squash <= 0.0f) return;
+
+    // 原点は画像の中心（Init で SetOriginCenter）。中心の位置で傾け、中心から横（openRate）と縦（squash）に伸び縮みさせる
+    m_bandSprite->SetRotation(DirectX::XMConvertToRadians(m_layout.bandRotationDeg));
+    DrawTinted(m_bandSprite.get(), m_layout.bandPos.x + offsetX, m_layout.bandPos.y + offsetY,
+        m_layout.bandScale.x * openRate, m_layout.bandScale.y * squash, 1.0f, 1.0f, 1.0f, alpha);
+}
+
+void GameSceneUI::DrawFlash(float alpha)
+{
+    if (!m_whiteSprite || alpha <= 0.0f) return;
+
+    // 白い四角（8x8）を内部解像度いっぱいに伸ばす
+    DrawTinted(m_whiteSprite.get(), 0.0f, 0.0f, 1280.0f / m_whiteSprite->GetWidth(), 720.0f / m_whiteSprite->GetHeight(), 1.0f, 1.0f, 1.0f, alpha);
 }
 
 void GameSceneUI::ToggleRankingPreview()

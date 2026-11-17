@@ -474,7 +474,7 @@
     <ClCompile Include="ItemSlot.cpp">
       <Filter>ソース ファイル\Item</Filter>
     </ClCompile>
-    <ClCompile Include="ItemSlotUI.cpp">
+    <ClCompile Include="UI2Text.cpp">
       <Filter>ソース ファイル\UI</Filter>
     </ClCompile>
     <ClCompile Include="ItemSync.cpp">
@@ -830,7 +830,7 @@
     <ClInclude Include="ItemSlot.h">
       <Filter>ヘッダー ファイル\Item</Filter>
     </ClInclude>
-    <ClInclude Include="ItemSlotUI.h">
+    <ClInclude Include="UI2Text.h">
       <Filter>ヘッダー ファイル\UI</Filter>
     </ClInclude>
     <ClInclude Include="ItemSync.h">

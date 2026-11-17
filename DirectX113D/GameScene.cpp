@@ -21,7 +21,6 @@
 #include "NetworkNoticeUI.h"
 #include "MathUtility.h"
 #include "ReplayScene.h"
-#include "ItemSlotUI.h"
 #include "LocalBotManager.h"
 
 #include <imgui.h>
@@ -548,6 +547,9 @@ void GameScene::UpdateCameraAndUI()
         // 順位
         m_gameUI->UpdateRank(raceData.GetCurrentRank());
 
+        // 左上の順位表（2人以上の時だけ出る）
+        UpdateStandingsUI();
+
         // UIのテスト再生用タイマー
         m_gameUI->Update(TimeManager::Instance().GetDeltaTime());
 
@@ -583,9 +585,83 @@ void GameScene::UpdateCameraAndUI()
         if (m_cameraComp) pp->SetBoost(m_cameraComp->GetBoostBlend());
     }
 
+    // F2 で見せるモードを切り替える（開発用の窓・右のパネル・下の通信モニターを全部隠す）
+    if (Input::GetKeyTrigger(VK_F2))
+    {
+        m_isShowMode = !m_isShowMode;
+    }
+
 #ifdef _DEBUG
-    m_debugUIManager.Draw();
+    if (!m_isShowMode)
+    {
+        m_debugUIManager.Draw();
+    }
 #endif
+}
+
+void GameScene::UpdateStandingsUI()
+{
+    if (!m_gameUI || !m_carController) return;
+
+    // 1行ずつ、何Pか・進行度・ID・回線の様子を集める。オンラインでなければ自分だけ（順位表は出ない）
+    struct Entry { StandingRow row; float progress; uint8_t id; };
+    std::vector<Entry> entries;
+
+    auto& net = MultiplayerManager::Instance();
+    const bool isOnline = net.IsOnlineMode();
+    const uint8_t myId = net.GetMyClientId();
+    const int mySlot = isOnline ? net.GetMyGridIndex() : 0;
+
+    StandingRow me;
+    me.slot = mySlot;
+    me.isMe = true;
+    entries.push_back({ me, m_carController->GetRaceProgress(), myId });
+
+    if (isOnline)
+    {
+        for (const auto& [id, car] : m_remoteCars.GetCars())
+        {
+            const int slot = net.GetRaceSlot(id);
+            if (slot < 0 || !car.drive) continue;
+
+            // 相手の回線の様子は、届いたパケットから受け手が測った値（遅れとロス）
+            StandingRow other;
+            other.slot = slot;
+            other.link = net.GetPeerLinkStats(id);
+            other.isTimeout = car.drive->IsTimeout();
+            entries.push_back({ other, car.drive->GetRaceProgress(), id });
+        }
+    }
+
+    // 進んでいる順。同じなら ID の小さい方を前（RaceManager::CalculateRank と同じ）
+    std::sort(entries.begin(), entries.end(), [](const Entry& a, const Entry& b)
+        {
+            if (a.progress != b.progress) return a.progress > b.progress;
+            return a.id < b.id;
+        });
+
+    std::array<StandingRow, 4> rows{};
+    const int count = static_cast<int>((std::min)(entries.size(), rows.size()));
+    for (int i = 0; i < count; ++i) rows[i] = entries[i].row;
+
+    m_gameUI->UpdateStandings(rows, count, mySlot);
+
+    // リザルトに出す名前（自分は YOU、bot は BOT 1 など）。部屋にいる人から、bot かどうかを調べる
+    std::array<PlayerName, 4> names{};
+    if (isOnline)
+    {
+        for (uint8_t id : net.GetPlayersInRoom())
+        {
+            const int slot = net.GetRaceSlot(id);
+            if (slot < 0 || slot >= 4) continue;
+            if (const LocalBot* bot = LocalBotManager::Instance().FindByClientId(id))
+            {
+                names[slot].isBot = true;
+                names[slot].botNumber = bot->GetNumber();
+            }
+        }
+    }
+    m_gameUI->UpdatePlayerNames(names);
 }
 
 DirectX::XMFLOAT3 GameScene::GetPartWorldPos(const TransformData& localTransform, const TransformData& carPose) const
@@ -701,7 +777,27 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
     {
         const RaceState state = m_raceManager.GetState();
 
-        // スピード・ラップ・順位
+        // 走っている間は、持ち物を左下に出す（2D の HUD と同じ画像の作りで描く）
+        const uint32_t nowMs = NetworkClock::NowMs();
+        const bool showItem = AreItemsEnabled() && m_carController && (state == RaceState::Go || state == RaceState::Racing);
+        ItemView item;
+        if (showItem)
+        {
+            item.state = m_itemSlot.GetState();
+            item.pickupRate = m_itemSlot.GetPickupRate(nowMs);
+            item.isBoosting = m_carController->IsBoosting();
+        }
+        m_gameUI->UpdateItem(showItem, item);
+
+        // 「届いた順なら○P、触った時刻で○P」は、少しの間だけ出す
+        std::optional<ItemNoticeView> notice;
+        if (showItem && m_itemNotice && static_cast<int32_t>(nowMs - m_itemNotice->untilLocalMs) < 0)
+        {
+            notice = ItemNoticeView{ m_itemNotice->winnerSlot, m_itemNotice->firstArrivedSlot };
+        }
+        m_gameUI->UpdateItemNotice(notice);
+
+        // スピード・ラップ・順位・アイテム
         m_gameUI->Draw(static_cast<int>(state));
 
         // カウントダウン
@@ -725,23 +821,6 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
     }
 
     SpriteManager::Instance().End();
-
-    // 走っている間は、持ち物を画面の下に出す
-    const RaceState raceState = m_raceManager.GetState();
-    if (AreItemsEnabled() && m_carController && (raceState == RaceState::Go || raceState == RaceState::Racing))
-    {
-        const uint32_t nowMs = NetworkClock::NowMs();
-
-        // 2D の HUD と同じ描画領域に合わせる（ウィンドウの大きさや縦横比が変わっても、ゲーム画面の中で同じ場所に出る）
-        const ScreenLayout& layout = SpriteManager::Instance().GetScreenLayout();
-        ItemSlotUI::Draw(m_itemSlot, nowMs, m_carController->IsBoosting(), layout);
-
-        // 「届いた順なら○P、触った時刻で○P」は、少しの間だけ出す
-        if (m_itemNotice && static_cast<int32_t>(nowMs - m_itemNotice->untilLocalMs) < 0)
-        {
-            ItemSlotUI::DrawDecisionNotice(m_itemNotice->winnerSlot, m_itemNotice->firstArrivedSlot, layout);
-        }
-    }
 
     // 結果の画面では、リプレイを見られることを知らせる
     if (m_raceFlow.CanRequestReplay())

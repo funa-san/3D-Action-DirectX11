@@ -476,7 +476,7 @@ void LobbyScene::DrawUI(ID3D11DeviceContext* context)
     if (m_state == LobbyState::RoomSelect)
     {
         const auto& net = MultiplayerManager::Instance();
-        RoomListUI::Draw(net.GetRoomSummaries(), m_roomCursor, net.IsEnteringRoom());
+        m_uiManager->DrawRoomList(net.GetRoomSummaries(), m_roomCursor, net.IsEnteringRoom());
     }
 
     if (m_noticeTimer > 0.0f && m_noticeText != nullptr)

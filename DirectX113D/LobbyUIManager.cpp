@@ -7,8 +7,10 @@
 #include "TimeManager.h"
 #include "MathUtility.h"
 #include "JsonRead.h"
+#include "RoomListUI.h"
 
 #include <cmath>
+#include <string>
 #include <imgui.h>
 #include <fstream>
 #include <iomanip>
@@ -18,30 +20,39 @@ using json = nlohmann::json;
 
 void LobbyUIManager::Init(ID3D11Device* device)
 {
-    // 2D UIの初期化
+    // 2D UIの初期化（UI2：ゲーム画面と同じ黒い斜めの板にそろえた画像。並び（格子）は前の画像と同じ）
     m_soloLogo = std::make_unique<Sprite2D>();
-    m_soloLogo->Load(device, "Asset/Texture/SolomodeUI.png");
+    m_soloLogo->Load(device, "Asset/Texture/UI2/ui2_mode_solo.png");
     m_soloLogo->SetOriginCenter();
 
     m_multiLogo = std::make_unique<Sprite2D>();
-    m_multiLogo->Load(device, "Asset/Texture/MultimodeUI.png");
+    m_multiLogo->Load(device, "Asset/Texture/UI2/ui2_mode_multi.png");
     m_multiLogo->SetOriginCenter();
 
+    // 帯・準備完了・準備中は、切り出した1段の「左端の縦の真ん中」を原点にする
+    // （画像全体の中心を原点にすると、1段だけ切り出した時に原点が段の外になり、位置がずれていた）
     m_lobbyBarBg = std::make_unique<Sprite2D>();
-    m_lobbyBarBg->Load(device, "Asset/Texture/LobbyberUI.png");
-    m_lobbyBarBg->SetOriginCenter();
+    m_lobbyBarBg->Load(device, "Asset/Texture/UI2/ui2_lobby_bar.png");
+    m_lobbyBarBg->SetOrigin(0.0f, m_lobbyBarBg->GetHeight() / 8.0f); // 縦に4段
 
     m_readyText = std::make_unique<Sprite2D>();
-    m_readyText->Load(device, "Asset/Texture/JunbikanryouUI.png");
-    m_readyText->SetOriginCenter();
+    m_readyText->Load(device, "Asset/Texture/UI2/ui2_lobby_ready.png");
+    m_readyText->SetOrigin(0.0f, m_readyText->GetHeight() / 8.0f);   // 縦に4段
 
     m_waitText = std::make_unique<Sprite2D>();
-    m_waitText->Load(device, "Asset/Texture/junbityuUI.png");
-    m_waitText->SetOriginCenter();
+    m_waitText->Load(device, "Asset/Texture/UI2/ui2_lobby_wait.png");
+    m_waitText->SetOrigin(0.0f, m_waitText->GetHeight() / 2.0f);
 
     m_startPromptUI = std::make_unique<Sprite2D>();
-    m_startPromptUI->Load(device, "Asset/Texture/LTRT.png");
+    m_startPromptUI->Load(device, "Asset/Texture/UI2/ui2_lobby_start.png");
     m_startPromptUI->SetOriginCenter();
+
+    m_text.Init(device);
+
+    m_plateSprite = std::make_unique<Sprite2D>();
+    m_plateSprite->Load(device, "Asset/Texture/UI2/ui2_plate.png");
+    m_segSprite = std::make_unique<Sprite2D>();
+    m_segSprite->Load(device, "Asset/Texture/UI2/ui2_edge.png");
 
     // JSONから座標をロード
     LoadConfig();
@@ -216,7 +227,29 @@ void LobbyUIManager::Draw(LobbyState state)
                     m_waitText->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
                     m_waitText->Draw();
                 }
+
+                // 名前（YOU / BOT）と、往復の時間・bot に掛けている回線
+                DrawRowText(id, m_playerBarCurrentPos[i].x, m_playerBarCurrentPos[i].y);
             }
+        }
+
+        // 部屋の名前と操作の案内（1行目の帯と一緒に滑り込む）
+        if (m_playerBarCurrentPos[0].x > -1500.0f)
+        {
+            const float slideX = m_playerBarCurrentPos[0].x - m_playerBarTargetPos[0].x;
+            const uint8_t roomId = net.GetMyRoomId();
+            if (roomId != NO_ROOM)
+            {
+                const UI2Text::Color white{};
+                float cursor = m_titlePos.x + slideX;
+                cursor += m_text.DrawWord(UI2Text::Word::Room, cursor, m_titlePos.y, m_titleScale, white);
+                cursor += 8.0f * m_titleScale;
+
+                // 数字はことばと字の高さをそろえ、縦の真ん中を合わせる
+                m_text.DrawNumberInline(std::to_string(roomId + 1), cursor, m_titlePos.y, m_titleScale, white, 0.75f);
+            }
+
+            m_text.DrawWord(UI2Text::Word::LobbyHint, m_hintPos.x + slideX, m_hintPos.y, m_hintScale, { 1.0f, 1.0f, 1.0f, 0.85f });
         }
         // ホスト＆全員準備完了時にスタートプロンプトを表示
         bool isHost = net.IsHost();
@@ -230,6 +263,160 @@ void LobbyUIManager::Draw(LobbyState state)
             m_startPromptUI->Draw();
         }
     }
+
+    SpriteManager::Instance().End();
+}
+
+void LobbyUIManager::DrawRowText(uint8_t id, float x, float y)
+{
+    auto& net = MultiplayerManager::Instance();
+    const float s = m_rowTextScale;
+    const float wordH = UI2Text::WORD_ROW_HEIGHT * s;
+    const UI2Text::Color white{};
+    const UI2Text::Color dim = { 1.0f, 1.0f, 1.0f, 0.6f };
+
+    const LocalBot* bot = LocalBotManager::Instance().FindByClientId(id);
+    const float nameX = x + m_nameOffsetX;
+
+    if (id == net.GetMyClientId())
+    {
+        m_text.DrawWord(UI2Text::Word::You, nameX, y - wordH * 0.5f, s, white);
+
+        // 自分の往復の時間（サーバーまで行って帰ってくるまで）。遅いほど黄・赤
+        const float ping = net.GetCurrentPing();
+        if (ping > 0.0f)
+        {
+            const UI2Text::Color c = (ping > 200.0f) ? UI2Text::Color{ 0.90f, 0.22f, 0.23f, 1.0f }
+                : (ping > 100.0f) ? UI2Text::Color{ 0.95f, 0.76f, 0.19f, 1.0f } : white;
+            const float digitY = y - UI2Text::DIGIT_CELL_HEIGHT * s * 0.5f;
+            float cursor = x + m_pingOffsetX;
+            cursor += m_text.DrawNumber(std::to_string(static_cast<int>(std::lround(ping))), cursor, digitY, s, c);
+            m_text.DrawWord(UI2Text::Word::Ms, cursor, y - wordH * 0.5f + 4.0f * s, s * 0.8f, dim);
+        }
+        return;
+    }
+
+    if (!bot) return; // ほかの PC の人は、P の札だけで分かる
+
+    // 「BOT 1」と、その下に掛けている回線（遅延・揺れ・ロス。0 のものは出さない）
+    const LocalBotSettings& settings = bot->GetSettings();
+    const bool hasLink = (settings.delayMs > 0 || settings.jitterMs > 0 || settings.lossPercent > 0.0f);
+    const float nameY = hasLink ? y - wordH + 2.0f : y - wordH * 0.5f;
+
+    // 数字は DrawNumberInline で「BOT」と字の高さをそろえる（そのまま並べると、数字だけ大きく上に飛び出す）
+    float cursor = nameX;
+    cursor += m_text.DrawWord(UI2Text::Word::Bot, cursor, nameY, s, white);
+    m_text.DrawNumberInline(std::to_string(bot->GetNumber()), cursor, nameY, s, white);
+
+    if (!hasLink) return;
+
+    // 小さすぎると読めないので、名前の 0.85 倍まで
+    const float ss = s * 0.85f;
+    const float subY = y - 1.0f;
+    const UI2Text::Color label = { 1.0f, 1.0f, 1.0f, 0.8f };
+    cursor = nameX;
+
+    // 「遅延 100ms」「揺れ 20ms」「ロス 10%」を並べる
+    auto drawItem = [&](UI2Text::Word word, int value, UI2Text::Word unit)
+        {
+            cursor += m_text.DrawWord(word, cursor, subY, ss, label);
+            cursor += m_text.DrawNumberInline(std::to_string(value), cursor, subY, ss, white, 0.62f);
+            cursor += m_text.DrawWord(unit, cursor, subY, ss, label);
+            cursor += 10.0f * ss;
+        };
+    if (settings.delayMs > 0) drawItem(UI2Text::Word::Delay, settings.delayMs, UI2Text::Word::Ms);
+    if (settings.jitterMs > 0) drawItem(UI2Text::Word::Jitter, settings.jitterMs, UI2Text::Word::Ms);
+    if (settings.lossPercent > 0.0f) drawItem(UI2Text::Word::Loss, static_cast<int>(std::lround(settings.lossPercent)), UI2Text::Word::Percent);
+}
+
+void LobbyUIManager::DrawRoomList(const std::optional<std::array<RoomSummary, ROOM_COUNT>>& rooms, int cursor, bool isEntering)
+{
+    if (!m_plateSprite || !m_segSprite) return;
+
+    SpriteManager::Instance().Begin();
+
+    const UI2Text::Color white{};
+    const UI2Text::Color ink = { 0.04f, 0.05f, 0.06f, 1.0f };
+    const UI2Text::Color dim = { 1.0f, 1.0f, 1.0f, 0.6f };
+    constexpr float PLATE_W = 500.0f; ///< 1行の板の幅
+    constexpr float PLATE_H = 50.0f;  ///< 1行の板の高さ
+    constexpr float TEXT_S = 0.5f;    ///< 行の文字の大きさ
+
+    const float x = m_roomListPos.x;
+    float y = m_roomListPos.y;
+
+    // 見出し
+    m_text.DrawWord(UI2Text::Word::RoomSelectTitle, x, y, 0.62f, white);
+    y += 56.0f;
+
+    if (!rooms)
+    {
+        // 一覧は入室の直後に届く。届くまでは選ばせない
+        m_text.DrawWord(UI2Text::Word::RoomLoading, x, y, TEXT_S, dim);
+        SpriteManager::Instance().End();
+        return;
+    }
+
+    // 行の文字は板の縦の真ん中にそろえる
+    const float wordY = (PLATE_H - UI2Text::WORD_ROW_HEIGHT * TEXT_S) * 0.5f;
+
+    for (int row = 0; row < RoomListUI::ROW_COUNT; ++row)
+    {
+        const bool isSelected = (row == cursor);
+        const bool canEnter = (row == RoomListUI::AUTO_ROW) || RoomListUI::CanEnter((*rooms)[row - 1]);
+        const float rowX = x + (isSelected ? 18.0f : 0.0f);
+        const float rowY = y + row * m_roomRowSpacing;
+        const float alpha = canEnter ? 1.0f : 0.4f;
+
+        // 選んでいる行だけ白い板（左に赤い目印）、ほかは黒い板
+        const float sx = PLATE_W / m_plateSprite->GetWidth();
+        const float sy = PLATE_H / m_plateSprite->GetHeight();
+        if (isSelected)
+        {
+            m_plateSprite->SetPos(rowX, rowY); m_plateSprite->SetScale(sx, sy);
+            m_plateSprite->SetColor(0.96f, 0.96f, 0.97f, alpha); m_plateSprite->Draw();
+            // 左に赤い線（板の左の斜めの辺に沿わせる。線の画像は板と同じ傾きなので、板と同じ倍率で描く）
+            m_segSprite->SetPos(rowX - 18.0f * sx, rowY); m_segSprite->SetScale(sx, sy);
+            m_segSprite->SetColor(0.85f, 0.15f, 0.17f, 1.0f); m_segSprite->Draw();
+        }
+        else
+        {
+            m_plateSprite->SetPos(rowX, rowY); m_plateSprite->SetScale(sx, sy);
+            m_plateSprite->SetColor(0.04f, 0.05f, 0.06f, 0.6f * alpha); m_plateSprite->Draw();
+        }
+
+        UI2Text::Color main = isSelected ? ink : white;
+        UI2Text::Color sub = isSelected ? UI2Text::Color{ 0.04f, 0.05f, 0.06f, 0.7f } : dim;
+        main.a *= alpha;
+        sub.a *= alpha;
+
+        float cursorX = rowX + 26.0f;
+        if (row == RoomListUI::AUTO_ROW)
+        {
+            m_text.DrawWord(UI2Text::Word::RoomAuto, cursorX, rowY + wordY, TEXT_S, main);
+            continue;
+        }
+
+        // 「部屋 1　2/4人　ロビーで待っています」
+        const RoomSummary& room = (*rooms)[row - 1];
+        cursorX += m_text.DrawWord(UI2Text::Word::Room, cursorX, rowY + wordY, TEXT_S, main);
+        m_text.DrawNumberInline(std::to_string(row), cursorX, rowY + wordY, TEXT_S, main);
+        cursorX = rowX + 150.0f;
+        cursorX += m_text.DrawNumberInline(std::to_string(room.memberCount), cursorX, rowY + wordY, TEXT_S, main);
+        cursorX += m_text.DrawWord(UI2Text::Word::Slash, cursorX, rowY + wordY, TEXT_S, sub);
+        cursorX += m_text.DrawNumberInline(std::to_string(MultiplayerManager::ROOM_CAPACITY), cursorX, rowY + wordY, TEXT_S, main);
+        m_text.DrawWord(UI2Text::Word::People, cursorX, rowY + wordY, TEXT_S * 0.8f, sub);
+
+        UI2Text::Word state = UI2Text::Word::RoomWaiting;
+        if (room.isRacing) state = UI2Text::Word::RoomRacing;
+        else if (room.memberCount >= MultiplayerManager::ROOM_CAPACITY) state = UI2Text::Word::RoomFull;
+        else if (room.memberCount == 0) state = UI2Text::Word::RoomEmpty;
+        m_text.DrawWord(state, rowX + 270.0f, rowY + wordY + 3.0f, TEXT_S * 0.8f, sub);
+    }
+
+    // 操作の案内（入る返事を待っている間は、そのことを出す）
+    const float hintY = y + RoomListUI::ROW_COUNT * m_roomRowSpacing + 8.0f;
+    m_text.DrawWord(isEntering ? UI2Text::Word::RoomEntering : UI2Text::Word::RoomSelectHint, x, hintY, 0.42f, { 1.0f, 1.0f, 1.0f, 0.85f });
 
     SpriteManager::Instance().End();
 }
@@ -366,6 +553,17 @@ void LobbyUIManager::DrawImGui(bool isModeSelected, bool isHost, bool isMeReady,
         }
     }
 
+    if (ImGui::CollapsingHeader("部屋の名前・名前・往復の時間", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        ImGui::DragFloat2("「部屋 1」の位置##Text", &m_titlePos.x, 1.0f);
+        ImGui::DragFloat("「部屋 1」の大きさ##Text", &m_titleScale, 0.01f);
+        ImGui::DragFloat2("操作の案内の位置##Text", &m_hintPos.x, 1.0f);
+        ImGui::DragFloat("操作の案内の大きさ##Text", &m_hintScale, 0.01f);
+        ImGui::DragFloat("名前の位置（帯の左端から）##Text", &m_nameOffsetX, 1.0f);
+        ImGui::DragFloat("往復の時間の位置（帯の左端から）##Text", &m_pingOffsetX, 1.0f);
+        ImGui::DragFloat("帯の中の文字の大きさ##Text", &m_rowTextScale, 0.01f);
+    }
+
     ImGui::DragFloat("アニメーションの速さ", &m_uiLerpSpeed, 0.01f, 0.01f, 1.0f);
 
     ImGui::PopItemWidth();
@@ -425,6 +623,14 @@ void LobbyUIManager::SaveConfig()
     }
     j["bars"]["scale"] = { m_playerBarScale.x, m_playerBarScale.y };
 
+    j["text"]["titlePos"] = { m_titlePos.x, m_titlePos.y };
+    j["text"]["titleScale"] = m_titleScale;
+    j["text"]["hintPos"] = { m_hintPos.x, m_hintPos.y };
+    j["text"]["hintScale"] = m_hintScale;
+    j["text"]["nameOffsetX"] = m_nameOffsetX;
+    j["text"]["pingOffsetX"] = m_pingOffsetX;
+    j["text"]["rowTextScale"] = m_rowTextScale;
+
     std::ofstream file(m_lobbyConfigPath);
     if (file.is_open()) file << std::setw(4) << j << std::endl;
 }
@@ -463,4 +669,13 @@ void LobbyUIManager::LoadConfig()
         JsonRead::Float(JsonRead::Element(JsonRead::Child(bars, "readyTextScale"), i), m_readyTextScale[i]);
     }
     JsonRead::Float2(JsonRead::Child(bars, "scale"), m_playerBarScale);
+
+    const json& text = JsonRead::Child(j, "text");
+    JsonRead::Float2(JsonRead::Child(text, "titlePos"), m_titlePos);
+    JsonRead::Float(JsonRead::Child(text, "titleScale"), m_titleScale);
+    JsonRead::Float2(JsonRead::Child(text, "hintPos"), m_hintPos);
+    JsonRead::Float(JsonRead::Child(text, "hintScale"), m_hintScale);
+    JsonRead::Float(JsonRead::Child(text, "nameOffsetX"), m_nameOffsetX);
+    JsonRead::Float(JsonRead::Child(text, "pingOffsetX"), m_pingOffsetX);
+    JsonRead::Float(JsonRead::Child(text, "rowTextScale"), m_rowTextScale);
 }

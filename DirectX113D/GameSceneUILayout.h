@@ -28,14 +28,14 @@ struct GameSceneUILayout
     float rankScale = 0.5f;
 
     // --- カウントダウン ---
-    DirectX::XMFLOAT2 countdownPos = { 640.0f, 360.0f };
-    float countdownBaseScale = 1.0f;
-    DirectX::XMFLOAT2 goOffset = { 200.0f, 0.0f };  ///< "GO!!"描画時専用のズレ補正
+    DirectX::XMFLOAT2 countdownPos = { 640.0f, 300.0f }; ///< 数字の中心（帯の中心 bandPos と同じにする）
+    float countdownBaseScale = 0.42f;
+    DirectX::XMFLOAT2 goOffset = { 0.0f, 0.0f };  ///< 「GO!」の中心を数字の中心からずらす量
 
     // --- GOAL表示 ---
-    DirectX::XMFLOAT2 goalPos = { 640.0f, 360.0f };
-    float goalScale = 1.0f;
-    DirectX::XMFLOAT2 goalOffset = { 400.0f, 150.0f };
+    DirectX::XMFLOAT2 goalPos = { 640.0f, 300.0f }; ///< FINISH の中心（帯の中心と同じにする）
+    float goalScale = 0.5f;
+    DirectX::XMFLOAT2 goalOffset = { 0.0f, 0.0f }; ///< FINISH の中心をずらす量
 
     // --- リザルトのランキング表示（1位〜4位） ---
     DirectX::XMFLOAT2 resultRankPos[4] = {
@@ -55,9 +55,55 @@ struct GameSceneUILayout
     float resultTimeSpacing[4] = { 35.0f, 35.0f, 35.0f, 35.0f };
 
     // --- リザルトの選択UI ---
-    DirectX::XMFLOAT2 selectBasePos = { 640.0f, 360.0f };
-    float selectSpacing = 150.0f;
-    float selectScale = 1.0f;
+    DirectX::XMFLOAT2 selectBasePos = { 640.0f, 400.0f }; ///< 真ん中の選択肢の中心
+    float selectSpacing = 72.0f;
+    float selectScale = 0.6f;
+
+    // ==========================================================
+    // 数字の下に敷く板・小さな文字・速度の目盛り（UI2）
+    // ==========================================================
+    float plateAlpha = 0.7f;                                    ///< 黒い板の濃さ
+    float labelScale = 0.5f;                                   ///< 「LAP」「km/h」「YOU」の大きさ
+
+    DirectX::XMFLOAT2 lapPlatePos = { 1024.0f, 22.0f };         ///< 周回の板（左上の角）
+    DirectX::XMFLOAT2 lapPlateScale = { 0.46f, 0.6f };
+    DirectX::XMFLOAT2 lapLabelPos = { 1012.0f, 31.0f };         ///< 「LAP」
+
+    DirectX::XMFLOAT2 speedPlatePos = { 973.0f, 618.0f };      ///< 速度の板（右下の角まで）
+    DirectX::XMFLOAT2 speedPlateScale = { 0.6f, 0.4f };
+    DirectX::XMFLOAT2 speedUnitPos = { 1112.0f, 650.0f };      ///< 「km/h」
+    DirectX::XMFLOAT2 speedBarPos = { 1010.0f, 697.0f };        ///< 目盛りの左端
+    float speedBarSpacing = 17.0f;                             ///< 目盛りの間隔
+    float speedBarScale = 0.4f;                                ///< 目盛り1つの大きさ
+
+    DirectX::XMFLOAT2 rankPlatePos = { 1090.0f, 262.0f };      ///< 順位の板（右端まで）
+    DirectX::XMFLOAT2 rankPlateScale = { 0.37f, 0.46f };
+
+    // --- 順位表（左上の4人） ---
+    DirectX::XMFLOAT2 standingsPos = { 24.0f, 22.0f };         ///< 1行目の左上
+    float standingsRowSpacing = 44.0f;                         ///< 行の間隔
+    float standingsRowShift = 8.0f;                            ///< 下の行ほど右へずらす量
+    DirectX::XMFLOAT2 standingsPlateScale = { 0.56f, 0.4f };    ///< 1行の板の大きさ
+    float standingsDigitScale = 0.3f;                          ///< 順位の数字
+    float standingsChipScale = 0.5f;                           ///< P の札
+    float standingsLinkX = 114.0f;                             ///< 回線の様子（ms と %）を出す位置（行の左端から）
+    float standingsTextScale = 0.3f;                           ///< 回線の様子の文字の大きさ
+
+    // --- アイテム（左下） ---
+    DirectX::XMFLOAT2 itemPos = { 24.0f, 633.0f };             ///< 板の左上
+    DirectX::XMFLOAT2 itemPlateScale = { 0.62f, 0.66f };        ///< 板の大きさ
+    float itemIconScale = 0.42f;                                ///< 枠と印の大きさ
+    float itemTextScale = 0.42f;                                ///< 文字の大きさ（下の小さい行はこの 0.8 倍）
+    DirectX::XMFLOAT2 itemNoticeOffset = { 0.0f, -50.0f };     ///< お知らせの板の位置（アイテムの板の左上から）
+
+    // --- カウントダウンとゴールの帯 ---
+    DirectX::XMFLOAT2 bandPos = { 640.0f, 300.0f };            ///< 帯の中心
+    DirectX::XMFLOAT2 bandScale = { 1.0f, 0.55f };
+    float bandRotationDeg = -4.0f;                             ///< 帯の傾き（度）
+
+    // --- リザルト ---
+    float resultDimAlpha = 0.55f;                              ///< 後ろを暗くする量
+    DirectX::XMFLOAT2 resultYouOffset = { 236.0f, 22.0f };     ///< 名前（YOU / BOT 1）の左上（帯の左上から）
 
     /**
      * @brief JSONから読み込む

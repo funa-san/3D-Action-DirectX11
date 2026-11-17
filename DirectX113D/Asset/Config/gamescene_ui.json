@@ -1,81 +1,20 @@
 {
-    "countdown": {
-        "goOffsetX": 456.0,
-        "goOffsetY": 0.0,
-        "posX": 453.0,
-        "posY": 91.0,
-        "scale": 0.44999998807907104
-    },
-    "goal": {
-        "offsetX": 324.0,
-        "offsetY": 150.0,
-        "posX": 528.0,
-        "posY": 280.0,
-        "scale": 0.23000000417232513
-    },
-    "lap": {
-        "maxOffsetX": 944.0,
-        "maxOffsetY": 11.0,
-        "posX": 83.0,
-        "posY": 489.0,
-        "scale": 0.20000000298023224,
-        "slashOffsetX": 462.0,
-        "slashOffsetY": 9.0
-    },
-    "rank": {
-        "posX": 1018.0,
-        "posY": 467.0,
-        "scale": 0.30000001192092896
-    },
+    "countdown": { "goOffsetX": 0.0, "goOffsetY": 0.0, "posX": 640.0, "posY": 300.0, "scale": 0.42 },
+    "goal": { "offsetX": 0.0, "offsetY": 0.0, "posX": 640.0, "posY": 300.0, "scale": 0.5 },
+    "lap": { "maxOffsetX": 150.0, "maxOffsetY": 0.0, "posX": 1108.0, "posY": 24.0, "scale": 0.42, "slashOffsetX": 80.0, "slashOffsetY": 0.0 },
+    "rank": { "posX": 1118.0, "posY": 268.0, "scale": 0.45 },
     "result": {
-        "barScale": 0.17000000178813934,
-        "playerOffsetX1": 117.0,
-        "playerOffsetX2": 120.0,
-        "playerOffsetX3": 120.0,
-        "playerOffsetX4": 120.0,
-        "playerOffsetY1": 13.0,
-        "playerOffsetY2": 13.0,
-        "playerOffsetY3": 10.0,
-        "playerOffsetY4": 8.0,
-        "playerScale1": 0.25,
-        "playerScale2": 0.25,
-        "playerScale3": 0.25,
-        "playerScale4": 0.25,
-        "posX1": 432.0,
-        "posX2": 432.0,
-        "posX3": 432.0,
-        "posX4": 432.0,
-        "posY1": 172.0,
-        "posY2": 272.0,
-        "posY3": 372.0,
-        "posY4": 472.0,
-        "timeOffsetX1": 182.0,
-        "timeOffsetX2": 182.0,
-        "timeOffsetX3": 182.0,
-        "timeOffsetX4": 182.0,
-        "timeOffsetY1": 13.0,
-        "timeOffsetY2": 15.0,
-        "timeOffsetY3": 15.0,
-        "timeOffsetY4": 16.0,
-        "timeScale1": 0.1899999976158142,
-        "timeScale2": 0.1899999976158142,
-        "timeScale3": 0.1899999976158142,
-        "timeScale4": 0.1899999976158142,
-        "timeSpacing1": 22.0,
-        "timeSpacing2": 22.0,
-        "timeSpacing3": 22.0,
-        "timeSpacing4": 22.0
+        "barScale": 0.72,
+        "playerOffsetX1": 150.0, "playerOffsetX2": 150.0, "playerOffsetX3": 150.0, "playerOffsetX4": 150.0,
+        "playerOffsetY1": 17.0, "playerOffsetY2": 17.0, "playerOffsetY3": 17.0, "playerOffsetY4": 17.0,
+        "playerScale1": 0.62, "playerScale2": 0.62, "playerScale3": 0.62, "playerScale4": 0.62,
+        "posX1": 260.0, "posX2": 284.0, "posX3": 308.0, "posX4": 332.0,
+        "posY1": 190.0, "posY2": 282.0, "posY3": 374.0, "posY4": 466.0,
+        "timeOffsetX1": 440.0, "timeOffsetX2": 440.0, "timeOffsetX3": 440.0, "timeOffsetX4": 440.0,
+        "timeOffsetY1": 14.0, "timeOffsetY2": 14.0, "timeOffsetY3": 14.0, "timeOffsetY4": 14.0,
+        "timeScale1": 0.55, "timeScale2": 0.55, "timeScale3": 0.55, "timeScale4": 0.55,
+        "timeSpacing1": 28.0, "timeSpacing2": 28.0, "timeSpacing3": 28.0, "timeSpacing4": 28.0
     },
-    "resultSelect": {
-        "posX": 630.0,
-        "posY": 438.0,
-        "scale": 0.44999998807907104,
-        "spacing": 152.0
-    },
-    "speed": {
-        "posX": 986.0,
-        "posY": 300.0,
-        "scale": 0.30000001192092896,
-        "spacing": 70.0
-    }
+    "resultSelect": { "posX": 640.0, "posY": 400.0, "scale": 0.6, "spacing": 72.0 },
+    "speed": { "posX": 1010.0, "posY": 626.0, "scale": 0.62, "spacing": 40.0 }
 }

@@ -94,6 +94,13 @@ public:
     void CorruptNextSessionTokenForTest() { m_corruptNextToken = true; }
 
     /**
+     * @brief 座標の連番を1つ進める（送らずに捨てた座標の分）
+     * @details 悪い回線の再現（bot）は送る前に座標を捨てるので、そのままでは連番が抜けず、受け手がロスに気づけない。
+     * 本物の回線は連番を付けた後で落とすので、番号だけ進めて同じ見え方にする
+     */
+    void SkipCarSequence() { ++m_outSequence; }
+
+    /**
      * @brief パケットをサーバーへUDPで送信する
      * @details PacketCarUpdate には連番を、トークンの欄があるパケットには入室時のトークンを自動で付与します。
      */

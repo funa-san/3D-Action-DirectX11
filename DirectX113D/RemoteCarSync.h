@@ -13,6 +13,7 @@
 #include "ClockSync.h"
 #include "LobbyRoom.h"
 
+#include <array>
 #include <cstdint>
 #include <queue>
 #include <unordered_map>
@@ -62,6 +63,13 @@ public:
     int GetStalePacketCount() const { return m_stalePacketCount; }
 
     /**
+     * @brief 相手1人ぶんの回線の様子（遅れとロス）
+     * @param id 相手のID
+     * @return まだ1つも届いていなければ、全部 0 の値
+     */
+    PeerLinkStats GetLinkStats(uint8_t id) const;
+
+    /**
      * @brief 座標のパケットを、外挿に使う動きに直す（受け手がする変換）
      * @details 送り手もこれを通すと、受け手と同じ値（1バイトに縮めた操作など）で外挿できる（SenderDeadReckoning）
      * @param packet 座標のパケット
@@ -97,6 +105,32 @@ private:
     };
 
     std::unordered_map<uint8_t, uint32_t> m_latestSequences; ///< IDごとの、最後に渡した連番（古いパケットを捨てる判定に使う）
+
+    static constexpr int LOSS_WINDOW = 100;          ///< ロスを数える、最近のパケットの数
+    static constexpr float DELAY_SMOOTHING = 0.1f;   ///< 遅れをなめらかにする割合（1つ届くごとに、新しい値をこれだけ混ぜる）
+
+    /// @brief 相手1人ぶんの回線の測り方（最近のパケットが届いたか・遅れ）
+    struct LinkMeter
+    {
+        std::array<uint8_t, LOSS_WINDOW> isLost{}; ///< 最近のパケットが届かなかったか（輪のように上書きする）
+        int next = 0;      ///< 次に書く場所
+        int count = 0;     ///< 書いた数（LOSS_WINDOW まで）
+        int lostSum = 0;   ///< 書いた中で、届かなかった数
+        float delayMs = 0.0f;
+        bool hasDelay = false;
+
+        /// @brief パケット1つぶんの結果を足す（古いものは押し出す）
+        void Push(bool lost);
+    };
+    std::unordered_map<uint8_t, LinkMeter> m_linkMeters; ///< IDごとの回線の測り方
+
+    /**
+     * @brief 新しいパケットが届いたことを、回線の測り方に足す（連番の抜けをロスとして数える）
+     * @param id 相手のID
+     * @param sequence 届いた連番
+     * @param state 直した状態（遅れを読む）
+     */
+    void RecordArrival(uint8_t id, uint32_t sequence, const RemoteCarState& state);
 
     /// 反映を待っているパケット（揺れで反映時刻が前後するので、届いた順ではなく反映時刻の早い順に取り出す）
     std::priority_queue<DelayedCarUpdate, std::vector<DelayedCarUpdate>, ReleasesLater> m_delayedPackets;

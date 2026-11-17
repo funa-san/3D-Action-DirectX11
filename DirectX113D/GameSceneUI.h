@@ -7,6 +7,42 @@
 
 #include "Sprite2D.h"
 #include "GameSceneUILayout.h"
+#include "UI2Text.h"
+#include "ItemSlot.h"
+#include "RemoteCarState.h"
+
+#include <optional>
+
+/// @brief 左上の順位表の1行
+struct StandingRow
+{
+    int slot = 0;          ///< 何Pか（0〜3）
+    bool isMe = false;     ///< 自分の行か
+    PeerLinkStats link;    ///< 相手の回線の様子（自分の行では使わない）
+    bool isTimeout = false;///< 相手のパケットがしばらく届いていないか
+};
+
+/// @brief 左下のアイテムの枠に出すもの
+struct ItemView
+{
+    ItemSlotState state = ItemSlotState::Empty;
+    float pickupRate = 0.0f; ///< 取得中のゲージ（0〜1）
+    bool isBoosting = false; ///< ダッシュ中か
+};
+
+/// @brief その人（1P〜4P）の名前の出し方（自分は YOU、bot は BOT 1 など）
+struct PlayerName
+{
+    bool isBot = false; ///< ゲームの中の bot か
+    int botNumber = 0;  ///< bot の番号（BOT の後ろに出す）
+};
+
+/// @brief 「届いた順なら○P、触った時刻で○P の勝ち」
+struct ItemNoticeView
+{
+    int winnerSlot = 0;       ///< 取った人（何P。1始まり）
+    int firstArrivedSlot = 0; ///< 届いた順なら取っていた人（何P。1始まり）
+};
 
 /**
  * @class GameSceneUI
@@ -29,9 +65,36 @@ private:
     std::unique_ptr<Sprite2D> m_rankingBarSprite;
     std::unique_ptr<Sprite2D> m_timeUISprite;
 
+    // UI2：数字の下に敷く板・帯・目盛り・小さな文字（白い画像に色を掛けて使い回す）
+    std::unique_ptr<Sprite2D> m_plateSprite;     // 両側が斜めの板（順位表の行・周回）
+    std::unique_ptr<Sprite2D> m_plateLeftSprite; // 左だけ斜めの板（画面の右端に付ける）
+    std::unique_ptr<Sprite2D> m_bandSprite;      // カウントダウンとゴールの帯
+    std::unique_ptr<Sprite2D> m_segSprite;       // 速度の目盛り1つ
+    std::unique_ptr<Sprite2D> m_labelSprite;     // LAP / km/h / YOU（縦に3つ）
+    std::unique_ptr<Sprite2D> m_whiteSprite;     // 画面を暗くする白い四角
+    std::unique_ptr<Sprite2D> m_itemIconSprite;  // アイテムの枠・？・ダッシュの印（横に3つ）
+    std::unique_ptr<Sprite2D> m_edgeSprite;      // 板の左の斜めの辺に沿う線（選んでいる行の目印）
+    UI2Text m_text;                              // 短いことばと数字（回線の様子・アイテム）
+
+    /// @brief 小さな文字の種類（m_labelSprite の上からの並び）
+    enum class Label { Lap = 1, KmH = 2, You = 3 };
+
     // 描画用の状態を保持する変数
     int m_currentSpeedKmH = 0;
     int m_currentLap = 1;
+
+    // 順位表（左上）：前から順に、何Pか（0〜3）。自分の何Pか（-1 なら分からない）
+    std::array<StandingRow, 4> m_standingRows{};
+    int m_standingCount = 0;
+
+    // アイテム（左下）
+    ItemView m_item;
+    bool m_isItemVisible = false;
+    std::optional<ItemNoticeView> m_itemNotice;
+
+    // リザルトで「YOU」を出す行（自分が何Pか。-1 なら分からない）
+    int m_localSlot = -1;
+    std::array<PlayerName, 4> m_slotNames{}; ///< 1P〜4P の名前（リザルトに出す）
 
     // ImGuiで調整しJSONへ保存するレイアウト値
     GameSceneUILayout m_layout;
@@ -76,6 +139,39 @@ private:
      */
     void SetTimeUV(Sprite2D* sprite, char character);
 
+    /**
+     * @brief 白い画像に色を掛けて、位置と大きさを決めて描く（板・目盛り・四角に使う）
+     */
+    static void DrawTinted(Sprite2D* sprite, float x, float y, float sx, float sy, float r, float g, float b, float a);
+
+    /// @brief 小さな文字（LAP / km/h / YOU）を描く
+    void DrawLabel(Label label, float x, float y, float r, float g, float b, float a);
+
+    /// @brief 速度の板・数字・目盛り
+    void DrawSpeed();
+
+    /// @brief 左上の順位表（2人以上いる時だけ）
+    void DrawStandings();
+
+    /**
+     * @brief カウントダウンとゴールの帯（中心で傾ける）
+     * @param alpha 濃さ
+     * @param openRate 横に開いた割合（0〜1。真ん中から開く）
+     * @param offsetX 横へずらす量（ゆっくり流す）
+     * @param offsetY 縦へずらす量（数字が変わった時に揺らす）
+     * @param squash 縦の割合（0〜1。閉じる時に縮める）
+     */
+    void DrawBand(float alpha, float openRate = 1.0f, float offsetX = 0.0f, float offsetY = 0.0f, float squash = 1.0f);
+
+    /// @brief 画面全体を白く光らせる（GO! とゴールの瞬間）
+    void DrawFlash(float alpha);
+
+    /// @brief 順位表の1行の右に、相手の回線の様子（遅れの ms とロスの %）を出す
+    void DrawLinkStats(const StandingRow& row, float x, float centerY);
+
+    /// @brief 左下のアイテムの枠と、その上のお知らせ
+    void DrawItem();
+
 public:
     GameSceneUI() = default;
     ~GameSceneUI() = default;
@@ -111,6 +207,30 @@ public:
 
     // ランキング専用のタイマー更新関数
     void UpdateRankingTimer(float dt, bool isRanking);
+
+    /**
+     * @brief 左上の順位表の並びを更新する
+     * @param rowsInOrder 前から順に、1行ずつ（何Pか・自分か・回線の様子）
+     * @param count 人数（1人なら順位表を出さない）
+     * @param localSlot 自分が何Pか（-1 なら分からない。リザルトの「YOU」に使う）
+     */
+    void UpdateStandings(const std::array<StandingRow, 4>& rowsInOrder, int count, int localSlot);
+
+    /**
+     * @brief 左下のアイテムの枠の中身を更新する（毎フレーム呼ぶ）
+     * @param isVisible 出すか（走っている間で、アイテムを使える時だけ）
+     * @param item 持ち物の様子
+     */
+    void UpdateItem(bool isVisible, const ItemView& item);
+
+    /**
+     * @brief 「届いた順なら○P、触った時刻で○P の勝ち」を出す・消す
+     * @param notice 出す中身（std::nullopt なら消す）
+     */
+    void UpdateItemNotice(const std::optional<ItemNoticeView>& notice) { m_itemNotice = notice; }
+
+    /// @brief 1P〜4P の名前を更新する（リザルトの行に YOU / BOT 1 などを出す）
+    void UpdatePlayerNames(const std::array<PlayerName, 4>& names) { m_slotNames = names; }
 
     /**
      * @brief すべてのUI要素を描画する

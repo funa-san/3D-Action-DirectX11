@@ -244,6 +244,7 @@ public:
     const CarSendScheduler& GetSendScheduler() const { return m_sendScheduler; }           ///< 自車の送信（回数と、受け手の画面での外れ）
     int GetMalformedPacketCount() const { return m_connection.GetMalformedPacketCount(); } ///< 壊れていたパケットの数
     int GetStalePacketCount() const { return m_remoteCars.GetStalePacketCount(); }         ///< 遅れて届き、捨てた古いパケットの数
+    PeerLinkStats GetPeerLinkStats(uint8_t id) const { return m_remoteCars.GetLinkStats(id); } ///< 相手1人ぶんの回線の様子（遅れとロス。受け手が測った値）
 
     void DrawDebugGUI();                                                              ///< 通信デバッグUIを描画する
     float GetCurrentPing() const { return m_diagnostics.GetCurrentPing(); }           ///< 最新のRTT(ms)

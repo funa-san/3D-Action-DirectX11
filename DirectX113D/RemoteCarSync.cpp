@@ -1,6 +1,7 @@
 ﻿#include "RemoteCarSync.h"
 
 #include <imgui.h>
+#include <algorithm>
 
 void RemoteCarSync::Enqueue(const PacketCarUpdate& packet, uint32_t releaseLocalMs)
 {
@@ -30,21 +31,70 @@ void RemoteCarSync::TakeDueStates(uint32_t nowLocalMs, const ClockSync& clockSyn
             ++m_stalePacketCount;
             continue;
         }
-        m_latestSequences[id] = packet.sequence;
-
         // ゲームの型に直して渡す（ここから先はパケットの形を知らない）
-        out.push_back(ToRemoteCarState(packet, clockSync, nowLocalMs, nowServerMs));
+        const RemoteCarState state = ToRemoteCarState(packet, clockSync, nowLocalMs, nowServerMs);
+        RecordArrival(id, packet.sequence, state); // 前の連番と比べるので、連番を書き換える前に呼ぶ
+        m_latestSequences[id] = packet.sequence;
+        out.push_back(state);
     }
+}
+
+void RemoteCarSync::RecordArrival(uint8_t id, uint32_t sequence, const RemoteCarState& state)
+{
+    LinkMeter& meter = m_linkMeters[id];
+
+    // 前に渡した連番との間が空いていたら、その分は届かなかった（遅れすぎて捨てたものもここに入る）
+    const auto it = m_latestSequences.find(id);
+    if (it != m_latestSequences.end())
+    {
+        const int32_t gap = static_cast<int32_t>(sequence - it->second) - 1;
+        for (int i = 0; i < (std::min)(gap, LOSS_WINDOW); ++i) meter.Push(true);
+    }
+    meter.Push(false);
+
+    // 遅れは時計が合っていて、信用できる値の時だけ混ぜる（1つずつ大きく揺れるので、なめらかにして出す）
+    if (state.isClockSynced && state.ageMs > 0)
+    {
+        const float ageMs = static_cast<float>(state.ageMs);
+        meter.delayMs = meter.hasDelay ? meter.delayMs + (ageMs - meter.delayMs) * DELAY_SMOOTHING : ageMs;
+        meter.hasDelay = true;
+    }
+}
+
+void RemoteCarSync::LinkMeter::Push(bool lost)
+{
+    // 押し出す古い結果の分を引いてから書く
+    if (count == LOSS_WINDOW) lostSum -= isLost[next];
+    else ++count;
+
+    isLost[next] = lost ? 1 : 0;
+    lostSum += isLost[next];
+    next = (next + 1) % LOSS_WINDOW;
+}
+
+PeerLinkStats RemoteCarSync::GetLinkStats(uint8_t id) const
+{
+    PeerLinkStats stats;
+    const auto it = m_linkMeters.find(id);
+    if (it == m_linkMeters.end()) return stats;
+
+    const LinkMeter& meter = it->second;
+    stats.delayMs = meter.delayMs;
+    stats.hasDelay = meter.hasDelay;
+    stats.lossPercent = (meter.count > 0) ? 100.0f * static_cast<float>(meter.lostSum) / static_cast<float>(meter.count) : 0.0f;
+    return stats;
 }
 
 void RemoteCarSync::RemoveCar(uint8_t id)
 {
     m_latestSequences.erase(id);
+    m_linkMeters.erase(id);
 }
 
 void RemoteCarSync::Clear()
 {
     m_latestSequences.clear();
+    m_linkMeters.clear();
     m_delayedPackets = {};
     m_stalePacketCount = 0;
 }

@@ -91,6 +91,9 @@ public:
     template <typename T>
     void SendUdp(const T& packet) { m_udp.SendPacket(packet); }
 
+    /// @brief 座標の連番を1つ進める（悪い回線の再現で、送らずに捨てた座標の分。受け手が連番の抜けでロスに気づける）
+    void SkipCarSequence() { m_udp.SkipCarSequence(); }
+
     /**
      * @brief TCPで送る
      * @param packet 送るパケット

@@ -1,11 +1,15 @@
 #pragma once
 #include "Sprite2D.h"
 #include "EditorPanels.h"
+#include "UI2Text.h"
+#include "MultiplayerManager.h"
 
 #include <d3d11.h>
 #include <memory>
 #include <string>
 #include <array>
+#include <optional>
+#include <cstdint>
 #include <DirectXMath.h>
 
 // 循環参照を防ぐための前方宣言
@@ -68,6 +72,20 @@ private:
     DirectX::XMFLOAT2 m_startPromptPos = { 640.0f, 600.0f };
     DirectX::XMFLOAT2 m_startPromptScale = { 1.0f, 1.0f };
 
+    // 部屋の名前・名前・往復の時間・操作の案内（UI2。ことばと数字は画像から切り出して並べる）
+    UI2Text m_text;
+    std::unique_ptr<Sprite2D> m_plateSprite; ///< 白い斜めの板（色を掛けて、部屋の一覧の行に敷く）
+    std::unique_ptr<Sprite2D> m_segSprite;   ///< 選んでいる行の左の赤い線（板の斜めの辺に沿う）
+    DirectX::XMFLOAT2 m_roomListPos = { 400.0f, 150.0f }; ///< 部屋の一覧の左上（見出しの位置）
+    float m_roomRowSpacing = 62.0f;                        ///< 部屋の一覧の行の間隔
+    DirectX::XMFLOAT2 m_titlePos = { 40.0f, 80.0f };   ///< 「部屋 1」の左上
+    float m_titleScale = 0.8f;                         ///< 「部屋 1」の大きさ
+    DirectX::XMFLOAT2 m_hintPos = { 40.0f, 455.0f };   ///< 操作の案内の左上
+    float m_hintScale = 0.5f;                          ///< 操作の案内の大きさ
+    float m_nameOffsetX = 96.0f;                       ///< 名前の位置（帯の左端から）
+    float m_pingOffsetX = 300.0f;                      ///< 往復の時間の位置（帯の左端から）
+    float m_rowTextScale = 0.5f;                       ///< 帯の中の文字の大きさ（bot の回線の説明はこの 0.7 倍）
+
     float m_uiLerpSpeed = 0.05f; ///< アニメーションの補間速度
 
     // 選択状態のアニメーション用倍率（1.0が基準）
@@ -91,6 +109,14 @@ private:
      * @brief UIの座標やスケール設定をJSONファイルに保存する
      */
     void SaveConfig();
+
+    /**
+     * @brief 帯の中の名前と、往復の時間・bot の回線を描く
+     * @param id その人のID
+     * @param x 帯の左端
+     * @param y 帯の縦の中心
+     */
+    void DrawRowText(uint8_t id, float x, float y);
 
 public:
     LobbyUIManager() = default;
@@ -134,6 +160,14 @@ public:
        * @brief ロゴが画面外へ退場するアニメーションが完了したかどうかを判定する
        * @return true 退場完了 / false アニメーション中
        */
+    /**
+     * @brief 部屋の一覧を描く（部屋を選んでいる間だけ）
+     * @param rooms 部屋の一覧（まだ届いていなければ空）
+     * @param cursor 選んでいる行（0 = おまかせ、1〜ROOM_COUNT = 部屋）
+     * @param isEntering 部屋に入る返事を待っているか
+     */
+    void DrawRoomList(const std::optional<std::array<RoomSummary, ROOM_COUNT>>& rooms, int cursor, bool isEntering);
+
     bool IsTransitionComplete() const;
 
     void SetupRematchAnimation();

@@ -394,7 +394,12 @@ void LocalBot::SendCarIfDue(uint32_t nowMs)
     m_sendScheduler.OnSent(m_stateTimeMs, m_input, reason, nowMs);
 
     // 悪い回線の再現：捨てるか、遅らせて預ける（出すのは Update の最後の Flush）
-    if (!m_link.Push(packet, nowMs)) ++m_carUpdatesDropped;
+    // 捨てた分も連番は進める（本物の回線と同じく、受け手が連番の抜けでロスに気づけるように）
+    if (!m_link.Push(packet, nowMs))
+    {
+        ++m_carUpdatesDropped;
+        m_connection.SkipCarSequence();
+    }
 }
 
 PacketCarUpdate LocalBot::BuildCarUpdate() const

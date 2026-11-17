@@ -52,6 +52,12 @@ public:
     /// @brief bot の数
     int GetBotCount() const { return static_cast<int>(m_bots.size()); }
 
+    /**
+     * @brief サーバーが決めた ID から bot を探す（ロビーで、その人が bot か・どんな回線にしているかを出す）
+     * @return 見つからなければ nullptr（自分や、ほかの PC の人）
+     */
+    const LocalBot* FindByClientId(uint8_t clientId) const;
+
     /// @brief bot の追加と、bot ごとの悪い回線の設定を出す（ロビーとレースの右のパネルから呼ぶ）
     void DrawDebugGUI();
 

@@ -1,13 +1,10 @@
 /**
  * @file RoomListUI.h
- * @brief ロビーで部屋を選ぶ一覧を、画面中央に表示する
- * @details 通知（NetworkNoticeUI）と同じく ImGui の窓で描くので、リリースビルドでも出る。どの行を選ぶかはロビーが決め、ここは描くだけ
+ * @brief ロビーで部屋を選ぶ一覧の、行の決まり（どの行がどの部屋か・入れるか）
+ * @details 描くのは LobbyUIManager::DrawRoomList（ほかの画面と同じ、黒い斜めの板の画像で描く）。どの行を選ぶかはロビーが決める
  */
 #pragma once
 #include "MultiplayerManager.h"
-
-#include <array>
-#include <optional>
 
 namespace RoomListUI
 {
@@ -29,12 +26,4 @@ namespace RoomListUI
      * @details 最後に決めるのはサーバー。ここでは見た目と、入れないと分かっている部屋に頼まないために使う
      */
     bool CanEnter(const RoomSummary& room);
-
-    /**
-     * @brief 部屋の一覧の窓を描く（ImGui のフレーム内で呼ぶこと）
-     * @param rooms 部屋の一覧（まだ届いていなければ空）
-     * @param cursor 選んでいる行（0 = おまかせ、1〜ROOM_COUNT = 部屋）
-     * @param isEntering 部屋に入る返事を待っているか
-     */
-    void Draw(const std::optional<std::array<RoomSummary, ROOM_COUNT>>& rooms, int cursor, bool isEntering);
 }

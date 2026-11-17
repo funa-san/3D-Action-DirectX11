@@ -58,7 +58,8 @@ public:
     void DrawUI(ID3D11DeviceContext* context) override;
 
     /// @brief 右側の Inspector が使っている幅（リリースビルドでは描かないので 0）
-    float GetEditorPanelWidth() const override { return m_debugUIManager.GetPanelWidth(); }
+    // 見せるモードでは右のパネルを出さないので、ゲーム画面を横いっぱいに使う
+    float GetEditorPanelWidth() const override { return m_isShowMode ? 0.0f : m_debugUIManager.GetPanelWidth(); }
 
 private:
     static constexpr float MAX_SPEED_KMH = 220.0f;     ///< 速度表示の上限
@@ -103,6 +104,10 @@ private:
     // ---- リプレイ ----
     ReplayRecorder m_replayRecorder; ///< 自車の物理の結果と、届いた他車のパケットを集める
     bool m_isReplaySaved = false;    ///< このレースの記録をファイルに書いたか（2回書かないように）
+    bool m_isShowMode = false;       ///< 見せるモード（F2）。開発用の窓とパネルを全部隠す（審査やデモ用）
+
+    /// @brief 左上の順位表に渡す並び（自分と他車を進行度の順に並べる。RaceManager::CalculateRank と同じ決め方）
+    void UpdateStandingsUI();
 
     // ---- アイテム ----
     ItemBoxField m_itemBoxes; ///< コースに置いた箱（置き場所・見えているか・触れたか）

@@ -100,6 +100,49 @@ GameSceneUILayout GameSceneUILayout::LoadOrDefault(const std::string& path)
         layout.selectScale = j["resultSelect"].value("scale", layout.selectScale);
     }
 
+    // UI2 で足した部品（書かれていない項目は既定値のまま）
+    const auto readF2 = [](const json& node, const char* key, DirectX::XMFLOAT2& v)
+        {
+            if (!node.contains(key) || !node[key].is_array() || node[key].size() != 2) return;
+            v.x = node[key][0].get<float>();
+            v.y = node[key][1].get<float>();
+        };
+    if (j.contains("ui2") && j["ui2"].is_object())
+    {
+        const json& u = j["ui2"];
+        layout.plateAlpha = u.value("plateAlpha", layout.plateAlpha);
+        layout.labelScale = u.value("labelScale", layout.labelScale);
+        readF2(u, "lapPlatePos", layout.lapPlatePos);
+        readF2(u, "lapPlateScale", layout.lapPlateScale);
+        readF2(u, "lapLabelPos", layout.lapLabelPos);
+        readF2(u, "speedPlatePos", layout.speedPlatePos);
+        readF2(u, "speedPlateScale", layout.speedPlateScale);
+        readF2(u, "speedUnitPos", layout.speedUnitPos);
+        readF2(u, "speedBarPos", layout.speedBarPos);
+        layout.speedBarSpacing = u.value("speedBarSpacing", layout.speedBarSpacing);
+        layout.speedBarScale = u.value("speedBarScale", layout.speedBarScale);
+        readF2(u, "rankPlatePos", layout.rankPlatePos);
+        readF2(u, "rankPlateScale", layout.rankPlateScale);
+        readF2(u, "standingsPos", layout.standingsPos);
+        layout.standingsRowSpacing = u.value("standingsRowSpacing", layout.standingsRowSpacing);
+        layout.standingsRowShift = u.value("standingsRowShift", layout.standingsRowShift);
+        readF2(u, "standingsPlateScale", layout.standingsPlateScale);
+        layout.standingsDigitScale = u.value("standingsDigitScale", layout.standingsDigitScale);
+        layout.standingsChipScale = u.value("standingsChipScale", layout.standingsChipScale);
+        layout.standingsLinkX = u.value("standingsLinkX", layout.standingsLinkX);
+        layout.standingsTextScale = u.value("standingsTextScale", layout.standingsTextScale);
+        readF2(u, "itemPos", layout.itemPos);
+        readF2(u, "itemPlateScale", layout.itemPlateScale);
+        layout.itemIconScale = u.value("itemIconScale", layout.itemIconScale);
+        layout.itemTextScale = u.value("itemTextScale", layout.itemTextScale);
+        readF2(u, "itemNoticeOffset", layout.itemNoticeOffset);
+        readF2(u, "bandPos", layout.bandPos);
+        readF2(u, "bandScale", layout.bandScale);
+        layout.bandRotationDeg = u.value("bandRotationDeg", layout.bandRotationDeg);
+        layout.resultDimAlpha = u.value("resultDimAlpha", layout.resultDimAlpha);
+        readF2(u, "resultYouOffset", layout.resultYouOffset);
+    }
+
     return layout;
 }
 
@@ -158,6 +201,40 @@ bool GameSceneUILayout::Save(const std::string& path) const
     j["resultSelect"]["posY"] = selectBasePos.y;
     j["resultSelect"]["spacing"] = selectSpacing;
     j["resultSelect"]["scale"] = selectScale;
+
+    const auto f2 = [](const DirectX::XMFLOAT2& v) { return json::array({ v.x, v.y }); };
+    json& u = j["ui2"];
+    u["plateAlpha"] = plateAlpha;
+    u["labelScale"] = labelScale;
+    u["lapPlatePos"] = f2(lapPlatePos);
+    u["lapPlateScale"] = f2(lapPlateScale);
+    u["lapLabelPos"] = f2(lapLabelPos);
+    u["speedPlatePos"] = f2(speedPlatePos);
+    u["speedPlateScale"] = f2(speedPlateScale);
+    u["speedUnitPos"] = f2(speedUnitPos);
+    u["speedBarPos"] = f2(speedBarPos);
+    u["speedBarSpacing"] = speedBarSpacing;
+    u["speedBarScale"] = speedBarScale;
+    u["rankPlatePos"] = f2(rankPlatePos);
+    u["rankPlateScale"] = f2(rankPlateScale);
+    u["standingsPos"] = f2(standingsPos);
+    u["standingsRowSpacing"] = standingsRowSpacing;
+    u["standingsRowShift"] = standingsRowShift;
+    u["standingsPlateScale"] = f2(standingsPlateScale);
+    u["standingsDigitScale"] = standingsDigitScale;
+    u["standingsChipScale"] = standingsChipScale;
+    u["standingsLinkX"] = standingsLinkX;
+    u["standingsTextScale"] = standingsTextScale;
+    u["itemPos"] = f2(itemPos);
+    u["itemPlateScale"] = f2(itemPlateScale);
+    u["itemIconScale"] = itemIconScale;
+    u["itemTextScale"] = itemTextScale;
+    u["itemNoticeOffset"] = f2(itemNoticeOffset);
+    u["bandPos"] = f2(bandPos);
+    u["bandScale"] = f2(bandScale);
+    u["bandRotationDeg"] = bandRotationDeg;
+    u["resultDimAlpha"] = resultDimAlpha;
+    u["resultYouOffset"] = f2(resultYouOffset);
 
     std::ofstream file(path);
     if (!file.is_open())

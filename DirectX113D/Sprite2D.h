@@ -53,6 +53,12 @@ public:
     // UIの中心を原点にする（回転などを画像の中心で行いたい場合に呼ぶ）
     void SetOriginCenter() { m_origin = { m_width / 2.0f, m_height / 2.0f }; }
 
+    // 原点を決める（切り取った範囲の左上からのピクセル。切り取った1マスの中心で拡大したい時に使う）
+    void SetOrigin(float x, float y) { m_origin = { x, y }; }
+
+    float GetWidth() const { return m_width; }   ///< 画像全体の幅（ピクセル）
+    float GetHeight() const { return m_height; } ///< 画像全体の高さ（ピクセル）
+
     // ==========================================
     // 切り取り機能（ゲージ表現やスプライトシート用）
     // ==========================================
