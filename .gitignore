@@ -405,3 +405,7 @@ DirectX113D/Replay/
 
 # コンパイル済みのシェーダー（ビルドで .hlsl から作る。Debug ではビルドのたびにデバッグ情報が変わるので管理しない）
 *.cso
+
+# 他の PC に渡すフォルダー（tools/make_dist.ps1 が作る）と、Linux 用サーバーの CMake のビルド先
+/dist/
+/build/

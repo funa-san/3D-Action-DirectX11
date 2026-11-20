@@ -86,7 +86,7 @@ TcpSession* UdpRelay::Authenticate(const PacketHeader& header, const char* data,
     const char* rejectReason = nullptr;
     if (owner == nullptr)                                       rejectReason = "not joined";
     else if (sessionToken != owner->GetSessionToken())          rejectReason = "wrong session token";
-    else if (owner->GetPeerIpV4() != from.sin_addr.S_un.S_addr) rejectReason = "IP address mismatch";
+    else if (owner->GetPeerIpV4() != from.sin_addr.s_addr) rejectReason = "IP address mismatch";
 
     if (rejectReason == nullptr) return owner;
 

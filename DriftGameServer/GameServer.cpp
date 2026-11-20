@@ -1,5 +1,6 @@
 ﻿#include "GameServer.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <iostream>
 #include <string>
@@ -124,13 +125,23 @@ bool GameServer::WaitForEvents(fd_set& readfds, fd_set& writefds, long waitMs) c
     FD_ZERO(&writefds);
     FD_SET(m_sockets.GetListenSocket(), &readfds);
     FD_SET(m_sockets.GetUdpSocket(), &readfds);
-    m_sessions.AddToFdSets(readfds, writefds);
+    SOCKET maxSocket = (std::max)(m_sockets.GetListenSocket(), m_sockets.GetUdpSocket());
+    m_sessions.AddToFdSets(readfds, writefds, maxSocket);
 
     // 定期処理のため、何も届かなくても一定時間で戻る
     timeval timeout = { waitMs / 1000, (waitMs % 1000) * 1000 };
-    if (select(0, &readfds, &writefds, nullptr, &timeout) == SOCKET_ERROR)
+    if (select(SocketPlatform::SelectCount(maxSocket), &readfds, &writefds, nullptr, &timeout) == SOCKET_ERROR)
     {
-        std::cout << "[Fatal Error] select failed. Error: " << WSAGetLastError() << "\n";
+        // Linux では、Ctrl+C などのシグナルで待ちが途中で起こされることがある（EINTR）。エラーではないので次のティックへ
+#ifndef _WIN32
+        if (errno == EINTR)
+        {
+            FD_ZERO(&readfds);
+            FD_ZERO(&writefds);
+            return true;
+        }
+#endif
+        std::cout << "[Fatal Error] select failed. Error: " << SocketPlatform::LastError() << "\n";
         return false;
     }
     return true;

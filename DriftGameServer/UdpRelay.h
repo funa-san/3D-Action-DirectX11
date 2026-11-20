@@ -6,7 +6,7 @@
  * 車の状態はクライアントが計算したもの（クライアント権威）なので、ありえない動きをサーバー側で検証してから他の人へ配る
  */
 #pragma once
-#include <winsock2.h>
+#include "SocketPlatform.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>

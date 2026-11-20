@@ -104,6 +104,9 @@
     <ClInclude Include="ServerSockets.h">
       <Filter>ヘッダー ファイル\Network</Filter>
     </ClInclude>
+    <ClInclude Include="SocketPlatform.h">
+      <Filter>ヘッダー ファイル\Network</Filter>
+    </ClInclude>
     <ClInclude Include="ClientSessions.h">
       <Filter>ヘッダー ファイル\Network</Filter>
     </ClInclude>

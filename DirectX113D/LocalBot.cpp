@@ -465,6 +465,7 @@ PacketCarUpdate LocalBot::BuildCarUpdate() const
 
     packet.accelInput = EncodeInputAxis(m_input.accel);
     packet.turnInput = EncodeInputAxis(m_input.turn);
+    packet.flags.isHandbrake = m_input.handbrake ? 1 : 0; // 受け手はこれで、ドリフトを同じ物理で先読みする
     packet.flags.isBoosting = m_input.boost ? 1 : 0;
     packet.flags.isSpinning = m_input.spin ? 1 : 0;
     packet.flags.isOnRoad = 1;

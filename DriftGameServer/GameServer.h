@@ -13,7 +13,7 @@
  * - ServerLogTap    : コンソールに出したログを行ごとにためる（入室した人のゲーム画面にも送る）
  */
 #pragma once
-#include <winsock2.h>
+#include "SocketPlatform.h"
 #include <cstdint>
 #include <optional>
 #include "ClientSessions.h"
@@ -62,8 +62,8 @@ private:
     // ログの横取りを一番先に作って一番後に壊すので、ほかの担当が壊れる時に出すログも元のコンソールに残る
     ServerLogTap m_logTap;                                    ///< コンソールに出したログ（クライアントにも送る）
 
-    // ソケット（Winsock）をその次に作って、その前に壊すので、接続を全部閉じてから WSACleanup される
-    ServerSockets m_sockets;                                  ///< Winsock とソケット
+    // ソケットをその次に作って、その前に壊すので、接続を全部閉じてからソケットを使い終える（Windows は WSACleanup）
+    ServerSockets m_sockets;                                  ///< 待ち受けのソケット
     ClientSessions m_sessions;                                ///< 接続中の人の一覧
     ProgressTrail m_trail;                                     ///< 中継した座標の進行度の履歴（UdpRelay が書き、各部屋の MatchController が読む）
     ReliableLinks m_reliable;                                  ///< 各クライアントとの RUDP（部屋の担当が預け、UdpRelay が送る）

@@ -177,6 +177,7 @@
     <ClInclude Include="RoomDirectory.h" />
     <ClInclude Include="RoomSelector.h" />
     <ClInclude Include="ServerSockets.h" />
+    <ClInclude Include="SocketPlatform.h" />
     <ClInclude Include="ServerLogTap.h" />
     <ClInclude Include="TcpSession.h" />
     <ClInclude Include="UdpRelay.h" />

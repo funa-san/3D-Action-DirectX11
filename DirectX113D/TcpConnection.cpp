@@ -63,7 +63,9 @@ bool TcpConnection::Connect(const std::string& ip, uint16_t port)
 
     // 接続の結果を select で最大 CONNECT_TIMEOUT_MS だけ待つ
     // この間はゲームループが止まる（オンラインのボタンを押した時の1回だけなので許容している）
-    constexpr long CONNECT_TIMEOUT_MS = 1000;
+    // 1秒だと、インターネット越しで最初の接続要求が1回落ちただけで失敗する（OS が送り直すのは約1秒後）。
+    // WSL の中のサーバーへの最初の接続でも1秒を超えた。送り直しが1回間に合う長さにする
+    constexpr long CONNECT_TIMEOUT_MS = 3000;
 
     fd_set writeSet;
     FD_ZERO(&writeSet);
