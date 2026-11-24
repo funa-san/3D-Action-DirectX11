@@ -38,14 +38,6 @@ GameSceneUILayout GameSceneUILayout::LoadOrDefault(const std::string& path)
         layout.lapMaxOffset.y = j["lap"].value("maxOffsetY", layout.lapMaxOffset.y);
     }
 
-    if (j.contains("speed"))
-    {
-        layout.speedPos.x = j["speed"].value("posX", layout.speedPos.x);
-        layout.speedPos.y = j["speed"].value("posY", layout.speedPos.y);
-        layout.speedScale = j["speed"].value("scale", layout.speedScale);
-        layout.speedSpacing = j["speed"].value("spacing", layout.speedSpacing);
-    }
-
     if (j.contains("rank"))
     {
         layout.rankPos.x = j["rank"].value("posX", layout.rankPos.x);
@@ -115,12 +107,14 @@ GameSceneUILayout GameSceneUILayout::LoadOrDefault(const std::string& path)
         readF2(u, "lapPlatePos", layout.lapPlatePos);
         readF2(u, "lapPlateScale", layout.lapPlateScale);
         readF2(u, "lapLabelPos", layout.lapLabelPos);
-        readF2(u, "speedPlatePos", layout.speedPlatePos);
-        readF2(u, "speedPlateScale", layout.speedPlateScale);
-        readF2(u, "speedUnitPos", layout.speedUnitPos);
-        readF2(u, "speedBarPos", layout.speedBarPos);
-        layout.speedBarSpacing = u.value("speedBarSpacing", layout.speedBarSpacing);
-        layout.speedBarScale = u.value("speedBarScale", layout.speedBarScale);
+        readF2(u, "meterPos", layout.meterPos);
+        layout.meterScale = u.value("meterScale", layout.meterScale);
+        readF2(u, "meterDigitOffset", layout.meterDigitOffset);
+        layout.meterDigitScale = u.value("meterDigitScale", layout.meterDigitScale);
+        layout.meterDigitAdvance = u.value("meterDigitAdvance", layout.meterDigitAdvance);
+        readF2(u, "meterUnitOffset", layout.meterUnitOffset);
+        layout.meterUnitScale = u.value("meterUnitScale", layout.meterUnitScale);
+        layout.meterNeedleSmoothSec = u.value("meterNeedleSmoothSec", layout.meterNeedleSmoothSec);
         readF2(u, "rankPlatePos", layout.rankPlatePos);
         readF2(u, "rankPlateScale", layout.rankPlateScale);
         readF2(u, "standingsPos", layout.standingsPos);
@@ -160,10 +154,6 @@ bool GameSceneUILayout::Save(const std::string& path) const
     j["lap"]["maxOffsetX"] = lapMaxOffset.x;
     j["lap"]["maxOffsetY"] = lapMaxOffset.y;
 
-    j["speed"]["posX"] = speedPos.x;
-    j["speed"]["posY"] = speedPos.y;
-    j["speed"]["scale"] = speedScale;
-    j["speed"]["spacing"] = speedSpacing;
 
     j["rank"]["posX"] = rankPos.x;
     j["rank"]["posY"] = rankPos.y;
@@ -211,12 +201,14 @@ bool GameSceneUILayout::Save(const std::string& path) const
     u["lapPlatePos"] = f2(lapPlatePos);
     u["lapPlateScale"] = f2(lapPlateScale);
     u["lapLabelPos"] = f2(lapLabelPos);
-    u["speedPlatePos"] = f2(speedPlatePos);
-    u["speedPlateScale"] = f2(speedPlateScale);
-    u["speedUnitPos"] = f2(speedUnitPos);
-    u["speedBarPos"] = f2(speedBarPos);
-    u["speedBarSpacing"] = speedBarSpacing;
-    u["speedBarScale"] = speedBarScale;
+    u["meterPos"] = f2(meterPos);
+    u["meterScale"] = meterScale;
+    u["meterDigitOffset"] = f2(meterDigitOffset);
+    u["meterDigitScale"] = meterDigitScale;
+    u["meterDigitAdvance"] = meterDigitAdvance;
+    u["meterUnitOffset"] = f2(meterUnitOffset);
+    u["meterUnitScale"] = meterUnitScale;
+    u["meterNeedleSmoothSec"] = meterNeedleSmoothSec;
     u["rankPlatePos"] = f2(rankPlatePos);
     u["rankPlateScale"] = f2(rankPlateScale);
     u["standingsPos"] = f2(standingsPos);

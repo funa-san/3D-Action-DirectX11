@@ -18,10 +18,16 @@ struct GameSceneUILayout
     DirectX::XMFLOAT2 lapSlashOffset = { 150.0f, 0.0f }; ///< 「/」のズレ
     DirectX::XMFLOAT2 lapMaxOffset = { 240.0f, 0.0f };   ///< 「3」のズレ
 
-    // --- スピードメーター ---
-    DirectX::XMFLOAT2 speedPos = { 1000.0f, 300.0f };
-    float speedScale = 0.3f;
-    float speedSpacing = 70.0f;
+    // --- スピードメーター（右下の丸いメーター） ---
+    // 中身の位置と大きさは、文字盤の画像（512px）の上での値。meterScale を変えると全体が一緒に伸び縮みする
+    DirectX::XMFLOAT2 meterPos = { 1140.0f, 578.0f };      ///< メーターの中心（画面）
+    float meterScale = 0.55f;                              ///< 文字盤と針の拡大率（0.55 で円の直径が約 250px）
+    DirectX::XMFLOAT2 meterDigitOffset = { 0.0f, 78.0f };  ///< 数字の中心（文字盤の中心から。文字盤の上の px）
+    float meterDigitScale = 0.5f;                          ///< 数字の大きさ（文字盤に対して）
+    float meterDigitAdvance = 0.7f;                        ///< 数字の間隔（数字1マスの幅に対する割合）
+    DirectX::XMFLOAT2 meterUnitOffset = { 0.0f, 122.0f };  ///< 「km/h」の中心（文字盤の中心から。文字盤の上の px）
+    float meterUnitScale = 0.32f;                          ///< 「km/h」の大きさ（文字盤に対して）
+    float meterNeedleSmoothSec = 0.06f;                    ///< 針が速さに追いつくまでの時間（大きいほどゆったり）
 
     // --- 順位表示 ---
     DirectX::XMFLOAT2 rankPos = { 1100.0f, 50.0f };
@@ -68,13 +74,6 @@ struct GameSceneUILayout
     DirectX::XMFLOAT2 lapPlatePos = { 1024.0f, 22.0f };         ///< 周回の板（左上の角）
     DirectX::XMFLOAT2 lapPlateScale = { 0.46f, 0.6f };
     DirectX::XMFLOAT2 lapLabelPos = { 1012.0f, 31.0f };         ///< 「LAP」
-
-    DirectX::XMFLOAT2 speedPlatePos = { 973.0f, 618.0f };      ///< 速度の板（右下の角まで）
-    DirectX::XMFLOAT2 speedPlateScale = { 0.6f, 0.4f };
-    DirectX::XMFLOAT2 speedUnitPos = { 1112.0f, 650.0f };      ///< 「km/h」
-    DirectX::XMFLOAT2 speedBarPos = { 1010.0f, 697.0f };        ///< 目盛りの左端
-    float speedBarSpacing = 17.0f;                             ///< 目盛りの間隔
-    float speedBarScale = 0.4f;                                ///< 目盛り1つの大きさ
 
     DirectX::XMFLOAT2 rankPlatePos = { 1090.0f, 262.0f };      ///< 順位の板（右端まで）
     DirectX::XMFLOAT2 rankPlateScale = { 0.37f, 0.46f };

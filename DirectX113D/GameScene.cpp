@@ -604,8 +604,8 @@ void GameScene::UpdateCameraAndUI()
         float vz = m_carController->GetVelocityZ();
         float speedMagnitude = std::hypot(vx, vz);
         float calculatedSpeed = MAX_SPEED_KMH * (1.0f - std::exp(-speedMagnitude * ACCELERATION_CURVE));
-        int speedKmH = std::clamp(static_cast<int>(calculatedSpeed), 0, static_cast<int>(MAX_SPEED_KMH));
-        m_gameUI->UpdateSpeed(speedKmH);
+        // 小数のまま渡す（整数にすると、針が 1km/h ごとにカクカク動く）
+        m_gameUI->UpdateSpeed(std::clamp(calculatedSpeed, 0.0f, MAX_SPEED_KMH));
 
         // ラップカウンター（最初の周が0の場合は1周目として表示する）
         auto& raceData = m_carController->GetRaceData();

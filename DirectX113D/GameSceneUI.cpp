@@ -17,9 +17,13 @@ namespace
     constexpr Rgb INK_COLOR = { 0.04f, 0.05f, 0.06f };   // 白い板の上の文字
     constexpr Rgb SPEED_HOT = { 0.85f, 0.15f, 0.17f };   // 速度の目盛りの上の方（赤）
 
-    constexpr int SPEED_SEGMENTS = 12;        ///< 速度の目盛りの数
-    constexpr int SPEED_HOT_SEGMENTS = 2;     ///< 上から何個を赤にするか
-    constexpr float SPEED_MAX_KMH = 220.0f;   ///< 目盛りがいっぱいになる速さ（UpdateSpeed の上限と同じ）
+    // スピードメーターの画像から測った角度（画面の右を 0°、時計回りが +。画像を描き直したらここも測り直す）
+    constexpr float SPEED_MAX_KMH = 220.0f;       ///< 文字盤のいちばん上の目盛り（UpdateSpeed の上限と同じ）
+    constexpr float METER_ZERO_DEG = 45.0f;       ///< 0 km/h の目盛り（右下）
+    constexpr float METER_SWEEP_DEG = 270.0f;     ///< 0 から 220 km/h までに回る角度（時計回り。20km/h ごとに約 24.5°）
+    constexpr float NEEDLE_IMAGE_DEG = 35.94f;    ///< 針の画像がそのままで指している向き
+    constexpr float METER_RED_ZONE_KMH = 180.0f;  ///< 文字盤の赤い帯が始まる速さ（数字もここから赤くする）
+    constexpr Rgb METER_RED = { 1.0f, 0.16f, 0.16f }; ///< 文字盤の赤（180〜220 の数字）に合わせた赤
 }
 
 
@@ -69,8 +73,13 @@ void GameSceneUI::Init(ID3D11Device* device)
     m_bandSprite = std::make_unique<Sprite2D>();
     m_bandSprite->Load(device, "Asset/Texture/UI2/ui2_band.png");
     m_bandSprite->SetOriginCenter(); // 中心で傾ける
-    m_segSprite = std::make_unique<Sprite2D>();
-    m_segSprite->Load(device, "Asset/Texture/UI2/ui2_seg.png");
+    // 丸いスピードメーター。元の 1024px を 512px に縮めてある（SpriteBatch はミップマップ無しで縮めると細い目盛りがちらつくため）
+    m_meterDialSprite = std::make_unique<Sprite2D>();
+    m_meterDialSprite->Load(device, "Asset/Texture/UI2/ui2_meter_dial.png");
+    m_meterDialSprite->SetOriginCenter();
+    m_meterNeedleSprite = std::make_unique<Sprite2D>();
+    m_meterNeedleSprite->Load(device, "Asset/Texture/UI2/ui2_meter_needle.png");
+    m_meterNeedleSprite->SetOriginCenter(); // 針の軸は画像の真ん中
     m_labelSprite = std::make_unique<Sprite2D>();
     m_labelSprite->Load(device, "Asset/Texture/UI2/ui2_labels.png");
     m_whiteSprite = std::make_unique<Sprite2D>();
@@ -107,11 +116,21 @@ void GameSceneUI::Update(float dt)
         m_testGoalTimer -= dt;
         if (m_testGoalTimer <= 0.0f) m_isTestGoalPlaying = false;
     }
+
+    // 針は今の速さへ指数的に近づける（フレームの長さが変わっても同じ速さで追いつく）。
+    // 速さは 1 フレームごとに細かく揺れるので、そのまま針に出すと震えて見える
+    const float target = m_isMeterPreview ? m_meterPreviewKmH : m_targetSpeedKmH;
+    const float smoothSec = m_layout.meterNeedleSmoothSec;
+    const float follow = (smoothSec > 0.0f) ? 1.0f - std::exp(-dt / smoothSec) : 1.0f;
+    m_meterSpeedKmH += (target - m_meterSpeedKmH) * follow;
+
+    // 数字も針と同じ値から出す（針と数字が食い違わないように）
+    m_currentSpeedKmH = std::clamp(static_cast<int>(std::lround(m_meterSpeedKmH)), 0, static_cast<int>(SPEED_MAX_KMH));
 }
 
-void GameSceneUI::UpdateSpeed(int speedKmH)
+void GameSceneUI::UpdateSpeed(float speedKmH)
 {
-    m_currentSpeedKmH = std::clamp(speedKmH, 0, 220);
+    m_targetSpeedKmH = std::clamp(speedKmH, 0.0f, SPEED_MAX_KMH);
 }
 
 void GameSceneUI::UpdateLap(int currentLap)
@@ -272,14 +291,14 @@ void GameSceneUI::SetTimeUV(Sprite2D* sprite, char character)
 
 void GameSceneUI::Draw(int state)
 {
-    // スピードメーターはカウントダウン(1)～レース中(3)のみ表示
-    bool showSpeed = (state >= 1 && state <= 3);
+    // スピードメーターはカウントダウン(1)～レース中(3)のみ表示（エディタのプレビュー中はいつでも）
+    bool showSpeed = (state >= 1 && state <= 3) || m_isMeterPreview;
 
     // ラップと順位はカウントダウン(1)～ゴール直後(4)まで表示
     bool showRankAndLap = (state >= 1 && state <= 4);
 
-    // --- スピードメーターの描画（板・数字・km/h・目盛り） ---
-    if (m_speedSprite && showSpeed)
+    // --- スピードメーターの描画（文字盤・数字・km/h・針） ---
+    if (m_speedSprite && m_meterDialSprite && m_meterNeedleSprite && showSpeed)
     {
         DrawSpeed();
     }
@@ -737,42 +756,54 @@ void GameSceneUI::UpdateItem(bool isVisible, const ItemView& item)
 
 void GameSceneUI::DrawSpeed()
 {
-    // 右下の角まで届く板
-    DrawTinted(m_plateLeftSprite.get(), m_layout.speedPlatePos.x, m_layout.speedPlatePos.y,
-        m_layout.speedPlateScale.x, m_layout.speedPlateScale.y, PLATE_COLOR.r, PLATE_COLOR.g, PLATE_COLOR.b, m_layout.plateAlpha);
+    const float cx = m_layout.meterPos.x;
+    const float cy = m_layout.meterPos.y;
+    const float meterS = m_layout.meterScale;
 
-    // 数字（前と同じく、同じ画像を3回、位置とUVを変えながら使い回す）
-    m_speedSprite->SetScale(m_layout.speedScale, m_layout.speedScale);
-    m_speedSprite->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
-    const int digits[3] = { (m_currentSpeedKmH / 100) % 10, (m_currentSpeedKmH / 10) % 10, m_currentSpeedKmH % 10 };
+    // 1. 文字盤（原点は画像の中心）
+    m_meterDialSprite->SetRotation(0.0f);
+    DrawTinted(m_meterDialSprite.get(), cx, cy, meterS, meterS, 1.0f, 1.0f, 1.0f, 1.0f);
+
+    // 2. 真ん中の下の数字。いつも3桁分の場所を取り、上の桁の 0 は薄く出す
+    //    （桁が増えるたびに数字が横へずれると、走っている間に目で追えないため）
+    const bool isRedZone = (m_meterSpeedKmH >= METER_RED_ZONE_KMH);
+    const Rgb digitColor = isRedZone ? METER_RED : Rgb{ 1.0f, 1.0f, 1.0f };
+    const float digitS = meterS * m_layout.meterDigitScale;
+    const float cellW = (m_speedSprite->GetWidth() / 10.0f) * digitS; // 速度の数字は横に10マス
+    const float cellH = m_speedSprite->GetHeight() * digitS;
+    const float advance = cellW * m_layout.meterDigitAdvance;
+    const float digitsW = advance * 2.0f + cellW;
+    const float digitsLeft = cx + m_layout.meterDigitOffset.x * meterS - digitsW * 0.5f;
+    const float digitsTop = cy + m_layout.meterDigitOffset.y * meterS - cellH * 0.5f;
+
+    const int speed = m_currentSpeedKmH;
+    const int digits[3] = { (speed / 100) % 10, (speed / 10) % 10, speed % 10 };
     for (int i = 0; i < 3; ++i)
     {
-        m_speedSprite->SetPos(m_layout.speedPos.x + (i * m_layout.speedSpacing), m_layout.speedPos.y);
+        const bool isLeadingZero = (i == 0 && speed < 100) || (i == 1 && speed < 10);
         SetSpeedUV(m_speedSprite.get(), digits[i]);
-        m_speedSprite->Draw();
+        DrawTinted(m_speedSprite.get(), digitsLeft + i * advance, digitsTop, digitS, digitS,
+            digitColor.r, digitColor.g, digitColor.b, isLeadingZero ? 0.15f : 1.0f);
     }
 
-    DrawLabel(Label::KmH, m_layout.speedUnitPos.x, m_layout.speedUnitPos.y, 1.0f, 1.0f, 1.0f, 0.6f);
-
-    // 斜めの目盛り：速さの分だけ白く、上の2つは赤
-    const int lit = static_cast<int>(std::round(static_cast<float>(m_currentSpeedKmH) / SPEED_MAX_KMH * SPEED_SEGMENTS));
-    for (int i = 0; i < SPEED_SEGMENTS; ++i)
+    // 3. 「km/h」（文字盤にあった灰色の字は、数字と重なるので画像から消して、ここで数字の下に描く）
+    if (m_labelSprite)
     {
-        const float x = m_layout.speedBarPos.x + i * m_layout.speedBarSpacing;
-        const float s = m_layout.speedBarScale;
-        if (i >= lit)
-        {
-            DrawTinted(m_segSprite.get(), x, m_layout.speedBarPos.y, s, s, 1.0f, 1.0f, 1.0f, 0.14f);
-        }
-        else if (i >= SPEED_SEGMENTS - SPEED_HOT_SEGMENTS)
-        {
-            DrawTinted(m_segSprite.get(), x, m_layout.speedBarPos.y, s, s, SPEED_HOT.r, SPEED_HOT.g, SPEED_HOT.b, 1.0f);
-        }
-        else
-        {
-            DrawTinted(m_segSprite.get(), x, m_layout.speedBarPos.y, s, s, 1.0f, 1.0f, 1.0f, 1.0f);
-        }
+        const float unitS = meterS * m_layout.meterUnitScale;
+        const float rowW = m_labelSprite->GetWidth() * unitS;
+        const float rowH = (m_labelSprite->GetHeight() / 3.0f) * unitS; // 縦に3つ（LAP / km/h / YOU）の1段
+        m_labelSprite->SetVerticalFrame(static_cast<int>(Label::KmH), 3);
+        DrawTinted(m_labelSprite.get(),
+            cx + m_layout.meterUnitOffset.x * meterS - rowW * 0.5f,
+            cy + m_layout.meterUnitOffset.y * meterS - rowH * 0.5f,
+            unitS, unitS, 1.0f, 1.0f, 1.0f, 0.6f);
     }
+
+    // 4. 針（いちばん上。0km/h の目盛りから時計回りに回す。画像の針はもともと少し傾いているので、その分を引く）
+    const float rate = std::clamp(m_meterSpeedKmH / SPEED_MAX_KMH, 0.0f, 1.0f);
+    const float needleDeg = METER_ZERO_DEG + rate * METER_SWEEP_DEG - NEEDLE_IMAGE_DEG;
+    m_meterNeedleSprite->SetRotation(DirectX::XMConvertToRadians(needleDeg));
+    DrawTinted(m_meterNeedleSprite.get(), cx, cy, meterS, meterS, 1.0f, 1.0f, 1.0f, 1.0f);
 }
 
 void GameSceneUI::DrawStandings()

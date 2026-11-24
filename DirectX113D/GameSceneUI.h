@@ -77,7 +77,8 @@ private:
     std::unique_ptr<Sprite2D> m_plateSprite;     // 両側が斜めの板（順位表の行・周回）
     std::unique_ptr<Sprite2D> m_plateLeftSprite; // 左だけ斜めの板（画面の右端に付ける）
     std::unique_ptr<Sprite2D> m_bandSprite;      // カウントダウンとゴールの帯
-    std::unique_ptr<Sprite2D> m_segSprite;       // 速度の目盛り1つ
+    std::unique_ptr<Sprite2D> m_meterDialSprite;   // スピードメーターの文字盤（目盛りと数字。中央の「km/h」は消してある）
+    std::unique_ptr<Sprite2D> m_meterNeedleSprite; // スピードメーターの針（画像の中心が回る軸）
     std::unique_ptr<Sprite2D> m_labelSprite;     // LAP / km/h / YOU（縦に3つ）
     std::unique_ptr<Sprite2D> m_whiteSprite;     // 画面を暗くする白い四角
     std::unique_ptr<Sprite2D> m_itemIconSprite;  // アイテムの枠・？・ダッシュの印（横に3つ）
@@ -88,7 +89,11 @@ private:
     enum class Label { Lap = 1, KmH = 2, You = 3 };
 
     // 描画用の状態を保持する変数
-    int m_currentSpeedKmH = 0;
+    int m_currentSpeedKmH = 0;        ///< 数字に出す速さ（針と同じ値を丸めたもの）
+    float m_targetSpeedKmH = 0.0f;    ///< 車の今の速さ（UpdateSpeed で受け取る）
+    float m_meterSpeedKmH = 0.0f;     ///< 針が指している速さ（目標へなめらかに追いかける）
+    bool m_isMeterPreview = false;    ///< エディタのプレビュー中か（レース外でもメーターを出す）
+    float m_meterPreviewKmH = 120.0f; ///< プレビューの速さ
     int m_currentLap = 1;
 
     // 順位表（左上）：前から順に、何Pか（0〜3）。自分の何Pか（-1 なら分からない）
@@ -161,7 +166,7 @@ private:
     /// @brief 小さな文字（LAP / km/h / YOU）を描く
     void DrawLabel(Label label, float x, float y, float r, float g, float b, float a);
 
-    /// @brief 速度の板・数字・目盛り
+    /// @brief 右下の丸いスピードメーター（文字盤・数字・km/h・針）
     void DrawSpeed();
 
     /// @brief 左上の順位表（2人以上いる時だけ）
@@ -206,9 +211,9 @@ public:
 
     /**
      * @brief プレイヤーの速度をもとにスピードメーターの表示を更新する
-     * @param speedKmH 現在の時速
+     * @param speedKmH 現在の時速（小数のまま渡すと、針が 1km/h ごとに段々にならない）
      */
-    void UpdateSpeed(int speedKmH);
+    void UpdateSpeed(float speedKmH);
 
     /**
      * @brief プレイヤーの周回数をもとにラップカウンターの表示を更新する
@@ -299,4 +304,7 @@ public:
     void StartGoalPreview();
     void ToggleRankingPreview();
     bool IsRankingPreviewActive() const { return m_isTestRankingPlaying; }
+    bool IsMeterPreviewActive() const { return m_isMeterPreview; }
+    void SetMeterPreviewActive(bool isActive) { m_isMeterPreview = isActive; }
+    float& MeterPreviewSpeed() { return m_meterPreviewKmH; }
 };

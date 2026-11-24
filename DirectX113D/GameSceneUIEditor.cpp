@@ -25,9 +25,26 @@ void GameSceneUIEditor::Draw(GameSceneUI& ui)
 
     if (ImGui::CollapsingHeader("スピードメーター", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        ImGui::DragFloat2("位置##Speed", &layout.speedPos.x, 1.0f);
-        ImGui::DragFloat("拡大率##Speed", &layout.speedScale, 0.01f);
-        ImGui::DragFloat("数字の間隔##Speed", &layout.speedSpacing, 1.0f);
+        ImGui::DragFloat2("中心##Meter", &layout.meterPos.x, 1.0f);
+        ImGui::DragFloat("拡大率##Meter", &layout.meterScale, 0.005f, 0.1f, 2.0f);
+        ImGui::TextDisabled("下の位置と大きさは文字盤の上での値（拡大率と一緒に伸び縮みする）");
+        ImGui::DragFloat2("数字の位置##Meter", &layout.meterDigitOffset.x, 0.5f);
+        ImGui::DragFloat("数字の大きさ##Meter", &layout.meterDigitScale, 0.005f, 0.05f, 2.0f);
+        ImGui::DragFloat("数字の間隔##Meter", &layout.meterDigitAdvance, 0.005f, 0.3f, 1.5f);
+        ImGui::DragFloat2("「km/h」の位置##Meter", &layout.meterUnitOffset.x, 0.5f);
+        ImGui::DragFloat("「km/h」の大きさ##Meter", &layout.meterUnitScale, 0.005f, 0.05f, 2.0f);
+        ImGui::DragFloat("針が追いつく時間（秒）##Meter", &layout.meterNeedleSmoothSec, 0.005f, 0.0f, 0.5f);
+
+        // レース外でも見た目を合わせられるように、好きな速さで出す
+        bool isPreviewing = ui.IsMeterPreviewActive();
+        if (ImGui::Checkbox("プレビュー（レース外でも出す）##Meter", &isPreviewing))
+        {
+            ui.SetMeterPreviewActive(isPreviewing);
+        }
+        if (isPreviewing)
+        {
+            ImGui::SliderFloat("プレビューの速さ##Meter", &ui.MeterPreviewSpeed(), 0.0f, 220.0f, "%.0f km/h");
+        }
     }
 
     if (ImGui::CollapsingHeader("順位表示", ImGuiTreeNodeFlags_DefaultOpen))
@@ -114,14 +131,6 @@ void GameSceneUIEditor::Draw(GameSceneUI& ui)
         ImGui::DragFloat2("位置##LapPlate", &layout.lapPlatePos.x, 1.0f);
         ImGui::DragFloat2("大きさ##LapPlate", &layout.lapPlateScale.x, 0.01f);
         ImGui::DragFloat2("「LAP」の位置##LapPlate", &layout.lapLabelPos.x, 1.0f);
-
-        ImGui::SeparatorText("速度の板と目盛り");
-        ImGui::DragFloat2("位置##SpeedPlate", &layout.speedPlatePos.x, 1.0f);
-        ImGui::DragFloat2("大きさ##SpeedPlate", &layout.speedPlateScale.x, 0.01f);
-        ImGui::DragFloat2("「km/h」の位置##SpeedPlate", &layout.speedUnitPos.x, 1.0f);
-        ImGui::DragFloat2("目盛りの位置##SpeedPlate", &layout.speedBarPos.x, 1.0f);
-        ImGui::DragFloat("目盛りの間隔##SpeedPlate", &layout.speedBarSpacing, 0.5f);
-        ImGui::DragFloat("目盛りの大きさ##SpeedPlate", &layout.speedBarScale, 0.01f);
 
         ImGui::SeparatorText("順位の板");
         ImGui::DragFloat2("位置##RankPlate", &layout.rankPlatePos.x, 1.0f);
