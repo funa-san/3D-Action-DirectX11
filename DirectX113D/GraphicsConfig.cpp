@@ -60,11 +60,15 @@ void GraphicsConfig::Load(const std::string& path)
             if (p.contains("contrast"))            s.contrast = p["contrast"].get<float>();
             if (p.contains("speedBlurScale"))      s.speedBlurScale = p["speedBlurScale"].get<float>();
             if (p.contains("blurInnerRadius"))     s.blurInnerRadius = p["blurInnerRadius"].get<float>();
+            if (p.contains("blurOuterRadius"))     s.blurOuterRadius = p["blurOuterRadius"].get<float>();
             if (p.contains("chromaticAberration")) s.chromaticAberration = p["chromaticAberration"].get<float>();
             if (p.contains("speedBlurStart"))      s.speedBlurStart = p["speedBlurStart"].get<float>();
             if (p.contains("speedBlurCurve"))      s.speedBlurCurve = p["speedBlurCurve"].get<float>();
             if (p.contains("boostBlur"))           s.boostBlur = p["boostBlur"].get<float>();
             if (p.contains("boostChromatic"))      s.boostChromatic = p["boostChromatic"].get<float>();
+            if (p.contains("speedLineStrength"))   s.speedLineStrength = p["speedLineStrength"].get<float>();
+            if (p.contains("boostSpeedLines"))     s.boostSpeedLines = p["boostSpeedLines"].get<float>();
+            if (p.contains("speedLineDensity"))    s.speedLineDensity = p["speedLineDensity"].get<float>();
             if (p.contains("gradeStrength"))       s.gradeStrength = p["gradeStrength"].get<float>();
         }
 
@@ -145,12 +149,16 @@ bool GraphicsConfig::Save(const std::string& path)
             { "contrast",            p.contrast },
             { "speedBlurScale",      p.speedBlurScale },
             { "blurInnerRadius",     p.blurInnerRadius },
+            { "blurOuterRadius",     p.blurOuterRadius },
             { "chromaticAberration", p.chromaticAberration },
             { "gradeStrength",       p.gradeStrength },
             { "speedBlurStart",      p.speedBlurStart },
             { "speedBlurCurve",      p.speedBlurCurve },
             { "boostBlur",           p.boostBlur },
             { "boostChromatic",      p.boostChromatic },
+            { "speedLineStrength",   p.speedLineStrength },
+            { "boostSpeedLines",     p.boostSpeedLines },
+            { "speedLineDensity",    p.speedLineDensity },
         };
     }
 

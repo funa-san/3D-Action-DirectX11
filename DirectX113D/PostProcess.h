@@ -10,6 +10,7 @@
 #include <d3d11.h>
 #include <DirectXMath.h>
 #include <wrl/client.h>
+#include <chrono>
 
 #include "ScreenLayout.h"
 
@@ -32,6 +33,7 @@ public:
         float contrast = 1.05f;            ///< コントラスト
         float speedBlurScale = 1.0f;       ///< 速度連動ラジアルブラーの最大量
         float blurInnerRadius = 0.35f;     ///< この半径の内側は効果を掛けない（中央を鮮明に保つ）
+        float blurOuterRadius = 1.0f;      ///< この半径でブラーが最大になる（内側との差が大きいほど境目がなだらか。1で画面の隅）
         float chromaticAberration = 0.40f; ///< 色収差の強さ（0で無効）
         float gradeStrength = 0.20f;       ///< カラーグレードの適用量（0で無効）
 
@@ -42,6 +44,11 @@ public:
         // ---- ダッシュ（アイテム）中に足す ----
         float boostBlur = 0.0f;            ///< ダッシュ中に足す放射ブラー
         float boostChromatic = 0.0f;       ///< ダッシュ中に足す色収差
+
+        // ---- 加速線（外側から中心へ向かう細い線）----
+        float speedLineStrength = 0.12f;   ///< 最高速の時の加速線の濃さ（ブラーと同じ「効き始める速さ・カーブ」に従う。0で出ない）
+        float boostSpeedLines = 0.20f;     ///< ダッシュ中に足す加速線の濃さ
+        float speedLineDensity = 0.30f;    ///< 加速線の数の割合（0〜1。1で72本すべて）
     };
 
 private:
@@ -77,6 +84,11 @@ private:
         float chromaticAberration = 0.0f;
         float gradeStrength = 0.0f;
         float blurInnerRadius = 0.0f;
+
+        float blurOuterRadius = 1.0f;
+        float speedLines = 0.0f;
+        float speedLineDensity = 0.0f;
+        float time = 0.0f;
     };
 
     static_assert(sizeof(PostProcessBufferData) % 16 == 0, "PostProcessBufferData must be 16-byte aligned.");
@@ -99,6 +111,9 @@ private:
     ScratchTarget m_bloomB;
 
     Settings m_settings;
+
+    // 加速線を出し直すための時計（Init した時から数える）
+    std::chrono::steady_clock::time_point m_startTime = std::chrono::steady_clock::now();
 
     // シーンが毎フレーム設定する速度（0.0:停止 ～ 1.0:最高速）
     // フレーム先頭で0に戻るため、設定しないシーンでは自動的に無効になる

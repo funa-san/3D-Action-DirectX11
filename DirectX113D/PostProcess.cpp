@@ -118,6 +118,8 @@ bool PostProcess::Init(ID3D11Device* device, UINT width, UINT height)
     cbDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
     if (FAILED(device->CreateBuffer(&cbDesc, nullptr, m_pConstantBuffer.GetAddressOf()))) return false;
 
+    m_startTime = std::chrono::steady_clock::now();
+
     // --- ブルーム用の縮小バッファ ---
     m_bloomWidth = width / BLOOM_DOWNSCALE;
     m_bloomHeight = height / BLOOM_DOWNSCALE;
@@ -155,6 +157,15 @@ void PostProcess::UpdateConstantBuffer(ID3D11DeviceContext* context, const XMFLO
 
     data.gradeStrength = m_settings.gradeStrength;
     data.blurInnerRadius = m_settings.blurInnerRadius;
+    data.blurOuterRadius = m_settings.blurOuterRadius;
+
+    // 加速線もブラーと同じ速さのカーブで出し、ダッシュ中は足す（止まっている時は完全にゼロ）
+    data.speedLines = m_settings.speedLineStrength * speed + boost * m_settings.boostSpeedLines;
+    data.speedLineDensity = std::clamp(m_settings.speedLineDensity, 0.0f, 1.0f);
+
+    // float の精度が落ちないよう1時間で巻き戻す（線を出し直すタイミングに使うだけなので、戻っても目立たない）
+    const float elapsed = std::chrono::duration<float>(std::chrono::steady_clock::now() - m_startTime).count();
+    data.time = std::fmod(elapsed, 3600.0f);
 
     context->UpdateSubresource(m_pConstantBuffer.Get(), 0, nullptr, &data, 0, 0);
 }
@@ -285,9 +296,12 @@ void PostProcess::DrawDebugGUI()
     ImGui::SeparatorText("加速時の演出");
     ImGui::SliderFloat("放射ブラーの強さ", &m_settings.speedBlurScale, 0.0f, 3.0f);
     ImGui::SliderFloat("ブラーなしの中心", &m_settings.blurInnerRadius, 0.0f, 0.9f);
+    ImGui::SliderFloat("ブラーが最大になる半径", &m_settings.blurOuterRadius, 0.1f, 1.5f);
     ImGui::SliderFloat("色収差の強さ", &m_settings.chromaticAberration, 0.0f, 3.0f);
     ImGui::SliderFloat("効き始める速さ", &m_settings.speedBlurStart, 0.0f, 0.95f);
     ImGui::SliderFloat("立ち上がりのカーブ", &m_settings.speedBlurCurve, 0.2f, 4.0f);
+    ImGui::SliderFloat("加速線の濃さ", &m_settings.speedLineStrength, 0.0f, 1.0f);
+    ImGui::SliderFloat("加速線の数", &m_settings.speedLineDensity, 0.0f, 1.0f);
 
     // 実際に効いている量を確認できるようにする
     ImGui::Text("今の速度（演出の量）: %.2f", m_speedNormalized);
@@ -296,6 +310,7 @@ void PostProcess::DrawDebugGUI()
     ImGui::SeparatorText("ダッシュ（アイテム）の演出");
     ImGui::SliderFloat("足す放射ブラー", &m_settings.boostBlur, 0.0f, 3.0f);
     ImGui::SliderFloat("足す色収差", &m_settings.boostChromatic, 0.0f, 3.0f);
+    ImGui::SliderFloat("足す加速線", &m_settings.boostSpeedLines, 0.0f, 1.0f);
     ImGui::Text("今のダッシュの効き: %.2f", m_boostAmount);
     ImGui::SliderFloat("プレビュー用のダッシュ", &m_debugBoostOverride, 0.0f, 1.0f);
 
