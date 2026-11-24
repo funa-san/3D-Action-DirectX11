@@ -63,6 +63,9 @@ bool PrintSummary(const std::vector<std::unique_ptr<BotClient>>& bots, const Bot
 
     LatencySamples allRtt;
     LatencySamples allAge;
+    LatencySamples allItemResult;
+    int itemClaims = 0, itemUnanswered = 0;
+    uint64_t reliableFirstSends = 0, reliableResends = 0;
     uint64_t sent = 0, dropped = 0, received = 0, missing = 0, reordered = 0;
     int failures = 0;
     int incompleteBots = 0;
@@ -84,6 +87,11 @@ bool PrintSummary(const std::vector<std::unique_ptr<BotClient>>& bots, const Bot
 
         allRtt.Append(r.rttMs);
         allAge.Append(r.stateAgeMs);
+        allItemResult.Append(r.itemResultMs);
+        itemClaims += r.itemClaims;
+        itemUnanswered += r.itemUnanswered;
+        reliableFirstSends += bots[i]->GetReliableStats().firstSends;
+        reliableResends += bots[i]->GetReliableStats().resends;
         sent += r.carUpdatesSent;
         dropped += r.carUpdatesDropped;
         received += r.carUpdatesReceived;
@@ -103,6 +111,19 @@ bool PrintSummary(const std::vector<std::unique_ptr<BotClient>>& bots, const Bot
         static_cast<unsigned long long>(sent), static_cast<unsigned long long>(dropped), Percent(dropped, sent + dropped),
         static_cast<unsigned long long>(received), static_cast<unsigned long long>(missing), Percent(missing, received + missing),
         static_cast<unsigned long long>(reordered));
+    // RUDP と TCP を比べる数字。送り方はサーバーの起動引数で決まり、全員同じ（入室許可で伝わる）
+    const bool isRudp = !bots.empty() && bots.front()->GetItemTransport() == ItemTransport::Rudp;
+    std::printf("Item result (ms) [%s]  mean %.1f, p50 %d, p95 %d, p99 %d, max %d, over 250 ms %zu  (%zu of %d claims answered, %d unanswered; time from claim to that box's result, incl. the 100 ms window)\n",
+        isRudp ? "RUDP" : "TCP",
+        allItemResult.Mean(), allItemResult.Percentile(0.5), allItemResult.Percentile(0.95), allItemResult.Percentile(0.99),
+        allItemResult.Max(), allItemResult.CountAbove(250),
+        allItemResult.GetCount(), itemClaims, itemUnanswered);
+    if (isRudp)
+    {
+        std::printf("RUDP (clients)  first sends %llu, resends %llu (%.1f%%)\n",
+            static_cast<unsigned long long>(reliableFirstSends), static_cast<unsigned long long>(reliableResends),
+            Percent(reliableResends, reliableFirstSends));
+    }
     std::printf("Results agree   %s\n", mismatches == 0 ? "yes" : "NO");
 
     const bool passed = (failures == 0 && incompleteBots == 0 && mismatches == 0);

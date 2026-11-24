@@ -40,6 +40,8 @@ struct BotReport
     int itemClaims = 0;   ///< アイテムの箱を請求した数
     int itemWins = 0;     ///< 自分が取ったと決まった数
     int itemRejected = 0; ///< 受け付けられなかった数（その時刻の位置が確かめられなかった・遠かった）
+    LatencySamples itemResultMs; ///< 箱を請求してから、その箱の結果が届くまで（RUDP と TCP を比べる数字。サーバーの取り合いの窓 100ms も入る）
+    int itemUnanswered = 0;      ///< 請求したのに、次のレースが始まるまで結果が届かなかった数
 
     std::string failure;  ///< 失敗した理由（空なら失敗していない）
 };
@@ -73,6 +75,8 @@ public:
     uint8_t GetClientId() const { return m_connection.GetMyClientId(); }                   ///< サーバーが決めた ID
     uint8_t GetRoomId() const { return m_roomId; }                                         ///< 入った部屋（まだなら NO_ROOM）
     const BotReport& GetReport() const { return m_report; }                                ///< 計測結果
+    ItemTransport GetItemTransport() const { return m_connection.GetItemTransport(); }     ///< アイテムの知らせの送り方（サーバーが決めた）
+    const ReliableChannelStats& GetReliableStats() const { return m_connection.GetReliableChannel().GetStats(); } ///< RUDP の記録
 
 private:
     /// @brief 試合の流れのどこにいるか
@@ -126,6 +130,8 @@ private:
     uint32_t m_resultAtMs = 0;       ///< 結果が届いた時刻
 
     std::unordered_map<uint8_t, uint32_t> m_lastSequence; ///< 送り主ごとの、最後に届いた連番
+    std::unordered_map<uint8_t, uint32_t> m_claimSentMs;  ///< 結果を待っている請求（箱の番号 → 送った時刻）
+    std::unordered_map<uint8_t, uint32_t> m_boxRespawnServerMs; ///< 取られたと分かっている箱が戻る時刻（サーバー時計。本物の画面ではその間 箱が消えているので、請求しない）
 
     // ---- 受信 ----
     void ReceiveTcp(uint32_t nowMs);

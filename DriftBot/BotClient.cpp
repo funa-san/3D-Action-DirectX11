@@ -212,6 +212,17 @@ void BotClient::HandleTcpPacket(const std::vector<char>& packet, uint32_t nowMs)
         // 「誰も取っていない」は、受け付けられなかった請求の本人にだけ届く
         if (result.winnerId == GetClientId())        ++m_report.itemWins;
         else if (result.winnerId == NO_ITEM_WINNER)  ++m_report.itemRejected;
+
+        // 誰かが取った箱は、戻るまで消えている（サーバーは消えている箱への請求に返事をしないので、測る数字にも入れない）
+        if (result.winnerId != NO_ITEM_WINNER) m_boxRespawnServerMs[result.boxId] = result.respawnServerMs;
+
+        // 自分が請求した箱なら、請求してから結果が分かるまでの時間を記録する（誰が取ったかは問わない）
+        const auto pending = m_claimSentMs.find(result.boxId);
+        if (pending != m_claimSentMs.end())
+        {
+            m_report.itemResultMs.Add(static_cast<int32_t>(nowMs - pending->second));
+            m_claimSentMs.erase(pending);
+        }
         break;
     }
 
@@ -309,6 +320,11 @@ void BotClient::BeginRace(uint32_t nowMs)
 
     m_lastSendMs = nowMs - 1000; // GO の瞬間の位置をすぐ送る
     m_link.Clear();
+
+    // 前のレースで結果が届かなかった請求は、届かなかったと数えて捨てる（次のレースの結果と取り違えない）
+    m_report.itemUnanswered += static_cast<int>(m_claimSentMs.size());
+    m_claimSentMs.clear();
+    m_boxRespawnServerMs.clear(); // レースの始めは全部の箱がある
     Log("Race " + std::to_string(m_report.racesCompleted + 1) + ": GO.");
 }
 
@@ -436,12 +452,18 @@ void BotClient::ClaimItemsPassed(float previousProgress, uint32_t nowMs)
         // 箱の場所を通り過ぎた回数が増えたら、その瞬間に触った
         if (std::floor(m_progress - box.lapPoint) <= std::floor(previousProgress - box.lapPoint)) continue;
 
+        // 取られて消えている箱は請求しない（本物のゲームと同じ）
+        const auto taken = m_boxRespawnServerMs.find(static_cast<uint8_t>(boxId));
+        if (taken != m_boxRespawnServerMs.end() &&
+            static_cast<int32_t>(m_connection.GetClock().ToServerMs(nowMs) - taken->second) < 0) continue;
+
         // サーバーが決めた方法（ふだんは RUDP、比べる時は TCP）で送る
         m_connection.SendItemMessage(PacketItemClaim{
             MakeHeader<PacketItemClaim>(PacketType::ItemClaim, GetClientId()),
             static_cast<uint8_t>(boxId),
             m_connection.GetClock().ToServerMs(nowMs) });
         ++m_report.itemClaims;
+        m_claimSentMs.try_emplace(static_cast<uint8_t>(boxId), nowMs); // 前の請求の結果を待っている間は、最初の時刻のまま測る
     }
 }
 

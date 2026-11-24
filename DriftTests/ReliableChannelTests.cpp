@@ -10,8 +10,12 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iomanip>
 #include <map>
 #include <random>
+#include <sstream>
 #include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -83,6 +87,93 @@ namespace ReliableChannelTests
         std::mt19937 m_random;
         std::vector<OnWire> m_onWire;
     };
+
+    /// @brief 「届いたら渡す（RUDP）」と「順番を待つ（TCP の考え方）」の比較結果
+    struct OrderComparison
+    {
+        double unorderedAvgMs = 0.0; ///< 届いたら渡す：送ってから渡すまでの平均
+        uint32_t unorderedP95Ms = 0;
+        uint32_t unorderedMaxMs = 0;
+        double orderedAvgMs = 0.0;   ///< 順番を待つ：同じく平均
+        uint32_t orderedP95Ms = 0;
+        uint32_t orderedMaxMs = 0;
+        uint32_t blockedCount = 0;   ///< 順番を待ったせいで遅れた知らせ（自分は落ちていないのに、前のものに待たされた）
+        uint64_t resends = 0;        ///< 送り直した回数
+    };
+
+    constexpr uint32_t COMPARE_MESSAGE_COUNT = 300;
+
+    /**
+     * @brief 同じ線・同じ送り直しの規則のまま、受け手が順番を待つか待たないかだけを変えて、送ってから渡すまでの時間を比べる
+     * @param oneWayMs 片道の遅れ
+     * @param lossRate 行きも帰りも、この割合で落ちる
+     * @param intervalMs 知らせを送る間隔
+     * @param seed 乱数の種（同じなら毎回同じ結果）
+     */
+    OrderComparison CompareWithOrdered(uint32_t oneWayMs, double lossRate, uint32_t intervalMs, uint32_t seed)
+    {
+        ReliableChannel a;
+        ReliableChannel b;
+        LossyLine aToB(oneWayMs, lossRate, seed);
+        LossyLine bToA(oneWayMs, lossRate, seed + 1);
+        std::vector<Outgoing> out;
+
+        std::vector<uint32_t> sentMs(COMPARE_MESSAGE_COUNT, 0);
+        std::vector<uint32_t> arrivedMs(COMPARE_MESSAGE_COUNT, UINT32_MAX);
+        uint32_t queued = 0;
+        const uint32_t endMs = COMPARE_MESSAGE_COUNT * intervalMs + 30000; // 最後の知らせを送ってから、送り直しが終わるまで十分に待つ
+
+        for (uint32_t now = 0; now < endMs; ++now)
+        {
+            if (queued < COMPARE_MESSAGE_COUNT && now % intervalMs == 0)
+            {
+                sentMs[queued] = now;
+                const std::vector<char> message = MakeMessage(queued++);
+                a.Queue(message.data(), message.size());
+            }
+
+            for (const Outgoing& datagram : aToB.TakeArrived(now))
+            {
+                if (Receive(b, datagram, now)) arrivedMs[ReadMessageId(datagram)] = now;
+            }
+            for (const Outgoing& datagram : bToA.TakeArrived(now))
+            {
+                Receive(a, datagram, now);
+            }
+
+            a.CollectOutgoing(now, out);
+            aToB.Send(out, now);
+            b.CollectOutgoing(now, out);
+            bToA.Send(out, now);
+        }
+
+        // 順番を待つ場合：その知らせより前のものが全部そろうまで渡せない
+        std::vector<uint32_t> unordered, ordered;
+        uint32_t allArrivedMs = 0;
+        OrderComparison result;
+        for (uint32_t i = 0; i < COMPARE_MESSAGE_COUNT; ++i)
+        {
+            Assert::AreNotEqual(UINT32_MAX, arrivedMs[i], L"すべて届く");
+            allArrivedMs = (std::max)(allArrivedMs, arrivedMs[i]);
+            unordered.push_back(arrivedMs[i] - sentMs[i]);
+            ordered.push_back(allArrivedMs - sentMs[i]);
+            if (ordered.back() > unordered.back()) ++result.blockedCount;
+        }
+
+        auto summarize = [](std::vector<uint32_t> values, double& avg, uint32_t& p95, uint32_t& max)
+            {
+                double total = 0.0;
+                for (uint32_t v : values) total += v;
+                avg = total / static_cast<double>(values.size());
+                std::sort(values.begin(), values.end());
+                p95 = values[(std::min)(values.size() - 1, values.size() * 95 / 100)];
+                max = values.back();
+            };
+        summarize(unordered, result.unorderedAvgMs, result.unorderedP95Ms, result.unorderedMaxMs);
+        summarize(ordered, result.orderedAvgMs, result.orderedP95Ms, result.orderedMaxMs);
+        result.resends = a.GetStats().resends;
+        return result;
+    }
 
     TEST_CLASS(BasicTests)
     {
@@ -321,69 +412,69 @@ namespace ReliableChannelTests
 
         TEST_METHOD(CompareWithWaitingForOrder)
         {
-            // 同じ線・同じ送り直しの規則のまま、受け手が「順番を待つ（TCP の考え方）」か「届いたら渡す（RUDP）」かだけを変えて、
-            // 送ってから渡すまでの時間を比べる。片道 50ms・ロス 5%・知らせは 100ms おき（アイテムの知らせくらいの頻度）
-            ReliableChannel a;
-            ReliableChannel b;
-            LossyLine aToB(50, 0.05, 21);
-            LossyLine bToA(50, 0.05, 22);
-            std::vector<Outgoing> out;
-
-            constexpr uint32_t MESSAGE_COUNT = 300;
-            std::vector<uint32_t> sentMs(MESSAGE_COUNT, 0);
-            std::vector<uint32_t> arrivedMs(MESSAGE_COUNT, UINT32_MAX);
-            uint32_t queued = 0;
-
-            for (uint32_t now = 0; now < 60000; ++now)
-            {
-                if (queued < MESSAGE_COUNT && now % 100 == 0)
-                {
-                    sentMs[queued] = now;
-                    const std::vector<char> message = MakeMessage(queued++);
-                    a.Queue(message.data(), message.size());
-                }
-
-                for (const Outgoing& datagram : aToB.TakeArrived(now))
-                {
-                    if (Receive(b, datagram, now)) arrivedMs[ReadMessageId(datagram)] = now;
-                }
-                for (const Outgoing& datagram : bToA.TakeArrived(now))
-                {
-                    Receive(a, datagram, now);
-                }
-
-                a.CollectOutgoing(now, out);
-                aToB.Send(out, now);
-                b.CollectOutgoing(now, out);
-                bToA.Send(out, now);
-            }
-
-            // 順番を待つ場合：その知らせより前のものが全部そろうまで渡せない
-            double unorderedTotal = 0.0, orderedTotal = 0.0;
-            uint32_t unorderedMax = 0, orderedMax = 0, blockedCount = 0;
-            uint32_t allArrivedMs = 0;
-            for (uint32_t i = 0; i < MESSAGE_COUNT; ++i)
-            {
-                Assert::AreNotEqual(UINT32_MAX, arrivedMs[i]);
-                allArrivedMs = (std::max)(allArrivedMs, arrivedMs[i]);
-
-                const uint32_t unordered = arrivedMs[i] - sentMs[i];
-                const uint32_t ordered = allArrivedMs - sentMs[i];
-                unorderedTotal += unordered;
-                orderedTotal += ordered;
-                unorderedMax = (std::max)(unorderedMax, unordered);
-                orderedMax = (std::max)(orderedMax, ordered);
-                if (ordered > unordered) ++blockedCount;
-            }
+            // 片道 50ms・ロス 5%・知らせは 100ms おき（アイテムの知らせくらいの頻度）
+            const OrderComparison r = CompareWithOrdered(50, 0.05, 100, 21);
 
             char text[256];
             std::snprintf(text, sizeof(text),
                 "片道50ms・ロス5%%・%u個: 届いたら渡す 平均%.1fms 最大%ums / 順番を待つ 平均%.1fms 最大%ums（前の知らせに待たされた: %u個）\n",
-                MESSAGE_COUNT, unorderedTotal / MESSAGE_COUNT, unorderedMax, orderedTotal / MESSAGE_COUNT, orderedMax, blockedCount);
+                COMPARE_MESSAGE_COUNT, r.unorderedAvgMs, r.unorderedMaxMs, r.orderedAvgMs, r.orderedMaxMs, r.blockedCount);
             Logger::WriteMessage(text);
 
-            Assert::IsTrue(unorderedTotal <= orderedTotal);
-            Assert::IsTrue(blockedCount > 0, L"順番を待つと、落ちていない知らせまで待たされることがある");
+            Assert::IsTrue(r.unorderedAvgMs <= r.orderedAvgMs);
+            Assert::IsTrue(r.blockedCount > 0, L"順番を待つと、落ちていない知らせまで待たされることがある");
+        }
+
+        TEST_METHOD(SweepLossAndWriteCsv)
+        {
+            // ロス率と遅れと知らせの間隔を変えて同じ比較をし、ReliableSweep.csv に書く（資料のグラフ用）。
+            // 送り直しの規則は両方とも RUDP のもの（RTT×1.5、最小 50ms）。本物の TCP は送り直しの待ちが最小 200ms（Linux）〜300ms（Windows）と長いので、
+            // ここでの「順番を待つ」は TCP より有利な模型。本物の TCP との比較は DriftBot と netem で取る（RUDP_DESIGN.md）
+            constexpr uint32_t ONE_WAY_MS[] = { 25, 50, 100 };
+            constexpr double LOSS_RATES[] = { 0.0, 0.01, 0.02, 0.05, 0.10, 0.20 };
+            constexpr uint32_t INTERVALS_MS[] = { 100, 500 };
+
+            const std::filesystem::path path = std::filesystem::absolute("ReliableSweep.csv");
+            std::ofstream csv(path);
+            Assert::IsTrue(csv.is_open(), L"ReliableSweep.csv を書けない");
+            csv << "one_way_ms,loss_pct,interval_ms,messages,unordered_avg_ms,unordered_p95_ms,unordered_max_ms,"
+                   "ordered_avg_ms,ordered_p95_ms,ordered_max_ms,blocked,resends\n";
+            csv << std::fixed << std::setprecision(1);
+
+            std::ostringstream log;
+            log << std::fixed << std::setprecision(1);
+            log << "片道 / ロス% / 間隔 : 届いたら渡す 平均・p95 / 順番を待つ 平均・p95 / 待たされた数\n";
+
+            uint32_t seed = 100;
+            for (const uint32_t oneWayMs : ONE_WAY_MS)
+            {
+                for (const double loss : LOSS_RATES)
+                {
+                    for (const uint32_t intervalMs : INTERVALS_MS)
+                    {
+                        const OrderComparison r = CompareWithOrdered(oneWayMs, loss, intervalMs, seed);
+                        seed += 2;
+
+                        csv << oneWayMs << ',' << loss * 100.0 << ',' << intervalMs << ',' << COMPARE_MESSAGE_COUNT << ','
+                            << r.unorderedAvgMs << ',' << r.unorderedP95Ms << ',' << r.unorderedMaxMs << ','
+                            << r.orderedAvgMs << ',' << r.orderedP95Ms << ',' << r.orderedMaxMs << ','
+                            << r.blockedCount << ',' << r.resends << '\n';
+                        log << oneWayMs << "ms / " << loss * 100.0 << "% / " << intervalMs << "ms : "
+                            << r.unorderedAvgMs << "・" << r.unorderedP95Ms << " / "
+                            << r.orderedAvgMs << "・" << r.orderedP95Ms << " / " << r.blockedCount << '\n';
+
+                        // 届いたら渡す方が、順番を待つ方より遅くなることはない
+                        Assert::IsTrue(r.unorderedAvgMs <= r.orderedAvgMs);
+                        Assert::IsTrue(r.unorderedP95Ms <= r.orderedP95Ms);
+                        // ロスが無ければ、待たされる知らせも無い
+                        if (loss == 0.0) Assert::AreEqual(0u, r.blockedCount, L"ロスなしなら順番待ちは起きない");
+                    }
+                }
+            }
+            csv.close();
+
+            Logger::WriteMessage(log.str().c_str());
+            Logger::WriteMessage(("CSV: " + path.string() + "\n").c_str());
         }
     };
 
