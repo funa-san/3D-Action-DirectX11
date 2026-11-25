@@ -3,6 +3,7 @@
 #include "Spline.h"
 #include "RoadMeshGenerator.h"
 #include "Model.h"
+#include "IRaceCourse.h"
 
 #include <vector>
 #include <memory>
@@ -16,7 +17,7 @@ struct SpawnPoint
     float rotY = 0.0f; // スタート時の車の向き
 };
 
-class StageManager {
+class StageManager : public IRaceCourse {
 private:
     std::string m_configPath;
     std::vector<std::unique_ptr<StageObject>> m_tiles;
@@ -65,10 +66,15 @@ public:
     float GetRaceProgress(DirectX::XMFLOAT3 pos, int hintIndex = -1, int searchRange = 5) const;
 
     // 自動運転AIのために、指定したインデックスのコース中心座標を取得する
-    DirectX::XMFLOAT3 GetCenterPoint(int index) const;
+    DirectX::XMFLOAT3 GetCenterPoint(int index) const override;
 
-    int GetGoalLineIndex() const { return m_goalLineIndex; }
-    int GetTotalPointsCount() const { return static_cast<int>(m_roadGenerator.GetCenterPoints().size()); }
+    int GetGoalLineIndex() const override { return m_goalLineIndex; }
+    int GetTotalPointsCount() const override { return static_cast<int>(m_roadGenerator.GetCenterPoints().size()); }
+
+    // ---- IRaceCourse（周回とゴールの判定に使う形。探す範囲はいつもの既定値） ----
+    float FindProgress(const DirectX::XMFLOAT3& pos, int hintIndex) const override { return GetRaceProgress(pos, hintIndex); }
+    int FindClosestPoint(const DirectX::XMFLOAT3& pos, int hintIndex) const override { return GetClosestPointIndex(pos, hintIndex); }
+    bool CheckOnRoad(const DirectX::XMFLOAT3& pos) override { return IsOnRoad(pos); }
 
    // ステージ編集用の操作API（StageEditorUIから使用する）
    /**

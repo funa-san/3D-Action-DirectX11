@@ -725,6 +725,12 @@
     <ClInclude Include="IRaceVehicle.h">
       <Filter>ヘッダー ファイル\Race</Filter>
     </ClInclude>
+    <ClInclude Include="IRaceCar.h">
+      <Filter>ヘッダー ファイル\Race</Filter>
+    </ClInclude>
+    <ClInclude Include="IRaceCourse.h">
+      <Filter>ヘッダー ファイル\Race</Filter>
+    </ClInclude>
     <ClInclude Include="GameSceneUI.h">
       <Filter>ヘッダー ファイル\UI</Filter>
     </ClInclude>

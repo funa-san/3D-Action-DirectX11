@@ -96,6 +96,7 @@
     <ClCompile Include="CarInputTests.cpp" />
     <ClCompile Include="MenuCursorInputTests.cpp" />
     <ClCompile Include="StartCountdownTests.cpp" />
+    <ClCompile Include="RaceManagerTests.cpp" />
     <ClCompile Include="ProgressTrailTests.cpp" />
     <ClCompile Include="RoomSelectorTests.cpp" />
   </ItemGroup>
@@ -116,12 +117,15 @@
     <ClCompile Include="..\DirectX113D\ICarInput.cpp" />
     <ClCompile Include="..\DirectX113D\MenuCursorInput.cpp" />
     <ClCompile Include="..\DirectX113D\StartCountdown.cpp" />
+    <ClCompile Include="..\DirectX113D\RaceManager.cpp" />
+    <ClCompile Include="..\DirectX113D\RaceData.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="TestHelpers.h" />
     <ClInclude Include="FakeRaceNetwork.h" />
     <ClInclude Include="FakeInputDevice.h" />
     <ClInclude Include="FakeClock.h" />
+    <ClInclude Include="FakeRaceCourse.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

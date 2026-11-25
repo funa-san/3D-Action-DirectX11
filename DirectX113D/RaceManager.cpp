@@ -1,28 +1,26 @@
 ﻿#include "RaceManager.h"
-#include "CarController.h"
-#include "StageManager.h"
-#include "TransformData.h"
+#include "IRaceCourse.h"
+#include "IRaceCar.h"
 #include "IRaceVehicle.h"
 
 #include <algorithm>
 #include <utility>
 
-void RaceManager::Init(StageManager* stageManager, CarController* carController, TransformData* allOffset, RaceSlotFinder findRaceSlot)
+void RaceManager::Init(IRaceCourse* course, IRaceCar* car, RaceSlotFinder findRaceSlot)
 {
-    m_pStageManager = stageManager;
-    m_carController = carController;
-    m_pAllOffset = allOffset;
+    m_course = course;
+    m_car = car;
     m_findRaceSlot = std::move(findRaceSlot);
 }
 
 float RaceManager::GetRelativeProgress(const DirectX::XMFLOAT3& bumperPos, int hintIdx) const
 {
-    if (!m_pStageManager) return 0.0f;
+    if (!m_course) return 0.0f;
 
-    const int maxIdx = m_pStageManager->GetTotalPointsCount();
-    const float goalIdx = static_cast<float>(m_pStageManager->GetGoalLineIndex());
+    const int maxIdx = m_course->GetTotalPointsCount();
+    const float goalIdx = static_cast<float>(m_course->GetGoalLineIndex());
 
-    float relProg = m_pStageManager->GetRaceProgress(bumperPos, hintIdx) - goalIdx;
+    float relProg = m_course->FindProgress(bumperPos, hintIdx) - goalIdx;
     if (relProg < 0.0f) relProg += static_cast<float>(maxIdx);
     if (relProg >= static_cast<float>(maxIdx)) relProg -= static_cast<float>(maxIdx);
     return relProg;
@@ -30,20 +28,20 @@ float RaceManager::GetRelativeProgress(const DirectX::XMFLOAT3& bumperPos, int h
 
 void RaceManager::Update(const RaceJudgeInput& input)
 {
-    if (!m_pStageManager || !m_carController || !m_pAllOffset) return;
+    if (!m_course || !m_car) return;
 
-    RaceData& raceData = m_carController->GetRaceData();
+    RaceData& raceData = m_car->GetRaceData();
     const float dt = input.dt;
 
-    const DirectX::XMFLOAT3 carPos = { m_pAllOffset->posX, m_pAllOffset->posY, m_pAllOffset->posZ };
-    const DirectX::XMFLOAT3 frontBumperPos = m_carController->GetFrontBumperPos();
-    const DirectX::XMFLOAT3 oldBumperPos = m_carController->GetOldBumperPos();
-    const uint32_t posTimeMs = m_carController->GetPhysicsTimeMs();
+    const DirectX::XMFLOAT3 carPos = m_car->GetPosition();
+    const DirectX::XMFLOAT3 frontBumperPos = m_car->GetFrontBumperPos();
+    const DirectX::XMFLOAT3 oldBumperPos = m_car->GetOldBumperPos();
+    const uint32_t posTimeMs = m_car->GetPhysicsTimeMs();
 
-    m_carController->SetIsOnRoad(m_pStageManager->IsOnRoad(carPos));
+    m_car->SetIsOnRoad(m_course->CheckOnRoad(carPos));
 
-    const int goalIdx = m_pStageManager->GetGoalLineIndex();
-    const int maxIdx = m_pStageManager->GetTotalPointsCount();
+    const int goalIdx = m_course->GetGoalLineIndex();
+    const int maxIdx = m_course->GetTotalPointsCount();
     const int currentIdx = raceData.GetCurrentPointIndex();
 
     const float oldProg = GetRelativeProgress(oldBumperPos, currentIdx);
@@ -53,7 +51,7 @@ void RaceManager::Update(const RaceJudgeInput& input)
     const bool isCrossingForward = (oldProg > maxIdx * 0.8f && newProg < maxIdx * 0.2f);
     const bool isCrossingBackward = (oldProg < maxIdx * 0.2f && newProg > maxIdx * 0.8f);
 
-    const int closestIdx = m_pStageManager->GetClosestPointIndex(frontBumperPos, currentIdx);
+    const int closestIdx = m_course->FindClosestPoint(frontBumperPos, currentIdx);
     raceData.SetCurrentPointIndex(closestIdx);
     raceData.UpdateLap(isCrossingForward, isCrossingBackward, newProg, closestIdx, goalIdx, maxIdx, dt);
 
@@ -65,8 +63,8 @@ void RaceManager::Update(const RaceJudgeInput& input)
 
     DetectLocalFinish(isCrossingForward, oldProg, newProg, maxIdx, posTimeMs);
 
-    m_carController->SetOldPos(carPos);
-    m_carController->SetOldBumperPos(frontBumperPos);
+    m_car->SetOldPos(carPos);
+    m_car->SetOldBumperPos(frontBumperPos);
     m_oldPosTimeMs = posTimeMs;
 
     if (m_currentState != RaceState::WaitSync && m_currentState != RaceState::Ranking)
@@ -97,16 +95,16 @@ void RaceManager::Update(const RaceJudgeInput& input)
 
 DirectX::XMFLOAT2 RaceManager::GetAutoDriveTarget() const
 {
-    if (!m_pStageManager || !m_carController) return { 0.0f, 0.0f };
+    if (!m_course || !m_car) return { 0.0f, 0.0f };
 
-    const int targetIdx = m_carController->GetRaceData().GetCurrentPointIndex() + AUTO_DRIVE_LOOKAHEAD_POINTS;
-    const DirectX::XMFLOAT3 targetPos = m_pStageManager->GetCenterPoint(targetIdx);
+    const int targetIdx = m_car->GetRaceData().GetCurrentPointIndex() + AUTO_DRIVE_LOOKAHEAD_POINTS;
+    const DirectX::XMFLOAT3 targetPos = m_course->GetCenterPoint(targetIdx);
     return { targetPos.x, targetPos.z };
 }
 
 void RaceManager::DetectLocalFinish(bool isCrossingForward, float oldProg, float newProg, int maxIdx, uint32_t posTimeMs)
 {
-    RaceData& raceData = m_carController->GetRaceData();
+    RaceData& raceData = m_car->GetRaceData();
 
     if (!isCrossingForward || raceData.IsFinished() || !m_hasRaceStart) return;
     if (m_currentState != RaceState::Racing && m_currentState != RaceState::Finished) return;
@@ -142,15 +140,14 @@ bool RaceManager::ConsumeGoalEvent()
 
 bool RaceManager::GetIsOnRoad() const
 {
-    if (!m_pStageManager || !m_pAllOffset) return true;
+    if (!m_course || !m_car) return true;
 
-    const DirectX::XMFLOAT3 carPos = { m_pAllOffset->posX, m_pAllOffset->posY, m_pAllOffset->posZ };
-    return m_pStageManager->IsOnRoad(carPos);
+    return m_course->CheckOnRoad(m_car->GetPosition());
 }
 
 void RaceManager::CalculateRankings(std::span<const IRaceVehicle* const> others)
 {
-    RaceData& raceData = m_carController->GetRaceData();
+    RaceData& raceData = m_car->GetRaceData();
 
     // ゴールしたら順位を固定する
     if (raceData.IsRankLocked()) return;
@@ -160,7 +157,7 @@ void RaceManager::CalculateRankings(std::span<const IRaceVehicle* const> others)
         return;
     }
 
-    raceData.SetCurrentRank(CalculateRank(*m_carController, others));
+    raceData.SetCurrentRank(CalculateRank(*m_car, others));
 }
 
 int RaceManager::CalculateRank(const IRaceVehicle& self, std::span<const IRaceVehicle* const> others)
@@ -199,7 +196,7 @@ void RaceManager::UpdateOnlineFinish(const RaceJudgeInput& input)
 
 void RaceManager::UpdateOfflineFinish(float dt)
 {
-    if (!m_carController->GetRaceData().IsFinished()) return;
+    if (!m_car->GetRaceData().IsFinished()) return;
 
     if (m_currentState == RaceState::Racing)
     {
@@ -251,7 +248,7 @@ void RaceManager::EnterRanking()
 
 bool RaceManager::IsAnyoneFinished(std::span<const IRaceVehicle* const> others) const
 {
-    if (m_carController->IsFinished()) return true;
+    if (m_car->IsFinished()) return true;
 
     return std::any_of(others.begin(), others.end(),
         [](const IRaceVehicle* car) { return car->IsFinished(); });

@@ -5,7 +5,7 @@
 #include "TransformData.h"
 #include "RaceData.h"
 #include "ICarInput.h"
-#include "IRaceVehicle.h"
+#include "IRaceCar.h"
 #include "CarPhysics.h"
 
 #include <memory>
@@ -21,7 +21,7 @@
  * 音は CarSoundComponent が、このクラスの状態を読んで鳴らす。
  * 物理は固定間隔（FixedUpdate）で進め、描く姿勢は直前のステップとの間を補間して渡す。
  */
-class CarController : public Component, public ICarMotionSource, public IRaceVehicle
+class CarController : public Component, public ICarMotionSource, public IRaceCar
 {
 private:
     // 多段ヒット防止の残り無敵時間
@@ -79,8 +79,8 @@ public:
         m_inputStrategy = std::move(strategy);
     }
 
-    RaceData& GetRaceData() { return m_raceData; }
-    const RaceData& GetRaceData() const { return m_raceData; }
+    RaceData& GetRaceData() override { return m_raceData; }
+    const RaceData& GetRaceData() const override { return m_raceData; }
 
     /**
      * @brief 入力と物理を1ステップ進める（固定間隔で呼ばれる）
@@ -105,7 +105,7 @@ public:
     void SaveConfig() { if (m_physics) m_physics->SaveConfig("Asset/Config/car_physics.json"); }
     void LoadConfig() { if (m_physics) m_physics->LoadConfig("Asset/Config/car_physics.json"); }
 
-    void SetIsOnRoad(bool flag) { m_isOnRoad = flag; }
+    void SetIsOnRoad(bool flag) override { m_isOnRoad = flag; }
 
     bool IsInvincible() const { return m_hitCooldown > 0.0f; }
 
@@ -124,18 +124,24 @@ public:
         if (m_pAllOffset) { m_pAllOffset->posX += shiftX; m_pAllOffset->posZ += shiftZ; }
     }
 
-    void SetOldPos(DirectX::XMFLOAT3 pos) { m_oldPos = pos; }
+    void SetOldPos(DirectX::XMFLOAT3 pos) override { m_oldPos = pos; }
     DirectX::XMFLOAT3 GetOldPos() const { return m_oldPos; }
-    void SetOldBumperPos(DirectX::XMFLOAT3 pos) { m_oldBumperPos = pos; }
-    DirectX::XMFLOAT3 GetOldBumperPos() const { return m_oldBumperPos; }
+    void SetOldBumperPos(DirectX::XMFLOAT3 pos) override { m_oldBumperPos = pos; }
+    DirectX::XMFLOAT3 GetOldBumperPos() const override { return m_oldBumperPos; }
 
     /// @brief フロントバンパーの位置（ゴールラインの判定に使う）
-    DirectX::XMFLOAT3 GetFrontBumperPos() const;
+    DirectX::XMFLOAT3 GetFrontBumperPos() const override;
+
+    /// @brief 車の中心（物理が動かす姿勢の位置。道路の上かを調べるのに使う）
+    DirectX::XMFLOAT3 GetPosition() const override
+    {
+        return m_pAllOffset ? DirectX::XMFLOAT3{ m_pAllOffset->posX, m_pAllOffset->posY, m_pAllOffset->posZ } : DirectX::XMFLOAT3{ 0.0f, 0.0f, 0.0f };
+    }
 
     /// @brief 今の位置を計算した時刻
-    uint32_t GetPhysicsTimeMs() const { return m_physicsTimeMs; }
+    uint32_t GetPhysicsTimeMs() const override { return m_physicsTimeMs; }
 
-    // --- IRaceVehicle の実装 ---
+    // --- IRaceVehicle の実装（IRaceCar の元） ---
     float GetRaceProgress() const override { return m_raceData.GetTotalProgress(); } ///< スタートからの進行度
     uint8_t GetId() const override { return m_clientId; }                            ///< 自分のID
     bool IsFinished() const override { return m_raceData.IsFinished(); }             ///< 完走したか

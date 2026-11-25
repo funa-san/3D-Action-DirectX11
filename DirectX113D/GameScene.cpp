@@ -169,7 +169,7 @@ void GameScene::InitPlayer()
     m_carController->SetOldBumperPos(m_carController->GetFrontBumperPos());
 
     // レースの判定は物理側の姿勢で行う。サーバーの着順を何Pで出すかは、開始時点の並びから求める
-    m_raceManager.Init(&m_stageManager, m_carController, &m_allOffset,
+    m_raceManager.Init(&m_stageManager, m_carController,
         [network = &RaceNetwork()](uint8_t clientId) { return network->GetRaceSlot(clientId); });
 }
 

@@ -3,7 +3,8 @@
  * @brief レースのルール（周回・ゴール・順位）を管理する
  * @details
  * 演出とは切り離し、判定だけを行う。オンラインの着順はサーバーの結果に従う。
- * 通信の窓口は知らない。他車とサーバーの結果は、シーンが集めて RaceJudgeInput で渡す
+ * 通信の窓口は知らない。他車とサーバーの結果は、シーンが集めて RaceJudgeInput で渡す。
+ * コースと自車も、具体的なクラス（StageManager・CarController）ではなく IRaceCourse・IRaceCar だけを知る（偽物を渡してテストできる）
  */
 #pragma once
 #include <memory>
@@ -15,10 +16,9 @@
 #include "RaceRules.h"
 #include "RaceResult.h"
 
-class CarController;
+class IRaceCar;
 class IRaceVehicle;
-class StageManager;
-struct TransformData;
+class IRaceCourse;
 
 /// @brief レースの進行状態
 enum class RaceState
@@ -52,12 +52,11 @@ public:
 
     /**
      * @brief 初期化する
-     * @param stageManager コース
-     * @param carController 自車
-     * @param allOffset 自車のワールド姿勢
+     * @param course コースの形（StageManager。テストでは偽物のコース）
+     * @param car 自車（CarController。テストでは偽物の車）
      * @param findRaceSlot サーバーの着順を何Pで表示するのに使う（ソロでは使わない）
      */
-    void Init(StageManager* stageManager, CarController* carController, TransformData* allOffset, RaceSlotFinder findRaceSlot);
+    void Init(IRaceCourse* course, IRaceCar* car, RaceSlotFinder findRaceSlot);
 
     /**
      * @brief 周回・ゴール・順位を1フレーム分更新する
@@ -109,9 +108,8 @@ private:
     static constexpr float RANKING_DISPLAY_SEC = 10.0f; ///< 結果を表示する時間
     static constexpr int AUTO_DRIVE_LOOKAHEAD_POINTS = 8; ///< 自動で走る時に、今いるポイントの何個先を目指すか
 
-    StageManager* m_pStageManager = nullptr;
-    CarController* m_carController = nullptr; ///< 自車を動かす部品（持ち主は自車の GameObject）
-    TransformData* m_pAllOffset = nullptr;
+    IRaceCourse* m_course = nullptr; ///< コースの形（持ち主はシーン）
+    IRaceCar* m_car = nullptr;       ///< 自車（持ち主は自車の GameObject）
     RaceSlotFinder m_findRaceSlot;            ///< IDから何Pかを求める
 
     RaceState m_currentState = RaceState::WaitSync;

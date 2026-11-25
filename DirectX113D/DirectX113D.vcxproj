@@ -192,6 +192,8 @@
     <ClInclude Include="MenuCursorInput.h" />
     <ClInclude Include="InspectionCamera.h" />
     <ClInclude Include="IRaceVehicle.h" />
+    <ClInclude Include="IRaceCar.h" />
+    <ClInclude Include="IRaceCourse.h" />
     <ClInclude Include="ItemBoxField.h" />
     <ClInclude Include="OilSpots.h" />
     <ClInclude Include="OilRenderer.h" />
