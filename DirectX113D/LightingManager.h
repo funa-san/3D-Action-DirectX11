@@ -9,6 +9,7 @@
 #include <d3d11.h>
 #include <DirectXMath.h>
 #include <wrl/client.h>
+#include <string>
 
  /**
   * @brief PS_Model.hlsl の cbuffer LightBuffer と厳密に一致させる構造体
@@ -52,17 +53,10 @@ public:
         float ambientScale = 1.0f;      ///< 環境光の倍率
         float specularStrength = 0.35f; ///< スペキュラの強さ
 
-        // ---- 空（太陽の向きは上の光と同じものを使うので、空の太陽と光の向きが必ずそろう） ----
+        // ---- 空（パノラマ画像を貼る。画像の中の太陽が上の光の向きに来るよう、回転で合わせる） ----
+        std::string skyTexture = "Asset/Texture/Sky/kloofendal_48d_partly_cloudy_puresky_4k.jpg"; ///< 正距円筒図法の空の画像
+        float skyRotationDeg = 265.3f;  ///< 画像を縦軸まわりに回す角度（度。既定値で画像の太陽が昼の光の向きにそろう）
         float skyBrightness = 1.0f;     ///< 空の明るさの倍率
-        float skyHaze = 1.0f;           ///< もやの濃さの倍率（上げると白っぽく、太陽のまわりが明るくなる）
-
-        // ---- 雲 ----
-        bool cloudsEnabled = true;      ///< 雲を出すか
-        float cloudCoverage = 0.40f;    ///< 雲の量（0:晴れ ～ 1:くもり）
-        float cloudSizeKm = 2.9f;       ///< 雲のかたまりの大きさの目安（km）
-        float cloudDensity = 60.0f;     ///< 雲の濃さ（大きいほど中が暗く、縁がくっきりする）
-        float cloudWindSpeed = 0.02f;   ///< 雲が流れる速さ（km/秒）
-        float cloudSeed = 0.0f;         ///< 雲の形の種（「別の雲にする」で変わる）
     };
 
 private:

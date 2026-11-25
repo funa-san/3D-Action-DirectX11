@@ -15,7 +15,7 @@ private:
 public:
     /**
      * @brief 空を描く準備をする
-     * @param device 空のキューブ・シェーダー・雲のノイズを作るのに使う
+     * @param device 空のシェーダー・パノラマ画像を用意するのに使う
      */
     explicit SkyBoxComponent(ID3D11Device* device)
     {

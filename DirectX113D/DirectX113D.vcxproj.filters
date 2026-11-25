@@ -937,11 +937,5 @@
     <None Include="Shader\ToneMapping.hlsli">
       <Filter>リソース ファイル\Include</Filter>
     </None>
-    <None Include="Shader\Clouds.hlsli">
-      <Filter>リソース ファイル\Include</Filter>
-    </None>
-    <None Include="Shader\Atmosphere.hlsli">
-      <Filter>リソース ファイル\Include</Filter>
-    </None>
   </ItemGroup>
 </Project>

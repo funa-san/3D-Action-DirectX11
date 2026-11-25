@@ -389,8 +389,6 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
-    <None Include="Shader\Atmosphere.hlsli" />
-    <None Include="Shader\Clouds.hlsli" />
     <None Include="Shader\SkyCommon.hlsli" />
     <None Include="Shader\ToneMapping.hlsli" />
   </ItemGroup>

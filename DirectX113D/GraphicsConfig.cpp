@@ -34,14 +34,9 @@ void GraphicsConfig::Load(const std::string& path)
             if (l.contains("sunIntensityScale")) s.sunIntensityScale = l["sunIntensityScale"].get<float>();
             if (l.contains("ambientScale"))      s.ambientScale = l["ambientScale"].get<float>();
             if (l.contains("specularStrength"))  s.specularStrength = l["specularStrength"].get<float>();
+            if (l.contains("skyTexture"))        s.skyTexture = l["skyTexture"].get<std::string>();
+            if (l.contains("skyRotationDeg"))    s.skyRotationDeg = l["skyRotationDeg"].get<float>();
             if (l.contains("skyBrightness"))     s.skyBrightness = l["skyBrightness"].get<float>();
-            if (l.contains("skyHaze"))           s.skyHaze = l["skyHaze"].get<float>();
-            if (l.contains("cloudsEnabled"))     s.cloudsEnabled = l["cloudsEnabled"].get<bool>();
-            if (l.contains("cloudCoverage"))     s.cloudCoverage = l["cloudCoverage"].get<float>();
-            if (l.contains("cloudSizeKm"))       s.cloudSizeKm = l["cloudSizeKm"].get<float>();
-            if (l.contains("cloudDensity"))      s.cloudDensity = l["cloudDensity"].get<float>();
-            if (l.contains("cloudWindSpeed"))    s.cloudWindSpeed = l["cloudWindSpeed"].get<float>();
-            if (l.contains("cloudSeed"))         s.cloudSeed = l["cloudSeed"].get<float>();
         }
 
         PostProcess* pp = PostProcessAccess::Get();
@@ -125,14 +120,9 @@ bool GraphicsConfig::Save(const std::string& path)
      { "sunIntensityScale", l.sunIntensityScale },
      { "ambientScale",      l.ambientScale },
      { "specularStrength",  l.specularStrength },
-     { "skyBrightness",     l.skyBrightness },
-     { "skyHaze",           l.skyHaze },
-     { "cloudsEnabled",     l.cloudsEnabled },
-     { "cloudCoverage",     l.cloudCoverage },
-     { "cloudSizeKm",       l.cloudSizeKm },
-     { "cloudDensity",      l.cloudDensity },
-     { "cloudWindSpeed",    l.cloudWindSpeed },
-     { "cloudSeed",         l.cloudSeed }
+     { "skyTexture",        l.skyTexture },
+     { "skyRotationDeg",    l.skyRotationDeg },
+     { "skyBrightness",     l.skyBrightness }
     };
 
     if (PostProcess* pp = PostProcessAccess::Get())

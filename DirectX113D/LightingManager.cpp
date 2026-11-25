@@ -1,5 +1,4 @@
 ﻿#include "LightingManager.h"
-#include <random>
 
 #include <algorithm>
 #include <imgui.h>
@@ -108,27 +107,11 @@ void LightingManager::DrawDebugGUI()
     ImGui::SliderFloat("環境光の強さ", &m_settings.ambientScale, 0.0f, 2.0f);
     ImGui::SliderFloat("ハイライトの強さ", &m_settings.specularStrength, 0.0f, 1.0f);
 
-    // 空の太陽は、上の光と同じ向きに出る
+    // 空はパノラマ画像。画像の中の太陽が上の光の向きに来るよう、回転で合わせる
     ImGui::SeparatorText("空");
+    ImGui::SliderFloat("空の回転（度）", &m_settings.skyRotationDeg, 0.0f, 360.0f, "%.1f");
     ImGui::SliderFloat("空の明るさ", &m_settings.skyBrightness, 0.3f, 3.0f);
-    ImGui::SliderFloat("もやの濃さ", &m_settings.skyHaze, 0.0f, 4.0f);
-
-    ImGui::SeparatorText("雲");
-    ImGui::Checkbox("雲を出す", &m_settings.cloudsEnabled);
-    if (m_settings.cloudsEnabled)
-    {
-        ImGui::SliderFloat("雲の量", &m_settings.cloudCoverage, 0.0f, 1.0f);
-        ImGui::SliderFloat("雲の大きさ (km)", &m_settings.cloudSizeKm, 1.0f, 8.0f);
-        ImGui::SliderFloat("雲の濃さ", &m_settings.cloudDensity, 10.0f, 150.0f);
-        ImGui::SliderFloat("流れる速さ (km/秒)", &m_settings.cloudWindSpeed, 0.0f, 0.2f, "%.3f");
-
-        // 模様を大きくずらすだけで、別の形の雲になる
-        if (ImGui::Button("別の雲にする"))
-        {
-            static std::mt19937 random{ std::random_device{}() };
-            m_settings.cloudSeed = std::uniform_real_distribution<float>(0.0f, 256.0f)(random);
-        }
-    }
+    ImGui::TextWrapped("画像: %s", m_settings.skyTexture.c_str());
 
     ImGui::PopItemWidth();
 

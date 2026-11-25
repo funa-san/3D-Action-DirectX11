@@ -5,28 +5,21 @@
 
 cbuffer SkyBoxBuffer : register(b0)
 {
-    matrix wvp;
+    matrix invViewProj; // 画面の位置 → 視線の向き（ビューの平行移動を外した行列の逆行列）
 
-    float3 sunDir; // 地面から太陽へ向かう向き（3Dモデルの光と同じもの）
-    float timeOfDay; // 0:昼 ～ 1:夜
-
-    float brightness; // 空の明るさの倍率
-    float haze; // もや（Mie 散乱）の濃さの倍率
+    float rotation; // パノラマ画像の回転（1 で1周。太陽の向きに合わせる）
+    float brightness; // 明るさの倍率（ガンマ空間の色に掛ける値。夜の暗さも含む）
     float exposure; // ポストプロセスの露出
     float toneMapCompensation; // 1: 後段のトーンマップを打ち消す 0: 打ち消さない
 
-    float3 cloudOffset; // 雲の模様のずらし量（風で流れる分と「別の雲にする」の分）
-    float cloudCoverage; // 雲の量（0 で雲なし）
-
-    float cloudScale; // 雲のノイズの細かさ（1km あたりの目の数。大きいほど雲が小さい）
-    float cloudDensity; // 雲の濃さ（1km あたりの光の減り方）
-    float2 padding;
+    float horizonMinY; // 視線の高さがこれより下なら、この高さの色を使う（画像の下半分は使わない）
+    float3 padding;
 };
 
 struct SKY_PS_INPUT
 {
     float4 Pos : SV_POSITION;
-    float3 WorldPos : TEXCOORD0; // 頂点のローカル座標（＝中心からの方向）
+    float2 Ndc : TEXCOORD0; // 画面上の位置（-1〜1）
 };
 
 static const float PI = 3.14159265f;
