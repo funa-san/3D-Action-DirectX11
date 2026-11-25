@@ -486,6 +486,9 @@
     <ClCompile Include="ItemSlot.cpp">
       <Filter>ソース ファイル\Item</Filter>
     </ClCompile>
+    <ClCompile Include="ItemPickup.cpp">
+      <Filter>ソース ファイル\Item</Filter>
+    </ClCompile>
     <ClCompile Include="RaceItemController.cpp">
       <Filter>ソース ファイル\Item</Filter>
     </ClCompile>
@@ -873,6 +876,9 @@
       <Filter>ヘッダー ファイル\Item</Filter>
     </ClInclude>
     <ClInclude Include="ItemSlot.h">
+      <Filter>ヘッダー ファイル\Item</Filter>
+    </ClInclude>
+    <ClInclude Include="ItemPickup.h">
       <Filter>ヘッダー ファイル\Item</Filter>
     </ClInclude>
     <ClInclude Include="RaceItemController.h">

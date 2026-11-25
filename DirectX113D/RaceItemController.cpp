@@ -9,6 +9,7 @@
 #include "IInputDevice.h"
 
 #include <cmath>
+#include <random>
 
 void RaceItemController::Init(ID3D11Device* device, const StageManager& stage, IRaceNetwork& network,
     ReplayRecorder& recorder, CarController& car, const TransformData& pose, const IInputDevice& input)
@@ -19,6 +20,9 @@ void RaceItemController::Init(ID3D11Device* device, const StageManager& stage, I
     m_pose = &pose;
     m_input = &input;
 
+    // 取ったかを決める部品（ソロで何が出るかは、レースごとに違う乱数で決める）
+    m_pickup.Init(network, std::random_device{}());
+
     // アイテムの箱は、コースの中心線をもとに置く（コースを読み込んだ後）
     m_itemBoxes.Init(device, stage);
     m_oilRenderer.Init(device);
@@ -26,10 +30,7 @@ void RaceItemController::Init(ID3D11Device* device, const StageManager& stage, I
 
 bool RaceItemController::IsEnabled() const
 {
-    if (!m_network) return false;
-
-    // オンラインは、時計合わせが済んでから（触れた時刻をサーバー時刻に直して送るため）
-    return !m_network->IsOnlineMode() || m_network->IsClockSynced();
+    return m_pickup.IsEnabled();
 }
 
 void RaceItemController::Update(uint32_t frameNowMs)
@@ -51,7 +52,7 @@ void RaceItemController::Update(uint32_t frameNowMs)
     m_itemBoxes.Update(frameNowMs);
 
     // 取得中のゲージを進める。確定が来ないまま時間切れになった箱は、出し直す
-    if (const std::optional<uint8_t> timedOutBox = m_itemSlot.Update(frameNowMs))
+    if (const std::optional<uint8_t> timedOutBox = m_pickup.Update(frameNowMs))
     {
         m_itemBoxes.MarkAvailable(*timedOutBox);
     }
@@ -60,7 +61,7 @@ void RaceItemController::Update(uint32_t frameNowMs)
     const bool isUsePressed = m_input->GetKeyTrigger(VK_E) || m_input->GetButtonTrigger(XINPUT_LEFT_SHOULDER);
     if (!isUsePressed || !m_car->IsControlEnabled() || m_car->IsSpinning()) return;
 
-    if (const std::optional<ItemKind> used = m_itemSlot.TryUse())
+    if (const std::optional<ItemKind> used = m_pickup.TryUse())
     {
         if (*used == ItemKind::Oil) PlaceOil(frameNowMs);
         else m_car->StartBoost(frameNowMs + BOOST_DURATION_MS);
@@ -132,7 +133,7 @@ void RaceItemController::CheckItemTouch(const DirectX::XMFLOAT2& from, const Fix
     if (!IsEnabled() || !m_car->IsControlEnabled() || m_car->IsFinished()) return;
 
     // 持っている間と、取得中は、箱を素通りする（箱も消えない）
-    if (!m_itemSlot.CanPickUp()) return;
+    if (!m_pickup.CanPickUp()) return;
 
     const DirectX::XMFLOAT2 to = { m_pose->posX, m_pose->posZ };
     const std::optional<ItemBoxTouch> touch =
@@ -141,63 +142,27 @@ void RaceItemController::CheckItemTouch(const DirectX::XMFLOAT2& from, const Fix
 
     // 触れたらすぐ、仮に取った表示にする（箱を隠して、取得中のゲージを出す）。リプレイにも残す
     m_itemBoxes.MarkPending(touch->boxId);
-    m_itemSlot.BeginPickup(touch->boxId, touch->touchLocalMs);
     m_recorder->RecordItemTouch(touch->boxId, touch->touchLocalMs);
 
-    if (m_network->IsOnlineMode())
+    // 取ったかを決める（オンラインはサーバーに頼む。ソロはその場で決まるので、箱を戻る時刻まで隠して記録する）
+    if (const std::optional<ItemOutcome> soloOutcome = m_pickup.Touch(touch->boxId, touch->touchLocalMs))
     {
-        // オンラインは、取ったかをサーバーが「触れた時刻」で決める。確定か取り消しが届くまで、ゲージで待つ
-        m_network->SendItemClaim(touch->boxId, touch->touchLocalMs);
-        return;
+        m_itemBoxes.MarkTaken(soloOutcome->boxId, soloOutcome->respawnLocalMs);
+        m_recorder->RecordItemResult(*soloOutcome, touch->touchLocalMs);
     }
-
-    // ソロは取り合う相手がいないので、その場で確定する（箱は触れた時刻から決まった時間で戻る）
-    ItemOutcome soloOutcome;
-    soloOutcome.boxId = touch->boxId;
-    soloOutcome.winnerId = m_network->GetMyClientId();
-    soloOutcome.firstArrivedId = m_network->GetMyClientId();
-    soloOutcome.respawnLocalMs = touch->touchLocalMs + ITEM_RESPAWN_MS;
-
-    // 何が出るかは、ソロでは自分で決める（オンラインと同じ割合）
-    std::uniform_int_distribution<int> percent(0, 99);
-    soloOutcome.itemKind = (percent(m_soloDice) < OIL_CHANCE_PERCENT) ? ItemKind::Oil : ItemKind::Dash;
-
-    m_itemBoxes.MarkTaken(soloOutcome.boxId, soloOutcome.respawnLocalMs);
-    m_itemSlot.Confirm(soloOutcome.boxId, soloOutcome.itemKind);
-    m_recorder->RecordItemResult(soloOutcome, touch->touchLocalMs);
 }
 
 void RaceItemController::ApplyItemOutcome(const ItemOutcome& outcome, uint32_t nowLocalMs)
 {
-    // 誰も取っていない（自分の請求を受け付けなかった）。仮に取った表示だけを取り消す
-    if (!outcome.winnerId)
+    // 持ち物とお知らせは ItemPickup が決める。箱は返ってきた指示どおりに隠す・出す
+    const ItemBoxChange change = m_pickup.ApplyOutcome(outcome, nowLocalMs);
+    if (change.isTaken)
     {
-        m_itemSlot.Cancel(outcome.boxId, false, nowLocalMs);
-        m_itemBoxes.MarkAvailable(outcome.boxId);
-        return;
-    }
-
-    // 箱は、サーバーが決めた時刻まで全員の画面で隠す
-    m_itemBoxes.MarkTaken(outcome.boxId, outcome.respawnLocalMs);
-
-    // 自分が取ったなら確定（ゲージが終わったら持ち物に入る）、取られたなら「取られた！」
-    // 取得中の箱でなければ、どちらも何もしない
-    if (*outcome.winnerId == m_network->GetMyClientId())
-    {
-        m_itemSlot.Confirm(outcome.boxId, outcome.itemKind);
+        m_itemBoxes.MarkTaken(outcome.boxId, change.respawnLocalMs);
     }
     else
     {
-        m_itemSlot.Cancel(outcome.boxId, true, nowLocalMs);
-    }
-
-    // 時刻で決めたことで、届いた順とは違う人が取った時は、画面で知らせる
-    if (outcome.firstArrivedId != *outcome.winnerId)
-    {
-        m_itemNotice = ItemDecisionNotice{
-            m_network->GetRaceSlot(*outcome.winnerId) + 1,
-            m_network->GetRaceSlot(outcome.firstArrivedId) + 1,
-            nowLocalMs + ITEM_NOTICE_SHOW_MS };
+        m_itemBoxes.MarkAvailable(outcome.boxId);
     }
 }
 
@@ -219,10 +184,10 @@ void RaceItemController::UpdateHud(GameSceneUI& ui, bool isRacing, uint32_t nowM
     ItemView item;
     if (showItem)
     {
-        item.state = m_itemSlot.GetState();
-        item.pickupRate = m_itemSlot.GetPickupRate(nowMs);
+        item.state = m_pickup.GetSlot().GetState();
+        item.pickupRate = m_pickup.GetSlot().GetPickupRate(nowMs);
         item.isBoosting = m_car->IsBoosting();
-        item.kind = m_itemSlot.GetKind();
+        item.kind = m_pickup.GetSlot().GetKind();
     }
     ui.UpdateItem(showItem, item);
 
@@ -236,9 +201,12 @@ void RaceItemController::UpdateHud(GameSceneUI& ui, bool isRacing, uint32_t nowM
 
     // 「届いた順なら○P、触った時刻で○P」は、少しの間だけ出す
     std::optional<ItemNoticeView> notice;
-    if (showItem && m_itemNotice && static_cast<int32_t>(nowMs - m_itemNotice->untilLocalMs) < 0)
+    if (showItem)
     {
-        notice = ItemNoticeView{ m_itemNotice->winnerSlot, m_itemNotice->firstArrivedSlot };
+        if (const std::optional<ItemDecisionNotice> active = m_pickup.GetNotice(nowMs))
+        {
+            notice = ItemNoticeView{ active->winnerSlot, active->firstArrivedSlot };
+        }
     }
     ui.UpdateItemNotice(notice);
 }

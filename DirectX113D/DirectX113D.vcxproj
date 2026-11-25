@@ -57,6 +57,7 @@
     <ClCompile Include="OilRenderer.cpp" />
     <ClCompile Include="OilSync.cpp" />
     <ClCompile Include="ItemSlot.cpp" />
+    <ClCompile Include="ItemPickup.cpp" />
     <ClCompile Include="RaceItemController.cpp" />
     <ClCompile Include="UI2Text.cpp" />
     <ClCompile Include="PredictionCompareDemo.cpp" />
@@ -178,6 +179,7 @@
     <ClInclude Include="OilSync.h" />
     <ClInclude Include="ItemOutcome.h" />
     <ClInclude Include="ItemSlot.h" />
+    <ClInclude Include="ItemPickup.h" />
     <ClInclude Include="RaceItemController.h" />
     <ClInclude Include="UI2Text.h" />
     <ClInclude Include="PredictionCompareDemo.h" />

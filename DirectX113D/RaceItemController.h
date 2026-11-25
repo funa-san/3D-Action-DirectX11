@@ -9,7 +9,7 @@
  */
 #pragma once
 #include "ItemBoxField.h"
-#include "ItemSlot.h"
+#include "ItemPickup.h"
 #include "OilSpots.h"
 #include "OilRenderer.h"
 #include "ItemOutcome.h"
@@ -19,7 +19,6 @@
 #include <DirectXMath.h>
 #include <cstdint>
 #include <optional>
-#include <random>
 
 class IRaceNetwork;
 class ReplayRecorder;
@@ -73,7 +72,6 @@ public:
     void UpdateHud(GameSceneUI& ui, bool isRacing, uint32_t nowMs) const;
 
 private:
-    static constexpr uint32_t ITEM_NOTICE_SHOW_MS = 2500; ///< 「届いた順なら○P、触った時刻で○P」を出しておく時間
     static constexpr uint32_t OIL_NOTICE_SHOW_MS = 1500;  ///< 「スピン！」「○P がスピン！」を出しておく時間
 
     IRaceNetwork* m_network = nullptr;
@@ -83,20 +81,10 @@ private:
     const IInputDevice* m_input = nullptr;
 
     ItemBoxField m_itemBoxes;  ///< コースに置いた箱（置き場所・見えているか・触れたか）
-    ItemSlot m_itemSlot;       ///< 自車の持ち物（取得中・持っている・取られた）
+    ItemPickup m_pickup;       ///< 取ったかを決める（持ち物・ソロの乱数・取った人のお知らせ。描画を知らないのでテストできる）
     OilSpots m_oils;           ///< コースに置かれたオイル（自分が置いたもの・届いたもの。踏んだかもここで調べる）
     OilRenderer m_oilRenderer; ///< オイルの見た目
     uint8_t m_oilPlaceSeq = 0; ///< 自分が置いたオイルに付ける番号（サーバーの返事と結び付ける）
-    std::mt19937 m_soloDice{ std::random_device{}() }; ///< ソロで箱から何が出るかを決める（オンラインはサーバーが決める）
-
-    /// @brief 「届いた順なら○P、触った時刻で○P」のお知らせ（時刻で決めたことで、取った人が変わった時だけ出す）
-    struct ItemDecisionNotice
-    {
-        int winnerSlot = 0;        ///< 取った人（何P。1始まり）
-        int firstArrivedSlot = 0;  ///< 届いた順なら取っていた人（何P。1始まり）
-        uint32_t untilLocalMs = 0; ///< 出しておく時刻
-    };
-    std::optional<ItemDecisionNotice> m_itemNotice;
 
     /// @brief 「スピン！」「○P がスピン！」のお知らせ
     struct OilNotice

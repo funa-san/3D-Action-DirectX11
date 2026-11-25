@@ -92,6 +92,8 @@
     <ClCompile Include="PacketTests.cpp" />
     <ClCompile Include="ReliableChannelTests.cpp" />
     <ClCompile Include="OilTests.cpp" />
+    <ClCompile Include="ItemPickupTests.cpp" />
+    <ClCompile Include="CarInputTests.cpp" />
     <ClCompile Include="ProgressTrailTests.cpp" />
     <ClCompile Include="RoomSelectorTests.cpp" />
   </ItemGroup>
@@ -107,9 +109,14 @@
   <ItemGroup Label="Code under test (client)">
     <ClCompile Include="..\DirectX113D\ClockSync.cpp" />
     <ClCompile Include="..\DirectX113D\OilSpots.cpp" />
+    <ClCompile Include="..\DirectX113D\ItemSlot.cpp" />
+    <ClCompile Include="..\DirectX113D\ItemPickup.cpp" />
+    <ClCompile Include="..\DirectX113D\ICarInput.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="TestHelpers.h" />
+    <ClInclude Include="FakeRaceNetwork.h" />
+    <ClInclude Include="FakeInputDevice.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>
