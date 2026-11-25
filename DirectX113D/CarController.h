@@ -78,7 +78,6 @@ public:
     void SetInputStrategy(std::unique_ptr<ICarInput> strategy) {
         m_inputStrategy = std::move(strategy);
     }
-    ICarInput* GetInputStrategy() const { return m_inputStrategy.get(); }
 
     RaceData& GetRaceData() { return m_raceData; }
     const RaceData& GetRaceData() const { return m_raceData; }

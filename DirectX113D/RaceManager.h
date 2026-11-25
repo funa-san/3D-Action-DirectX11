@@ -77,6 +77,12 @@ public:
     /// @brief 自車が道路上にいるか
     bool GetIsOnRoad() const;
 
+    /**
+     * @brief ゴール後に自動で走る時に目指す地点（今いるポイントの少し先のコースの中心）
+     * @return ワールド座標の X と Z
+     */
+    DirectX::XMFLOAT2 GetAutoDriveTarget() const;
+
     RaceState GetState() const { return m_currentState; }           ///< 現在の状態
     void SetState(RaceState state) { m_currentState = state; }      ///< 状態を変える
     float GetCountdownTimer() const { return m_countdownTimer; }    ///< 演出用タイマー
@@ -101,6 +107,7 @@ public:
 private:
     static constexpr float FINISH_DISPLAY_SEC = 3.0f;   ///< ソロでゴールしてから結果を出すまで
     static constexpr float RANKING_DISPLAY_SEC = 10.0f; ///< 結果を表示する時間
+    static constexpr int AUTO_DRIVE_LOOKAHEAD_POINTS = 8; ///< 自動で走る時に、今いるポイントの何個先を目指すか
 
     StageManager* m_pStageManager = nullptr;
     CarController* m_carController = nullptr; ///< 自車を動かす部品（持ち主は自車の GameObject）

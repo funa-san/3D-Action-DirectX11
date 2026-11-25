@@ -1,5 +1,7 @@
 ﻿#pragma once
 #include "TransformData.h"
+#include <DirectXMath.h>
+#include <functional>
 
 /**
  * @struct CarInputState
@@ -29,9 +31,6 @@ public:
      * @return CarInputState 決定された操作命令
      */
     virtual CarInputState GetInput(const TransformData* carTransform) = 0;
-   
-    // ダウンキャストを使わずにAIへ目標を渡すための仮想関数
-    virtual void SetTarget(float targetX, float targetZ) {}
 };
 
 /**
@@ -47,20 +46,22 @@ public:
 /**
  * @class AIInput
  * @brief 目標座標に向かって自動でハンドルを切るAIの具象戦略クラス
+ * @details 目指す地点は、作る時に渡した関数に毎回聞く（外から目標を入れてもらう窓口を
+ *          インターフェースに持たせると、目標を使わないプレイヤーの入力まで、その窓口を持たされるため）
  */
 class AIInput : public ICarInput
 {
-private:
-    float m_targetX = 0.0f; // AIが目指す目標ワールド座標X
-    float m_targetZ = 0.0f; // AIが目指す目標ワールド座標Z
-
 public:
+    /// @brief AIが目指す地点（ワールド座標の X と Z）を返す関数
+    using TargetProvider = std::function<DirectX::XMFLOAT2()>;
+
     /**
-     * @brief AIの向かうべき目標地点を更新する
-     * @param targetX 目標のワールドX座標
-     * @param targetZ 目標のワールドZ座標
+     * @param targetProvider 目指す地点を返す関数（GetInput のたびに呼ぶ）
      */
-    void SetTarget(float targetX, float targetZ) { m_targetX = targetX; m_targetZ = targetZ; }
+    explicit AIInput(TargetProvider targetProvider) : m_targetProvider(std::move(targetProvider)) {}
 
     CarInputState GetInput(const TransformData* carTransform) override;
+
+private:
+    TargetProvider m_targetProvider;
 };

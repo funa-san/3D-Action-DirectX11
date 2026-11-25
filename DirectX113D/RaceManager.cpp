@@ -93,16 +93,15 @@ void RaceManager::Update(const RaceJudgeInput& input)
             m_currentState = RaceState::ResultSelect;
         }
     }
+}
 
-    // ゴール後はAIが走れるよう、少し先の目標地点を渡す
-    if (raceData.IsFinished())
-    {
-        const DirectX::XMFLOAT3 targetPos = m_pStageManager->GetCenterPoint(raceData.GetCurrentPointIndex() + 8);
-        if (auto strategy = m_carController->GetInputStrategy())
-        {
-            strategy->SetTarget(targetPos.x, targetPos.z);
-        }
-    }
+DirectX::XMFLOAT2 RaceManager::GetAutoDriveTarget() const
+{
+    if (!m_pStageManager || !m_carController) return { 0.0f, 0.0f };
+
+    const int targetIdx = m_carController->GetRaceData().GetCurrentPointIndex() + AUTO_DRIVE_LOOKAHEAD_POINTS;
+    const DirectX::XMFLOAT3 targetPos = m_pStageManager->GetCenterPoint(targetIdx);
+    return { targetPos.x, targetPos.z };
 }
 
 void RaceManager::DetectLocalFinish(bool isCrossingForward, float oldProg, float newProg, int maxIdx, uint32_t posTimeMs)

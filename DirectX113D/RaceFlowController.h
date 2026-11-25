@@ -84,6 +84,9 @@ private:
     /// @brief 導入のカメラ演出を1回だけ始める
     void PlayIntroCameraOnce();
 
+    /// @brief 自車の運転を AI に任せる（ゴールした時・結果が出ても未完走の時）
+    void StartAutoDrive();
+
     /**
      * @brief GOの時刻を決める
      * @return 決まっていれば true（オンラインはサーバーの通知待ち）

@@ -286,7 +286,7 @@ void RaceFlowController::ProcessRaceTransitionLogic(RaceState currentState)
         m_localGoalTimer = 3.0f;
 
         // ゴール後はAIが運転する
-        m_carController->SetInputStrategy(std::make_unique<AIInput>());
+        StartAutoDrive();
 
         // タイムをサーバーへ報告する（着順はサーバーが全員分をそろえて決める）
         MultiplayerManager::Instance().ReportFinish(m_pRaceManager->GetLocalFinishTimeMs());
@@ -297,8 +297,18 @@ void RaceFlowController::ProcessRaceTransitionLogic(RaceState currentState)
     if (currentState == RaceState::Ranking && !raceData.IsFinished())
     {
         raceData.SetFinished(true);
-        m_carController->SetInputStrategy(std::make_unique<AIInput>());
+        StartAutoDrive();
     }
+}
+
+void RaceFlowController::StartAutoDrive()
+{
+    // 目指す地点はレースのルール側（コースと今いるポイントを知っている RaceManager）に毎回聞く
+    // RaceManager も自車もシーンが持ち、レースの間ずっと生きている。AI が目標を聞くのは自車の更新の中だけで、
+    // シーンを片付ける途中には呼ばれないので、指したままでよい
+    const RaceManager* raceManager = m_pRaceManager;
+    m_carController->SetInputStrategy(std::make_unique<AIInput>(
+        [raceManager]() { return raceManager->GetAutoDriveTarget(); }));
 }
 
 bool RaceFlowController::IsConnectionLost() const

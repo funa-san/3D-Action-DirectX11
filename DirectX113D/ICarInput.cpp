@@ -38,14 +38,15 @@ CarInputState PlayerInput::GetInput(const TransformData* carTransform)
 CarInputState AIInput::GetInput(const TransformData* carTransform)
 {
     CarInputState state;
-    if (!carTransform) return state;
+    if (!carTransform || !m_targetProvider) return state;
 
     // AIは巡航速度で走り続ける
     state.accel = -0.5f;
 
     // 目標座標への絶対角度（ラジアン）を計算
-    float dx = m_targetX - carTransform->posX;
-    float dz = m_targetZ - carTransform->posZ;
+    const DirectX::XMFLOAT2 target = m_targetProvider();
+    float dx = target.x - carTransform->posX;
+    float dz = target.y - carTransform->posZ;
     float targetRotY = std::atan2(dx, dz);
     float currentRotY = DirectX::XMConvertToRadians(carTransform->rotY);
 
