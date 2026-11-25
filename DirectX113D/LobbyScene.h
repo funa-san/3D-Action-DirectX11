@@ -7,6 +7,7 @@
 #include "TransformData.h"
 #include "Sprite2D.h"
 #include "LobbyUIManager.h"
+#include "MenuCursorInput.h"
 
 #include <memory>
 #include <map>
@@ -38,7 +39,7 @@ private:
     // カーソルの状態（0 = ソロモード、1 = マルチモード）
     int m_cursorIndex = 0;
     int m_roomCursor = 0;      // 部屋の一覧で選んでいる行（0 = おまかせ、1〜 = 部屋）
-    bool m_stickMoved = false; // スティックの連続入力を防ぐフラグ
+    MenuCursorInput m_cursorInput; ///< 上下の選択（スティックは倒しっぱなしで1回だけ）
 
     // 現在のUIの状態を管理する変数
     LobbyState m_state = LobbyState::ModeSelect;
@@ -96,12 +97,6 @@ private:
      * @brief 部屋の一覧で選ぶ・入る・モード選択へ戻る
      */
     void ProcessRoomSelectLogic();
-
-    /**
-     * @brief 上下の入力を1回分だけ取る（押しっぱなし・スティックの倒しっぱなしで連続しない）
-     * @return 上なら -1、下なら +1、どちらでもなければ 0
-     */
-    int ReadVerticalInput();
 
     /// @brief 戻るの入力（Esc / B ボタン）
     bool IsBackPressed() const;

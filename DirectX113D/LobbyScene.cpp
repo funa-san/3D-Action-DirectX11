@@ -182,21 +182,6 @@ void LobbyScene::ProcessStateLogic()
     }
 }
 
-int LobbyScene::ReadVerticalInput()
-{
-    // 十字キー または 左スティック（倒しっぱなしでは1回だけ）
-    const float stickY = InputDevice().GetLeftAnalogStick().y;
-    const bool upInput = InputDevice().GetKeyTrigger(VK_UP) || InputDevice().GetButtonTrigger(XINPUT_UP) || (stickY > 0.5f && !m_stickMoved);
-    const bool downInput = InputDevice().GetKeyTrigger(VK_DOWN) || InputDevice().GetButtonTrigger(XINPUT_DOWN) || (stickY < -0.5f && !m_stickMoved);
-
-    if (std::abs(stickY) < 0.2f) m_stickMoved = false; // スティックが戻ったら連続入力防止を解除
-    if (std::abs(stickY) > 0.5f) m_stickMoved = true;
-
-    if (upInput) return -1;
-    if (downInput) return 1;
-    return 0;
-}
-
 bool LobbyScene::IsBackPressed() const
 {
     return InputDevice().GetKeyTrigger(VK_ESCAPE) || InputDevice().GetButtonTrigger(XINPUT_B);
@@ -247,7 +232,7 @@ void LobbyScene::ProcessRoomSelectLogic()
     }
 
     // 上下で行を選ぶ（端で止める）
-    const int move = ReadVerticalInput();
+    const int move = m_cursorInput.Read(InputDevice());
     if (move != 0)
     {
         const int next = std::clamp(m_roomCursor + move, 0, RoomListUI::ROW_COUNT - 1);
@@ -276,27 +261,17 @@ void LobbyScene::ProcessRoomSelectLogic()
 // モード選択中の入力ロジック
 void LobbyScene::ProcessModeSelectLogic()
 {
-    // 十字キー または 左スティックでカーソル移動
-    float stickY = InputDevice().GetLeftAnalogStick().y;
-    bool upInput = InputDevice().GetKeyTrigger(VK_UP) || InputDevice().GetButtonTrigger(XINPUT_UP) || (stickY > 0.5f && !m_stickMoved);
-    bool downInput = InputDevice().GetKeyTrigger(VK_DOWN) || InputDevice().GetButtonTrigger(XINPUT_DOWN) || (stickY < -0.5f && !m_stickMoved);
-
-    if (upInput) 
+    // 十字キー または 左スティックでカーソル移動（上がソロ、下がマルチ。端で止める）
+    const int move = m_cursorInput.Read(InputDevice());
+    if (move < 0)
     {
         if (m_cursorIndex != 0) SoundPlayer().Play(SOUND_LABEL::CursorSE);
         m_cursorIndex = 0; // ソロモード
-        m_stickMoved = true;
     }
-    else if (downInput)
+    else if (move > 0)
     {
         if (m_cursorIndex != 1) SoundPlayer().Play(SOUND_LABEL::CursorSE);
         m_cursorIndex = 1; // マルチモード
-        m_stickMoved = true;
-    }
-
-    if (std::abs(stickY) < 0.2f)
-    {
-        m_stickMoved = false; // スティックが戻ったら連続入力防止を解除
     }
 
     // Aボタン または Enterキー で決定

@@ -51,6 +51,7 @@
     <ClCompile Include="GraphicsConfig.cpp" />
     <ClCompile Include="ICarInput.cpp" />
     <ClCompile Include="Input.cpp" />
+    <ClCompile Include="MenuCursorInput.cpp" />
     <ClCompile Include="InspectionCamera.cpp" />
     <ClCompile Include="ItemBoxField.cpp" />
     <ClCompile Include="OilSpots.cpp" />
@@ -171,6 +172,7 @@
     <ClInclude Include="ICarInput.h" />
     <ClInclude Include="Input.h" />
     <ClInclude Include="IInputDevice.h" />
+    <ClInclude Include="MenuCursorInput.h" />
     <ClInclude Include="InspectionCamera.h" />
     <ClInclude Include="IRaceVehicle.h" />
     <ClInclude Include="ItemBoxField.h" />

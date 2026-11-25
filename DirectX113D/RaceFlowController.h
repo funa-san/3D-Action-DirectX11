@@ -5,6 +5,7 @@
  */
 #pragma once
 #include "RaceManager.h"
+#include "MenuCursorInput.h"
 
 #include <d3d11.h>
 #include <cstdint>
@@ -72,6 +73,7 @@ private:
     static constexpr float COUNTDOWN_SEC = 3.0f;             ///< 3,2,1 の長さ
     static constexpr float GO_DISPLAY_SEC = 1.0f;            ///< GO!! の表示時間
     static constexpr uint32_t OFFLINE_START_DELAY_MS = 6000; ///< ソロ時のGOまで（導入3秒 + 3,2,1 の3秒）
+    static constexpr int RESULT_ITEM_COUNT = 3;              ///< リザルトの選択肢の数（0:タイトル 1:ロビー 2:再戦）
 
     RaceManager* m_pRaceManager = nullptr;
     CarController* m_carController = nullptr; ///< 自車を動かす部品（持ち主は自車の GameObject）
@@ -87,7 +89,7 @@ private:
     uint32_t m_goLocalMs = 0;             ///< GOのローカル時刻
     float    m_localGoalTimer = -1.0f;    ///< GOAL演出の残り時間
     int      m_resultCursorIndex = 0;     ///< 0:タイトル 1:ロビー 2:再戦
-    bool     m_stickMoved = false;        ///< スティックの連続入力防止
+    MenuCursorInput m_cursorInput;        ///< リザルトの上下の選択（スティックは倒しっぱなしで1回だけ）
     bool     m_isReplayRequested = false; ///< 結果の画面でリプレイを頼まれたか
 
     /// @brief 導入→3,2,1→GO!! を、GOの時刻を基準に進める

@@ -201,6 +201,9 @@
     <ClCompile Include="Input.cpp">
       <Filter>ソース ファイル\Core</Filter>
     </ClCompile>
+    <ClCompile Include="MenuCursorInput.cpp">
+      <Filter>ソース ファイル\Core</Filter>
+    </ClCompile>
     <ClCompile Include="Window.cpp">
       <Filter>ソース ファイル\Core</Filter>
     </ClCompile>
@@ -561,6 +564,9 @@
       <Filter>ヘッダー ファイル\Core</Filter>
     </ClInclude>
     <ClInclude Include="IInputDevice.h">
+      <Filter>ヘッダー ファイル\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="MenuCursorInput.h">
       <Filter>ヘッダー ファイル\Core</Filter>
     </ClInclude>
     <ClInclude Include="Window.h">

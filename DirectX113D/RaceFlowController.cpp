@@ -227,26 +227,13 @@ void RaceFlowController::ProcessResultSelectState()
 {
     if (CheckReplayRequest()) return;
 
-    const float stickY = m_input->GetLeftAnalogStick().y;
-    const bool upInput = m_input->GetKeyTrigger(VK_UP) || m_input->GetButtonTrigger(XINPUT_UP) || (stickY > 0.5f && !m_stickMoved);
-    const bool downInput = m_input->GetKeyTrigger(VK_DOWN) || m_input->GetButtonTrigger(XINPUT_DOWN) || (stickY < -0.5f && !m_stickMoved);
-
-    if (upInput)
+    // 上下で選ぶ（端まで行ったら反対の端へ回る）
+    const int move = m_cursorInput.Read(*m_input);
+    if (move != 0)
     {
         m_sound->Play(SOUND_LABEL::CursorSE);
-        m_resultCursorIndex--;
-        if (m_resultCursorIndex < 0) m_resultCursorIndex = 2;
-        m_stickMoved = true;
+        m_resultCursorIndex = (m_resultCursorIndex + move + RESULT_ITEM_COUNT) % RESULT_ITEM_COUNT;
     }
-    else if (downInput)
-    {
-        m_sound->Play(SOUND_LABEL::CursorSE);
-        m_resultCursorIndex++;
-        if (m_resultCursorIndex > 2) m_resultCursorIndex = 0;
-        m_stickMoved = true;
-    }
-
-    if (std::abs(stickY) < 0.2f) m_stickMoved = false;
 
     if (!(m_input->GetKeyTrigger(VK_RETURN) || m_input->GetButtonTrigger(XINPUT_A))) return;
 

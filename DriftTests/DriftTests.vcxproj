@@ -94,6 +94,7 @@
     <ClCompile Include="OilTests.cpp" />
     <ClCompile Include="ItemPickupTests.cpp" />
     <ClCompile Include="CarInputTests.cpp" />
+    <ClCompile Include="MenuCursorInputTests.cpp" />
     <ClCompile Include="ProgressTrailTests.cpp" />
     <ClCompile Include="RoomSelectorTests.cpp" />
   </ItemGroup>
@@ -112,6 +113,7 @@
     <ClCompile Include="..\DirectX113D\ItemSlot.cpp" />
     <ClCompile Include="..\DirectX113D\ItemPickup.cpp" />
     <ClCompile Include="..\DirectX113D\ICarInput.cpp" />
+    <ClCompile Include="..\DirectX113D\MenuCursorInput.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="TestHelpers.h" />
