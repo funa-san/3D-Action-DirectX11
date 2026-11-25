@@ -7,7 +7,7 @@
 
 void GameSceneUIEditor::Draw(GameSceneUI& ui)
 {
-#ifdef _DEBUG
+#if defined(_DEBUG) || defined(DRIFT_DEV_TOOLS)
     // ウィンドウの生成は呼び出し側が行う
     GameSceneUILayout& layout = ui.GetLayout();
 

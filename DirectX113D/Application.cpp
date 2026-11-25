@@ -287,7 +287,7 @@ bool Application::CreateDeviceAndSwapChain()
 
 bool Application::Init(HINSTANCE hInst)
 {
-#ifdef _DEBUG
+#if defined(_DEBUG) || defined(DRIFT_DEV_TOOLS)
     // std::cout のログを、ゲーム画面の下のコンソールにも出す（元のコンソールにもそのまま出る）
     LogConsole::Instance().Install();
 #endif

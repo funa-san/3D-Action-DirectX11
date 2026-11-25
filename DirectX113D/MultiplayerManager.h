@@ -348,7 +348,7 @@ private:
     PacketCarUpdate BuildCarUpdate(const LocalCarSnapshot& local) const; ///< 自車の状態をパケットにする
     void SendCarUpdate(const PacketCarUpdate& packet);                   ///< 座標のパケットを送る
 
-#ifdef _DEBUG
+#if defined(_DEBUG) || defined(DRIFT_DEV_TOOLS)
     /**
      * @brief 不正対策の確認用に、偽のゴール報告を送る（デバッグビルドのみ）
      * @param raceTimeMs 報告するゴールタイム

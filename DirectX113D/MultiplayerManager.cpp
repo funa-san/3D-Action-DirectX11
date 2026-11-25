@@ -186,7 +186,7 @@ void MultiplayerManager::OnReadyPacket(const std::vector<char>& packetData)
     // 部屋にいない人の状態は記録しない
     if (!m_room.SetReady(id, isReady)) return;
 
-#ifdef _DEBUG
+#if defined(_DEBUG) || defined(DRIFT_DEV_TOOLS)
     std::cout << "[Lobby] Player " << static_cast<int>(id)
         << (isReady ? " is READY" : " canceled READY") << std::endl;
 #endif
@@ -310,7 +310,7 @@ void MultiplayerManager::UpdateLobby()
     SendPingIfDue();
     ReceiveUdp(TimeManager::Instance().GetDeltaTime());
 
-#ifdef _DEBUG
+#if defined(_DEBUG) || defined(DRIFT_DEV_TOOLS)
     // 参加者リストが全クライアントで一致しているかの確認用
     static size_t s_lastSize = 0;
     const std::vector<uint8_t>& players = m_room.GetPlayers();
@@ -640,7 +640,7 @@ void MultiplayerManager::DrawDebugGUI()
     // 他車の受信（捨てた古いパケットの数）。先読みの切り替えと計測はゲーム側（RemoteCarManager）
     m_remoteCars.DrawDebugGUI();
 
-#ifdef _DEBUG
+#if defined(_DEBUG) || defined(DRIFT_DEV_TOOLS)
     // ---- 不正対策の確認 ----
     // 走っている途中で押すと、実際より速いゴールタイムを報告する（改造クライアントの再現）
     // サーバーは進行度がゴールに届くまで完走にしないので、1位にならないことを確かめられる
@@ -674,7 +674,7 @@ void MultiplayerManager::DrawDebugGUI()
 #endif
 }
 
-#ifdef _DEBUG
+#if defined(_DEBUG) || defined(DRIFT_DEV_TOOLS)
 void MultiplayerManager::DebugSendFakeFinishReport(uint32_t raceTimeMs)
 {
     if (!IsOnlineMode()) return;

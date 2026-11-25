@@ -160,7 +160,7 @@ void TitleScene::Update()
     }
 
     // ImGuiでのパラメータ調整（右側に固定したパネルに出し、ゲーム画面の下にコンソールを置く）
-#ifdef _DEBUG
+#if defined(_DEBUG) || defined(DRIFT_DEV_TOOLS)
     m_editorPanels.BeginInspector("タイトル画面の設定");
 
     if (ImGui::CollapsingHeader("ライティング", ImGuiTreeNodeFlags_DefaultOpen))

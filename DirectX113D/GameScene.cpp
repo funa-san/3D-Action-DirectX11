@@ -663,7 +663,7 @@ void GameScene::UpdateCameraAndUI()
     // F3 で先読みの見比べ（見比べ中は 1〜4 で方式を切り替える）。見せるモードと一緒に使う想定
     m_compareDemo.HandleInput(m_remoteCars);
 
-#ifdef _DEBUG
+#if defined(_DEBUG) || defined(DRIFT_DEV_TOOLS)
     if (!m_isShowMode)
     {
         m_debugUIManager.Draw();

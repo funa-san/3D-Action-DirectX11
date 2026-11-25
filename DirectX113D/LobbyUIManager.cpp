@@ -411,7 +411,7 @@ void LobbyUIManager::DrawRoomList(const std::optional<std::array<RoomSummary, RO
 
 void LobbyUIManager::DrawImGui(bool isModeSelected, bool isHost, bool isMeReady, int currentPlayers, int readyPlayers, int maxPlayers)
 {
-#ifdef _DEBUG
+#if defined(_DEBUG) || defined(DRIFT_DEV_TOOLS)
     // 右側に固定したパネルに、ロビーの状態とUIの配置をまとめて出す（ゲーム画面には重ねない）
     m_editorPanels.BeginInspector("ロビー");
 
