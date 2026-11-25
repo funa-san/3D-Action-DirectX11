@@ -7,8 +7,8 @@
  * 車はバンパーの位置と時刻をテストが決める。RaceManager がこれらだけに依存するので、本物の代わりに渡せる
  */
 #pragma once
-#include "IRaceCourse.h"
-#include "IRaceCar.h"
+#include "Game/Race/IRaceCourse.h"
+#include "Game/Race/IRaceCar.h"
 
 #include <cmath>
 

@@ -110,15 +110,15 @@
     <ClCompile Include="..\DriftGameServer\RoomSelector.cpp" />
   </ItemGroup>
   <ItemGroup Label="Code under test (client)">
-    <ClCompile Include="..\DirectX113D\ClockSync.cpp" />
-    <ClCompile Include="..\DirectX113D\OilSpots.cpp" />
-    <ClCompile Include="..\DirectX113D\ItemSlot.cpp" />
-    <ClCompile Include="..\DirectX113D\ItemPickup.cpp" />
-    <ClCompile Include="..\DirectX113D\ICarInput.cpp" />
-    <ClCompile Include="..\DirectX113D\MenuCursorInput.cpp" />
-    <ClCompile Include="..\DirectX113D\StartCountdown.cpp" />
-    <ClCompile Include="..\DirectX113D\RaceManager.cpp" />
-    <ClCompile Include="..\DirectX113D\RaceData.cpp" />
+    <ClCompile Include="..\DirectX113D\Network\Session\ClockSync.cpp" />
+    <ClCompile Include="..\DirectX113D\Game\Item\OilSpots.cpp" />
+    <ClCompile Include="..\DirectX113D\Game\Item\ItemSlot.cpp" />
+    <ClCompile Include="..\DirectX113D\Game\Item\ItemPickup.cpp" />
+    <ClCompile Include="..\DirectX113D\Game\Car\ICarInput.cpp" />
+    <ClCompile Include="..\DirectX113D\Engine\Input\MenuCursorInput.cpp" />
+    <ClCompile Include="..\DirectX113D\Game\Race\StartCountdown.cpp" />
+    <ClCompile Include="..\DirectX113D\Game\Race\RaceManager.cpp" />
+    <ClCompile Include="..\DirectX113D\Game\Race\RaceData.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="TestHelpers.h" />

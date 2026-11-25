@@ -4,7 +4,7 @@
  * @details 本物の時計を読まず、テストが決めた時刻を返す。「GO の 3 秒前」のような場面を待たずに作れる
  */
 #pragma once
-#include "IClock.h"
+#include "Engine/Core/IClock.h"
 
 class FakeClock : public IClock
 {

@@ -1,7 +1,7 @@
 #include "BotClient.h"
 #include "ItemRules.h"
-#include "NetworkClock.h"
-#include "NetworkConfig.h"
+#include "Engine/Platform/NetworkClock.h"
+#include "Network/Session/NetworkConfig.h"
 
 #include <algorithm>
 #include <cmath>

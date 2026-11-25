@@ -5,7 +5,7 @@
  */
 #include "TestHelpers.h"
 #include "OilRegistry.h"
-#include "OilSpots.h"
+#include "Game/Item/OilSpots.h"
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 

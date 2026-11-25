@@ -8,8 +8,8 @@
 #include <CppUnitTest.h>
 
 #include "FakeInputDevice.h"
-#include "ICarInput.h"
-#include "TransformData.h"
+#include "Game/Car/ICarInput.h"
+#include "Engine/Utility/TransformData.h"
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 

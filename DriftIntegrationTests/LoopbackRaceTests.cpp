@@ -10,7 +10,7 @@
 
 #include "BotClient.h"
 #include "GameServer.h"
-#include "NetworkClock.h"
+#include "Engine/Platform/NetworkClock.h"
 
 #include <Windows.h>
 

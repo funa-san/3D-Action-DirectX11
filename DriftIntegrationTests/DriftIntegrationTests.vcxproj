@@ -106,11 +106,11 @@
   </ItemGroup>
   <ItemGroup Label="Bot and the network layer shared with the game client">
     <ClCompile Include="..\DriftBot\BotClient.cpp" />
-    <ClCompile Include="..\DirectX113D\ClockSync.cpp" />
-    <ClCompile Include="..\DirectX113D\ServerConnection.cpp" />
-    <ClCompile Include="..\DirectX113D\TcpConnection.cpp" />
-    <ClCompile Include="..\DirectX113D\UdpConnection.cpp" />
-    <ClCompile Include="..\DirectX113D\WinsockScope.cpp" />
+    <ClCompile Include="..\DirectX113D\Network\Session\ClockSync.cpp" />
+    <ClCompile Include="..\DirectX113D\Network\Session\ServerConnection.cpp" />
+    <ClCompile Include="..\DirectX113D\Network\Transport\TcpConnection.cpp" />
+    <ClCompile Include="..\DirectX113D\Network\Transport\UdpConnection.cpp" />
+    <ClCompile Include="..\DirectX113D\Network\Transport\WinsockScope.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

@@ -8,8 +8,8 @@
 #include <CppUnitTest.h>
 
 #include "FakeRaceCourse.h"
-#include "RaceManager.h"
-#include "RaceResult.h"
+#include "Game/Race/RaceManager.h"
+#include "Domain/Race/RaceResult.h"
 
 #include <array>
 #include <utility>

@@ -6,7 +6,7 @@
 #include <CppUnitTest.h>
 
 #include "FakeInputDevice.h"
-#include "MenuCursorInput.h"
+#include "Engine/Input/MenuCursorInput.h"
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 

@@ -10,8 +10,8 @@
 #include "BotCourse.h"
 #include "BotOptions.h"
 #include "LatencySamples.h"
-#include "SimulatedLink.h"
-#include "ServerConnection.h"
+#include "Network/Diagnostics/SimulatedLink.h"
+#include "Network/Session/ServerConnection.h"
 
 #include <cstdint>
 #include <random>

@@ -11,7 +11,7 @@
 #include "BotClient.h"
 #include "BotOptions.h"
 #include "BotSummary.h"
-#include "NetworkClock.h"
+#include "Engine/Platform/NetworkClock.h"
 
 #include <Windows.h>
 #include <timeapi.h>

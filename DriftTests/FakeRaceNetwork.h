@@ -8,7 +8,7 @@
  * 接続状態（IConnectionStatus）と開発用の計測は窓口から外してあるので、返しようのない操作を実装しなくて済む
  */
 #pragma once
-#include "IRaceNetwork.h"
+#include "Network/Session/IRaceNetwork.h"
 
 #include <map>
 #include <vector>

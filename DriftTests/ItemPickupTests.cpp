@@ -8,7 +8,7 @@
 #include <CppUnitTest.h>
 
 #include "FakeRaceNetwork.h"
-#include "ItemPickup.h"
+#include "Game/Item/ItemPickup.h"
 
 #include <vector>
 

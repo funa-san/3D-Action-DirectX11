@@ -6,7 +6,7 @@
  * 操作を読む部品が IInputDevice だけに依存しているので、本物の代わりにこれを渡せる（依存性逆転の原則）
  */
 #pragma once
-#include "IInputDevice.h"
+#include "Engine/Input/IInputDevice.h"
 
 #include <set>
 

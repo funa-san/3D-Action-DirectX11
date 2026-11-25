@@ -1,1040 +1,995 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="ソース ファイル">
-      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
-      <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    <Filter Include="App">
+      <UniqueIdentifier>{7c8a96d9-b06c-4c91-8caa-7fefb7ecc65d}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ヘッダー ファイル">
-      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
-      <Extensions>h;hh;hpp;hxx;h++;hm;inl;inc;ipp;xsd</Extensions>
+    <Filter Include="Domain">
+      <UniqueIdentifier>{49074b3e-3134-4ffb-846f-24c2be301f24}</UniqueIdentifier>
     </Filter>
-    <Filter Include="リソース ファイル">
-      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
-      <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
+    <Filter Include="Domain\Car">
+      <UniqueIdentifier>{e6612847-45f6-4f98-bab5-623014788699}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ImGui">
-      <UniqueIdentifier>{4e0a2671-a3df-40ce-9bc0-af4691d386c5}</UniqueIdentifier>
+    <Filter Include="Domain\Item">
+      <UniqueIdentifier>{f59eff09-7df3-41f4-bd9d-3e4b2f409492}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ソース ファイル\Scene">
-      <UniqueIdentifier>{57442b91-018f-4e0e-a696-6a2feae9894b}</UniqueIdentifier>
+    <Filter Include="Domain\Race">
+      <UniqueIdentifier>{afe5d4b2-16dc-49d2-845f-d5da77102ae3}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ヘッダー ファイル\Scene">
-      <UniqueIdentifier>{606206bb-2cd1-42c4-b6ea-71134996cdac}</UniqueIdentifier>
+    <Filter Include="Engine">
+      <UniqueIdentifier>{58387fad-8c34-4e95-8f3d-abec708b5e3c}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ソース ファイル\Core">
-      <UniqueIdentifier>{ac2667d4-ff57-4fd4-874f-87da43cbb554}</UniqueIdentifier>
+    <Filter Include="Engine\Audio">
+      <UniqueIdentifier>{51b0ebd7-d366-41c1-aa0d-aee6ae693a15}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ヘッダー ファイル\Core">
-      <UniqueIdentifier>{01c879d3-0aee-4cf6-92c2-4be6ac12fe15}</UniqueIdentifier>
+    <Filter Include="Engine\Core">
+      <UniqueIdentifier>{c56c0800-fe53-49a2-907b-8d8594d95e36}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ソース ファイル\Object">
-      <UniqueIdentifier>{3d472424-b844-4fe4-980e-a87431e9cf9a}</UniqueIdentifier>
+    <Filter Include="Engine\Graphics">
+      <UniqueIdentifier>{8f9fec79-f3ab-4209-b2aa-9f30bc847fdc}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ヘッダー ファイル\Object">
-      <UniqueIdentifier>{b3ee84f2-6d2e-439e-a982-671eab8e5435}</UniqueIdentifier>
+    <Filter Include="Engine\Graphics\Camera">
+      <UniqueIdentifier>{05122424-6d04-4f08-9917-4dd9b630ae69}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ソース ファイル\Network">
-      <UniqueIdentifier>{3fd66566-52ad-4ccd-838e-e3e3169d731e}</UniqueIdentifier>
+    <Filter Include="Engine\Graphics\Effect">
+      <UniqueIdentifier>{fa1354b9-c29e-4a27-9dbb-41c84f076de1}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ヘッダー ファイル\Network">
-      <UniqueIdentifier>{6f1c5491-b1ea-40f0-a40f-0f3c6f5dfe1d}</UniqueIdentifier>
+    <Filter Include="Engine\Graphics\Model">
+      <UniqueIdentifier>{65ec5dcb-9759-426b-b9a3-bb2968dda171}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ソース ファイル\Common">
-      <UniqueIdentifier>{ea6e93b3-4e43-4b51-8274-f0e928a4237e}</UniqueIdentifier>
+    <Filter Include="Engine\Graphics\Sprite">
+      <UniqueIdentifier>{95f3155c-f8b4-47d9-b024-a2643c92b85a}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ヘッダー ファイル\Common">
-      <UniqueIdentifier>{9b2f63d0-c673-44f7-b5fe-6bedf55210b9}</UniqueIdentifier>
+    <Filter Include="Engine\Input">
+      <UniqueIdentifier>{2a3395f7-6a5e-4291-b4f2-59d4dbee1548}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ソース ファイル\Graphics">
-      <UniqueIdentifier>{df16864d-7066-43f0-81d3-80b663d3fec6}</UniqueIdentifier>
+    <Filter Include="Engine\Object">
+      <UniqueIdentifier>{e36a1b24-d6f2-4a84-b326-9bdbef5d846c}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ヘッダー ファイル\Graphics">
-      <UniqueIdentifier>{695de6c5-4520-4503-96c1-a0b5a082da4f}</UniqueIdentifier>
+    <Filter Include="Engine\Platform">
+      <UniqueIdentifier>{be405857-d95d-445f-abd2-fb98297812a0}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ヘッダー ファイル\Graphics\Model">
-      <UniqueIdentifier>{f2e5709b-e0fa-4e53-90df-454c16d9b0d2}</UniqueIdentifier>
+    <Filter Include="Engine\Resource">
+      <UniqueIdentifier>{3eb30ec7-fa4c-4f12-8d20-fa456c5f94e5}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ヘッダー ファイル\Graphics\Effect">
-      <UniqueIdentifier>{5400034c-70b9-4f72-bfd7-f282b70e3c25}</UniqueIdentifier>
+    <Filter Include="Engine\Scene">
+      <UniqueIdentifier>{a5e1f6fd-59f7-4288-ba87-46f7e8d73c5f}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ヘッダー ファイル\Graphics\Sprite">
-      <UniqueIdentifier>{982966d4-17e0-466b-83ee-70b24ef1ae99}</UniqueIdentifier>
+    <Filter Include="Engine\Utility">
+      <UniqueIdentifier>{323f17bb-5620-41f9-82c5-bd7b3673bbf9}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ソース ファイル\Graphics\Model">
-      <UniqueIdentifier>{3238f391-321d-4644-9f0f-4021a0852c93}</UniqueIdentifier>
+    <Filter Include="External">
+      <UniqueIdentifier>{2485e2aa-a5a3-44dd-81bf-04c9cf7d18e3}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ヘッダー ファイル\Audio">
-      <UniqueIdentifier>{e8f5c473-9b48-4d52-92ba-51c594b57648}</UniqueIdentifier>
+    <Filter Include="External\ImGui">
+      <UniqueIdentifier>{7df05ddb-da47-4532-93f5-d6b5987fa704}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ソース ファイル\Graphics\Effect">
-      <UniqueIdentifier>{58aa1c29-88ba-4506-9c41-ad92ea198a5a}</UniqueIdentifier>
+    <Filter Include="Game">
+      <UniqueIdentifier>{32a67895-1478-4e9a-8a56-cb6849ab10b9}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ソース ファイル\Graphics\Sprite">
-      <UniqueIdentifier>{446d532f-4a02-4469-a2d4-ba743c03f662}</UniqueIdentifier>
+    <Filter Include="Game\Bot">
+      <UniqueIdentifier>{c3db491a-e7d3-45a0-a764-89cd3473a2af}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ソース ファイル\Audio">
-      <UniqueIdentifier>{70982fb2-4f0e-4a86-8570-084b3435417a}</UniqueIdentifier>
+    <Filter Include="Game\Car">
+      <UniqueIdentifier>{caeed310-40fc-4093-a589-9d8e39226f14}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ソース ファイル\Stage">
-      <UniqueIdentifier>{739ce0a4-651e-4919-af5e-8350e466f05d}</UniqueIdentifier>
+    <Filter Include="Game\Config">
+      <UniqueIdentifier>{2799067d-ceea-47b7-811b-bf179aae0682}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ヘッダー ファイル\Stage">
-      <UniqueIdentifier>{31fc62dc-268a-4b2a-bf47-e9eeb1b4d142}</UniqueIdentifier>
+    <Filter Include="Game\Item">
+      <UniqueIdentifier>{0d92f735-ef5e-4443-b3e2-d57d6d4fb3d3}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ヘッダー ファイル\Car">
-      <UniqueIdentifier>{acc6b610-92ab-4c84-8533-b24233548e4f}</UniqueIdentifier>
+    <Filter Include="Game\Race">
+      <UniqueIdentifier>{47579d14-7d47-40cd-9ae9-33a63edfc97c}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ソース ファイル\Car">
-      <UniqueIdentifier>{2a610626-3afe-4b24-ba5c-1f0f115e3de8}</UniqueIdentifier>
+    <Filter Include="Game\RemoteCar">
+      <UniqueIdentifier>{4502caf7-f3ce-4645-90e0-cdca2e24ce84}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ソース ファイル\Race">
-      <UniqueIdentifier>{3d3f0c0d-1609-496f-9e5f-2fa3ef37240c}</UniqueIdentifier>
+    <Filter Include="Game\Replay">
+      <UniqueIdentifier>{f4a457f5-a306-4984-bd78-b519532f0839}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ヘッダー ファイル\Race">
-      <UniqueIdentifier>{2d439fdf-2f76-4a99-a198-c87ea5d55d9a}</UniqueIdentifier>
+    <Filter Include="Game\Scenes">
+      <UniqueIdentifier>{2654901b-ee94-472a-984c-dfdc79d42597}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ヘッダー ファイル\UI">
-      <UniqueIdentifier>{7b5fcdc4-89d2-45e0-afee-43ac5f83e755}</UniqueIdentifier>
+    <Filter Include="Game\Stage">
+      <UniqueIdentifier>{66a63803-11d0-4d01-94b8-2240cbcec593}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ソース ファイル\UI">
-      <UniqueIdentifier>{562ed96c-4929-4029-815d-d727e24e7472}</UniqueIdentifier>
+    <Filter Include="Game\UI">
+      <UniqueIdentifier>{3ec677c7-d79f-46d5-876a-05d74beea6e9}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ソース ファイル\Network\Transport">
-      <UniqueIdentifier>{f48d8621-15c4-4995-97bb-88af737c51de}</UniqueIdentifier>
+    <Filter Include="Network">
+      <UniqueIdentifier>{ef433eec-b104-4a87-a0f4-31f560bb9d5e}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ソース ファイル\Network\Session">
-      <UniqueIdentifier>{5e0acba1-fda6-4d14-8079-d69ba58eca13}</UniqueIdentifier>
+    <Filter Include="Network\Diagnostics">
+      <UniqueIdentifier>{44b22954-8378-4e48-a606-d3a617894fb9}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ソース ファイル\Network\Debug">
-      <UniqueIdentifier>{7a923454-2bb9-488c-91f8-aae5f957889e}</UniqueIdentifier>
+    <Filter Include="Network\Session">
+      <UniqueIdentifier>{61875399-a9f9-4362-a976-e81b331bbb27}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ソース ファイル\Editor">
-      <UniqueIdentifier>{949f3d1c-6762-435e-8ed3-94b70b4d310a}</UniqueIdentifier>
+    <Filter Include="Network\Sync">
+      <UniqueIdentifier>{03bc4934-b918-417e-81ac-7a69098a683d}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ヘッダー ファイル\Network\Transport">
-      <UniqueIdentifier>{fcf357e3-5665-44f5-879c-e3eb3ff57c54}</UniqueIdentifier>
+    <Filter Include="Network\Transport">
+      <UniqueIdentifier>{4f224a6a-69e4-49fd-a716-5b5a805d79b2}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ヘッダー ファイル\Network\Session">
-      <UniqueIdentifier>{f4e93242-8a82-4996-8e33-5a14b0503014}</UniqueIdentifier>
+    <Filter Include="Shader">
+      <UniqueIdentifier>{acc4ec1e-07c4-4408-893e-699027ee0b60}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ヘッダー ファイル\Network\Debug">
-      <UniqueIdentifier>{7e02dd58-618f-49be-8812-0fb906f891f5}</UniqueIdentifier>
+    <Filter Include="Shared">
+      <UniqueIdentifier>{f90ae055-f30b-4bf7-a6cc-f231b1e4f47a}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ヘッダー ファイル\Editor">
-      <UniqueIdentifier>{7008a909-2000-4c11-b7e0-f638d2233667}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ソース ファイル\Car\RemoteCar">
-      <UniqueIdentifier>{4f79de58-8b85-4e37-ba69-b5c749832927}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ヘッダー ファイル\Car\RemoteCar">
-      <UniqueIdentifier>{2badc606-325f-4089-96cd-686e909620cb}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ヘッダー ファイル\Network\Sync">
-      <UniqueIdentifier>{22e27a16-a6ce-40f1-a42a-2c6a8ec1541d}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ヘッダー ファイル\Network\Shared">
-      <UniqueIdentifier>{6039963e-2b6a-4180-9d60-6193083d6ab7}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="リソース ファイル\Vertex">
-      <UniqueIdentifier>{8478322b-3080-4d1a-84eb-386e61a15130}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="リソース ファイル\Pixel">
-      <UniqueIdentifier>{8053638f-41a6-4cc1-9269-ab8600f5c4ac}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="リソース ファイル\Include">
-      <UniqueIdentifier>{30afb35c-0bd0-4790-b20b-ce9e0d5b47c9}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ソース ファイル\Network\Sync">
-      <UniqueIdentifier>{f75be993-22dd-4842-8285-c10c03de7024}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ヘッダー ファイル\Network\Replay">
-      <UniqueIdentifier>{041f65ba-1475-49b8-bdfa-167512fccd82}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ソース ファイル\Network\Replay">
-      <UniqueIdentifier>{facc4b3e-14f1-482e-860a-7239248ee8c8}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ソース ファイル\Bot">
-      <UniqueIdentifier>{3c1f6a52-8e47-4b9d-9a0e-5d2b7c41e8a1}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ヘッダー ファイル\Bot">
-      <UniqueIdentifier>{9b4e2d17-6f3a-4c58-b1e2-0a7d9c35f6b4}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ソース ファイル\Item">
-      <UniqueIdentifier>{7598be05-d9c9-4f55-b4bd-ab6b4e60f2ea}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ヘッダー ファイル\Item">
-      <UniqueIdentifier>{18480e3b-a97b-4800-92ca-832de75fcd7c}</UniqueIdentifier>
+    <Filter Include="Tools">
+      <UniqueIdentifier>{20387ad3-3ed3-4c17-87f6-af424a28f48c}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\imgui\imgui.cpp">
-      <Filter>ImGui</Filter>
-    </ClCompile>
-    <ClCompile Include="..\imgui\imgui_demo.cpp">
-      <Filter>ImGui</Filter>
-    </ClCompile>
-    <ClCompile Include="..\imgui\imgui_draw.cpp">
-      <Filter>ImGui</Filter>
-    </ClCompile>
     <ClCompile Include="..\imgui\backends\imgui_impl_dx11.cpp">
-      <Filter>ImGui</Filter>
+      <Filter>External\ImGui</Filter>
     </ClCompile>
     <ClCompile Include="..\imgui\backends\imgui_impl_win32.cpp">
-      <Filter>ImGui</Filter>
+      <Filter>External\ImGui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\imgui\imgui.cpp">
+      <Filter>External\ImGui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\imgui\imgui_demo.cpp">
+      <Filter>External\ImGui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\imgui\imgui_draw.cpp">
+      <Filter>External\ImGui</Filter>
     </ClCompile>
     <ClCompile Include="..\imgui\imgui_tables.cpp">
-      <Filter>ImGui</Filter>
+      <Filter>External\ImGui</Filter>
     </ClCompile>
     <ClCompile Include="..\imgui\imgui_widgets.cpp">
-      <Filter>ImGui</Filter>
+      <Filter>External\ImGui</Filter>
     </ClCompile>
-    <ClCompile Include="TitleScene.cpp">
-      <Filter>ソース ファイル\Scene</Filter>
+    <ClCompile Include="App\Application.cpp">
+      <Filter>App</Filter>
     </ClCompile>
-    <ClCompile Include="SceneManager.cpp">
-      <Filter>ソース ファイル\Scene</Filter>
+    <ClCompile Include="App\main.cpp">
+      <Filter>App</Filter>
     </ClCompile>
-    <ClCompile Include="Application.cpp">
-      <Filter>ソース ファイル\Core</Filter>
+    <ClCompile Include="Domain\Car\CarPhysics.cpp">
+      <Filter>Domain\Car</Filter>
     </ClCompile>
-    <ClCompile Include="Input.cpp">
-      <Filter>ソース ファイル\Core</Filter>
+    <ClCompile Include="Domain\Car\RemotePrediction.cpp">
+      <Filter>Domain\Car</Filter>
     </ClCompile>
-    <ClCompile Include="MenuCursorInput.cpp">
-      <Filter>ソース ファイル\Core</Filter>
+    <ClCompile Include="Engine\Audio\Sound.cpp">
+      <Filter>Engine\Audio</Filter>
     </ClCompile>
-    <ClCompile Include="Window.cpp">
-      <Filter>ソース ファイル\Core</Filter>
+    <ClCompile Include="Engine\Core\FixedStepTimer.cpp">
+      <Filter>Engine\Core</Filter>
     </ClCompile>
-    <ClCompile Include="Model.cpp">
-      <Filter>ソース ファイル\Graphics\Model</Filter>
+    <ClCompile Include="Engine\Core\TimeManager.cpp">
+      <Filter>Engine\Core</Filter>
     </ClCompile>
-    <ClCompile Include="ModelType.cpp">
-      <Filter>ソース ファイル\Graphics\Model</Filter>
+    <ClCompile Include="Engine\Graphics\Camera\CameraComponent.cpp">
+      <Filter>Engine\Graphics\Camera</Filter>
     </ClCompile>
-    <ClCompile Include="SkyBox.cpp">
-      <Filter>ソース ファイル\Graphics\Model</Filter>
+    <ClCompile Include="Engine\Graphics\Camera\CameraTuning.cpp">
+      <Filter>Engine\Graphics\Camera</Filter>
     </ClCompile>
-    <ClCompile Include="GameObject.cpp">
-      <Filter>ソース ファイル\Object</Filter>
+    <ClCompile Include="Engine\Graphics\Effect\ParticleSystem.cpp">
+      <Filter>Engine\Graphics\Effect</Filter>
     </ClCompile>
-    <ClCompile Include="main.cpp">
-      <Filter>ソース ファイル\Core</Filter>
+    <ClCompile Include="Engine\Graphics\Effect\PostProcess.cpp">
+      <Filter>Engine\Graphics\Effect</Filter>
     </ClCompile>
-    <ClCompile Include="LobbyScene.cpp">
-      <Filter>ソース ファイル\Scene</Filter>
+    <ClCompile Include="Engine\Graphics\GraphicsConfig.cpp">
+      <Filter>Engine\Graphics</Filter>
     </ClCompile>
-    <ClCompile Include="TimeManager.cpp">
-      <Filter>ソース ファイル\Core</Filter>
+    <ClCompile Include="Engine\Graphics\LightingManager.cpp">
+      <Filter>Engine\Graphics</Filter>
     </ClCompile>
-    <ClCompile Include="GameConfig.cpp">
-      <Filter>ソース ファイル\Common</Filter>
+    <ClCompile Include="Engine\Graphics\Model\Model.cpp">
+      <Filter>Engine\Graphics\Model</Filter>
     </ClCompile>
-    <ClCompile Include="CollisionDetector.cpp">
-      <Filter>ソース ファイル\Common</Filter>
+    <ClCompile Include="Engine\Graphics\Model\SkyBox.cpp">
+      <Filter>Engine\Graphics\Model</Filter>
     </ClCompile>
-    <ClCompile Include="MathUtility.cpp">
-      <Filter>ソース ファイル\Common</Filter>
+    <ClCompile Include="Engine\Graphics\Model\SkyBoxComponent.cpp">
+      <Filter>Engine\Graphics\Model</Filter>
     </ClCompile>
-    <ClCompile Include="GraphicsConfig.cpp">
-      <Filter>ソース ファイル\Graphics</Filter>
+    <ClCompile Include="Engine\Graphics\RenderTexture.cpp">
+      <Filter>Engine\Graphics</Filter>
     </ClCompile>
-    <ClCompile Include="LightingManager.cpp">
-      <Filter>ソース ファイル\Graphics</Filter>
+    <ClCompile Include="Engine\Graphics\ScreenLayout.cpp">
+      <Filter>Engine\Graphics</Filter>
     </ClCompile>
-    <ClCompile Include="RenderTexture.cpp">
-      <Filter>ソース ファイル\Graphics</Filter>
+    <ClCompile Include="Engine\Graphics\Sprite\Sprite2D.cpp">
+      <Filter>Engine\Graphics\Sprite</Filter>
     </ClCompile>
-    <ClCompile Include="ScreenLayout.cpp">
-      <Filter>ソース ファイル\Graphics</Filter>
+    <ClCompile Include="Engine\Graphics\Sprite\SpriteManager.cpp">
+      <Filter>Engine\Graphics\Sprite</Filter>
     </ClCompile>
-    <ClCompile Include="CameraComponent.cpp">
-      <Filter>ソース ファイル\Graphics</Filter>
+    <ClCompile Include="Engine\Input\Input.cpp">
+      <Filter>Engine\Input</Filter>
     </ClCompile>
-    <ClCompile Include="CameraTuning.cpp">
-      <Filter>ソース ファイル\Graphics</Filter>
+    <ClCompile Include="Engine\Input\MenuCursorInput.cpp">
+      <Filter>Engine\Input</Filter>
     </ClCompile>
-    <ClCompile Include="ModelFactory.cpp">
-      <Filter>ソース ファイル\Graphics\Model</Filter>
+    <ClCompile Include="Engine\Object\GameObject.cpp">
+      <Filter>Engine\Object</Filter>
     </ClCompile>
-    <ClCompile Include="SkyBoxComponent.cpp">
-      <Filter>ソース ファイル\Graphics\Model</Filter>
+    <ClCompile Include="Engine\Platform\Window.cpp">
+      <Filter>Engine\Platform</Filter>
     </ClCompile>
-    <ClCompile Include="ParticleSystem.cpp">
-      <Filter>ソース ファイル\Graphics\Effect</Filter>
+    <ClCompile Include="Engine\Resource\ModelFactory.cpp">
+      <Filter>Engine\Resource</Filter>
     </ClCompile>
-    <ClCompile Include="PostProcess.cpp">
-      <Filter>ソース ファイル\Graphics\Effect</Filter>
+    <ClCompile Include="Engine\Resource\ModelType.cpp">
+      <Filter>Engine\Resource</Filter>
     </ClCompile>
-    <ClCompile Include="Sprite2D.cpp">
-      <Filter>ソース ファイル\Graphics\Sprite</Filter>
+    <ClCompile Include="Engine\Scene\SceneManager.cpp">
+      <Filter>Engine\Scene</Filter>
     </ClCompile>
-    <ClCompile Include="SpriteManager.cpp">
-      <Filter>ソース ファイル\Graphics\Sprite</Filter>
+    <ClCompile Include="Engine\Utility\CollisionDetector.cpp">
+      <Filter>Engine\Utility</Filter>
     </ClCompile>
-    <ClCompile Include="Sound.cpp">
-      <Filter>ソース ファイル\Audio</Filter>
+    <ClCompile Include="Engine\Utility\MathUtility.cpp">
+      <Filter>Engine\Utility</Filter>
     </ClCompile>
-    <ClCompile Include="StageManager.cpp">
-      <Filter>ソース ファイル\Stage</Filter>
+    <ClCompile Include="Game\Bot\BotCourseLine.cpp">
+      <Filter>Game\Bot</Filter>
     </ClCompile>
-    <ClCompile Include="StageObject.cpp">
-      <Filter>ソース ファイル\Stage</Filter>
+    <ClCompile Include="Game\Bot\BotDriver.cpp">
+      <Filter>Game\Bot</Filter>
     </ClCompile>
-    <ClCompile Include="Spline.cpp">
-      <Filter>ソース ファイル\Stage</Filter>
+    <ClCompile Include="Game\Bot\LocalBot.cpp">
+      <Filter>Game\Bot</Filter>
     </ClCompile>
-    <ClCompile Include="RoadMeshGenerator.cpp">
-      <Filter>ソース ファイル\Stage</Filter>
+    <ClCompile Include="Game\Bot\LocalBotManager.cpp">
+      <Filter>Game\Bot</Filter>
     </ClCompile>
-    <ClCompile Include="CarController.cpp">
-      <Filter>ソース ファイル\Car</Filter>
+    <ClCompile Include="Game\Car\CarController.cpp">
+      <Filter>Game\Car</Filter>
     </ClCompile>
-    <ClCompile Include="CarPhysics.cpp">
-      <Filter>ソース ファイル\Car</Filter>
+    <ClCompile Include="Game\Car\CarFactory.cpp">
+      <Filter>Game\Car</Filter>
     </ClCompile>
-    <ClCompile Include="CarWheelAnimator.cpp">
-      <Filter>ソース ファイル\Car</Filter>
+    <ClCompile Include="Game\Car\CarModelComponent.cpp">
+      <Filter>Game\Car</Filter>
     </ClCompile>
-    <ClCompile Include="ICarInput.cpp">
-      <Filter>ソース ファイル\Car</Filter>
+    <ClCompile Include="Game\Car\CarSoundComponent.cpp">
+      <Filter>Game\Car</Filter>
     </ClCompile>
-    <ClCompile Include="RaceManager.cpp">
-      <Filter>ソース ファイル\Race</Filter>
+    <ClCompile Include="Game\Car\CarWheelAnimator.cpp">
+      <Filter>Game\Car</Filter>
     </ClCompile>
-    <ClCompile Include="RaceFlowController.cpp">
-      <Filter>ソース ファイル\Race</Filter>
+    <ClCompile Include="Game\Car\ICarInput.cpp">
+      <Filter>Game\Car</Filter>
     </ClCompile>
-    <ClCompile Include="StartCountdown.cpp">
-      <Filter>ソース ファイル\Race</Filter>
+    <ClCompile Include="Game\Car\TurntableComponent.cpp">
+      <Filter>Game\Car</Filter>
     </ClCompile>
-    <ClCompile Include="RaceData.cpp">
-      <Filter>ソース ファイル\Race</Filter>
+    <ClCompile Include="Game\Config\GameConfig.cpp">
+      <Filter>Game\Config</Filter>
     </ClCompile>
-    <ClCompile Include="CarFactory.cpp">
-      <Filter>ソース ファイル\Car</Filter>
+    <ClCompile Include="Game\Item\ItemBoxField.cpp">
+      <Filter>Game\Item</Filter>
     </ClCompile>
-    <ClCompile Include="GameSceneUI.cpp">
-      <Filter>ソース ファイル\UI</Filter>
+    <ClCompile Include="Game\Item\ItemPickup.cpp">
+      <Filter>Game\Item</Filter>
     </ClCompile>
-    <ClCompile Include="HudPainter.cpp">
-      <Filter>ソース ファイル\UI</Filter>
+    <ClCompile Include="Game\Item\ItemSlot.cpp">
+      <Filter>Game\Item</Filter>
     </ClCompile>
-    <ClCompile Include="SpeedMeterHud.cpp">
-      <Filter>ソース ファイル\UI</Filter>
+    <ClCompile Include="Game\Item\OilRenderer.cpp">
+      <Filter>Game\Item</Filter>
     </ClCompile>
-    <ClCompile Include="StandingsHud.cpp">
-      <Filter>ソース ファイル\UI</Filter>
+    <ClCompile Include="Game\Item\OilSpots.cpp">
+      <Filter>Game\Item</Filter>
     </ClCompile>
-    <ClCompile Include="ItemHud.cpp">
-      <Filter>ソース ファイル\UI</Filter>
+    <ClCompile Include="Game\Item\RaceItemController.cpp">
+      <Filter>Game\Item</Filter>
     </ClCompile>
-    <ClCompile Include="CompareHud.cpp">
-      <Filter>ソース ファイル\UI</Filter>
+    <ClCompile Include="Game\Race\RaceData.cpp">
+      <Filter>Game\Race</Filter>
     </ClCompile>
-    <ClCompile Include="LapRankHud.cpp">
-      <Filter>ソース ファイル\UI</Filter>
+    <ClCompile Include="Game\Race\RaceFlowController.cpp">
+      <Filter>Game\Race</Filter>
     </ClCompile>
-    <ClCompile Include="RaceBannerHud.cpp">
-      <Filter>ソース ファイル\UI</Filter>
+    <ClCompile Include="Game\Race\RaceManager.cpp">
+      <Filter>Game\Race</Filter>
     </ClCompile>
-    <ClCompile Include="ResultHud.cpp">
-      <Filter>ソース ファイル\UI</Filter>
+    <ClCompile Include="Game\Race\StartCountdown.cpp">
+      <Filter>Game\Race</Filter>
     </ClCompile>
-    <ClCompile Include="GameSceneUILayout.cpp">
-      <Filter>ソース ファイル\UI</Filter>
+    <ClCompile Include="Game\RemoteCar\PredictionCompareDemo.cpp">
+      <Filter>Game\RemoteCar</Filter>
     </ClCompile>
-    <ClCompile Include="LobbyUIManager.cpp">
-      <Filter>ソース ファイル\UI</Filter>
+    <ClCompile Include="Game\RemoteCar\PredictionErrorMeter.cpp">
+      <Filter>Game\RemoteCar</Filter>
     </ClCompile>
-    <ClCompile Include="NetworkNoticeUI.cpp">
-      <Filter>ソース ファイル\UI</Filter>
+    <ClCompile Include="Game\RemoteCar\RemoteCarCollision.cpp">
+      <Filter>Game\RemoteCar</Filter>
     </ClCompile>
-    <ClCompile Include="RoomListUI.cpp">
-      <Filter>ソース ファイル\UI</Filter>
+    <ClCompile Include="Game\RemoteCar\RemoteCarDrive.cpp">
+      <Filter>Game\RemoteCar</Filter>
     </ClCompile>
-    <ClCompile Include="UdpConnection.cpp">
-      <Filter>ソース ファイル\Network\Transport</Filter>
+    <ClCompile Include="Game\RemoteCar\RemoteCarManager.cpp">
+      <Filter>Game\RemoteCar</Filter>
     </ClCompile>
-    <ClCompile Include="TcpConnection.cpp">
-      <Filter>ソース ファイル\Network\Transport</Filter>
+    <ClCompile Include="Game\RemoteCar\SnapshotInterpolator.cpp">
+      <Filter>Game\RemoteCar</Filter>
     </ClCompile>
-    <ClCompile Include="WinsockScope.cpp">
-      <Filter>ソース ファイル\Network\Transport</Filter>
+    <ClCompile Include="Game\Replay\InspectionCamera.cpp">
+      <Filter>Game\Replay</Filter>
     </ClCompile>
-    <ClCompile Include="MultiplayerManager.cpp">
-      <Filter>ソース ファイル\Network\Session</Filter>
+    <ClCompile Include="Game\Replay\ReplayCarDrive.cpp">
+      <Filter>Game\Replay</Filter>
     </ClCompile>
-    <ClCompile Include="ClockSync.cpp">
-      <Filter>ソース ファイル\Network\Session</Filter>
+    <ClCompile Include="Game\Replay\ReplayCarStreams.cpp">
+      <Filter>Game\Replay</Filter>
     </ClCompile>
-    <ClCompile Include="NetworkConfig.cpp">
-      <Filter>ソース ファイル\Network\Session</Filter>
+    <ClCompile Include="Game\Replay\ReplayClock.cpp">
+      <Filter>Game\Replay</Filter>
     </ClCompile>
-    <ClCompile Include="NetworkDiagnostics.cpp">
-      <Filter>ソース ファイル\Network\Debug</Filter>
+    <ClCompile Include="Game\Replay\ReplayData.cpp">
+      <Filter>Game\Replay</Filter>
     </ClCompile>
-    <ClCompile Include="StageEditorScene.cpp">
-      <Filter>ソース ファイル\Editor</Filter>
+    <ClCompile Include="Game\Replay\ReplayGapMonitor.cpp">
+      <Filter>Game\Replay</Filter>
     </ClCompile>
-    <ClCompile Include="DebugUIManager.cpp">
-      <Filter>ソース ファイル\Editor</Filter>
+    <ClCompile Include="Game\Replay\ReplayItemTimeline.cpp">
+      <Filter>Game\Replay</Filter>
     </ClCompile>
-    <ClCompile Include="GameSceneUIEditor.cpp">
-      <Filter>ソース ファイル\Editor</Filter>
+    <ClCompile Include="Game\Replay\ReplayItemView.cpp">
+      <Filter>Game\Replay</Filter>
     </ClCompile>
-    <ClCompile Include="StageEditorUI.cpp">
-      <Filter>ソース ファイル\Editor</Filter>
+    <ClCompile Include="Game\Replay\ReplayReceiver.cpp">
+      <Filter>Game\Replay</Filter>
     </ClCompile>
-    <ClCompile Include="EditorCamera.cpp">
-      <Filter>ソース ファイル\Editor</Filter>
+    <ClCompile Include="Game\Replay\ReplayRecorder.cpp">
+      <Filter>Game\Replay</Filter>
     </ClCompile>
-    <ClCompile Include="FixedStepTimer.cpp">
-      <Filter>ソース ファイル\Core</Filter>
+    <ClCompile Include="Game\Scenes\GameScene.cpp">
+      <Filter>Game\Scenes</Filter>
     </ClCompile>
-    <ClCompile Include="GameScene.cpp">
-      <Filter>ソース ファイル\Scene</Filter>
+    <ClCompile Include="Game\Scenes\LobbyScene.cpp">
+      <Filter>Game\Scenes</Filter>
     </ClCompile>
-    <ClCompile Include="CarModelComponent.cpp">
-      <Filter>ソース ファイル\Car</Filter>
+    <ClCompile Include="Game\Scenes\ReplayScene.cpp">
+      <Filter>Game\Scenes</Filter>
     </ClCompile>
-    <ClCompile Include="CarSoundComponent.cpp">
-      <Filter>ソース ファイル\Car</Filter>
+    <ClCompile Include="Game\Scenes\TitleScene.cpp">
+      <Filter>Game\Scenes</Filter>
     </ClCompile>
-    <ClCompile Include="TurntableComponent.cpp">
-      <Filter>ソース ファイル\Car</Filter>
+    <ClCompile Include="Game\Stage\RoadMeshGenerator.cpp">
+      <Filter>Game\Stage</Filter>
     </ClCompile>
-    <ClCompile Include="RemoteCarDrive.cpp">
-      <Filter>ソース ファイル\Car\RemoteCar</Filter>
+    <ClCompile Include="Game\Stage\Spline.cpp">
+      <Filter>Game\Stage</Filter>
     </ClCompile>
-    <ClCompile Include="RemoteCarManager.cpp">
-      <Filter>ソース ファイル\Car\RemoteCar</Filter>
+    <ClCompile Include="Game\Stage\StageManager.cpp">
+      <Filter>Game\Stage</Filter>
     </ClCompile>
-    <ClCompile Include="PredictionCompareDemo.cpp">
-      <Filter>ソース ファイル\Car\RemoteCar</Filter>
+    <ClCompile Include="Game\Stage\StageObject.cpp">
+      <Filter>Game\Stage</Filter>
     </ClCompile>
-    <ClCompile Include="RemoteCarCollision.cpp">
-      <Filter>ソース ファイル\Car\RemoteCar</Filter>
+    <ClCompile Include="Game\UI\CompareHud.cpp">
+      <Filter>Game\UI</Filter>
     </ClCompile>
-    <ClCompile Include="LogConsole.cpp">
-      <Filter>ソース ファイル\Editor</Filter>
+    <ClCompile Include="Game\UI\GameSceneUI.cpp">
+      <Filter>Game\UI</Filter>
     </ClCompile>
-    <ClCompile Include="EditorPanels.cpp">
-      <Filter>ソース ファイル\Editor</Filter>
+    <ClCompile Include="Game\UI\GameSceneUILayout.cpp">
+      <Filter>Game\UI</Filter>
     </ClCompile>
-    <ClCompile Include="NetworkMonitorPanel.cpp">
-      <Filter>ソース ファイル\Editor</Filter>
+    <ClCompile Include="Game\UI\HudPainter.cpp">
+      <Filter>Game\UI</Filter>
     </ClCompile>
-    <ClCompile Include="ServerLogPanel.cpp">
-      <Filter>ソース ファイル\Editor</Filter>
+    <ClCompile Include="Game\UI\ItemHud.cpp">
+      <Filter>Game\UI</Filter>
     </ClCompile>
-    <ClCompile Include="ServerLogInbox.cpp">
-      <Filter>ソース ファイル\Network\Debug</Filter>
+    <ClCompile Include="Game\UI\LapRankHud.cpp">
+      <Filter>Game\UI</Filter>
     </ClCompile>
-    <ClCompile Include="BotDriver.cpp">
-      <Filter>ソース ファイル\Bot</Filter>
+    <ClCompile Include="Game\UI\LobbyUIManager.cpp">
+      <Filter>Game\UI</Filter>
     </ClCompile>
-    <ClCompile Include="BotCourseLine.cpp">
-      <Filter>ソース ファイル\Bot</Filter>
+    <ClCompile Include="Game\UI\NetworkNoticeUI.cpp">
+      <Filter>Game\UI</Filter>
     </ClCompile>
-    <ClCompile Include="LocalBot.cpp">
-      <Filter>ソース ファイル\Bot</Filter>
+    <ClCompile Include="Game\UI\RaceBannerHud.cpp">
+      <Filter>Game\UI</Filter>
     </ClCompile>
-    <ClCompile Include="LocalBotManager.cpp">
-      <Filter>ソース ファイル\Bot</Filter>
+    <ClCompile Include="Game\UI\ResultHud.cpp">
+      <Filter>Game\UI</Filter>
     </ClCompile>
-    <ClInclude Include="BotDriver.h">
-      <Filter>ヘッダー ファイル\Bot</Filter>
-    </ClInclude>
-    <ClInclude Include="BotCourseLine.h">
-      <Filter>ヘッダー ファイル\Bot</Filter>
-    </ClInclude>
-    <ClInclude Include="LocalBot.h">
-      <Filter>ヘッダー ファイル\Bot</Filter>
-    </ClInclude>
-    <ClInclude Include="LocalBotManager.h">
-      <Filter>ヘッダー ファイル\Bot</Filter>
-    </ClInclude>
-    <ClInclude Include="SimulatedLink.h">
-      <Filter>ヘッダー ファイル\Bot</Filter>
-    </ClInclude>
-    <ClCompile Include="LobbyRoom.cpp">
-      <Filter>ソース ファイル\Network\Session</Filter>
+    <ClCompile Include="Game\UI\RoomListUI.cpp">
+      <Filter>Game\UI</Filter>
     </ClCompile>
-    <ClCompile Include="ServerConnection.cpp">
-      <Filter>ソース ファイル\Network\Session</Filter>
+    <ClCompile Include="Game\UI\SpeedMeterHud.cpp">
+      <Filter>Game\UI</Filter>
     </ClCompile>
-    <ClCompile Include="RemoteCarSync.cpp">
-      <Filter>ソース ファイル\Network\Sync</Filter>
+    <ClCompile Include="Game\UI\StandingsHud.cpp">
+      <Filter>Game\UI</Filter>
     </ClCompile>
-    <ClCompile Include="CarSendScheduler.cpp">
-      <Filter>ソース ファイル\Network\Sync</Filter>
+    <ClCompile Include="Game\UI\UI2Text.cpp">
+      <Filter>Game\UI</Filter>
     </ClCompile>
-    <ClCompile Include="SenderDeadReckoning.cpp">
-      <Filter>ソース ファイル\Network\Sync</Filter>
+    <ClCompile Include="Network\Diagnostics\NetworkDiagnostics.cpp">
+      <Filter>Network\Diagnostics</Filter>
     </ClCompile>
-    <ClCompile Include="PredictionErrorMeter.cpp">
-      <Filter>ソース ファイル\Network\Debug</Filter>
+    <ClCompile Include="Network\Diagnostics\ServerLogInbox.cpp">
+      <Filter>Network\Diagnostics</Filter>
     </ClCompile>
-    <ClCompile Include="RemotePrediction.cpp">
-      <Filter>ソース ファイル\Network\Debug</Filter>
+    <ClCompile Include="Network\Session\ClockSync.cpp">
+      <Filter>Network\Session</Filter>
     </ClCompile>
-    <ClCompile Include="ReplayData.cpp">
-      <Filter>ソース ファイル\Network\Replay</Filter>
+    <ClCompile Include="Network\Session\LobbyRoom.cpp">
+      <Filter>Network\Session</Filter>
     </ClCompile>
-    <ClCompile Include="ReplayReceiver.cpp">
-      <Filter>ソース ファイル\Network\Replay</Filter>
+    <ClCompile Include="Network\Session\MultiplayerManager.cpp">
+      <Filter>Network\Session</Filter>
     </ClCompile>
-    <ClCompile Include="ReplayRecorder.cpp">
-      <Filter>ソース ファイル\Network\Replay</Filter>
+    <ClCompile Include="Network\Session\NetworkConfig.cpp">
+      <Filter>Network\Session</Filter>
     </ClCompile>
-    <ClCompile Include="ReplayCarDrive.cpp">
-      <Filter>ソース ファイル\Car</Filter>
+    <ClCompile Include="Network\Session\ServerConnection.cpp">
+      <Filter>Network\Session</Filter>
     </ClCompile>
-    <ClCompile Include="ReplayScene.cpp">
-      <Filter>ソース ファイル\Scene</Filter>
+    <ClCompile Include="Network\Sync\CarSendScheduler.cpp">
+      <Filter>Network\Sync</Filter>
     </ClCompile>
-    <ClCompile Include="InspectionCamera.cpp">
-      <Filter>ソース ファイル\Graphics</Filter>
+    <ClCompile Include="Network\Sync\ItemSync.cpp">
+      <Filter>Network\Sync</Filter>
     </ClCompile>
-    <ClCompile Include="SnapshotInterpolator.cpp">
-      <Filter>ソース ファイル\Car\RemoteCar</Filter>
+    <ClCompile Include="Network\Sync\OilSync.cpp">
+      <Filter>Network\Sync</Filter>
     </ClCompile>
-    <ClCompile Include="ItemBoxField.cpp">
-      <Filter>ソース ファイル\Item</Filter>
+    <ClCompile Include="Network\Sync\RemoteCarSync.cpp">
+      <Filter>Network\Sync</Filter>
     </ClCompile>
-    <ClCompile Include="OilSpots.cpp">
-      <Filter>ソース ファイル\Item</Filter>
+    <ClCompile Include="Network\Sync\SenderDeadReckoning.cpp">
+      <Filter>Network\Sync</Filter>
     </ClCompile>
-    <ClCompile Include="OilRenderer.cpp">
-      <Filter>ソース ファイル\Item</Filter>
+    <ClCompile Include="Network\Transport\TcpConnection.cpp">
+      <Filter>Network\Transport</Filter>
     </ClCompile>
-    <ClCompile Include="OilSync.cpp">
-      <Filter>ソース ファイル\Network\Sync</Filter>
+    <ClCompile Include="Network\Transport\UdpConnection.cpp">
+      <Filter>Network\Transport</Filter>
     </ClCompile>
-    <ClCompile Include="ItemSlot.cpp">
-      <Filter>ソース ファイル\Item</Filter>
+    <ClCompile Include="Network\Transport\WinsockScope.cpp">
+      <Filter>Network\Transport</Filter>
     </ClCompile>
-    <ClCompile Include="ItemPickup.cpp">
-      <Filter>ソース ファイル\Item</Filter>
+    <ClCompile Include="Tools\DebugUIManager.cpp">
+      <Filter>Tools</Filter>
     </ClCompile>
-    <ClCompile Include="RaceItemController.cpp">
-      <Filter>ソース ファイル\Item</Filter>
+    <ClCompile Include="Tools\EditorCamera.cpp">
+      <Filter>Tools</Filter>
     </ClCompile>
-    <ClCompile Include="UI2Text.cpp">
-      <Filter>ソース ファイル\UI</Filter>
+    <ClCompile Include="Tools\EditorPanels.cpp">
+      <Filter>Tools</Filter>
     </ClCompile>
-    <ClCompile Include="ItemSync.cpp">
-      <Filter>ソース ファイル\Network\Sync</Filter>
+    <ClCompile Include="Tools\GameSceneUIEditor.cpp">
+      <Filter>Tools</Filter>
     </ClCompile>
-    <ClCompile Include="ReplayItemTimeline.cpp">
-      <Filter>ソース ファイル\Network\Replay</Filter>
+    <ClCompile Include="Tools\LogConsole.cpp">
+      <Filter>Tools</Filter>
     </ClCompile>
-    <ClCompile Include="ReplayItemView.cpp">
-      <Filter>ソース ファイル\Network\Replay</Filter>
+    <ClCompile Include="Tools\NetworkMonitorPanel.cpp">
+      <Filter>Tools</Filter>
     </ClCompile>
-    <ClCompile Include="ReplayGapMonitor.cpp">
-      <Filter>ソース ファイル\Network\Replay</Filter>
+    <ClCompile Include="Tools\ServerLogPanel.cpp">
+      <Filter>Tools</Filter>
     </ClCompile>
-    <ClCompile Include="ReplayCarStreams.cpp">
-      <Filter>ソース ファイル\Network\Replay</Filter>
+    <ClCompile Include="Tools\StageEditorScene.cpp">
+      <Filter>Tools</Filter>
     </ClCompile>
-    <ClCompile Include="ReplayClock.cpp">
-      <Filter>ソース ファイル\Network\Replay</Filter>
+    <ClCompile Include="Tools\StageEditorUI.cpp">
+      <Filter>Tools</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\imgui\imconfig.h">
-      <Filter>ImGui</Filter>
-    </ClInclude>
-    <ClInclude Include="..\imgui\imgui.h">
-      <Filter>ImGui</Filter>
-    </ClInclude>
     <ClInclude Include="..\imgui\backends\imgui_impl_dx11.h">
-      <Filter>ImGui</Filter>
+      <Filter>External\ImGui</Filter>
     </ClInclude>
     <ClInclude Include="..\imgui\backends\imgui_impl_win32.h">
-      <Filter>ImGui</Filter>
+      <Filter>External\ImGui</Filter>
+    </ClInclude>
+    <ClInclude Include="..\imgui\imconfig.h">
+      <Filter>External\ImGui</Filter>
+    </ClInclude>
+    <ClInclude Include="..\imgui\imgui.h">
+      <Filter>External\ImGui</Filter>
     </ClInclude>
     <ClInclude Include="..\imgui\imgui_internal.h">
-      <Filter>ImGui</Filter>
+      <Filter>External\ImGui</Filter>
     </ClInclude>
     <ClInclude Include="..\imgui\imstb_rectpack.h">
-      <Filter>ImGui</Filter>
+      <Filter>External\ImGui</Filter>
     </ClInclude>
     <ClInclude Include="..\imgui\imstb_textedit.h">
-      <Filter>ImGui</Filter>
+      <Filter>External\ImGui</Filter>
     </ClInclude>
     <ClInclude Include="..\imgui\imstb_truetype.h">
-      <Filter>ImGui</Filter>
-    </ClInclude>
-    <ClInclude Include="Scene.h">
-      <Filter>ヘッダー ファイル\Scene</Filter>
-    </ClInclude>
-    <ClInclude Include="GameScene.h">
-      <Filter>ヘッダー ファイル\Scene</Filter>
-    </ClInclude>
-    <ClInclude Include="TitleScene.h">
-      <Filter>ヘッダー ファイル\Scene</Filter>
-    </ClInclude>
-    <ClInclude Include="SceneManager.h">
-      <Filter>ヘッダー ファイル\Scene</Filter>
-    </ClInclude>
-    <ClInclude Include="SceneServices.h">
-      <Filter>ヘッダー ファイル\Scene</Filter>
-    </ClInclude>
-    <ClInclude Include="Application.h">
-      <Filter>ヘッダー ファイル\Core</Filter>
-    </ClInclude>
-    <ClInclude Include="Input.h">
-      <Filter>ヘッダー ファイル\Core</Filter>
-    </ClInclude>
-    <ClInclude Include="IInputDevice.h">
-      <Filter>ヘッダー ファイル\Core</Filter>
-    </ClInclude>
-    <ClInclude Include="MenuCursorInput.h">
-      <Filter>ヘッダー ファイル\Core</Filter>
-    </ClInclude>
-    <ClInclude Include="Window.h">
-      <Filter>ヘッダー ファイル\Core</Filter>
-    </ClInclude>
-    <ClInclude Include="Model.h">
-      <Filter>ヘッダー ファイル\Graphics\Model</Filter>
-    </ClInclude>
-    <ClInclude Include="ModelType.h">
-      <Filter>ヘッダー ファイル\Graphics\Model</Filter>
-    </ClInclude>
-    <ClInclude Include="SkyBox.h">
-      <Filter>ヘッダー ファイル\Graphics\Model</Filter>
-    </ClInclude>
-    <ClInclude Include="Vertex.h">
-      <Filter>ヘッダー ファイル\Graphics\Model</Filter>
-    </ClInclude>
-    <ClInclude Include="GameObject.h">
-      <Filter>ヘッダー ファイル\Object</Filter>
-    </ClInclude>
-    <ClInclude Include="LobbyScene.h">
-      <Filter>ヘッダー ファイル\Scene</Filter>
-    </ClInclude>
-    <ClInclude Include="TimeManager.h">
-      <Filter>ヘッダー ファイル\Core</Filter>
-    </ClInclude>
-    <ClInclude Include="TransformData.h">
-      <Filter>ヘッダー ファイル\Common</Filter>
-    </ClInclude>
-    <ClInclude Include="MathUtility.h">
-      <Filter>ヘッダー ファイル\Common</Filter>
-    </ClInclude>
-    <ClInclude Include="CollisionDetector.h">
-      <Filter>ヘッダー ファイル\Common</Filter>
-    </ClInclude>
-    <ClInclude Include="GameConfig.h">
-      <Filter>ヘッダー ファイル\Common</Filter>
-    </ClInclude>
-    <ClInclude Include="Component.h">
-      <Filter>ヘッダー ファイル\Object</Filter>
-    </ClInclude>
-    <ClInclude Include="SceneTransitionData.h">
-      <Filter>ヘッダー ファイル\Scene</Filter>
-    </ClInclude>
-    <ClInclude Include="GraphicsConfig.h">
-      <Filter>ヘッダー ファイル\Graphics</Filter>
-    </ClInclude>
-    <ClInclude Include="LightingManager.h">
-      <Filter>ヘッダー ファイル\Graphics</Filter>
-    </ClInclude>
-    <ClInclude Include="RenderTexture.h">
-      <Filter>ヘッダー ファイル\Graphics</Filter>
-    </ClInclude>
-    <ClInclude Include="ScreenLayout.h">
-      <Filter>ヘッダー ファイル\Graphics</Filter>
-    </ClInclude>
-    <ClInclude Include="CameraComponent.h">
-      <Filter>ヘッダー ファイル\Graphics</Filter>
-    </ClInclude>
-    <ClInclude Include="CameraTuning.h">
-      <Filter>ヘッダー ファイル\Graphics</Filter>
-    </ClInclude>
-    <ClInclude Include="SkyBoxComponent.h">
-      <Filter>ヘッダー ファイル\Graphics\Model</Filter>
-    </ClInclude>
-    <ClInclude Include="PostProcess.h">
-      <Filter>ヘッダー ファイル\Graphics\Effect</Filter>
-    </ClInclude>
-    <ClInclude Include="ParticleSystem.h">
-      <Filter>ヘッダー ファイル\Graphics\Effect</Filter>
-    </ClInclude>
-    <ClInclude Include="Sprite2D.h">
-      <Filter>ヘッダー ファイル\Graphics\Sprite</Filter>
-    </ClInclude>
-    <ClInclude Include="SpriteManager.h">
-      <Filter>ヘッダー ファイル\Graphics\Sprite</Filter>
-    </ClInclude>
-    <ClInclude Include="ModelFactory.h">
-      <Filter>ヘッダー ファイル\Graphics\Model</Filter>
-    </ClInclude>
-    <ClInclude Include="Sound.h">
-      <Filter>ヘッダー ファイル\Audio</Filter>
-    </ClInclude>
-    <ClInclude Include="ISoundPlayer.h">
-      <Filter>ヘッダー ファイル\Audio</Filter>
-    </ClInclude>
-    <ClInclude Include="SoundData.h">
-      <Filter>ヘッダー ファイル\Audio</Filter>
-    </ClInclude>
-    <ClInclude Include="StageObject.h">
-      <Filter>ヘッダー ファイル\Stage</Filter>
-    </ClInclude>
-    <ClInclude Include="Spline.h">
-      <Filter>ヘッダー ファイル\Stage</Filter>
-    </ClInclude>
-    <ClInclude Include="StageManager.h">
-      <Filter>ヘッダー ファイル\Stage</Filter>
-    </ClInclude>
-    <ClInclude Include="RoadMeshGenerator.h">
-      <Filter>ヘッダー ファイル\Stage</Filter>
-    </ClInclude>
-    <ClInclude Include="CarController.h">
-      <Filter>ヘッダー ファイル\Car</Filter>
-    </ClInclude>
-    <ClInclude Include="CarPhysics.h">
-      <Filter>ヘッダー ファイル\Car</Filter>
-    </ClInclude>
-    <ClInclude Include="CarWheelAnimator.h">
-      <Filter>ヘッダー ファイル\Car</Filter>
-    </ClInclude>
-    <ClInclude Include="CarFactory.h">
-      <Filter>ヘッダー ファイル\Car</Filter>
-    </ClInclude>
-    <ClInclude Include="ICarInput.h">
-      <Filter>ヘッダー ファイル\Car</Filter>
-    </ClInclude>
-    <ClInclude Include="RaceData.h">
-      <Filter>ヘッダー ファイル\Race</Filter>
-    </ClInclude>
-    <ClInclude Include="RaceFlowController.h">
-      <Filter>ヘッダー ファイル\Race</Filter>
-    </ClInclude>
-    <ClInclude Include="StartCountdown.h">
-      <Filter>ヘッダー ファイル\Race</Filter>
-    </ClInclude>
-    <ClInclude Include="RaceManager.h">
-      <Filter>ヘッダー ファイル\Race</Filter>
-    </ClInclude>
-    <ClInclude Include="IRaceVehicle.h">
-      <Filter>ヘッダー ファイル\Race</Filter>
-    </ClInclude>
-    <ClInclude Include="IRaceCar.h">
-      <Filter>ヘッダー ファイル\Race</Filter>
-    </ClInclude>
-    <ClInclude Include="IRaceCourse.h">
-      <Filter>ヘッダー ファイル\Race</Filter>
-    </ClInclude>
-    <ClInclude Include="GameSceneUI.h">
-      <Filter>ヘッダー ファイル\UI</Filter>
-    </ClInclude>
-    <ClInclude Include="HudPainter.h">
-      <Filter>ヘッダー ファイル\UI</Filter>
-    </ClInclude>
-    <ClInclude Include="SpeedMeterHud.h">
-      <Filter>ヘッダー ファイル\UI</Filter>
-    </ClInclude>
-    <ClInclude Include="StandingsHud.h">
-      <Filter>ヘッダー ファイル\UI</Filter>
-    </ClInclude>
-    <ClInclude Include="ItemHud.h">
-      <Filter>ヘッダー ファイル\UI</Filter>
-    </ClInclude>
-    <ClInclude Include="CompareHud.h">
-      <Filter>ヘッダー ファイル\UI</Filter>
-    </ClInclude>
-    <ClInclude Include="LapRankHud.h">
-      <Filter>ヘッダー ファイル\UI</Filter>
-    </ClInclude>
-    <ClInclude Include="RaceBannerHud.h">
-      <Filter>ヘッダー ファイル\UI</Filter>
-    </ClInclude>
-    <ClInclude Include="ResultHud.h">
-      <Filter>ヘッダー ファイル\UI</Filter>
-    </ClInclude>
-    <ClInclude Include="GameSceneUILayout.h">
-      <Filter>ヘッダー ファイル\UI</Filter>
-    </ClInclude>
-    <ClInclude Include="LobbyUIManager.h">
-      <Filter>ヘッダー ファイル\UI</Filter>
-    </ClInclude>
-    <ClInclude Include="NetworkNoticeUI.h">
-      <Filter>ヘッダー ファイル\UI</Filter>
-    </ClInclude>
-    <ClInclude Include="RoomListUI.h">
-      <Filter>ヘッダー ファイル\UI</Filter>
-    </ClInclude>
-    <ClInclude Include="UdpConnection.h">
-      <Filter>ヘッダー ファイル\Network\Transport</Filter>
-    </ClInclude>
-    <ClInclude Include="TcpConnection.h">
-      <Filter>ヘッダー ファイル\Network\Transport</Filter>
-    </ClInclude>
-    <ClInclude Include="MultiplayerManager.h">
-      <Filter>ヘッダー ファイル\Network\Session</Filter>
-    </ClInclude>
-    <ClInclude Include="IRaceNetwork.h">
-      <Filter>ヘッダー ファイル\Network\Session</Filter>
-    </ClInclude>
-    <ClInclude Include="ILobbyNetwork.h">
-      <Filter>ヘッダー ファイル\Network\Session</Filter>
-    </ClInclude>
-    <ClInclude Include="IConnectionStatus.h">
-      <Filter>ヘッダー ファイル\Network\Session</Filter>
-    </ClInclude>
-    <ClInclude Include="ClockSync.h">
-      <Filter>ヘッダー ファイル\Network\Session</Filter>
-    </ClInclude>
-    <ClInclude Include="NetworkClock.h">
-      <Filter>ヘッダー ファイル\Network\Session</Filter>
-    </ClInclude>
-    <ClInclude Include="IClock.h">
-      <Filter>ヘッダー ファイル\Network\Session</Filter>
-    </ClInclude>
-    <ClInclude Include="NetworkConfig.h">
-      <Filter>ヘッダー ファイル\Network\Session</Filter>
-    </ClInclude>
-    <ClInclude Include="NetworkDiagnostics.h">
-      <Filter>ヘッダー ファイル\Network\Debug</Filter>
-    </ClInclude>
-    <ClInclude Include="StageEditorScene.h">
-      <Filter>ヘッダー ファイル\Editor</Filter>
-    </ClInclude>
-    <ClInclude Include="DebugUIManager.h">
-      <Filter>ヘッダー ファイル\Editor</Filter>
-    </ClInclude>
-    <ClInclude Include="GameSceneUIEditor.h">
-      <Filter>ヘッダー ファイル\Editor</Filter>
-    </ClInclude>
-    <ClInclude Include="EditorCamera.h">
-      <Filter>ヘッダー ファイル\Editor</Filter>
-    </ClInclude>
-    <ClInclude Include="StageEditorUI.h">
-      <Filter>ヘッダー ファイル\Editor</Filter>
-    </ClInclude>
-    <ClInclude Include="WinsockScope.h">
-      <Filter>ヘッダー ファイル\Network\Transport</Filter>
-    </ClInclude>
-    <ClInclude Include="FixedStepTimer.h">
-      <Filter>ヘッダー ファイル\Core</Filter>
-    </ClInclude>
-    <ClInclude Include="RaceResult.h">
-      <Filter>ヘッダー ファイル\Race</Filter>
-    </ClInclude>
-    <ClInclude Include="CarModelComponent.h">
-      <Filter>ヘッダー ファイル\Car</Filter>
-    </ClInclude>
-    <ClInclude Include="CarMotion.h">
-      <Filter>ヘッダー ファイル\Car</Filter>
-    </ClInclude>
-    <ClInclude Include="CarPartsTransforms.h">
-      <Filter>ヘッダー ファイル\Car</Filter>
-    </ClInclude>
-    <ClInclude Include="CarSoundComponent.h">
-      <Filter>ヘッダー ファイル\Car</Filter>
-    </ClInclude>
-    <ClInclude Include="TurntableComponent.h">
-      <Filter>ヘッダー ファイル\Car</Filter>
-    </ClInclude>
-    <ClInclude Include="RemoteCarCollision.h">
-      <Filter>ヘッダー ファイル\Car\RemoteCar</Filter>
-    </ClInclude>
-    <ClInclude Include="RemoteCarDrive.h">
-      <Filter>ヘッダー ファイル\Car\RemoteCar</Filter>
-    </ClInclude>
-    <ClInclude Include="RemoteCarManager.h">
-      <Filter>ヘッダー ファイル\Car\RemoteCar</Filter>
-    </ClInclude>
-    <ClInclude Include="PredictionCompareDemo.h">
-      <Filter>ヘッダー ファイル\Car\RemoteCar</Filter>
-    </ClInclude>
-    <ClInclude Include="PredictionCompareView.h">
-      <Filter>ヘッダー ファイル\Car\RemoteCar</Filter>
-    </ClInclude>
-    <ClInclude Include="RemoteCarState.h">
-      <Filter>ヘッダー ファイル\Car\RemoteCar</Filter>
-    </ClInclude>
-    <ClInclude Include="LogConsole.h">
-      <Filter>ヘッダー ファイル\Editor</Filter>
-    </ClInclude>
-    <ClInclude Include="EditorPanels.h">
-      <Filter>ヘッダー ファイル\Editor</Filter>
-    </ClInclude>
-    <ClInclude Include="NetworkMonitorPanel.h">
-      <Filter>ヘッダー ファイル\Editor</Filter>
-    </ClInclude>
-    <ClInclude Include="ServerLogPanel.h">
-      <Filter>ヘッダー ファイル\Editor</Filter>
-    </ClInclude>
-    <ClInclude Include="ServerLogInbox.h">
-      <Filter>ヘッダー ファイル\Network\Debug</Filter>
-    </ClInclude>
-    <ClInclude Include="JsonRead.h">
-      <Filter>ヘッダー ファイル\Common</Filter>
-    </ClInclude>
-    <ClInclude Include="StringUtility.h">
-      <Filter>ヘッダー ファイル\Common</Filter>
-    </ClInclude>
-    <ClInclude Include="RemotePrediction.h">
-      <Filter>ヘッダー ファイル\Car\RemoteCar</Filter>
-    </ClInclude>
-    <ClInclude Include="RemoteCarSync.h">
-      <Filter>ヘッダー ファイル\Network\Sync</Filter>
-    </ClInclude>
-    <ClInclude Include="SenderDeadReckoning.h">
-      <Filter>ヘッダー ファイル\Network\Sync</Filter>
-    </ClInclude>
-    <ClInclude Include="CarSendScheduler.h">
-      <Filter>ヘッダー ファイル\Network\Sync</Filter>
-    </ClInclude>
-    <ClInclude Include="LobbyRoom.h">
-      <Filter>ヘッダー ファイル\Network\Session</Filter>
-    </ClInclude>
-    <ClInclude Include="ServerConnection.h">
-      <Filter>ヘッダー ファイル\Network\Session</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Shared\NetworkPacket.h">
-      <Filter>ヘッダー ファイル\Network\Shared</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Shared\RaceRules.h">
-      <Filter>ヘッダー ファイル\Network\Shared</Filter>
-    </ClInclude>
-    <ClInclude Include="PredictionErrorMeter.h">
-      <Filter>ヘッダー ファイル\Network\Debug</Filter>
-    </ClInclude>
-    <ClInclude Include="ReplayData.h">
-      <Filter>ヘッダー ファイル\Network\Replay</Filter>
-    </ClInclude>
-    <ClInclude Include="ReplayReceiver.h">
-      <Filter>ヘッダー ファイル\Network\Replay</Filter>
-    </ClInclude>
-    <ClInclude Include="ReplayRecorder.h">
-      <Filter>ヘッダー ファイル\Network\Replay</Filter>
-    </ClInclude>
-    <ClInclude Include="ReplayScene.h">
-      <Filter>ヘッダー ファイル\Scene</Filter>
-    </ClInclude>
-    <ClInclude Include="ReplayCarDrive.h">
-      <Filter>ヘッダー ファイル\Car</Filter>
-    </ClInclude>
-    <ClInclude Include="InspectionCamera.h">
-      <Filter>ヘッダー ファイル\Graphics</Filter>
-    </ClInclude>
-    <ClInclude Include="SnapshotInterpolator.h">
-      <Filter>ヘッダー ファイル\Car\RemoteCar</Filter>
+      <Filter>External\ImGui</Filter>
     </ClInclude>
     <ClInclude Include="..\Shared\ItemRules.h">
-      <Filter>ヘッダー ファイル\Network\Shared</Filter>
+      <Filter>Shared</Filter>
     </ClInclude>
-    <ClInclude Include="ItemBoxField.h">
-      <Filter>ヘッダー ファイル\Item</Filter>
+    <ClInclude Include="..\Shared\NetworkPacket.h">
+      <Filter>Shared</Filter>
     </ClInclude>
-    <ClInclude Include="OilSpots.h">
-      <Filter>ヘッダー ファイル\Item</Filter>
+    <ClInclude Include="..\Shared\RaceRules.h">
+      <Filter>Shared</Filter>
     </ClInclude>
-    <ClInclude Include="OilRenderer.h">
-      <Filter>ヘッダー ファイル\Item</Filter>
+    <ClInclude Include="App\Application.h">
+      <Filter>App</Filter>
     </ClInclude>
-    <ClInclude Include="OilSync.h">
-      <Filter>ヘッダー ファイル\Network\Sync</Filter>
+    <ClInclude Include="Domain\Car\CarPhysics.h">
+      <Filter>Domain\Car</Filter>
     </ClInclude>
-    <ClInclude Include="ItemOutcome.h">
-      <Filter>ヘッダー ファイル\Item</Filter>
+    <ClInclude Include="Domain\Car\RemoteCarState.h">
+      <Filter>Domain\Car</Filter>
     </ClInclude>
-    <ClInclude Include="ItemSlot.h">
-      <Filter>ヘッダー ファイル\Item</Filter>
+    <ClInclude Include="Domain\Car\RemotePrediction.h">
+      <Filter>Domain\Car</Filter>
     </ClInclude>
-    <ClInclude Include="ItemPickup.h">
-      <Filter>ヘッダー ファイル\Item</Filter>
+    <ClInclude Include="Domain\Item\ItemOutcome.h">
+      <Filter>Domain\Item</Filter>
     </ClInclude>
-    <ClInclude Include="RaceItemController.h">
-      <Filter>ヘッダー ファイル\Item</Filter>
+    <ClInclude Include="Domain\Race\RaceResult.h">
+      <Filter>Domain\Race</Filter>
     </ClInclude>
-    <ClInclude Include="UI2Text.h">
-      <Filter>ヘッダー ファイル\UI</Filter>
+    <ClInclude Include="Engine\Audio\ISoundPlayer.h">
+      <Filter>Engine\Audio</Filter>
     </ClInclude>
-    <ClInclude Include="ItemSync.h">
-      <Filter>ヘッダー ファイル\Network\Sync</Filter>
+    <ClInclude Include="Engine\Audio\Sound.h">
+      <Filter>Engine\Audio</Filter>
     </ClInclude>
-    <ClInclude Include="ReplayItemTimeline.h">
-      <Filter>ヘッダー ファイル\Network\Replay</Filter>
+    <ClInclude Include="Engine\Audio\SoundData.h">
+      <Filter>Engine\Audio</Filter>
     </ClInclude>
-    <ClInclude Include="ReplayItemView.h">
-      <Filter>ヘッダー ファイル\Network\Replay</Filter>
+    <ClInclude Include="Engine\Core\FixedStepTimer.h">
+      <Filter>Engine\Core</Filter>
     </ClInclude>
-    <ClInclude Include="ReplayGapMonitor.h">
-      <Filter>ヘッダー ファイル\Network\Replay</Filter>
+    <ClInclude Include="Engine\Core\IClock.h">
+      <Filter>Engine\Core</Filter>
     </ClInclude>
-    <ClInclude Include="ReplayCarStreams.h">
-      <Filter>ヘッダー ファイル\Network\Replay</Filter>
+    <ClInclude Include="Engine\Core\TimeManager.h">
+      <Filter>Engine\Core</Filter>
     </ClInclude>
-    <ClInclude Include="ReplayClock.h">
-      <Filter>ヘッダー ファイル\Network\Replay</Filter>
+    <ClInclude Include="Engine\Graphics\Camera\CameraComponent.h">
+      <Filter>Engine\Graphics\Camera</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Graphics\Camera\CameraTuning.h">
+      <Filter>Engine\Graphics\Camera</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Graphics\Effect\ParticleSystem.h">
+      <Filter>Engine\Graphics\Effect</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Graphics\Effect\PostProcess.h">
+      <Filter>Engine\Graphics\Effect</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Graphics\GraphicsConfig.h">
+      <Filter>Engine\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Graphics\LightingManager.h">
+      <Filter>Engine\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Graphics\Model\Model.h">
+      <Filter>Engine\Graphics\Model</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Graphics\Model\SkyBox.h">
+      <Filter>Engine\Graphics\Model</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Graphics\Model\SkyBoxComponent.h">
+      <Filter>Engine\Graphics\Model</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Graphics\Model\Vertex.h">
+      <Filter>Engine\Graphics\Model</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Graphics\RenderTexture.h">
+      <Filter>Engine\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Graphics\ScreenLayout.h">
+      <Filter>Engine\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Graphics\Sprite\Sprite2D.h">
+      <Filter>Engine\Graphics\Sprite</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Graphics\Sprite\SpriteManager.h">
+      <Filter>Engine\Graphics\Sprite</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Input\IInputDevice.h">
+      <Filter>Engine\Input</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Input\Input.h">
+      <Filter>Engine\Input</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Input\MenuCursorInput.h">
+      <Filter>Engine\Input</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Object\Component.h">
+      <Filter>Engine\Object</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Object\GameObject.h">
+      <Filter>Engine\Object</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Platform\NetworkClock.h">
+      <Filter>Engine\Platform</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Platform\Window.h">
+      <Filter>Engine\Platform</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Resource\ModelFactory.h">
+      <Filter>Engine\Resource</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Resource\ModelType.h">
+      <Filter>Engine\Resource</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Scene\Scene.h">
+      <Filter>Engine\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Scene\SceneManager.h">
+      <Filter>Engine\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Scene\SceneServices.h">
+      <Filter>Engine\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Utility\CollisionDetector.h">
+      <Filter>Engine\Utility</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Utility\JsonRead.h">
+      <Filter>Engine\Utility</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Utility\MathUtility.h">
+      <Filter>Engine\Utility</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Utility\StringUtility.h">
+      <Filter>Engine\Utility</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Utility\TransformData.h">
+      <Filter>Engine\Utility</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Bot\BotCourseLine.h">
+      <Filter>Game\Bot</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Bot\BotDriver.h">
+      <Filter>Game\Bot</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Bot\LocalBot.h">
+      <Filter>Game\Bot</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Bot\LocalBotManager.h">
+      <Filter>Game\Bot</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Car\CarController.h">
+      <Filter>Game\Car</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Car\CarFactory.h">
+      <Filter>Game\Car</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Car\CarModelComponent.h">
+      <Filter>Game\Car</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Car\CarMotion.h">
+      <Filter>Game\Car</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Car\CarPartsTransforms.h">
+      <Filter>Game\Car</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Car\CarSoundComponent.h">
+      <Filter>Game\Car</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Car\CarWheelAnimator.h">
+      <Filter>Game\Car</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Car\ICarInput.h">
+      <Filter>Game\Car</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Car\TurntableComponent.h">
+      <Filter>Game\Car</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Config\GameConfig.h">
+      <Filter>Game\Config</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Item\ItemBoxField.h">
+      <Filter>Game\Item</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Item\ItemPickup.h">
+      <Filter>Game\Item</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Item\ItemSlot.h">
+      <Filter>Game\Item</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Item\OilRenderer.h">
+      <Filter>Game\Item</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Item\OilSpots.h">
+      <Filter>Game\Item</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Item\RaceItemController.h">
+      <Filter>Game\Item</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Race\IRaceCar.h">
+      <Filter>Game\Race</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Race\IRaceCourse.h">
+      <Filter>Game\Race</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Race\IRaceVehicle.h">
+      <Filter>Game\Race</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Race\RaceData.h">
+      <Filter>Game\Race</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Race\RaceFlowController.h">
+      <Filter>Game\Race</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Race\RaceManager.h">
+      <Filter>Game\Race</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Race\StartCountdown.h">
+      <Filter>Game\Race</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\RemoteCar\PredictionCompareDemo.h">
+      <Filter>Game\RemoteCar</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\RemoteCar\PredictionCompareView.h">
+      <Filter>Game\RemoteCar</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\RemoteCar\PredictionErrorMeter.h">
+      <Filter>Game\RemoteCar</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\RemoteCar\RemoteCarCollision.h">
+      <Filter>Game\RemoteCar</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\RemoteCar\RemoteCarDrive.h">
+      <Filter>Game\RemoteCar</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\RemoteCar\RemoteCarManager.h">
+      <Filter>Game\RemoteCar</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\RemoteCar\SnapshotInterpolator.h">
+      <Filter>Game\RemoteCar</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Replay\InspectionCamera.h">
+      <Filter>Game\Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Replay\ReplayCarDrive.h">
+      <Filter>Game\Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Replay\ReplayCarStreams.h">
+      <Filter>Game\Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Replay\ReplayClock.h">
+      <Filter>Game\Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Replay\ReplayData.h">
+      <Filter>Game\Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Replay\ReplayGapMonitor.h">
+      <Filter>Game\Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Replay\ReplayItemTimeline.h">
+      <Filter>Game\Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Replay\ReplayItemView.h">
+      <Filter>Game\Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Replay\ReplayReceiver.h">
+      <Filter>Game\Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Replay\ReplayRecorder.h">
+      <Filter>Game\Replay</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Scenes\GameScene.h">
+      <Filter>Game\Scenes</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Scenes\LobbyScene.h">
+      <Filter>Game\Scenes</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Scenes\ReplayScene.h">
+      <Filter>Game\Scenes</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Scenes\SceneTransitionData.h">
+      <Filter>Game\Scenes</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Scenes\TitleScene.h">
+      <Filter>Game\Scenes</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Stage\RoadMeshGenerator.h">
+      <Filter>Game\Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Stage\Spline.h">
+      <Filter>Game\Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Stage\StageManager.h">
+      <Filter>Game\Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Stage\StageObject.h">
+      <Filter>Game\Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\UI\CompareHud.h">
+      <Filter>Game\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\UI\GameSceneUI.h">
+      <Filter>Game\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\UI\GameSceneUILayout.h">
+      <Filter>Game\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\UI\HudPainter.h">
+      <Filter>Game\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\UI\ItemHud.h">
+      <Filter>Game\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\UI\LapRankHud.h">
+      <Filter>Game\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\UI\LobbyUIManager.h">
+      <Filter>Game\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\UI\NetworkNoticeUI.h">
+      <Filter>Game\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\UI\RaceBannerHud.h">
+      <Filter>Game\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\UI\ResultHud.h">
+      <Filter>Game\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\UI\RoomListUI.h">
+      <Filter>Game\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\UI\SpeedMeterHud.h">
+      <Filter>Game\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\UI\StandingsHud.h">
+      <Filter>Game\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\UI\UI2Text.h">
+      <Filter>Game\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Network\Diagnostics\NetworkDiagnostics.h">
+      <Filter>Network\Diagnostics</Filter>
+    </ClInclude>
+    <ClInclude Include="Network\Diagnostics\ServerLogInbox.h">
+      <Filter>Network\Diagnostics</Filter>
+    </ClInclude>
+    <ClInclude Include="Network\Diagnostics\SimulatedLink.h">
+      <Filter>Network\Diagnostics</Filter>
+    </ClInclude>
+    <ClInclude Include="Network\Session\ClockSync.h">
+      <Filter>Network\Session</Filter>
+    </ClInclude>
+    <ClInclude Include="Network\Session\IConnectionStatus.h">
+      <Filter>Network\Session</Filter>
+    </ClInclude>
+    <ClInclude Include="Network\Session\ILobbyNetwork.h">
+      <Filter>Network\Session</Filter>
+    </ClInclude>
+    <ClInclude Include="Network\Session\IRaceNetwork.h">
+      <Filter>Network\Session</Filter>
+    </ClInclude>
+    <ClInclude Include="Network\Session\LobbyRoom.h">
+      <Filter>Network\Session</Filter>
+    </ClInclude>
+    <ClInclude Include="Network\Session\MultiplayerManager.h">
+      <Filter>Network\Session</Filter>
+    </ClInclude>
+    <ClInclude Include="Network\Session\NetworkConfig.h">
+      <Filter>Network\Session</Filter>
+    </ClInclude>
+    <ClInclude Include="Network\Session\ServerConnection.h">
+      <Filter>Network\Session</Filter>
+    </ClInclude>
+    <ClInclude Include="Network\Sync\CarSendScheduler.h">
+      <Filter>Network\Sync</Filter>
+    </ClInclude>
+    <ClInclude Include="Network\Sync\ItemSync.h">
+      <Filter>Network\Sync</Filter>
+    </ClInclude>
+    <ClInclude Include="Network\Sync\OilSync.h">
+      <Filter>Network\Sync</Filter>
+    </ClInclude>
+    <ClInclude Include="Network\Sync\RemoteCarSync.h">
+      <Filter>Network\Sync</Filter>
+    </ClInclude>
+    <ClInclude Include="Network\Sync\SenderDeadReckoning.h">
+      <Filter>Network\Sync</Filter>
+    </ClInclude>
+    <ClInclude Include="Network\Transport\TcpConnection.h">
+      <Filter>Network\Transport</Filter>
+    </ClInclude>
+    <ClInclude Include="Network\Transport\UdpConnection.h">
+      <Filter>Network\Transport</Filter>
+    </ClInclude>
+    <ClInclude Include="Network\Transport\WinsockScope.h">
+      <Filter>Network\Transport</Filter>
+    </ClInclude>
+    <ClInclude Include="Tools\DebugUIManager.h">
+      <Filter>Tools</Filter>
+    </ClInclude>
+    <ClInclude Include="Tools\EditorCamera.h">
+      <Filter>Tools</Filter>
+    </ClInclude>
+    <ClInclude Include="Tools\EditorPanels.h">
+      <Filter>Tools</Filter>
+    </ClInclude>
+    <ClInclude Include="Tools\GameSceneUIEditor.h">
+      <Filter>Tools</Filter>
+    </ClInclude>
+    <ClInclude Include="Tools\LogConsole.h">
+      <Filter>Tools</Filter>
+    </ClInclude>
+    <ClInclude Include="Tools\NetworkMonitorPanel.h">
+      <Filter>Tools</Filter>
+    </ClInclude>
+    <ClInclude Include="Tools\ServerLogPanel.h">
+      <Filter>Tools</Filter>
+    </ClInclude>
+    <ClInclude Include="Tools\StageEditorScene.h">
+      <Filter>Tools</Filter>
+    </ClInclude>
+    <ClInclude Include="Tools\StageEditorUI.h">
+      <Filter>Tools</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <FxCompile Include="Shader\VS_Screen.hlsl">
-      <Filter>リソース ファイル\Vertex</Filter>
-    </FxCompile>
-    <FxCompile Include="Shader\VS_Particle.hlsl">
-      <Filter>リソース ファイル\Vertex</Filter>
-    </FxCompile>
-    <FxCompile Include="Shader\VS_Model.hlsl">
-      <Filter>リソース ファイル\Vertex</Filter>
-    </FxCompile>
-    <FxCompile Include="Shader\VS_FullScreen.hlsl">
-      <Filter>リソース ファイル\Vertex</Filter>
-    </FxCompile>
-    <FxCompile Include="Shader\VS_ShadowMap.hlsl">
-      <Filter>リソース ファイル\Vertex</Filter>
-    </FxCompile>
-    <FxCompile Include="Shader\VS_ShadowReceive.hlsl">
-      <Filter>リソース ファイル\Vertex</Filter>
-    </FxCompile>
-    <FxCompile Include="Shader\VS_SkyBox.hlsl">
-      <Filter>リソース ファイル\Vertex</Filter>
-    </FxCompile>
-    <FxCompile Include="Shader\PS_Model.hlsl">
-      <Filter>リソース ファイル\Pixel</Filter>
-    </FxCompile>
     <FxCompile Include="Shader\PS_BloomBlur.hlsl">
-      <Filter>リソース ファイル\Pixel</Filter>
+      <Filter>Shader</Filter>
     </FxCompile>
     <FxCompile Include="Shader\PS_BloomExtract.hlsl">
-      <Filter>リソース ファイル\Pixel</Filter>
+      <Filter>Shader</Filter>
     </FxCompile>
     <FxCompile Include="Shader\PS_Composite.hlsl">
-      <Filter>リソース ファイル\Pixel</Filter>
+      <Filter>Shader</Filter>
     </FxCompile>
     <FxCompile Include="Shader\PS_Copy.hlsl">
-      <Filter>リソース ファイル\Pixel</Filter>
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\PS_Model.hlsl">
+      <Filter>Shader</Filter>
     </FxCompile>
     <FxCompile Include="Shader\PS_Particle.hlsl">
-      <Filter>リソース ファイル\Pixel</Filter>
+      <Filter>Shader</Filter>
     </FxCompile>
     <FxCompile Include="Shader\PS_ProceduralDissolve.hlsl">
-      <Filter>リソース ファイル\Pixel</Filter>
+      <Filter>Shader</Filter>
     </FxCompile>
     <FxCompile Include="Shader\PS_ShadowMap.hlsl">
-      <Filter>リソース ファイル\Pixel</Filter>
+      <Filter>Shader</Filter>
     </FxCompile>
     <FxCompile Include="Shader\PS_SkyBox.hlsl">
-      <Filter>リソース ファイル\Pixel</Filter>
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\VS_FullScreen.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\VS_Model.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\VS_Particle.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\VS_Screen.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\VS_ShadowMap.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\VS_ShadowReceive.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\VS_SkyBox.hlsl">
+      <Filter>Shader</Filter>
     </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
     <None Include="Shader\SkyCommon.hlsli">
-      <Filter>リソース ファイル\Include</Filter>
+      <Filter>Shader</Filter>
     </None>
     <None Include="Shader\ToneMapping.hlsli">
-      <Filter>リソース ファイル\Include</Filter>
+      <Filter>Shader</Filter>
     </None>
   </ItemGroup>
 </Project>
