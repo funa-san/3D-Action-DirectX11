@@ -18,7 +18,7 @@
 #include "ItemRules.h"
 
  /// @brief 通信仕様のバージョン（パケット定義を変えたら上げる）
-constexpr uint8_t PROTOCOL_VERSION = 18; // 18：accelInput の向きを +1 が前進にそろえた
+constexpr uint8_t PROTOCOL_VERSION = 19; // 18：accelInput の向きを +1 が前進にそろえた　19：進行度を測る位置を、後ろのバンパーから前のバンパーに直した
 
 /// @brief トークンがまだ無いことを表す値（サーバーは 0 を発行しない）
 constexpr uint32_t NO_SESSION_TOKEN = 0;

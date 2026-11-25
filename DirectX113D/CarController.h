@@ -129,8 +129,6 @@ public:
     void SetOldBumperPos(DirectX::XMFLOAT3 pos) { m_oldBumperPos = pos; }
     DirectX::XMFLOAT3 GetOldBumperPos() const { return m_oldBumperPos; }
 
-    std::array<DirectX::XMFLOAT3, 4> GetCarCorners() const;
-
     /// @brief フロントバンパーの位置（ゴールラインの判定に使う）
     DirectX::XMFLOAT3 GetFrontBumperPos() const;
 

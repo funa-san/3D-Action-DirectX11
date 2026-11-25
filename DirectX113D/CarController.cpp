@@ -117,10 +117,10 @@ DirectX::XMFLOAT3 CarController::GetFrontBumperPos() const
 {
     if (!m_pAllOffset) return { 0.0f, 0.0f, 0.0f };
 
-    // 車の向いている方向ベクトルを算出
-    float radY = DirectX::XMConvertToRadians(m_pAllOffset->rotY);
-    float forwardX = std::sin(radY);
-    float forwardZ = std::cos(radY);
+    // 車の前の向き（車のモデルは yaw の向き (sin, cos) に後ろを向けているので、前はその逆。CarPhysics と同じ軸）
+    const float radY = DirectX::XMConvertToRadians(m_pAllOffset->rotY);
+    const float forwardX = -std::sin(radY);
+    const float forwardZ = -std::cos(radY);
 
     // 中心座標からバンパーのオフセット分だけ前方に進めた座標を返す
     DirectX::XMFLOAT3 bumperPos;
@@ -129,35 +129,6 @@ DirectX::XMFLOAT3 CarController::GetFrontBumperPos() const
     bumperPos.z = m_pAllOffset->posZ + (forwardZ * BUMPER_OFFSET_Z);
 
     return bumperPos;
-}
-
-std::array<DirectX::XMFLOAT3, 4> CarController::GetCarCorners() const
-{
-    std::array<DirectX::XMFLOAT3, 4> corners{};
-    if (!m_pAllOffset) return corners;
-
-    float radY = DirectX::XMConvertToRadians(m_pAllOffset->rotY);
-    float s, c;
-    DirectX::XMScalarSinCos(&s, &c, radY);
-
-    float forwardX = s, forwardZ = c;
-    float rightX = c, rightZ = -s;
-
-    float cx = m_pAllOffset->posX;
-    float cy = m_pAllOffset->posY;
-    float cz = m_pAllOffset->posZ;
-
-    float fl = forwardX * CAR_HALF_LENGTH;
-    float fz = forwardZ * CAR_HALF_LENGTH;
-    float rl = rightX * CAR_HALF_WIDTH;
-    float rz = rightZ * CAR_HALF_WIDTH;
-
-    corners[0] = { cx + fl - rl, cy, cz + fz - rz }; // 左前
-    corners[1] = { cx + fl + rl, cy, cz + fz + rz }; // 右前
-    corners[2] = { cx - fl - rl, cy, cz - fz - rz }; // 左後
-    corners[3] = { cx - fl + rl, cy, cz - fz + rz }; // 右後
-
-    return corners;
 }
 
 void CarController::DrawDebugGUI()
