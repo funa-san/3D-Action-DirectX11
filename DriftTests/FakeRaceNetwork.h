@@ -21,6 +21,7 @@ public:
     bool isClockSynced = true;          ///< 時計合わせが済んだか
     uint8_t myClientId = 1;             ///< 自分のID
     std::map<uint8_t, int> raceSlots;   ///< ID → 何P（0始まり）。無い ID は -1
+    std::optional<uint32_t> goLocalTime; ///< サーバーから届いた GO のローカル時刻（届いていなければ空）
 
     /// @brief 送ったアイテムの請求
     struct ItemClaim
@@ -57,7 +58,7 @@ public:
 
     // ---- レースの進行 ----
     void NotifyLoadComplete() override {}
-    std::optional<uint32_t> GetGoLocalTime() const override { return std::nullopt; }
+    std::optional<uint32_t> GetGoLocalTime() const override { return goLocalTime; }
     std::optional<uint32_t> GetGoServerTime() const override { return std::nullopt; }
     void ReportFinish(uint32_t) override {}
     const std::optional<RaceResult>& GetRaceResult() const override { return m_raceResult; }

@@ -1,7 +1,7 @@
 #include "GameScene.h"
 #include "TimeManager.h"
 #include "GameConfig.h"
-#include "NetworkClock.h"
+#include "IClock.h"
 #include "SceneManager.h"
 #include "ModelFactory.h"
 #include "IInputDevice.h"
@@ -71,7 +71,7 @@ void GameScene::Init(ID3D11Device* device)
 
     // 車とカメラの生成後に行う
     m_raceFlow.Init(&m_raceManager, m_carController, m_cameraComp, &m_allOffset,
-        &RaceNetwork(), &ConnectionStatus(), &SoundPlayer(), &InputDevice(), m_pDevice);
+        &RaceNetwork(), &ConnectionStatus(), &SoundPlayer(), &InputDevice(), &Clock(), m_pDevice);
 
     // アイテムの箱はコースの中心線をもとに置く。自車と記録も使うので、それらを作った後に行う
     m_items.Init(m_pDevice, m_stageManager, RaceNetwork(), m_replayRecorder, *m_carController, m_allOffset, InputDevice());
@@ -92,7 +92,7 @@ void GameScene::Update()
     const float dt = TimeManager::Instance().GetDeltaTime();
 
     // このフレームの時刻は1回だけ読む（物理のステップの時刻と、表示の時刻を同じ基準で決める）
-    const uint32_t frameNowMs = NetworkClock::NowMs();
+    const uint32_t frameNowMs = Clock().NowMs();
 
     // 1フレームの流れ
     // ・受信は物理の前：衝突判定で他車の最新の状態を使う
@@ -665,7 +665,7 @@ void GameScene::Draw(ID3D11DeviceContext* context)
     m_compareDemo.Draw(context, m_view, m_proj, m_remoteCars);
 
     // アイテムの箱と置かれたオイル（少し透けるので、不透明な物体の後に描く）
-    m_items.Draw(context, m_view, m_proj, NetworkClock::NowMs());
+    m_items.Draw(context, m_view, m_proj, Clock().NowMs());
 
     // パーティクルは半透明なので、不透明な物体をすべて描いた後に重ねる
     ParticleSystem::Instance().Draw(context, m_view, m_proj);
@@ -682,7 +682,7 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
 
         // 走っている間は、持ち物と、スピン・取った人のお知らせを出す
         const bool isRacing = (state == RaceState::Go || state == RaceState::Racing);
-        m_items.UpdateHud(*m_gameUI, isRacing, NetworkClock::NowMs());
+        m_items.UpdateHud(*m_gameUI, isRacing, Clock().NowMs());
 
         // 見比べ中は、先読みの方式と本当の位置とのずれを上に出す
         m_gameUI->UpdateCompare(m_compareDemo.GetView(m_remoteCars.GetPredictionMode()));

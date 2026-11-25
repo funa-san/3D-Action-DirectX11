@@ -9,7 +9,7 @@
 #include "IRaceNetwork.h"
 #include "IConnectionStatus.h"
 #include "ServerConnection.h"
-#include "NetworkClock.h"
+#include "IClock.h"
 #include "SceneManager.h"
 #include "TitleScene.h"
 #include "LobbyScene.h"
@@ -26,6 +26,7 @@ void RaceFlowController::Init(RaceManager* raceManager,
     const IConnectionStatus* connection,
     ISoundPlayer* sound,
     const IInputDevice* input,
+    const IClock* clock,
     ID3D11Device* device)
 {
     m_pRaceManager = raceManager;
@@ -37,6 +38,9 @@ void RaceFlowController::Init(RaceManager* raceManager,
     m_cameraComp = cameraComp;
     m_pAllOffset = allOffset;
     m_pDevice = device;
+
+    // スタートの時刻は、通信と時計から決める
+    if (network && clock) m_countdown.Init(*network, *clock);
 }
 
 void RaceFlowController::Update(float dt)
@@ -81,32 +85,31 @@ void RaceFlowController::ProcessStartSequence()
         m_carController->SetControlEnabled(false);
     }
 
-    if (!TryResolveGoTime()) return;
+    // いつ GO か・今どの段階か・音を鳴らすかは StartCountdown が時計と通信から決める
+    const StartCountdownStep step = m_countdown.Update(current, m_pRaceManager->GetCountdownTimer());
 
-    // 残り時間は時計の差で求める（処理落ちしても、他の人と同じ瞬間にGOになる）
-    const int32_t remainingMs = static_cast<int32_t>(m_goLocalMs - NetworkClock::NowMs());
-    const float secondsUntilGo = static_cast<float>(remainingMs) / 1000.0f;
-
-    // UIは Countdown で 2.99→0、Go で 0→-1 のタイマーを想定している
-    const float timer = std::min(secondsUntilGo, COUNTDOWN_SEC - 0.01f);
-
-    const RaceState next = ToStartPhase(secondsUntilGo);
-    if (next != current)
+    if (step.goResolvedMs)
     {
-        EnterStartPhase(current, next);
+        // レースタイムもGOの時刻から数える
+        m_pRaceManager->SetRaceStartTime(*step.goResolvedMs);
+
+        // 操作も、GOの時刻から始まる物理のステップから効かせる（フレームの区切りで決めない）
+        m_carController->SetControlStartTime(*step.goResolvedMs);
     }
-    else if (current == RaceState::Countdown)
+    if (!step.hasGoTime) return;
+
+    if (step.phase != current)
+    {
+        EnterStartPhase(current, step.phase);
+    }
+    else if (step.shouldBeep)
     {
         // 秒が切り替わった瞬間に 2, 1 の音を鳴らす
-        if (static_cast<int>(m_pRaceManager->GetCountdownTimer()) != static_cast<int>(timer))
-        {
-            m_sound->Play(SOUND_LABEL::CountdownSE);
-        }
+        m_sound->Play(SOUND_LABEL::CountdownSE);
     }
 
-    m_pRaceManager->SetCountdownTimer(timer);
+    m_pRaceManager->SetCountdownTimer(step.timer);
 }
-
 void RaceFlowController::PlayIntroCameraOnce()
 {
     if (!m_isFirstFrame) return;
@@ -117,42 +120,6 @@ void RaceFlowController::PlayIntroCameraOnce()
     m_cameraComp->SetCurrentYaw(carYawRad + 3.0f);
     m_cameraComp->SnapToTarget();
     m_cameraComp->SetCinematicMode(true);
-}
-
-bool RaceFlowController::TryResolveGoTime()
-{
-    if (m_hasGoTime) return true;
-
-    const IRaceNetwork& net = *m_network;
-    if (net.IsOnlineMode())
-    {
-        // 全員の読み込みが終わると、サーバーからGOの時刻が届く
-        const std::optional<uint32_t> goLocalMs = net.GetGoLocalTime();
-        if (!goLocalMs) return false;
-
-        m_goLocalMs = *goLocalMs;
-    }
-    else
-    {
-        m_goLocalMs = NetworkClock::NowMs() + OFFLINE_START_DELAY_MS;
-    }
-
-    m_hasGoTime = true;
-
-    // レースタイムもGOの時刻から数える
-    m_pRaceManager->SetRaceStartTime(m_goLocalMs);
-
-    // 操作も、GOの時刻から始まる物理のステップから効かせる（フレームの区切りで決めない）
-    m_carController->SetControlStartTime(m_goLocalMs);
-    return true;
-}
-
-RaceState RaceFlowController::ToStartPhase(float secondsUntilGo)
-{
-    if (secondsUntilGo > COUNTDOWN_SEC)   return RaceState::WaitSync;
-    if (secondsUntilGo > 0.0f)            return RaceState::Countdown;
-    if (secondsUntilGo > -GO_DISPLAY_SEC) return RaceState::Go;
-    return RaceState::Racing;
 }
 
 void RaceFlowController::EnterStartPhase(RaceState current, RaceState next)

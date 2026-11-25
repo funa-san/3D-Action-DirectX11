@@ -6,6 +6,7 @@
 #pragma once
 #include "RaceManager.h"
 #include "MenuCursorInput.h"
+#include "StartCountdown.h"
 
 #include <d3d11.h>
 #include <cstdint>
@@ -18,6 +19,7 @@ class IRaceNetwork;
 class IConnectionStatus;
 class ISoundPlayer;
 class IInputDevice;
+class IClock;
 struct TransformData;
 
 class RaceFlowController
@@ -30,6 +32,7 @@ public:
      * @param connection 回線が切れたかを調べる、接続の様子の窓口
      * @param sound カウントダウン・GO・ゴール・選択の音を鳴らす窓口
      * @param input リザルトの選択とリプレイの操作を読む窓口
+     * @param clock スタートの時刻を決めるのに使う時計
      */
     void Init(RaceManager* raceManager,
         CarController* carController,
@@ -39,6 +42,7 @@ public:
         const IConnectionStatus* connection,
         ISoundPlayer* sound,
         const IInputDevice* input,
+        const IClock* clock,
         ID3D11Device* device);
 
     /// @brief 現在の状態に応じて進行を更新する
@@ -67,15 +71,9 @@ public:
      * @brief GOのローカル時刻（物理のステップの刻みを GO にそろえるのに使う）
      * @return まだ決まっていなければ nullopt
      */
-    std::optional<uint32_t> GetGoLocalTime() const
-    {
-        return m_hasGoTime ? std::optional<uint32_t>(m_goLocalMs) : std::nullopt;
-    }
+    std::optional<uint32_t> GetGoLocalTime() const { return m_countdown.GetGoLocalTime(); }
 
 private:
-    static constexpr float COUNTDOWN_SEC = 3.0f;             ///< 3,2,1 の長さ
-    static constexpr float GO_DISPLAY_SEC = 1.0f;            ///< GO!! の表示時間
-    static constexpr uint32_t OFFLINE_START_DELAY_MS = 6000; ///< ソロ時のGOまで（導入3秒 + 3,2,1 の3秒）
     static constexpr int RESULT_ITEM_COUNT = 3;              ///< リザルトの選択肢の数（0:タイトル 1:ロビー 2:再戦）
 
     RaceManager* m_pRaceManager = nullptr;
@@ -89,8 +87,7 @@ private:
     ID3D11Device* m_pDevice = nullptr;
 
     bool     m_isFirstFrame = true;       ///< 導入演出を1回だけ行う
-    bool     m_hasGoTime = false;         ///< GOの時刻が決まったか
-    uint32_t m_goLocalMs = 0;             ///< GOのローカル時刻
+    StartCountdown m_countdown;           ///< いつ GO か・今どの段階かを決める（時計と通信だけを知るのでテストできる）
     float    m_localGoalTimer = -1.0f;    ///< GOAL演出の残り時間
     int      m_resultCursorIndex = 0;     ///< 0:タイトル 1:ロビー 2:再戦
     MenuCursorInput m_cursorInput;        ///< リザルトの上下の選択（スティックは倒しっぱなしで1回だけ）
@@ -104,18 +101,6 @@ private:
 
     /// @brief 自車の運転を AI に任せる（ゴールした時・結果が出ても未完走の時）
     void StartAutoDrive();
-
-    /**
-     * @brief GOの時刻を決める
-     * @return 決まっていれば true（オンラインはサーバーの通知待ち）
-     */
-    bool TryResolveGoTime();
-
-    /**
-     * @brief GOまでの残り秒数から、今あるべき状態を返す
-     * @param secondsUntilGo GOまでの秒数（過ぎていればマイナス）
-     */
-    static RaceState ToStartPhase(float secondsUntilGo);
 
     /**
      * @brief 開始シーケンスの状態を切り替え、音と操作を合わせる

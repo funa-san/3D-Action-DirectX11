@@ -2,6 +2,7 @@
 #include "SceneManager.h"
 #include "LocalBotManager.h"
 #include "MultiplayerManager.h"
+#include "IClock.h"
 #include "TitleScene.h"
 #include "GameScene.h"
 #include "Sound.h"
@@ -366,6 +367,8 @@ bool Application::Init(HINSTANCE hInst)
     services.networkDevTools = &network;
     services.sound = &Sound::Instance();
     services.input = &Input::Instance();
+    static const SystemClock systemClock; // 本物の時計（アプリの間ずっと使う）
+    services.clock = &systemClock;
     SceneManager::Instance().SetServices(services);
 
     // シーンの外で走る bot にも、ロビーの窓口を渡す

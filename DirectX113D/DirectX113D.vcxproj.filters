@@ -306,6 +306,9 @@
     <ClCompile Include="RaceFlowController.cpp">
       <Filter>ソース ファイル\Race</Filter>
     </ClCompile>
+    <ClCompile Include="StartCountdown.cpp">
+      <Filter>ソース ファイル\Race</Filter>
+    </ClCompile>
     <ClCompile Include="RaceData.cpp">
       <Filter>ソース ファイル\Race</Filter>
     </ClCompile>
@@ -313,6 +316,30 @@
       <Filter>ソース ファイル\Car</Filter>
     </ClCompile>
     <ClCompile Include="GameSceneUI.cpp">
+      <Filter>ソース ファイル\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="HudPainter.cpp">
+      <Filter>ソース ファイル\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="SpeedMeterHud.cpp">
+      <Filter>ソース ファイル\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="StandingsHud.cpp">
+      <Filter>ソース ファイル\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="ItemHud.cpp">
+      <Filter>ソース ファイル\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="CompareHud.cpp">
+      <Filter>ソース ファイル\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="LapRankHud.cpp">
+      <Filter>ソース ファイル\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="RaceBannerHud.cpp">
+      <Filter>ソース ファイル\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="ResultHud.cpp">
       <Filter>ソース ファイル\UI</Filter>
     </ClCompile>
     <ClCompile Include="GameSceneUILayout.cpp">
@@ -689,6 +716,9 @@
     <ClInclude Include="RaceFlowController.h">
       <Filter>ヘッダー ファイル\Race</Filter>
     </ClInclude>
+    <ClInclude Include="StartCountdown.h">
+      <Filter>ヘッダー ファイル\Race</Filter>
+    </ClInclude>
     <ClInclude Include="RaceManager.h">
       <Filter>ヘッダー ファイル\Race</Filter>
     </ClInclude>
@@ -696,6 +726,30 @@
       <Filter>ヘッダー ファイル\Race</Filter>
     </ClInclude>
     <ClInclude Include="GameSceneUI.h">
+      <Filter>ヘッダー ファイル\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="HudPainter.h">
+      <Filter>ヘッダー ファイル\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="SpeedMeterHud.h">
+      <Filter>ヘッダー ファイル\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="StandingsHud.h">
+      <Filter>ヘッダー ファイル\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="ItemHud.h">
+      <Filter>ヘッダー ファイル\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="CompareHud.h">
+      <Filter>ヘッダー ファイル\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="LapRankHud.h">
+      <Filter>ヘッダー ファイル\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="RaceBannerHud.h">
+      <Filter>ヘッダー ファイル\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="ResultHud.h">
       <Filter>ヘッダー ファイル\UI</Filter>
     </ClInclude>
     <ClInclude Include="GameSceneUILayout.h">
@@ -732,6 +786,9 @@
       <Filter>ヘッダー ファイル\Network\Session</Filter>
     </ClInclude>
     <ClInclude Include="NetworkClock.h">
+      <Filter>ヘッダー ファイル\Network\Session</Filter>
+    </ClInclude>
+    <ClInclude Include="IClock.h">
       <Filter>ヘッダー ファイル\Network\Session</Filter>
     </ClInclude>
     <ClInclude Include="NetworkConfig.h">

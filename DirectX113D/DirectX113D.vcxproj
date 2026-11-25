@@ -46,6 +46,14 @@
     <ClCompile Include="GameObject.cpp" />
     <ClCompile Include="GameScene.cpp" />
     <ClCompile Include="GameSceneUI.cpp" />
+    <ClCompile Include="HudPainter.cpp" />
+    <ClCompile Include="SpeedMeterHud.cpp" />
+    <ClCompile Include="StandingsHud.cpp" />
+    <ClCompile Include="ItemHud.cpp" />
+    <ClCompile Include="CompareHud.cpp" />
+    <ClCompile Include="LapRankHud.cpp" />
+    <ClCompile Include="RaceBannerHud.cpp" />
+    <ClCompile Include="ResultHud.cpp" />
     <ClCompile Include="GameSceneUIEditor.cpp" />
     <ClCompile Include="GameSceneUILayout.cpp" />
     <ClCompile Include="GraphicsConfig.cpp" />
@@ -106,6 +114,7 @@
     <ClCompile Include="PredictionErrorMeter.cpp" />
     <ClCompile Include="RaceData.cpp" />
     <ClCompile Include="RaceFlowController.cpp" />
+    <ClCompile Include="StartCountdown.cpp" />
     <ClCompile Include="RaceManager.cpp" />
     <ClCompile Include="RemoteCarSync.cpp" />
     <ClCompile Include="RemotePrediction.cpp" />
@@ -166,6 +175,14 @@
     <ClInclude Include="GameObject.h" />
     <ClInclude Include="GameScene.h" />
     <ClInclude Include="GameSceneUI.h" />
+    <ClInclude Include="HudPainter.h" />
+    <ClInclude Include="SpeedMeterHud.h" />
+    <ClInclude Include="StandingsHud.h" />
+    <ClInclude Include="ItemHud.h" />
+    <ClInclude Include="CompareHud.h" />
+    <ClInclude Include="LapRankHud.h" />
+    <ClInclude Include="RaceBannerHud.h" />
+    <ClInclude Include="ResultHud.h" />
     <ClInclude Include="GameSceneUIEditor.h" />
     <ClInclude Include="GameSceneUILayout.h" />
     <ClInclude Include="GraphicsConfig.h" />
@@ -209,6 +226,7 @@
     <ClInclude Include="ILobbyNetwork.h" />
     <ClInclude Include="IConnectionStatus.h" />
     <ClInclude Include="NetworkClock.h" />
+    <ClInclude Include="IClock.h" />
     <ClInclude Include="NetworkConfig.h" />
     <ClInclude Include="NetworkDiagnostics.h" />
     <ClInclude Include="NetworkMonitorPanel.h" />
@@ -237,6 +255,7 @@
     <ClInclude Include="PredictionErrorMeter.h" />
     <ClInclude Include="RaceData.h" />
     <ClInclude Include="RaceFlowController.h" />
+    <ClInclude Include="StartCountdown.h" />
     <ClInclude Include="RaceManager.h" />
     <ClInclude Include="RemoteCarSync.h" />
     <ClInclude Include="RemotePrediction.h" />

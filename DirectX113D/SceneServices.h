@@ -12,6 +12,7 @@ class ILobbyNetwork;
 class IConnectionStatus;
 class ISoundPlayer;
 class IInputDevice;
+class IClock;
 class MultiplayerManager;
 class NetworkDiagnostics;
 
@@ -26,6 +27,7 @@ struct SceneServices
     const NetworkDiagnostics* networkDiagnostics = nullptr;
     ISoundPlayer* sound = nullptr;         ///< 効果音と BGM
     IInputDevice* input = nullptr;         ///< キーボードとコントローラー
+    const IClock* clock = nullptr;         ///< 今の時刻（レースの進行とアイテムの時刻に使う）
 
     /// 開発用の画面（通信モニター・Inspector）だけが使う、通信の中身。
     /// 中身を見せるための画面なので、インターフェースではなく具体的なクラスを渡す（ゲームの処理からは使わない）
