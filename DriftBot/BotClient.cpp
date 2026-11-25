@@ -433,7 +433,7 @@ void BotClient::SendCarUpdate(uint32_t nowMs)
     values.velZ = std::sin(pose.headingRad) * speedPerStep;
     values.raceProgress = m_progress;
     update.state = QuantizeCarState(values); // 本物のクライアントと同じく 16bit に詰めて送る
-    update.accelInput = EncodeInputAxis(isMoving ? -1.0f : 0.0f);
+    update.accelInput = EncodeInputAxis(isMoving ? 1.0f : 0.0f);
     update.flags.isOnRoad = 1;
     update.flags.isFinished = (m_phase == Phase::Finished) ? 1 : 0;
 

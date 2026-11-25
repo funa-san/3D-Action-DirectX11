@@ -65,15 +65,16 @@ CarPhysicsState CarPhysics::Step(const CarPhysicsParams& params, const CarPhysic
     const float forwardX = s, forwardZ = c;
     const float rightX = c, rightZ = -s;
 
-    // ダッシュ中はアクセル全開（-1 が前進）を BOOST_ACCEL_SCALE 倍にし、最高速も上げる
+    // ダッシュ中はアクセル全開（+1 が前進）を BOOST_ACCEL_SCALE 倍にし、最高速も上げる
     // 倍率は ItemRules.h にあり、受け手のデッドレコニングも同じ式を回すので、他車のダッシュも同じように予想できる
     // スピン中はアクセルが効かない（スピンも ItemRules.h の値で回すので、受け手の先読みも同じ式で回る）
-    const float accelInput = input.spin ? 0.0f : (input.boost ? -BOOST_ACCEL_SCALE : input.accel);
+    const float accelInput = input.spin ? 0.0f : (input.boost ? BOOST_ACCEL_SCALE : input.accel);
     const float maxSpeed = input.boost ? params.maxSpeed * BOOST_MAX_SPEED_SCALE : params.maxSpeed;
 
     // アクセル入力によるワールド速度の加算（加速量は経過時間に比例する）
-    next.velX += forwardX * accelInput * params.acceleration * frames;
-    next.velZ += forwardZ * accelInput * params.acceleration * frames;
+    // この式の forward は yaw の向き（車のモデルでは後ろ向き）なので、前進は forward の逆へ足す
+    next.velX -= forwardX * accelInput * params.acceleration * frames;
+    next.velZ -= forwardZ * accelInput * params.acceleration * frames;
 
     // 速度ベクトルを進行方向と側面方向に分解する
     float forwardSpeed = (next.velX * forwardX) + (next.velZ * forwardZ);

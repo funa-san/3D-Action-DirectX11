@@ -18,7 +18,7 @@
 #include "ItemRules.h"
 
  /// @brief 通信仕様のバージョン（パケット定義を変えたら上げる）
-constexpr uint8_t PROTOCOL_VERSION = 17;
+constexpr uint8_t PROTOCOL_VERSION = 18; // 18：accelInput の向きを +1 が前進にそろえた
 
 /// @brief トークンがまだ無いことを表す値（サーバーは 0 を発行しない）
 constexpr uint32_t NO_SESSION_TOKEN = 0;
@@ -346,7 +346,7 @@ struct PacketCarUpdate
 
     QuantizedCarState state; ///< 位置・向き・速度・進行度（量子化した値）
 
-    int8_t accelInput;     ///< アクセル操作（EncodeInputAxis で1バイトにした値。-1 で前進）
+    int8_t accelInput;     ///< アクセル操作（EncodeInputAxis で1バイトにした値。+1 で前進）
     int8_t turnInput;      ///< ハンドル操作（同じく1バイト。+1 で左）
     CarStateFlags flags;   ///< サイドブレーキなど
 };

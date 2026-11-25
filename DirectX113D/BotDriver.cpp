@@ -88,19 +88,19 @@ CarInputState BotDriver::ToInput(const Candidate& candidate, const CarPhysicsSta
     {
     case Throttle::Gas:
     {
-        // 出していい最高速まで加速し、届いたら保つ（アクセル −1 が前進）
+        // 出していい最高速まで加速し、届いたら保つ（アクセル +1 が前進）
         const float speed = std::hypot(car.velX, car.velZ);
         const float cap = m_params.maxSpeed * std::clamp(speedScale, 0.0f, 1.0f);
         const float hold = speed * (1.0f / AIR_RESISTANCE - 1.0f);
         const float push = (hold + (cap - speed) * SPEED_GAIN) / m_params.acceleration;
-        input.accel = -std::clamp(push, 0.0f, 1.0f);
+        input.accel = std::clamp(push, 0.0f, 1.0f);
         break;
     }
     case Throttle::Coast:
         input.accel = 0.0f;
         break;
     case Throttle::Brake:
-        input.accel = 1.0f;
+        input.accel = -1.0f;
         break;
     }
     return input;

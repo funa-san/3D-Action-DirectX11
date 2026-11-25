@@ -9,14 +9,14 @@ CarInputState PlayerInput::GetInput(const TransformData* carTransform)
     CarInputState state;
 
     // キーボード入力
-    if (Input::GetKeyPress(VK_W)) state.accel -= 1.0f;
-    if (Input::GetKeyPress(VK_S)) state.accel += 1.0f;
+    if (Input::GetKeyPress(VK_W)) state.accel += 1.0f;
+    if (Input::GetKeyPress(VK_S)) state.accel -= 1.0f;
 
-    // トリガー入力
+    // トリガー入力（右で前進、左で後退）
     float rt = Input::GetRightTrigger();
     float lt = Input::GetLeftTrigger();
-    if (rt > 0.1f) state.accel -= rt;
-    if (lt > 0.1f) state.accel += lt;
+    if (rt > 0.1f) state.accel += rt;
+    if (lt > 0.1f) state.accel -= lt;
 
     state.accel = std::clamp(state.accel, -1.0f, 1.0f);
 
@@ -41,7 +41,7 @@ CarInputState AIInput::GetInput(const TransformData* carTransform)
     if (!carTransform || !m_targetProvider) return state;
 
     // AIは巡航速度で走り続ける
-    state.accel = -0.5f;
+    state.accel = 0.5f;
 
     // 目標座標への絶対角度（ラジアン）を計算
     const DirectX::XMFLOAT2 target = m_targetProvider();

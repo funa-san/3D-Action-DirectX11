@@ -9,7 +9,7 @@
 namespace
 {
     // アクセル音
-    constexpr float ACCEL_PRESSED = -0.1f;         // これより踏み込んだら鳴らす（前へ踏むと負の値になる）
+    constexpr float ACCEL_PRESSED = 0.1f;          // これより前へ踏み込んだら鳴らす
     constexpr float ACCEL_FADE_IN_PER_SEC = 3.0f;  // 踏んだらすぐ鳴る
     constexpr float ACCEL_FADE_OUT_PER_SEC = 2.0f; // 離したら少し余韻を残して消える
     constexpr float ACCEL_MAX_VOLUME = 0.6f;       // 全体で大きすぎないように抑える
@@ -51,7 +51,7 @@ void CarSoundComponent::Update()
     {
         const CarInputState& input = m_car->GetCurrentInput();
 
-        const bool isAccelPressed = (input.accel < ACCEL_PRESSED);
+        const bool isAccelPressed = (input.accel > ACCEL_PRESSED);
         m_accelVolume += dt * (isAccelPressed ? ACCEL_FADE_IN_PER_SEC : -ACCEL_FADE_OUT_PER_SEC);
 
         const bool isDrifting = std::abs(m_car->GetForwardSpeed()) > DRIFT_MIN_SPEED
