@@ -153,7 +153,7 @@ public:
      */
     float GetForwardDriveSpeed() const
     {
-        const float driveSpeed = -GetForwardSpeed();
+        const float driveSpeed = GetForwardSpeed();
         return (driveSpeed > 0.0f) ? driveSpeed : 0.0f;
     }
 

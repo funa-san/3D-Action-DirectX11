@@ -36,8 +36,8 @@ struct CarPhysicsState
     float yawDeg = 0.0f;       ///< 車の向き（度）
     float velX = 0.0f;         ///< 速度X（1フレームあたり）
     float velZ = 0.0f;         ///< 速度Z（1フレームあたり）
-    float forwardSpeed = 0.0f; ///< 前後方向の速さ（結果）
-    float lateralSpeed = 0.0f; ///< 横滑りの速さ（結果。符号は滑っている向き）
+    float forwardSpeed = 0.0f; ///< 前後方向の速さ（結果。前進で正、後退で負）
+    float lateralSpeed = 0.0f; ///< 横滑りの速さ（結果。右へ滑ると正）
 };
 
 /**

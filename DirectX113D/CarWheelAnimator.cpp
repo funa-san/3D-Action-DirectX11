@@ -15,9 +15,10 @@ void CarWheelAnimator::Update(float dt, float velocityX, float velocityZ,
     // 速度は1/60秒あたりの移動量なので、経過フレーム数へ換算する
     const float frames = dt * 60.0f;
 
-    // 車体の前後軸へ射影した符号付き速度。前進・後退の判別に使う
+    // 車体の前後軸へ射影した符号付き速度（前進で正）。前進・後退の判別に使う
+    // 車のモデルは yaw の向き (sin, cos) に後ろを向けているので、車の前はその逆になる
     const float radY = DirectX::XMConvertToRadians(bodyYawDeg);
-    const float forwardSpeed = (velocityX * std::sin(radY)) + (velocityZ * std::cos(radY));
+    const float forwardSpeed = -((velocityX * std::sin(radY)) + (velocityZ * std::cos(radY)));
 
     // 実際の移動速度の大きさ
     const float travelSpeed = std::hypot(velocityX, velocityZ);
@@ -25,8 +26,8 @@ void CarWheelAnimator::Update(float dt, float velocityX, float velocityZ,
     // 前後どちらへ走っているかは、明確に走っているときだけ更新する
     if (!isHandbrake)
     {
-        if (forwardSpeed < -ROLL_DIR_THRESHOLD)     m_rollDirection = -1.0f; // 前進
-        else if (forwardSpeed > ROLL_DIR_THRESHOLD) m_rollDirection = 1.0f;  // 後退
+        if (forwardSpeed > ROLL_DIR_THRESHOLD)       m_rollDirection = -1.0f; // 前進
+        else if (forwardSpeed < -ROLL_DIR_THRESHOLD) m_rollDirection = 1.0f;  // 後退
     }
 
     float spinDelta = m_rollDirection * travelSpeed * SPIN_COEF * frames;

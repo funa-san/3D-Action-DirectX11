@@ -59,11 +59,12 @@ CarPhysicsState CarPhysics::Step(const CarPhysicsParams& params, const CarPhysic
     const float frames = dt * 60.0f;
 
     // 現在の向いている方向に基づくローカル軸を算出
+    // 車のモデルは yaw の向き (sin, cos) に後ろを向けているので、車の前はその逆になる
     const float radY = DirectX::XMConvertToRadians(state.yawDeg);
     float s, c;
     DirectX::XMScalarSinCos(&s, &c, radY);
-    const float forwardX = s, forwardZ = c;
-    const float rightX = c, rightZ = -s;
+    const float forwardX = -s, forwardZ = -c; // 車の前
+    const float rightX = -c, rightZ = s;      // 車の右
 
     // ダッシュ中はアクセル全開（+1 が前進）を BOOST_ACCEL_SCALE 倍にし、最高速も上げる
     // 倍率は ItemRules.h にあり、受け手のデッドレコニングも同じ式を回すので、他車のダッシュも同じように予想できる
@@ -72,9 +73,8 @@ CarPhysicsState CarPhysics::Step(const CarPhysicsParams& params, const CarPhysic
     const float maxSpeed = input.boost ? params.maxSpeed * BOOST_MAX_SPEED_SCALE : params.maxSpeed;
 
     // アクセル入力によるワールド速度の加算（加速量は経過時間に比例する）
-    // この式の forward は yaw の向き（車のモデルでは後ろ向き）なので、前進は forward の逆へ足す
-    next.velX -= forwardX * accelInput * params.acceleration * frames;
-    next.velZ -= forwardZ * accelInput * params.acceleration * frames;
+    next.velX += forwardX * accelInput * params.acceleration * frames;
+    next.velZ += forwardZ * accelInput * params.acceleration * frames;
 
     // 速度ベクトルを進行方向と側面方向に分解する
     float forwardSpeed = (next.velX * forwardX) + (next.velZ * forwardZ);
@@ -116,7 +116,8 @@ CarPhysicsState CarPhysics::Step(const CarPhysicsParams& params, const CarPhysic
     // 旋回量も経過時間に比例させる
     else if (std::abs(forwardSpeed) > MIN_TURN_SPEED)
     {
-        const float turnPower = (forwardSpeed > 0.0f) ? 1.0f : -1.0f; // 後退時は逆ハンドルになるよう補正
+        // turn は +1 が左。前進中は yaw を減らすと左へ曲がるので -1、後退時は逆ハンドルになるよう +1
+        const float turnPower = (forwardSpeed > 0.0f) ? -1.0f : 1.0f;
         const float driftOversteer = (input.handbrake) ? params.driftOversteer : 1.0f;
         next.yawDeg += input.turn * params.turnSpeed * turnPower * driftOversteer * frames;
     }
