@@ -2,7 +2,8 @@
 #include "Input.h"
 #include "SceneManager.h"
 #include "GameScene.h"
-#include "MultiplayerManager.h"
+#include "ILobbyNetwork.h"
+#include "ServerConnection.h"
 #include "SpriteManager.h"
 #include "GameConfig.h"
 #include "ModelFactory.h"
@@ -51,7 +52,7 @@ void LobbyScene::Init(ID3D11Device* device)
 
     // UIの初期化をマネージャーに委譲
     m_uiManager = std::make_unique<LobbyUIManager>();
-    m_uiManager->Init(device);
+    m_uiManager->Init(device, LobbyNetwork());
 
     // GameSceneから来た場合自分で生成する
     if (m_gameObjects.empty())
@@ -60,12 +61,12 @@ void LobbyScene::Init(ID3D11Device* device)
     }
 
     // マルチプレイの再戦かどうかで初期化を分ける
-    if (MultiplayerManager::Instance().IsOnlineMode())
+    if (LobbyNetwork().IsOnlineMode())
     {
         // 再戦時はネットワークを切断せず、待機画面からスタート
         m_isReady = true;
         m_state = LobbyState::WaitingForMatch;
-        MultiplayerManager::Instance().ResetForRematch();
+        LobbyNetwork().ResetForRematch();
 
         // アニメーションをスキップして即座にUIを部屋に配置する
         m_uiManager->SetupRematchAnimation();
@@ -73,8 +74,8 @@ void LobbyScene::Init(ID3D11Device* device)
     else
     {
         // 初回、またはソロ・切断からの戻り
-        MultiplayerManager::Instance().LeaveOnline();
-        MultiplayerManager::Instance().Init();
+        LobbyNetwork().LeaveOnline();
+        LobbyNetwork().Init();
         m_state = LobbyState::ModeSelect;
     }
 
@@ -119,10 +120,10 @@ void LobbyScene::Update()
     // UIの更新
     if (m_uiManager)
     {
-        m_uiManager->Update(m_state, MultiplayerManager::Instance().GetReadyMemberCount(), m_cursorIndex);
+        m_uiManager->Update(m_state, LobbyNetwork().GetReadyMemberCount(), m_cursorIndex);
 
         // 右側の設定パネルはここで描く（パネルの幅で、このフレームのゲーム画面の大きさが決まるため）
-        auto& net = MultiplayerManager::Instance();
+        ILobbyNetwork& net = LobbyNetwork();
         m_uiManager->DrawImGui(
             m_isReady,                               // モード選択が終わったか
             net.IsHost(),                            // 自分がホストか
@@ -204,7 +205,7 @@ bool LobbyScene::IsBackPressed()
 // 部屋の一覧で選んでいる時のロジック
 void LobbyScene::ProcessRoomSelectLogic()
 {
-    auto& netManager = MultiplayerManager::Instance();
+    ILobbyNetwork& netManager = LobbyNetwork();
 
     // TCPの受信と接続の確認（一覧はサーバーから変わるたびに届く）
     netManager.UpdateLobby();
@@ -306,7 +307,7 @@ void LobbyScene::ProcessModeSelectLogic()
 
         if (m_cursorIndex == 0) // ソロモード
         {
-            MultiplayerManager::Instance().LeaveOnline();
+            LobbyNetwork().LeaveOnline();
             SceneManager::Instance().ChangeScene(std::make_unique<GameScene>(), m_pDevice);
         }
         else // マルチモード
@@ -317,7 +318,7 @@ void LobbyScene::ProcessModeSelectLogic()
             CarPhysics::LoadParams(CarPhysics::CONFIG_PATH, carParams);
 
             // 接続できた場合のみ待機画面へ進む（入室の可否はこの後サーバーから届く）
-            if (MultiplayerManager::Instance().StartOnline(CarPhysics::HashParams(carParams)))
+            if (LobbyNetwork().StartOnline(CarPhysics::HashParams(carParams)))
             {
                 m_isReady = true;
                 m_state = LobbyState::TransitionToMulti;
@@ -335,7 +336,7 @@ void LobbyScene::ProcessModeSelectLogic()
 // マルチプレイ待機中のネットワークロジック
 void LobbyScene::ProcessWaitingLogic()
 {
-    auto& netManager = MultiplayerManager::Instance();
+    ILobbyNetwork& netManager = LobbyNetwork();
 
     // ロゴが退場し終わったら、部屋の一覧を出す
     if (m_state == LobbyState::TransitionToMulti && m_uiManager->IsTransitionComplete())
@@ -400,7 +401,7 @@ void LobbyScene::ProcessWaitingLogic()
 
 void LobbyScene::ReturnToModeSelect()
 {
-    auto& netManager = MultiplayerManager::Instance();
+    ILobbyNetwork& netManager = LobbyNetwork();
 
     // 状態を捨てる前に理由を控えておく
     m_noticeText = NetworkNoticeUI::ToMessageText(netManager.GetConnectionState(), netManager.GetRejectReason());
@@ -475,7 +476,7 @@ void LobbyScene::DrawUI(ID3D11DeviceContext* context)
 
     if (m_state == LobbyState::RoomSelect)
     {
-        const auto& net = MultiplayerManager::Instance();
+        const ILobbyNetwork& net = LobbyNetwork();
         m_uiManager->DrawRoomList(net.GetRoomSummaries(), m_roomCursor, net.IsEnteringRoom());
     }
 

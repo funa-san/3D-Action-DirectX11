@@ -4,7 +4,7 @@
  * @details 描くのは LobbyUIManager::DrawRoomList（ほかの画面と同じ、黒い斜めの板の画像で描く）。どの行を選ぶかはロビーが決める
  */
 #pragma once
-#include "MultiplayerManager.h"
+#include "ILobbyNetwork.h"
 
 namespace RoomListUI
 {

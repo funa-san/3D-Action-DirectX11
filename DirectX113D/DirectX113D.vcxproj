@@ -57,6 +57,7 @@
     <ClCompile Include="OilRenderer.cpp" />
     <ClCompile Include="OilSync.cpp" />
     <ClCompile Include="ItemSlot.cpp" />
+    <ClCompile Include="RaceItemController.cpp" />
     <ClCompile Include="UI2Text.cpp" />
     <ClCompile Include="PredictionCompareDemo.cpp" />
     <ClCompile Include="ItemSync.cpp" />
@@ -176,6 +177,7 @@
     <ClInclude Include="OilSync.h" />
     <ClInclude Include="ItemOutcome.h" />
     <ClInclude Include="ItemSlot.h" />
+    <ClInclude Include="RaceItemController.h" />
     <ClInclude Include="UI2Text.h" />
     <ClInclude Include="PredictionCompareDemo.h" />
     <ClInclude Include="PredictionCompareView.h" />
@@ -198,6 +200,8 @@
     <ClInclude Include="ModelFactory.h" />
     <ClInclude Include="ModelType.h" />
     <ClInclude Include="MultiplayerManager.h" />
+    <ClInclude Include="IRaceNetwork.h" />
+    <ClInclude Include="ILobbyNetwork.h" />
     <ClInclude Include="NetworkClock.h" />
     <ClInclude Include="NetworkConfig.h" />
     <ClInclude Include="NetworkDiagnostics.h" />
@@ -234,6 +238,7 @@
     <ClInclude Include="RoadMeshGenerator.h" />
     <ClInclude Include="Scene.h" />
     <ClInclude Include="SceneManager.h" />
+    <ClInclude Include="SceneServices.h" />
     <ClInclude Include="SceneTransitionData.h" />
     <ClInclude Include="ScreenLayout.h" />
     <ClInclude Include="ServerConnection.h" />

@@ -1,5 +1,5 @@
 #include "NetworkNoticeUI.h"
-#include "MultiplayerManager.h"
+#include "ServerConnection.h"
 
 #include <imgui.h>
 

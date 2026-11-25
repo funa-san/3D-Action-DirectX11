@@ -1,5 +1,5 @@
 #include "LocalBotManager.h"
-#include "MultiplayerManager.h"
+#include "ILobbyNetwork.h"
 #include "NetworkClock.h"
 #include "NetworkConfig.h"
 #include "CarPhysics.h"
@@ -9,13 +9,17 @@
 #include <algorithm>
 #include <utility>
 
+bool LocalBotManager::IsMeInRoom() const
+{
+    return m_network && m_network->IsOnlineMode() && m_network->IsInRoom();
+}
+
 void LocalBotManager::Update()
 {
     if (m_bots.empty()) return;
 
     // 自分が部屋を出た・切断した・別の部屋に移ったら、bot も外す（bot だけ部屋に残さない）
-    const MultiplayerManager& net = MultiplayerManager::Instance();
-    if (!net.IsOnlineMode() || !net.IsInRoom() || net.GetMyRoomId() != m_roomId)
+    if (!IsMeInRoom() || m_network->GetMyRoomId() != m_roomId)
     {
         RemoveAll();
         return;
@@ -63,8 +67,7 @@ const LocalBot* LocalBotManager::FindByClientId(uint8_t clientId) const
 
 bool LocalBotManager::CanAddBot() const
 {
-    const MultiplayerManager& net = MultiplayerManager::Instance();
-    if (!net.IsOnlineMode() || !net.IsInRoom() || net.IsGameStarted()) return false;
+    if (!IsMeInRoom() || m_network->IsGameStarted()) return false;
     if (static_cast<int>(m_bots.size()) >= MAX_BOTS) return false;
 
     // 部屋の人数には、入室の返事を待っている bot はまだ入っていない
@@ -73,7 +76,7 @@ bool LocalBotManager::CanAddBot() const
     {
         if (!bot->IsInRoom() && !bot->HasFailed()) ++entering;
     }
-    return net.GetRoomMemberCount() + entering < MultiplayerManager::ROOM_CAPACITY;
+    return m_network->GetRoomMemberCount() + entering < ILobbyNetwork::ROOM_CAPACITY;
 }
 
 void LocalBotManager::AddBot()
@@ -81,9 +84,9 @@ void LocalBotManager::AddBot()
     if (!CanAddBot()) return;
 
     // 別の部屋の bot が残っていれば外す（bot は、自分と同じ部屋にだけ入れる）
-    const MultiplayerManager& net = MultiplayerManager::Instance();
-    if (m_roomId != net.GetMyRoomId()) RemoveAll();
-    m_roomId = net.GetMyRoomId();
+    const uint8_t myRoomId = m_network->GetMyRoomId();
+    if (m_roomId != myRoomId) RemoveAll();
+    m_roomId = myRoomId;
 
     // 接続先と車の性能は、自分と同じファイルから読む（性能が違うと、サーバーが部屋に入れない）
     const NetworkConfig config = NetworkConfig::LoadOrDefault("Asset/Config/network.json");
@@ -128,14 +131,15 @@ LocalBotSettings LocalBotManager::DefaultSettings(int slot)
 
 void LocalBotManager::DrawDebugGUI()
 {
-    const MultiplayerManager& net = MultiplayerManager::Instance();
+    // レースが始まったか（窓口がまだ無ければ、始まっていない扱い）
+    const bool isGameStarted = m_network && m_network->IsGameStarted();
 
     ImGui::TextWrapped("PC1台で、自分を入れて最大4人で走るための bot です。"
         "bot は本物のクライアントと同じ通信で、自分のいる部屋に入ります。"
         "遅延・揺れ・ロスは bot が送る座標に掛かります（bot ごとに違う回線の相手になります）。");
     ImGui::Spacing();
 
-    if (!net.IsOnlineMode() || !net.IsInRoom())
+    if (!IsMeInRoom())
     {
         ImGui::TextDisabled("マルチで部屋に入ると、bot を足せます（サーバーを起動しておく）");
     }
@@ -150,7 +154,7 @@ void LocalBotManager::DrawDebugGUI()
     if (!m_bots.empty())
     {
         ImGui::SameLine();
-        ImGui::BeginDisabled(net.IsGameStarted());
+        ImGui::BeginDisabled(isGameStarted);
         if (ImGui::Button("全部外す"))
         {
             RemoveAll();
@@ -158,7 +162,7 @@ void LocalBotManager::DrawDebugGUI()
         ImGui::EndDisabled();
     }
 
-    if (net.IsGameStarted())
+    if (isGameStarted)
     {
         ImGui::TextDisabled("レース中は足したり外したりできません（回線の設定は変えられます）");
     }
@@ -168,7 +172,7 @@ void LocalBotManager::DrawDebugGUI()
     for (size_t i = 0; i < m_bots.size(); ++i)
     {
         ImGui::PushID(static_cast<int>(i));
-        if (DrawBot(*m_bots[i]) && !net.IsGameStarted())
+        if (DrawBot(*m_bots[i]) && !isGameStarted)
         {
             removeIndex = static_cast<int>(i);
         }

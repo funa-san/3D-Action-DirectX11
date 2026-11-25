@@ -13,6 +13,7 @@
 
 class CarController;
 class CameraComponent;
+class IRaceNetwork;
 struct TransformData;
 
 class RaceFlowController
@@ -21,11 +22,13 @@ public:
     /**
      * @brief 進行に必要な参照を登録する
      * @details CarController と CameraComponent の生成後に呼ぶ
+     * @param network GOの時刻・ゴールの報告・切断の確認に使う、レース中の通信の窓口
      */
     void Init(RaceManager* raceManager,
         CarController* carController,
         CameraComponent* cameraComp,
         const TransformData* allOffset,
+        IRaceNetwork* network,
         ID3D11Device* device);
 
     /// @brief 現在の状態に応じて進行を更新する
@@ -68,6 +71,7 @@ private:
     CarController* m_carController = nullptr; ///< 自車を動かす部品（持ち主は自車の GameObject）
     CameraComponent* m_cameraComp = nullptr; ///< カメラ（持ち主はカメラの GameObject）
     const TransformData* m_pAllOffset = nullptr;
+    IRaceNetwork* m_network = nullptr; ///< レース中の通信の窓口（持ち主は Application）
     ID3D11Device* m_pDevice = nullptr;
 
     bool     m_isFirstFrame = true;       ///< 導入演出を1回だけ行う

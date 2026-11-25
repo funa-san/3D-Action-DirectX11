@@ -12,10 +12,17 @@ private:
 	std::unique_ptr<Scene> m_pNextScene;
 
 	ID3D11Device* m_pNextDevice = nullptr;
+	SceneServices m_services; ///< 各シーンへ渡す外の窓口
 	SceneManager() = default;
 
 public:
 	static SceneManager& Instance();
+
+	/**
+	 * @brief シーンへ渡す外の窓口を登録する（Application の初期化で、最初のシーンより前に1回呼ぶ）
+	 * @param services 窓口（中身は Application が決める）
+	 */
+	void SetServices(const SceneServices& services) { m_services = services; }
 
 	/**
 	 * @brief 次のフレームで切り替えるシーンを予約する

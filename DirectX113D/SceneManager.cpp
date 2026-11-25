@@ -28,9 +28,10 @@ void SceneManager::Update()
         // 所有権を移すと同時に、古いシーンのデストラクタが走る
         m_pCurrentScene = std::move(m_pNextScene);
 
-        // 新しいシーンを初期化
+        // 新しいシーンに外の窓口を渡してから初期化する
         if (m_pCurrentScene)
         {
+            m_pCurrentScene->SetServices(m_services);
             m_pCurrentScene->Init(m_pNextDevice);
         }
 

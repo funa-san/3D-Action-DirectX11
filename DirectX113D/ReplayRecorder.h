@@ -9,7 +9,7 @@
 #pragma once
 #include "ReplayData.h"
 #include "RemoteCarSync.h"
-#include "MultiplayerManager.h"
+#include "IRaceNetwork.h"
 #include "TransformData.h"
 #include "ICarInput.h"
 

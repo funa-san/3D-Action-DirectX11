@@ -1,5 +1,7 @@
 #pragma once
 #include <d3d11.h>
+#include <cassert>
+#include "SceneServices.h"
 
 class Scene
 {
@@ -29,4 +31,23 @@ public:
 	 * @return 幅（ピクセル）
 	 */
 	virtual float GetEditorPanelWidth() const { return 0.0f; }
+
+	/**
+	 * @brief 外の窓口を受け取る（SceneManager が Init の直前に呼ぶ）
+	 * @details シーンは窓口をコンストラクタで受け取らない。シーンを作る所がどこでも、渡すのは SceneManager の1か所になる
+	 */
+	void SetServices(const SceneServices& services) { m_services = services; }
+
+protected:
+	/// @brief レース中の通信の窓口（Init より後で使う）
+	IRaceNetwork& RaceNetwork() const { assert(m_services.raceNetwork); return *m_services.raceNetwork; }
+
+	/// @brief ロビーの通信の窓口（Init より後で使う）
+	ILobbyNetwork& LobbyNetwork() const { assert(m_services.lobbyNetwork); return *m_services.lobbyNetwork; }
+
+	/// @brief 開発用の画面に渡す、通信の中身（無ければ nullptr）
+	MultiplayerManager* NetworkDevTools() const { return m_services.networkDevTools; }
+
+private:
+	SceneServices m_services;
 };

@@ -7,5 +7,5 @@ uint8_t RoomListUI::ToRoomId(int row)
 
 bool RoomListUI::CanEnter(const RoomSummary& room)
 {
-    return !room.isRacing && room.memberCount < MultiplayerManager::ROOM_CAPACITY;
+    return !room.isRacing && room.memberCount < ILobbyNetwork::ROOM_CAPACITY;
 }

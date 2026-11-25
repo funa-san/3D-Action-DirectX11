@@ -2,7 +2,7 @@
 #include "Sprite2D.h"
 #include "EditorPanels.h"
 #include "UI2Text.h"
-#include "MultiplayerManager.h"
+#include "ILobbyNetwork.h"
 
 #include <d3d11.h>
 #include <memory>
@@ -25,6 +25,8 @@ enum class LobbyState;
 class LobbyUIManager
 {
 private:
+    const ILobbyNetwork* m_network = nullptr; ///< 部屋の人・準備・往復の時間を読む窓口（Init で受け取る）
+
     // 2D UIスプライト
     std::unique_ptr<Sprite2D> m_soloLogo;
     std::unique_ptr<Sprite2D> m_multiLogo;
@@ -123,8 +125,9 @@ public:
     /**
      * @brief UIスプライトのロードと初期配置を行う
      * @param device DirectX11デバイス
+     * @param network 部屋の人・準備・往復の時間を読む、ロビーの通信の窓口
      */
-    void Init(ID3D11Device* device);
+    void Init(ID3D11Device* device, const ILobbyNetwork& network);
 
     /**
      * @brief 状態に応じたUIのアニメーション座標計算と、UV（ゲージ）の更新を行う

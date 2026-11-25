@@ -7,7 +7,7 @@
 #include "SkyBoxComponent.h"
 #include "CarFactory.h"
 #include "FixedStepTimer.h"
-#include "MultiplayerManager.h"
+#include "ILobbyNetwork.h"
 #include "LightingManager.h"
 #include "PostProcess.h"
 #include "ParticleSystem.h"
@@ -103,7 +103,7 @@ void ReplayScene::Update()
     const float dt = TimeManager::Instance().GetDeltaTime();
 
     // オンラインのまま見ている時は、接続が切れないよう受信と生存確認だけ続ける（ロビーと同じ）
-    auto& net = MultiplayerManager::Instance();
+    ILobbyNetwork& net = LobbyNetwork();
     if (net.IsOnlineMode())
     {
         net.UpdateLobby();

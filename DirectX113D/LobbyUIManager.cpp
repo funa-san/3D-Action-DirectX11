@@ -1,6 +1,6 @@
 #include "LobbyUIManager.h"
 #include "LobbyScene.h"
-#include "MultiplayerManager.h"
+#include "ILobbyNetwork.h"
 #include "LocalBotManager.h"
 #include "SpriteManager.h"
 #include "Sound.h"
@@ -18,8 +18,11 @@
 
 using json = nlohmann::json;
 
-void LobbyUIManager::Init(ID3D11Device* device)
+void LobbyUIManager::Init(ID3D11Device* device, const ILobbyNetwork& network)
 {
+    // 部屋の人・準備・往復の時間は、この窓口から読む（持ち主はロビーのシーンより長く生きる）
+    m_network = &network;
+
     // 2D UIの初期化（UI2：ゲーム画面と同じ黒い斜めの板にそろえた画像。並び（格子）は前の画像と同じ）
     m_soloLogo = std::make_unique<Sprite2D>();
     m_soloLogo->Load(device, "Asset/Texture/UI2/ui2_mode_solo.png");
@@ -77,7 +80,7 @@ void LobbyUIManager::Update(LobbyState state, int readyCount, int cursorIndex)
     const float lerpT = MathUtility::FrameRateIndependentLerp(m_uiLerpSpeed, dt);
     const float scaleLerpT = MathUtility::FrameRateIndependentLerp(0.15f, dt);
 
-    auto& net = MultiplayerManager::Instance();
+    const ILobbyNetwork& net = *m_network;
     const auto& players = net.GetPlayersInRoom(); // 現在部屋にいる人のリスト
 
     // アニメーション座標の計算
@@ -177,7 +180,7 @@ void LobbyUIManager::Draw(LobbyState state)
 
     if (state == LobbyState::TransitionToMulti || state == LobbyState::WaitingForMatch)
     {
-        auto& net = MultiplayerManager::Instance();
+        const ILobbyNetwork& net = *m_network;
         const auto& players = net.GetPlayersInRoom();
 
         // 4人分のバーを描画
@@ -257,7 +260,7 @@ void LobbyUIManager::Draw(LobbyState state)
 
 void LobbyUIManager::DrawRowText(uint8_t id, float x, float y)
 {
-    auto& net = MultiplayerManager::Instance();
+    const ILobbyNetwork& net = *m_network;
     const float s = m_rowTextScale;
     const float wordH = UI2Text::WORD_ROW_HEIGHT * s;
     const UI2Text::Color white{};
@@ -392,12 +395,12 @@ void LobbyUIManager::DrawRoomList(const std::optional<std::array<RoomSummary, RO
         cursorX = rowX + 150.0f;
         cursorX += m_text.DrawNumberInline(std::to_string(room.memberCount), cursorX, rowY + wordY, TEXT_S, main);
         cursorX += m_text.DrawWord(UI2Text::Word::Slash, cursorX, rowY + wordY, TEXT_S, sub);
-        cursorX += m_text.DrawNumberInline(std::to_string(MultiplayerManager::ROOM_CAPACITY), cursorX, rowY + wordY, TEXT_S, main);
+        cursorX += m_text.DrawNumberInline(std::to_string(ILobbyNetwork::ROOM_CAPACITY), cursorX, rowY + wordY, TEXT_S, main);
         m_text.DrawWord(UI2Text::Word::People, cursorX, rowY + wordY, TEXT_S * 0.8f, sub);
 
         UI2Text::Word state = UI2Text::Word::RoomWaiting;
         if (room.isRacing) state = UI2Text::Word::RoomRacing;
-        else if (room.memberCount >= MultiplayerManager::ROOM_CAPACITY) state = UI2Text::Word::RoomFull;
+        else if (room.memberCount >= ILobbyNetwork::ROOM_CAPACITY) state = UI2Text::Word::RoomFull;
         else if (room.memberCount == 0) state = UI2Text::Word::RoomEmpty;
         m_text.DrawWord(state, rowX + 270.0f, rowY + wordY + 3.0f, TEXT_S * 0.8f, sub);
     }
@@ -432,7 +435,7 @@ void LobbyUIManager::DrawImGui(bool isModeSelected, bool isHost, bool isMeReady,
             ImGui::TextUnformatted("--- 部屋の状態 ---");
 
             // 部屋に入るまでは、画面中央の一覧で選んでいる
-            const uint8_t roomId = MultiplayerManager::Instance().GetMyRoomId();
+            const uint8_t roomId = m_network->GetMyRoomId();
             if (roomId == NO_ROOM)
             {
                 ImGui::TextUnformatted("部屋を選んでいます（画面中央の一覧）");

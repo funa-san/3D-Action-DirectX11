@@ -1,4 +1,4 @@
-﻿#include "RaceFlowController.h"
+#include "RaceFlowController.h"
 
 #include "CarController.h"
 #include "CameraComponent.h"
@@ -6,7 +6,8 @@
 #include "ICarInput.h"
 #include "Input.h"
 #include "Sound.h"
-#include "MultiplayerManager.h"
+#include "IRaceNetwork.h"
+#include "ServerConnection.h"
 #include "NetworkClock.h"
 #include "SceneManager.h"
 #include "TitleScene.h"
@@ -20,9 +21,11 @@ void RaceFlowController::Init(RaceManager* raceManager,
     CarController* carController,
     CameraComponent* cameraComp,
     const TransformData* allOffset,
+    IRaceNetwork* network,
     ID3D11Device* device)
 {
     m_pRaceManager = raceManager;
+    m_network = network;
     m_carController = carController;
     m_cameraComp = cameraComp;
     m_pAllOffset = allOffset;
@@ -31,7 +34,7 @@ void RaceFlowController::Init(RaceManager* raceManager,
 
 void RaceFlowController::Update(float dt)
 {
-    if (!m_pRaceManager || !m_carController) return;
+    if (!m_pRaceManager || !m_carController || !m_network) return;
 
     // 回線が切れたらレースを続けず、通知を出してタイトルへ戻す
     if (IsConnectionLost())
@@ -113,7 +116,7 @@ bool RaceFlowController::TryResolveGoTime()
 {
     if (m_hasGoTime) return true;
 
-    const auto& net = MultiplayerManager::Instance();
+    const IRaceNetwork& net = *m_network;
     if (net.IsOnlineMode())
     {
         // 全員の読み込みが終わると、サーバーからGOの時刻が届く
@@ -246,7 +249,7 @@ void RaceFlowController::ProcessResultSelectState()
     Sound::Instance().Play(SOUND_LABEL::DecisionSE);
     StopRaceSounds();
 
-    auto& net = MultiplayerManager::Instance();
+    IRaceNetwork& net = *m_network;
 
     switch (m_resultCursorIndex)
     {
@@ -289,7 +292,7 @@ void RaceFlowController::ProcessRaceTransitionLogic(RaceState currentState)
         StartAutoDrive();
 
         // タイムをサーバーへ報告する（着順はサーバーが全員分をそろえて決める）
-        MultiplayerManager::Instance().ReportFinish(m_pRaceManager->GetLocalFinishTimeMs());
+        m_network->ReportFinish(m_pRaceManager->GetLocalFinishTimeMs());
         return;
     }
 
@@ -313,7 +316,7 @@ void RaceFlowController::StartAutoDrive()
 
 bool RaceFlowController::IsConnectionLost() const
 {
-    return MultiplayerManager::Instance().GetConnectionState() == ConnectionState::Lost;
+    return m_network && m_network->GetConnectionState() == ConnectionState::Lost;
 }
 
 void RaceFlowController::ProcessConnectionLostState()
@@ -325,7 +328,7 @@ void RaceFlowController::ProcessConnectionLostState()
         Sound::Instance().Play(SOUND_LABEL::DecisionSE);
         StopRaceSounds();
 
-        MultiplayerManager::Instance().LeaveOnline();
+        m_network->LeaveOnline();
         SceneManager::Instance().ChangeScene(std::make_unique<TitleScene>(), m_pDevice);
     }
 }

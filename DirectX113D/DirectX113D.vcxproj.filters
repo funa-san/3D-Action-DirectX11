@@ -486,6 +486,9 @@
     <ClCompile Include="ItemSlot.cpp">
       <Filter>ソース ファイル\Item</Filter>
     </ClCompile>
+    <ClCompile Include="RaceItemController.cpp">
+      <Filter>ソース ファイル\Item</Filter>
+    </ClCompile>
     <ClCompile Include="UI2Text.cpp">
       <Filter>ソース ファイル\UI</Filter>
     </ClCompile>
@@ -543,6 +546,9 @@
       <Filter>ヘッダー ファイル\Scene</Filter>
     </ClInclude>
     <ClInclude Include="SceneManager.h">
+      <Filter>ヘッダー ファイル\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="SceneServices.h">
       <Filter>ヘッダー ファイル\Scene</Filter>
     </ClInclude>
     <ClInclude Include="Application.h">
@@ -696,6 +702,12 @@
       <Filter>ヘッダー ファイル\Network\Transport</Filter>
     </ClInclude>
     <ClInclude Include="MultiplayerManager.h">
+      <Filter>ヘッダー ファイル\Network\Session</Filter>
+    </ClInclude>
+    <ClInclude Include="IRaceNetwork.h">
+      <Filter>ヘッダー ファイル\Network\Session</Filter>
+    </ClInclude>
+    <ClInclude Include="ILobbyNetwork.h">
       <Filter>ヘッダー ファイル\Network\Session</Filter>
     </ClInclude>
     <ClInclude Include="ClockSync.h">
@@ -855,6 +867,9 @@
       <Filter>ヘッダー ファイル\Item</Filter>
     </ClInclude>
     <ClInclude Include="ItemSlot.h">
+      <Filter>ヘッダー ファイル\Item</Filter>
+    </ClInclude>
+    <ClInclude Include="RaceItemController.h">
       <Filter>ヘッダー ファイル\Item</Filter>
     </ClInclude>
     <ClInclude Include="UI2Text.h">

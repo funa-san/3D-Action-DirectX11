@@ -11,7 +11,7 @@
 #include "StageManager.h"
 #include "CameraComponent.h"
 #include "SkyBox.h"
-#include "MultiplayerManager.h"
+#include "IRaceNetwork.h"
 #include "RemoteCarManager.h"
 #include "RemoteCarCollision.h"
 #include "PredictionCompareDemo.h"
@@ -23,15 +23,11 @@
 #include "SceneTransitionData.h"
 #include "FixedStepTimer.h"
 #include "ReplayRecorder.h"
-#include "ItemBoxField.h"
-#include "ItemSlot.h"
-#include "OilSpots.h"
-#include "OilRenderer.h"
+#include "RaceItemController.h"
 
 #include <vector>
 #include <map>
 #include <memory>
-#include <random>
 #include <string>
 
 class CarController;
@@ -39,7 +35,10 @@ class CarController;
 /**
  * @class GameScene
  * @brief レース本編の進行・物理・通信・描画をまとめるシーン
- * @details 更新は「レース進行 → 通信 → 物理（固定60Hz）→ 見た目の補間 → カメラとUI」の順に行う
+ * @details
+ * 更新は「レース進行 → 通信 → 物理（固定60Hz）→ 見た目の補間 → カメラとUI」の順に行う。
+ * 通信は IRaceNetwork（Scene::RaceNetwork）だけを使い、具体的な通信のクラスは知らない。
+ * アイテムとオイルは RaceItemController に任せ、このシーンは呼ぶ順番だけを決める
  */
 class GameScene : public Scene
 {
@@ -68,8 +67,6 @@ public:
 private:
     static constexpr float MAX_SPEED_KMH = 220.0f;     ///< 速度表示の上限
     static constexpr float ACCELERATION_CURVE = 0.04f; ///< 速度表示の立ち上がり
-    static constexpr uint32_t ITEM_NOTICE_SHOW_MS = 2500; ///< 「届いた順なら○P、触った時刻で○P」を出しておく時間
-    static constexpr uint32_t OIL_NOTICE_SHOW_MS = 1500;  ///< 「スピン！」「○P がスピン！」を出しておく時間
 
     CarController* m_carController = nullptr; ///< 自車を動かす部品（持ち主は自車の GameObject）
     GameObject* m_playerCarObject = nullptr;  ///< 自車（1台 = 1つの GameObject。カメラの追従先）
@@ -115,32 +112,8 @@ private:
     /// @brief 左上の順位表に渡す並び（自分と他車を進行度の順に並べる。RaceManager::CalculateRank と同じ決め方）
     void UpdateStandingsUI();
 
-    // ---- アイテム ----
-    ItemBoxField m_itemBoxes; ///< コースに置いた箱（置き場所・見えているか・触れたか）
-    ItemSlot m_itemSlot;      ///< 自車の持ち物（取得中・持っている・取られた）
-
-    /// @brief 「届いた順なら○P、触った時刻で○P」のお知らせ（時刻で決めたことで、取った人が変わった時だけ出す）
-    struct ItemDecisionNotice
-    {
-        int winnerSlot = 0;       ///< 取った人（何P。1始まり）
-        int firstArrivedSlot = 0; ///< 届いた順なら取っていた人（何P。1始まり）
-        uint32_t untilLocalMs = 0;///< 出しておく時刻
-    };
-    std::optional<ItemDecisionNotice> m_itemNotice;
-
-    // ---- オイル ----
-    OilSpots m_oils;             ///< コースに置かれたオイル（自分が置いたもの・届いたもの。踏んだかもここで調べる）
-    OilRenderer m_oilRenderer;   ///< オイルの見た目
-    uint8_t m_oilPlaceSeq = 0;   ///< 自分が置いたオイルに付ける番号（サーバーの返事と結び付ける）
-    std::mt19937 m_soloDice{ std::random_device{}() }; ///< ソロで箱から何が出るかを決める（オンラインはサーバーが決める）
-
-    /// @brief 「スピン！」「○P がスピン！」のお知らせ
-    struct OilNotice
-    {
-        int victimSlot = 0;        ///< 滑った人（何P。1始まり。0 なら自分）
-        uint32_t untilLocalMs = 0; ///< 出しておく時刻
-    };
-    std::optional<OilNotice> m_oilNotice;
+    // ---- アイテムとオイル ----
+    RaceItemController m_items; ///< 箱・持ち物・ダッシュ・オイル（呼ぶ順番だけこのシーンが決める）
 
     // ---- 初期化 ----
     void InitStage();  ///< スカイボックスとコースを読み込む
@@ -175,47 +148,6 @@ private:
 
     /// @brief 他車の状態を受信して反映する（物理の前。衝突判定で他車の最新の状態を使う）
     void ReceiveNetwork();
-
-    /**
-     * @brief 箱を戻す・取得中のゲージを進める・持っているアイテムを使う（物理の前。使ったダッシュがこのフレームの物理から効く）
-     * @param frameNowMs このフレームの現在時刻
-     */
-    void UpdateItems(uint32_t frameNowMs);
-
-    /**
-     * @brief 物理の1ステップで箱に触れたかを調べ、触れたら仮に取った表示にする
-     * @param from ステップの前の自車の位置（XZ）
-     * @param step このステップの時間と、表す時刻
-     */
-    void CheckItemTouch(const DirectX::XMFLOAT2& from, const FixedStepInfo& step);
-
-    /**
-     * @brief サーバーが決めた取り合いの結果を、箱と持ち物に反映する（仮に取った表示を確定、または取り消す）
-     * @param outcome 結果（時刻はローカル時刻に直してある）
-     * @param nowLocalMs 今のローカル時刻
-     */
-    void ApplyItemOutcome(const ItemOutcome& outcome, uint32_t nowLocalMs);
-
-    /**
-     * @brief 持っているオイルを車の後ろに置く（自分の画面にはすぐ出し、オンラインならサーバーに伝える）
-     * @param nowLocalMs 置いたローカル時刻
-     */
-    void PlaceOil(uint32_t nowLocalMs);
-
-    /**
-     * @brief 物理の1ステップでオイルを踏んだかを調べ、踏んだらスピンを始める（自分の画面で決める）
-     * @param step このステップの時間と、表す時刻
-     */
-    void CheckOilHit(const FixedStepInfo& step);
-
-    /**
-     * @brief 届いたオイルの知らせを反映する（置かれたオイルを出す・自分のオイルで誰かが滑ったら知らせる）
-     * @param nowLocalMs 今のローカル時刻
-     */
-    void ApplyOilUpdates(uint32_t nowLocalMs);
-
-    /// @brief アイテムを使えるか（オンラインは、時計合わせが済んでから。触れた時刻をサーバー時刻に直せないため）
-    bool AreItemsEnabled() const;
 
     /**
      * @brief 自車の物理と他車との衝突を固定60Hzで進める

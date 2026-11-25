@@ -1,6 +1,7 @@
 #include "Application.h"
 #include "SceneManager.h"
 #include "LocalBotManager.h"
+#include "MultiplayerManager.h"
 #include "TitleScene.h"
 #include "GameScene.h"
 #include "Sound.h"
@@ -353,6 +354,18 @@ bool Application::Init(HINSTANCE hInst)
 
     // サウンドシステム初期化（失敗しても音が出ないだけで、ゲームは続ける）
     Sound::Instance().Init();
+
+    // シーンが使う窓口を組み立てる（どの具体的なクラスを使うかを決めるのは、ここだけ）
+    // 通信は MultiplayerManager 1つが、レース用とロビー用の両方の窓口になる
+    MultiplayerManager& network = MultiplayerManager::Instance();
+    SceneServices services;
+    services.raceNetwork = &network;
+    services.lobbyNetwork = &network;
+    services.networkDevTools = &network;
+    SceneManager::Instance().SetServices(services);
+
+    // シーンの外で走る bot にも、ロビーの窓口を渡す
+    LocalBotManager::Instance().SetLobbyNetwork(&network);
 
     // 初期シーンのロード開始
     SceneManager::Instance().ChangeScene(std::make_unique<TitleScene>(), m_pDevice.Get());

@@ -1,4 +1,4 @@
-﻿#include "GameScene.h"
+#include "GameScene.h"
 #include "TimeManager.h"
 #include "GameConfig.h"
 #include "NetworkClock.h"
@@ -19,6 +19,7 @@
 #include "PostProcess.h"
 #include "ParticleSystem.h"
 #include "NetworkNoticeUI.h"
+#include "NetworkDiagnostics.h"
 #include "MathUtility.h"
 #include "ReplayScene.h"
 #include "LocalBotManager.h"
@@ -62,13 +63,16 @@ void GameScene::Init(ID3D11Device* device)
     m_remoteCars.SetCarParams(remoteCarParams);
 
     // 送り手側でも同じ値で外挿し、受け手の画面での外れを測る
-    MultiplayerManager::Instance().SetCarParams(remoteCarParams);
+    RaceNetwork().SetCarParams(remoteCarParams);
 
     // リプレイの記録を始める（車の性能のハッシュも残し、再生する時に同じ性能かを確かめる）
-    m_replayRecorder.Begin(MultiplayerManager::Instance().GetMyClientId(), CarPhysics::HashParams(remoteCarParams));
+    m_replayRecorder.Begin(RaceNetwork().GetMyClientId(), CarPhysics::HashParams(remoteCarParams));
 
     // 車とカメラの生成後に行う
-    m_raceFlow.Init(&m_raceManager, m_carController, m_cameraComp, &m_allOffset, m_pDevice);
+    m_raceFlow.Init(&m_raceManager, m_carController, m_cameraComp, &m_allOffset, &RaceNetwork(), m_pDevice);
+
+    // アイテムの箱はコースの中心線をもとに置く。自車と記録も使うので、それらを作った後に行う
+    m_items.Init(m_pDevice, m_stageManager, RaceNetwork(), m_replayRecorder, *m_carController, m_allOffset);
 
     ParticleSystem::Instance().Clear();
 
@@ -76,7 +80,7 @@ void GameScene::Init(ID3D11Device* device)
     LocalBotManager::Instance().SetCourse(m_stageManager);
 
     // 重い初期化がすべて終わってから伝える（サーバーは全員分そろうのを待ってGOの時刻を決める）
-    MultiplayerManager::Instance().NotifyLoadComplete();
+    RaceNetwork().NotifyLoadComplete();
 }
 
 void GameScene::Update()
@@ -95,7 +99,7 @@ void GameScene::Update()
     UpdateRaceFlow(dt);
     UpdateReplay();
     ReceiveNetwork();
-    UpdateItems(frameNowMs);
+    m_items.Update(frameNowMs);
     UpdatePhysics(dt, frameNowMs);
     UpdateRaceJudge(dt);
     SendLocalCar();
@@ -124,10 +128,6 @@ void GameScene::InitStage()
     // マップの初期化
     m_stageManager.Init(m_pDevice, "Asset/Config/map.json");
     ModelFactory::Instance().GetType(m_pDevice, "#Plane");
-
-    // アイテムの箱は、コースの中心線をもとに置く（コースを読み込んだ後）
-    m_itemBoxes.Init(m_pDevice, m_stageManager);
-    m_oilRenderer.Init(m_pDevice);
 }
 
 void GameScene::InitPlayer()
@@ -137,12 +137,12 @@ void GameScene::InitPlayer()
 
     // ロビー内のスロット順を取得する
     int myPlayerIndex = 0;
-    if (MultiplayerManager::Instance().IsOnlineMode())
+    if (RaceNetwork().IsOnlineMode())
     {
-        myPlayerIndex = MultiplayerManager::Instance().GetMyGridIndex();
+        myPlayerIndex = RaceNetwork().GetMyGridIndex();
     }
 
-    std::cout << "[Grid Assign] My Client ID: " << (int)MultiplayerManager::Instance().GetMyClientId()
+    std::cout << "[Grid Assign] My Client ID: " << (int)RaceNetwork().GetMyClientId()
         << " -> Assigned Grid Index (Spawn): " << myPlayerIndex << std::endl;
 
     // グリッド番号に応じたスタート位置と向きを取得する
@@ -157,7 +157,7 @@ void GameScene::InitPlayer()
     // 自車（1台 = 1つの GameObject。動かす部品と見た目の部品を付けたものを CarFactory が作る）
     // 物理は m_allOffset を動かすので、スタート位置に置いてから渡す
     auto playerCar = CarFactory::CreatePlayerCar(
-        m_pDevice, &m_allOffset, m_objectTransforms, MultiplayerManager::Instance().GetMyClientId());
+        m_pDevice, &m_allOffset, m_objectTransforms, RaceNetwork().GetMyClientId());
     m_playerCarObject = playerCar.get();
     m_carController = playerCar->GetComponent<CarController>();
     m_gameObjects.push_back(std::move(playerCar));
@@ -168,7 +168,7 @@ void GameScene::InitPlayer()
 
     // レースの判定は物理側の姿勢で行う。サーバーの着順を何Pで出すかは、開始時点の並びから求める
     m_raceManager.Init(&m_stageManager, m_carController, &m_allOffset,
-        [](uint8_t clientId) { return MultiplayerManager::Instance().GetRaceSlot(clientId); });
+        [network = &RaceNetwork()](uint8_t clientId) { return network->GetRaceSlot(clientId); });
 }
 
 void GameScene::InitUI()
@@ -176,9 +176,9 @@ void GameScene::InitUI()
     m_gameUI = std::make_unique<GameSceneUI>();
     m_gameUI->Init(m_pDevice);
 
-    // デバッグUIに監視対象を渡す
+    // デバッグUIに監視対象を渡す（通信モニターは通信の中身を見せる開発用の画面なので、具体的なクラスを渡す）
     m_debugUIManager.Init(m_pDevice, m_carController, m_cameraComp, &m_allOffset,
-        &m_objectTransforms, m_savePath, &MultiplayerManager::Instance(), &m_remoteCars, m_gameUI.get());
+        &m_objectTransforms, m_savePath, NetworkDevTools(), &m_remoteCars, m_gameUI.get());
 
     Sound::Instance().Stop(SOUND_LABEL::TitleBGM);
 }
@@ -222,9 +222,9 @@ void GameScene::UpdateReplay()
     // RTT も残す（リプレイで、送ったパケットが相手に届くまでの時間の目安にする）
     if (const std::optional<uint32_t> goLocalMs = m_raceFlow.GetGoLocalTime())
     {
-        const auto& net = MultiplayerManager::Instance();
+        const IRaceNetwork& net = RaceNetwork();
         const uint32_t goServerMs = net.GetGoServerTime().value_or(*goLocalMs);
-        const uint32_t rttMs = net.IsOnlineMode() ? net.GetClock().GetBestRttMs() : 0;
+        const uint32_t rttMs = net.IsOnlineMode() ? net.GetBestRttMs() : 0;
         m_replayRecorder.SetGoTime(*goLocalMs, goServerMs, rttMs);
     }
 
@@ -288,7 +288,7 @@ void GameScene::ReceiveNetwork()
 {
     if (!m_carController) return;
 
-    auto& net = MultiplayerManager::Instance();
+    IRaceNetwork& net = RaceNetwork();
 
     // 接続していなければ他車はいない（切断した時もここで消える）
     if (!net.IsOnlineMode())
@@ -338,185 +338,12 @@ void GameScene::UpdatePhysics(float dt, uint32_t frameNowMs)
         // 衝突も同じ間隔で解決する（フレームレートで押し戻し量が変わらないように。ソロでは他車がいないので何もしない）
         RemoteCarCollision::Resolve(*m_carController, m_allOffset, m_remoteCars.GetCars(), step);
 
-        // 押し戻しまで終わった位置で、箱に触れたかを調べる（触れた瞬間の時刻はステップの中で補間する）
-        CheckItemTouch(posBeforeStep, step);
-
-        // オイルを踏んだかも、同じ位置と時刻で調べる（踏んだかは自分の画面で決める）
-        CheckOilHit(step);
+        // 押し戻しまで終わった位置で、箱に触れたか・オイルを踏んだかを調べる
+        m_items.OnPhysicsStep(posBeforeStep, step);
 
         // 押し戻しまで終わった、このステップの結果を記録する（リプレイでは物理を回さず、これをなぞる）
         m_replayRecorder.RecordLocalStep(step.timeMs, m_allOffset,
             m_carController->GetVelocityX(), m_carController->GetVelocityZ(), m_carController->GetCurrentInput());
-    }
-}
-
-bool GameScene::AreItemsEnabled() const
-{
-    // オンラインは、時計合わせが済んでから（触れた時刻をサーバー時刻に直して送るため）
-    const auto& net = MultiplayerManager::Instance();
-    return !net.IsOnlineMode() || net.GetClock().IsSynced();
-}
-
-void GameScene::UpdateItems(uint32_t frameNowMs)
-{
-    if (!m_carController || !AreItemsEnabled()) return;
-
-    // サーバーが決めた取り合いの結果を反映する（受信は ReceiveNetwork で済んでいる）。リプレイにも残す
-    for (const ItemOutcome& outcome : MultiplayerManager::Instance().GetItemOutcomes())
-    {
-        ApplyItemOutcome(outcome, frameNowMs);
-        m_replayRecorder.RecordItemResult(outcome, frameNowMs);
-    }
-
-    // 届いたオイルを出し、消える時刻が来たオイルを消す
-    ApplyOilUpdates(frameNowMs);
-    m_oils.RemoveExpired(frameNowMs);
-
-    // 戻る時刻が来た箱を出す
-    m_itemBoxes.Update(frameNowMs);
-
-    // 取得中のゲージを進める。確定が来ないまま時間切れになった箱は、出し直す
-    if (const std::optional<uint8_t> timedOutBox = m_itemSlot.Update(frameNowMs))
-    {
-        m_itemBoxes.MarkAvailable(*timedOutBox);
-    }
-
-    // 持っているアイテムを使う（操作できる間だけ。スピン中は使えない。ダッシュはこのフレームの物理から効く）
-    const bool isUsePressed = Input::GetKeyTrigger(VK_E) || Input::GetButtonTrigger(XINPUT_LEFT_SHOULDER);
-    if (!isUsePressed || !m_carController->IsControlEnabled() || m_carController->IsSpinning()) return;
-
-    if (const std::optional<ItemKind> used = m_itemSlot.TryUse())
-    {
-        if (*used == ItemKind::Oil) PlaceOil(frameNowMs);
-        else m_carController->StartBoost(frameNowMs + BOOST_DURATION_MS);
-    }
-}
-
-void GameScene::PlaceOil(uint32_t nowLocalMs)
-{
-    // 車の真後ろに置く。この車はアクセルで (sin(向き), cos(向き)) と逆の向きへ進むので、後ろは +(sin, cos) の側
-    // （置いた瞬間に自分で踏まない距離）
-    const float yawRad = DirectX::XMConvertToRadians(m_allOffset.rotY);
-    const DirectX::XMFLOAT3 pos = {
-        m_allOffset.posX + std::sin(yawRad) * OIL_DROP_BEHIND,
-        m_allOffset.posY,
-        m_allOffset.posZ + std::cos(yawRad) * OIL_DROP_BEHIND };
-
-    // 自分の画面には、サーバーの返事を待たずにすぐ出す（手応えを遅らせない）。オンラインならサーバーに伝える
-    auto& net = MultiplayerManager::Instance();
-    const uint8_t placeSeq = ++m_oilPlaceSeq;
-    m_oils.AddOwn(net.GetMyClientId(), placeSeq, pos, nowLocalMs);
-    net.SendOilPlace(placeSeq, pos, nowLocalMs);
-}
-
-void GameScene::CheckOilHit(const FixedStepInfo& step)
-{
-    if (!m_carController->IsControlEnabled() || m_carController->IsFinished() || m_carController->IsSpinning()) return;
-
-    // 踏んだかは自分の画面で決める（オイルは動かないので先読みが要らず、自分の車の位置がいちばん正確なのはこの画面）
-    const std::optional<OilHit> hit = m_oils.FindHit(m_allOffset.posX, m_allOffset.posZ, step.timeMs);
-    if (!hit) return;
-
-    m_carController->StartSpin(step.timeMs + OIL_SPIN_MS);
-    m_oilNotice = OilNotice{ 0, step.timeMs + OIL_NOTICE_SHOW_MS };
-
-    // サーバーに伝えて、置いた人にも知らせてもらう（自分が置いたばかりで、まだ番号の無いオイルは伝えない）
-    if (hit->oilId) MultiplayerManager::Instance().SendOilHit(*hit->oilId, step.timeMs);
-}
-
-void GameScene::ApplyOilUpdates(uint32_t nowLocalMs)
-{
-    auto& net = MultiplayerManager::Instance();
-    const uint8_t myId = net.GetMyClientId();
-
-    for (const OilPlacement& placement : net.GetOilPlacements())
-    {
-        m_oils.Apply(placement, myId, nowLocalMs);
-    }
-
-    // 自分のオイルで誰かが滑ったら知らせる（滑った車の動きそのものは、その人の車の状態で届く）
-    for (const OilHitNotice& hit : net.GetOilHits())
-    {
-        if (hit.victimId == myId) continue;
-        if (m_oils.FindOwner(hit.oilId) != std::optional<uint8_t>(myId)) continue;
-        m_oilNotice = OilNotice{ net.GetRaceSlot(hit.victimId) + 1, nowLocalMs + OIL_NOTICE_SHOW_MS };
-    }
-}
-
-void GameScene::CheckItemTouch(const DirectX::XMFLOAT2& from, const FixedStepInfo& step)
-{
-    if (!AreItemsEnabled() || !m_carController->IsControlEnabled() || m_carController->IsFinished()) return;
-
-    // 持っている間と、取得中は、箱を素通りする（箱も消えない）
-    if (!m_itemSlot.CanPickUp()) return;
-
-    const DirectX::XMFLOAT2 to = { m_allOffset.posX, m_allOffset.posZ };
-    const std::optional<ItemBoxTouch> touch =
-        m_itemBoxes.FindTouch(from, to, step.timeMs - FixedStepTimer::STEP_MS, step.timeMs);
-    if (!touch) return;
-
-    // 触れたらすぐ、仮に取った表示にする（箱を隠して、取得中のゲージを出す）。リプレイにも残す
-    m_itemBoxes.MarkPending(touch->boxId);
-    m_itemSlot.BeginPickup(touch->boxId, touch->touchLocalMs);
-    m_replayRecorder.RecordItemTouch(touch->boxId, touch->touchLocalMs);
-
-    auto& net = MultiplayerManager::Instance();
-    if (net.IsOnlineMode())
-    {
-        // オンラインは、取ったかをサーバーが「触れた時刻」で決める。確定か取り消しが届くまで、ゲージで待つ
-        net.SendItemClaim(touch->boxId, touch->touchLocalMs);
-        return;
-    }
-
-    // ソロは取り合う相手がいないので、その場で確定する（箱は触れた時刻から決まった時間で戻る）
-    ItemOutcome soloOutcome;
-    soloOutcome.boxId = touch->boxId;
-    soloOutcome.winnerId = net.GetMyClientId();
-    soloOutcome.firstArrivedId = net.GetMyClientId();
-    soloOutcome.respawnLocalMs = touch->touchLocalMs + ITEM_RESPAWN_MS;
-
-    // 何が出るかは、ソロでは自分で決める（オンラインと同じ割合）
-    std::uniform_int_distribution<int> percent(0, 99);
-    soloOutcome.itemKind = (percent(m_soloDice) < OIL_CHANCE_PERCENT) ? ItemKind::Oil : ItemKind::Dash;
-
-    m_itemBoxes.MarkTaken(soloOutcome.boxId, soloOutcome.respawnLocalMs);
-    m_itemSlot.Confirm(soloOutcome.boxId, soloOutcome.itemKind);
-    m_replayRecorder.RecordItemResult(soloOutcome, touch->touchLocalMs);
-}
-
-void GameScene::ApplyItemOutcome(const ItemOutcome& outcome, uint32_t nowLocalMs)
-{
-    const auto& net = MultiplayerManager::Instance();
-
-    // 誰も取っていない（自分の請求を受け付けなかった）。仮に取った表示だけを取り消す
-    if (!outcome.winnerId)
-    {
-        m_itemSlot.Cancel(outcome.boxId, false, nowLocalMs);
-        m_itemBoxes.MarkAvailable(outcome.boxId);
-        return;
-    }
-
-    // 箱は、サーバーが決めた時刻まで全員の画面で隠す
-    m_itemBoxes.MarkTaken(outcome.boxId, outcome.respawnLocalMs);
-
-    // 自分が取ったなら確定（ゲージが終わったら持ち物に入る）、取られたなら「取られた！」
-    // 取得中の箱でなければ、どちらも何もしない
-    if (*outcome.winnerId == net.GetMyClientId())
-    {
-        m_itemSlot.Confirm(outcome.boxId, outcome.itemKind);
-    }
-    else
-    {
-        m_itemSlot.Cancel(outcome.boxId, true, nowLocalMs);
-    }
-
-    // 時刻で決めたことで、届いた順とは違う人が取った時は、画面で知らせる
-    if (outcome.firstArrivedId != *outcome.winnerId)
-    {
-        m_itemNotice = ItemDecisionNotice{
-            net.GetRaceSlot(*outcome.winnerId) + 1,
-            net.GetRaceSlot(outcome.firstArrivedId) + 1,
-            nowLocalMs + ITEM_NOTICE_SHOW_MS };
     }
 }
 
@@ -525,7 +352,7 @@ void GameScene::UpdateRaceJudge(float dt)
     if (!m_carController) return;
 
     // 他車とサーバーの結果は、通信の窓口からここで集めて渡す（RaceManager は通信を知らない）
-    const auto& net = MultiplayerManager::Instance();
+    const IRaceNetwork& net = RaceNetwork();
     const bool isOnline = net.IsOnlineMode();
 
     std::array<const IRaceVehicle*, RaceManager::MAX_OTHER_CARS> otherCars{};
@@ -568,10 +395,10 @@ void GameScene::SendLocalCar()
     // 近くに他車がいる時ほど、受け手の画面での外れを厳しく見る（当たり判定は各自の画面で行うため）
     local.nearestCarDistance = m_remoteCars.GetNearestDistance(m_allOffset.posX, m_allOffset.posZ);
 
-    MultiplayerManager::Instance().SendLocalCar(local);
+    RaceNetwork().SendLocalCar(local);
 
     // 送ったパケットも記録する（リプレイで「相手の画面での自車」を再現するため）
-    m_replayRecorder.RecordSentPackets(MultiplayerManager::Instance().GetSentCarPackets());
+    m_replayRecorder.RecordSentPackets(RaceNetwork().GetSentCarPackets());
 }
 
 void GameScene::UpdateVisuals(uint32_t frameNowMs)
@@ -679,7 +506,7 @@ void GameScene::UpdateStandingsUI()
     struct Entry { StandingRow row; float progress; uint8_t id; };
     std::vector<Entry> entries;
 
-    auto& net = MultiplayerManager::Instance();
+    IRaceNetwork& net = RaceNetwork();
     const bool isOnline = net.IsOnlineMode();
     const uint8_t myId = net.GetMyClientId();
     const int mySlot = isOnline ? net.GetMyGridIndex() : 0;
@@ -830,19 +657,13 @@ void GameScene::Draw(ID3D11DeviceContext* context)
     // 他車（半透明のゴーストは空の後に描くので、空の上に正しく重なる）
     // 見比べ中は、届いたままの位置のゴーストは出さない（薄い車が2種類あると、どれが本当の位置か分からない）
     m_remoteCars.Draw(context, m_view, m_proj,
-        MultiplayerManager::Instance().GetDiagnostics().IsGhostVisible() && !m_compareDemo.IsEnabled());
+        RaceNetwork().GetDiagnostics().IsGhostVisible() && !m_compareDemo.IsEnabled());
 
     // 見比べ中は、bot の本当の位置に薄い車を重ねる
     m_compareDemo.Draw(context, m_view, m_proj, m_remoteCars);
 
-    // アイテムの箱（少し透けるので、不透明な物体の後に描く）
-    if (AreItemsEnabled())
-    {
-        m_itemBoxes.Draw(context, m_view, m_proj, NetworkClock::NowMs());
-
-        // 置かれたオイル（半透明。道の少し上に平たく描く）
-        m_oilRenderer.Draw(context, m_view, m_proj, m_oils, NetworkClock::NowMs());
-    }
+    // アイテムの箱と置かれたオイル（少し透けるので、不透明な物体の後に描く）
+    m_items.Draw(context, m_view, m_proj, NetworkClock::NowMs());
 
     // パーティクルは半透明なので、不透明な物体をすべて描いた後に重ねる
     ParticleSystem::Instance().Draw(context, m_view, m_proj);
@@ -857,34 +678,9 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
     {
         const RaceState state = m_raceManager.GetState();
 
-        // 走っている間は、持ち物を左下に出す（2D の HUD と同じ画像の作りで描く）
-        const uint32_t nowMs = NetworkClock::NowMs();
-        const bool showItem = AreItemsEnabled() && m_carController && (state == RaceState::Go || state == RaceState::Racing);
-        ItemView item;
-        if (showItem)
-        {
-            item.state = m_itemSlot.GetState();
-            item.pickupRate = m_itemSlot.GetPickupRate(nowMs);
-            item.isBoosting = m_carController->IsBoosting();
-            item.kind = m_itemSlot.GetKind();
-        }
-        m_gameUI->UpdateItem(showItem, item);
-
-        // 「スピン！」「○P がスピン！」は、少しの間だけ出す
-        std::optional<OilNoticeView> oilNotice;
-        if (showItem && m_oilNotice && static_cast<int32_t>(nowMs - m_oilNotice->untilLocalMs) < 0)
-        {
-            oilNotice = OilNoticeView{ m_oilNotice->victimSlot };
-        }
-        m_gameUI->UpdateOilNotice(oilNotice);
-
-        // 「届いた順なら○P、触った時刻で○P」は、少しの間だけ出す
-        std::optional<ItemNoticeView> notice;
-        if (showItem && m_itemNotice && static_cast<int32_t>(nowMs - m_itemNotice->untilLocalMs) < 0)
-        {
-            notice = ItemNoticeView{ m_itemNotice->winnerSlot, m_itemNotice->firstArrivedSlot };
-        }
-        m_gameUI->UpdateItemNotice(notice);
+        // 走っている間は、持ち物と、スピン・取った人のお知らせを出す
+        const bool isRacing = (state == RaceState::Go || state == RaceState::Racing);
+        m_items.UpdateHud(*m_gameUI, isRacing, NetworkClock::NowMs());
 
         // 見比べ中は、先読みの方式と本当の位置とのずれを上に出す
         m_gameUI->UpdateCompare(m_compareDemo.GetView(m_remoteCars.GetPredictionMode()));
@@ -923,7 +719,7 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
     // 自分の回線が切れた場合の通知
     if (m_raceFlow.IsConnectionLost())
     {
-        const auto& net = MultiplayerManager::Instance();
+        const IRaceNetwork& net = RaceNetwork();
         NetworkNoticeUI::Draw(
             NetworkNoticeUI::ToMessageText(net.GetConnectionState(), net.GetRejectReason()),
             "[Enter] / [A] でタイトルへ戻ります");

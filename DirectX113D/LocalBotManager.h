@@ -18,6 +18,7 @@
 #include <vector>
 
 class StageManager;
+class ILobbyNetwork;
 
 class LocalBotManager
 {
@@ -30,6 +31,12 @@ public:
         static LocalBotManager instance;
         return instance;
     }
+
+    /**
+     * @brief 自分のいる部屋を調べるのに使う、ロビーの通信の窓口を受け取る（Application の初期化で1回呼ぶ）
+     * @details 渡されるまでは、bot を足せない（部屋にいるかが分からないため）
+     */
+    void SetLobbyNetwork(const ILobbyNetwork* network) { m_network = network; }
 
     /// @brief 毎フレーム呼ぶ（自分が部屋を出たら、bot も外す）
     void Update();
@@ -62,7 +69,11 @@ public:
     void DrawDebugGUI();
 
 private:
+    const ILobbyNetwork* m_network = nullptr; ///< 自分のいる部屋を調べる窓口（Application が渡す）
     std::vector<std::unique_ptr<LocalBot>> m_bots;
+
+    /// @brief 自分がオンラインでどこかの部屋にいるか
+    bool IsMeInRoom() const;
     std::optional<BotCourseLine> m_course; ///< レースの画面が渡したコース（同じマップなので、次のレースでも使える）
     uint8_t m_roomId = NO_ROOM;            ///< bot を入れた部屋（自分がこの部屋を出たら、bot も外す）
     int m_nextNumber = 1;                  ///< 次に足す bot の番号
