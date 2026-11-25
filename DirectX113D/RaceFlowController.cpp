@@ -7,6 +7,7 @@
 #include "IInputDevice.h"
 #include "ISoundPlayer.h"
 #include "IRaceNetwork.h"
+#include "IConnectionStatus.h"
 #include "ServerConnection.h"
 #include "NetworkClock.h"
 #include "SceneManager.h"
@@ -22,12 +23,14 @@ void RaceFlowController::Init(RaceManager* raceManager,
     CameraComponent* cameraComp,
     const TransformData* allOffset,
     IRaceNetwork* network,
+    const IConnectionStatus* connection,
     ISoundPlayer* sound,
     const IInputDevice* input,
     ID3D11Device* device)
 {
     m_pRaceManager = raceManager;
     m_network = network;
+    m_connection = connection;
     m_sound = sound;
     m_input = input;
     m_carController = carController;
@@ -307,7 +310,7 @@ void RaceFlowController::StartAutoDrive()
 
 bool RaceFlowController::IsConnectionLost() const
 {
-    return m_network && m_network->GetConnectionState() == ConnectionState::Lost;
+    return m_connection && m_connection->GetConnectionState() == ConnectionState::Lost;
 }
 
 void RaceFlowController::ProcessConnectionLostState()

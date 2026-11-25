@@ -9,14 +9,21 @@
 
 class IRaceNetwork;
 class ILobbyNetwork;
+class IConnectionStatus;
 class ISoundPlayer;
 class IInputDevice;
 class MultiplayerManager;
+class NetworkDiagnostics;
 
 struct SceneServices
 {
     IRaceNetwork* raceNetwork = nullptr;   ///< レース中の通信（GameScene とその部品が使う）
     ILobbyNetwork* lobbyNetwork = nullptr; ///< ロビーの通信（LobbyScene とその部品、リプレイ中の接続の維持が使う）
+    const IConnectionStatus* connectionStatus = nullptr; ///< 接続の様子（「切れた」「入室を断られた」のお知らせに使う）
+
+    /// 通信の計測と悪い回線の再現の設定（他車の先読みのずれを測る条件と、ゴーストの表示に使う）。
+    /// 開発用の数字で、レースの判定には使わない。読むだけの値の入れ物なので、インターフェースにはしていない
+    const NetworkDiagnostics* networkDiagnostics = nullptr;
     ISoundPlayer* sound = nullptr;         ///< 効果音と BGM
     IInputDevice* input = nullptr;         ///< キーボードとコントローラー
 

@@ -3,6 +3,7 @@
 #include "SceneManager.h"
 #include "GameScene.h"
 #include "ILobbyNetwork.h"
+#include "IConnectionStatus.h"
 #include "ServerConnection.h"
 #include "SpriteManager.h"
 #include "GameConfig.h"
@@ -379,7 +380,8 @@ void LobbyScene::ReturnToModeSelect()
     ILobbyNetwork& netManager = LobbyNetwork();
 
     // 状態を捨てる前に理由を控えておく
-    m_noticeText = NetworkNoticeUI::ToMessageText(netManager.GetConnectionState(), netManager.GetRejectReason());
+    const IConnectionStatus& connection = ConnectionStatus();
+    m_noticeText = NetworkNoticeUI::ToMessageText(connection.GetConnectionState(), connection.GetRejectReason());
     m_noticeTimer = NOTICE_DISPLAY_SEC;
 
     netManager.LeaveOnline();

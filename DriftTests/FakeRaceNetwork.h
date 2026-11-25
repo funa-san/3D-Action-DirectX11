@@ -4,13 +4,13 @@
  * @details
  * ソケットもサーバーも使わない。オンラインかどうか・時計合わせ・自分のID・並び順はテストが決め、
  * 送った請求は記録して、テストが中身を確かめられるようにする。
- * レースの部品が IRaceNetwork だけに依存しているので、本物の代わりにこれを渡せる（依存性逆転の原則）
+ * レースの部品が IRaceNetwork だけに依存しているので、本物の代わりにこれを渡せる（依存性逆転の原則）。
+ * 接続状態（IConnectionStatus）と開発用の計測は窓口から外してあるので、返しようのない操作を実装しなくて済む
  */
 #pragma once
 #include "IRaceNetwork.h"
 
 #include <map>
-#include <stdexcept>
 #include <vector>
 
 class FakeRaceNetwork : public IRaceNetwork
@@ -32,8 +32,6 @@ public:
 
     // ---- 接続 ----
     bool IsOnlineMode() const override { return isOnline; }
-    ConnectionState GetConnectionState() const override { throw std::logic_error("テストでは使わない"); }
-    JoinRejectReason GetRejectReason() const override { return JoinRejectReason{}; }
     void LeaveOnline() override { isOnline = false; }
 
     // ---- 自分と部屋の人 ----
@@ -75,10 +73,6 @@ public:
     void SendOilHit(uint16_t, uint32_t) override {}
     const std::vector<OilPlacement>& GetOilPlacements() const override { return m_oilPlacements; }
     const std::vector<OilHitNotice>& GetOilHits() const override { return m_oilHits; }
-
-    // ---- 計測 ----
-    // 計測は開発用の数字で、レースの判定には使わない。呼ばれたらテストの作りの誤りなので止める
-    const NetworkDiagnostics& GetDiagnostics() const override { throw std::logic_error("テストでは使わない"); }
 
 private:
     std::vector<uint8_t> m_players;

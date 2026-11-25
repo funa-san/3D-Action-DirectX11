@@ -725,6 +725,9 @@
     <ClInclude Include="ILobbyNetwork.h">
       <Filter>ヘッダー ファイル\Network\Session</Filter>
     </ClInclude>
+    <ClInclude Include="IConnectionStatus.h">
+      <Filter>ヘッダー ファイル\Network\Session</Filter>
+    </ClInclude>
     <ClInclude Include="ClockSync.h">
       <Filter>ヘッダー ファイル\Network\Session</Filter>
     </ClInclude>

@@ -361,6 +361,8 @@ bool Application::Init(HINSTANCE hInst)
     SceneServices services;
     services.raceNetwork = &network;
     services.lobbyNetwork = &network;
+    services.connectionStatus = &network;
+    services.networkDiagnostics = &network.GetDiagnostics();
     services.networkDevTools = &network;
     services.sound = &Sound::Instance();
     services.input = &Input::Instance();

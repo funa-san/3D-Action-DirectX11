@@ -13,12 +13,14 @@
  * このクラスに残るのは、TCPの振り分け・レースの進行（開始・GOの時刻・ゴール報告・着順）・自車の送信。
  * 接続とロビーはTCP、座標同期はUDP。入室・開始・GOの時刻・着順はサーバーが決める。
  * 描画は知らない。他車の GameObject と表示はゲーム側（RemoteCarManager）が持つ
- * ゲーム側は、このクラスを直接知らず、レース中は IRaceNetwork、ロビーでは ILobbyNetwork を通して使う。
+ * ゲーム側は、このクラスを直接知らず、レース中は IRaceNetwork、ロビーでは ILobbyNetwork、
+ * 切れた時のお知らせには IConnectionStatus を通して使う。
  * このクラスを名指しするのは、窓口を組み立てる Application と、中身を見せる開発用の画面だけ
  */
 #pragma once
 #include "IRaceNetwork.h"
 #include "ILobbyNetwork.h"
+#include "IConnectionStatus.h"
 #include "ServerConnection.h"
 #include "NetworkDiagnostics.h"
 #include "NetworkConfig.h"
@@ -40,7 +42,7 @@
 #include <optional>
 #include <vector>
 
-class MultiplayerManager : public IRaceNetwork, public ILobbyNetwork
+class MultiplayerManager : public IRaceNetwork, public ILobbyNetwork, public IConnectionStatus
 {
 public:
     static constexpr int HISTORY_SIZE = NetworkDiagnostics::HISTORY_SIZE; ///< グラフのサンプル数
@@ -239,7 +241,7 @@ public:
 
     // ---- デバッグ ----
     /// @brief 通信の計測と悪い回線の再現（ゲーム側が、計測の条件とゴーストの表示を読む）
-    const NetworkDiagnostics& GetDiagnostics() const override { return m_diagnostics; }
+    const NetworkDiagnostics& GetDiagnostics() const { return m_diagnostics; }
 
     // ---- 通信モニター ----
     const ClockSync& GetClock() const { return m_connection.GetClock(); }                  ///< サーバーとの時計合わせ

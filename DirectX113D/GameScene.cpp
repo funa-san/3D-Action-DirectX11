@@ -20,6 +20,7 @@
 #include "ParticleSystem.h"
 #include "NetworkNoticeUI.h"
 #include "NetworkDiagnostics.h"
+#include "IConnectionStatus.h"
 #include "MathUtility.h"
 #include "ReplayScene.h"
 #include "LocalBotManager.h"
@@ -70,7 +71,7 @@ void GameScene::Init(ID3D11Device* device)
 
     // 車とカメラの生成後に行う
     m_raceFlow.Init(&m_raceManager, m_carController, m_cameraComp, &m_allOffset,
-        &RaceNetwork(), &SoundPlayer(), &InputDevice(), m_pDevice);
+        &RaceNetwork(), &ConnectionStatus(), &SoundPlayer(), &InputDevice(), m_pDevice);
 
     // アイテムの箱はコースの中心線をもとに置く。自車と記録も使うので、それらを作った後に行う
     m_items.Init(m_pDevice, m_stageManager, RaceNetwork(), m_replayRecorder, *m_carController, m_allOffset, InputDevice());
@@ -309,7 +310,7 @@ void GameScene::ReceiveNetwork()
 
     // 届いた状態を他車へ反映する（初めて届いた人の車はここで作る。パーツの姿勢は他車モデルの生成に使う）
     const CarPartsTransforms parts = MakeCarPartsTransforms(m_objectTransforms);
-    m_remoteCars.ApplyStates(net.GetArrivedCarStates(), MakeMeasureConditions(net.GetDiagnostics()),
+    m_remoteCars.ApplyStates(net.GetArrivedCarStates(), MakeMeasureConditions(NetworkDiagnosticsView()),
         m_pDevice, m_allOffset.scale, parts);
 }
 
@@ -658,7 +659,7 @@ void GameScene::Draw(ID3D11DeviceContext* context)
     // 他車（半透明のゴーストは空の後に描くので、空の上に正しく重なる）
     // 見比べ中は、届いたままの位置のゴーストは出さない（薄い車が2種類あると、どれが本当の位置か分からない）
     m_remoteCars.Draw(context, m_view, m_proj,
-        RaceNetwork().GetDiagnostics().IsGhostVisible() && !m_compareDemo.IsEnabled());
+        NetworkDiagnosticsView().IsGhostVisible() && !m_compareDemo.IsEnabled());
 
     // 見比べ中は、bot の本当の位置に薄い車を重ねる
     m_compareDemo.Draw(context, m_view, m_proj, m_remoteCars);
@@ -720,9 +721,9 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
     // 自分の回線が切れた場合の通知
     if (m_raceFlow.IsConnectionLost())
     {
-        const IRaceNetwork& net = RaceNetwork();
+        const IConnectionStatus& connection = ConnectionStatus();
         NetworkNoticeUI::Draw(
-            NetworkNoticeUI::ToMessageText(net.GetConnectionState(), net.GetRejectReason()),
+            NetworkNoticeUI::ToMessageText(connection.GetConnectionState(), connection.GetRejectReason()),
             "[Enter] / [A] でタイトルへ戻ります");
     }
 }

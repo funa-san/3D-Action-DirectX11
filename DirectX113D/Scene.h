@@ -45,6 +45,12 @@ protected:
 	/// @brief ロビーの通信の窓口（Init より後で使う）
 	ILobbyNetwork& LobbyNetwork() const { assert(m_services.lobbyNetwork); return *m_services.lobbyNetwork; }
 
+	/// @brief 接続の様子（「切れた」「入室を断られた」のお知らせに使う。Init より後で使う）
+	const IConnectionStatus& ConnectionStatus() const { assert(m_services.connectionStatus); return *m_services.connectionStatus; }
+
+	/// @brief 通信の計測と悪い回線の再現の設定（開発用の数字。Init より後で使う）
+	const NetworkDiagnostics& NetworkDiagnosticsView() const { assert(m_services.networkDiagnostics); return *m_services.networkDiagnostics; }
+
 	/// @brief 効果音と BGM の窓口（Init より後で使う）
 	ISoundPlayer& SoundPlayer() const { assert(m_services.sound); return *m_services.sound; }
 

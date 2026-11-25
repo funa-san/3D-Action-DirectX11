@@ -23,9 +23,7 @@
 #include <optional>
 #include <vector>
 
-enum class ConnectionState;
 struct CarPhysicsParams;
-class NetworkDiagnostics;
 
 /// @brief 1フレーム分の自車の状態
 struct LocalCarSnapshot
@@ -53,10 +51,8 @@ class IRaceNetwork
 public:
     virtual ~IRaceNetwork() = default;
 
-    // ---- 接続 ----
+    // ---- 接続（切れた時のお知らせに使う接続状態は IConnectionStatus にある） ----
     virtual bool IsOnlineMode() const = 0;                  ///< 接続中か（ソロ・切断した後は false）
-    virtual ConnectionState GetConnectionState() const = 0; ///< 接続状態
-    virtual JoinRejectReason GetRejectReason() const = 0;   ///< 入室拒否の理由
     virtual void LeaveOnline() = 0;                         ///< 切断してオフラインに戻す
 
     // ---- 自分と部屋の人 ----
@@ -108,7 +104,6 @@ public:
     /// @brief このフレームに届いた、誰かが滑った知らせ
     virtual const std::vector<OilHitNotice>& GetOilHits() const = 0;
 
-    // ---- 計測 ----
-    /// @brief 通信の計測と悪い回線の再現（先読みのずれを測る条件と、ゴーストの表示を読む）
-    virtual const NetworkDiagnostics& GetDiagnostics() const = 0;
+    // 通信の計測と悪い回線の再現（NetworkDiagnostics）は開発用の数字なので、ここには入れない。
+    // 使う所（他車の先読みのずれを測る条件・ゴーストの表示）は SceneServices から別に受け取る
 };

@@ -14,8 +14,6 @@
 #include <optional>
 #include <vector>
 
-enum class ConnectionState;
-
 /// @brief 部屋の一覧の1部屋分（ゲームの型。通信の層がパケットから直す）
 struct RoomSummary
 {
@@ -37,9 +35,7 @@ public:
     /// @brief サーバーへ接続して入室を要求する（接続できたら true。入室の可否は後から届く）
     virtual bool StartOnline(uint32_t carParamsHash) = 0;
     virtual void LeaveOnline() = 0;                         ///< 切断してオフラインに戻す
-    virtual bool IsOnlineMode() const = 0;                  ///< 接続中か
-    virtual ConnectionState GetConnectionState() const = 0; ///< 接続状態
-    virtual JoinRejectReason GetRejectReason() const = 0;   ///< 入室拒否の理由
+    virtual bool IsOnlineMode() const = 0;                  ///< 接続中か（切れた理由は IConnectionStatus で読む）
     virtual float GetCurrentPing() const = 0;               ///< 最新のRTT(ms)
 
     // ---- ロビー ----

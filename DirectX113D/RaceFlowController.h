@@ -15,6 +15,7 @@
 class CarController;
 class CameraComponent;
 class IRaceNetwork;
+class IConnectionStatus;
 class ISoundPlayer;
 class IInputDevice;
 struct TransformData;
@@ -25,7 +26,8 @@ public:
     /**
      * @brief 進行に必要な参照を登録する
      * @details CarController と CameraComponent の生成後に呼ぶ
-     * @param network GOの時刻・ゴールの報告・切断の確認に使う、レース中の通信の窓口
+     * @param network GOの時刻・ゴールの報告に使う、レース中の通信の窓口
+     * @param connection 回線が切れたかを調べる、接続の様子の窓口
      * @param sound カウントダウン・GO・ゴール・選択の音を鳴らす窓口
      * @param input リザルトの選択とリプレイの操作を読む窓口
      */
@@ -34,6 +36,7 @@ public:
         CameraComponent* cameraComp,
         const TransformData* allOffset,
         IRaceNetwork* network,
+        const IConnectionStatus* connection,
         ISoundPlayer* sound,
         const IInputDevice* input,
         ID3D11Device* device);
@@ -80,6 +83,7 @@ private:
     CameraComponent* m_cameraComp = nullptr; ///< カメラ（持ち主はカメラの GameObject）
     const TransformData* m_pAllOffset = nullptr;
     IRaceNetwork* m_network = nullptr; ///< レース中の通信の窓口（持ち主は Application）
+    const IConnectionStatus* m_connection = nullptr; ///< 接続の様子（持ち主は Application）
     ISoundPlayer* m_sound = nullptr;   ///< 音の窓口（持ち主は Application）
     const IInputDevice* m_input = nullptr; ///< 入力の窓口（持ち主は Application）
     ID3D11Device* m_pDevice = nullptr;

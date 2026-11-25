@@ -207,6 +207,7 @@
     <ClInclude Include="MultiplayerManager.h" />
     <ClInclude Include="IRaceNetwork.h" />
     <ClInclude Include="ILobbyNetwork.h" />
+    <ClInclude Include="IConnectionStatus.h" />
     <ClInclude Include="NetworkClock.h" />
     <ClInclude Include="NetworkConfig.h" />
     <ClInclude Include="NetworkDiagnostics.h" />
