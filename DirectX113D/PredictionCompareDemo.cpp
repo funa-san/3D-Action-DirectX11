@@ -1,6 +1,6 @@
 #include "PredictionCompareDemo.h"
 #include "CarController.h"
-#include "Input.h"
+#include "IInputDevice.h"
 #include "LocalBotManager.h"
 
 #include <cmath>
@@ -14,9 +14,9 @@ namespace
     bool IsBefore(uint32_t a, uint32_t b) { return static_cast<int32_t>(a - b) < 0; }
 }
 
-void PredictionCompareDemo::HandleInput(RemoteCarManager& remoteCars)
+void PredictionCompareDemo::HandleInput(const IInputDevice& input, RemoteCarManager& remoteCars)
 {
-    if (Input::GetKeyTrigger(VK_F3))
+    if (input.GetKeyTrigger(VK_F3))
     {
         m_isEnabled = !m_isEnabled;
         m_samples.clear();
@@ -25,10 +25,10 @@ void PredictionCompareDemo::HandleInput(RemoteCarManager& remoteCars)
     if (!m_isEnabled) return;
 
     // 左から、手当てが少ない順に並べる（なし → 直線 → 円弧 → 物理）
-    if (Input::GetKeyTrigger('1')) SelectMode(remoteCars, RemotePrediction::Mode::None);
-    if (Input::GetKeyTrigger('2')) SelectMode(remoteCars, RemotePrediction::Mode::Linear);
-    if (Input::GetKeyTrigger('3')) SelectMode(remoteCars, RemotePrediction::Mode::ArcCourse);
-    if (Input::GetKeyTrigger('4')) SelectMode(remoteCars, RemotePrediction::Mode::Physics);
+    if (input.GetKeyTrigger('1')) SelectMode(remoteCars, RemotePrediction::Mode::None);
+    if (input.GetKeyTrigger('2')) SelectMode(remoteCars, RemotePrediction::Mode::Linear);
+    if (input.GetKeyTrigger('3')) SelectMode(remoteCars, RemotePrediction::Mode::ArcCourse);
+    if (input.GetKeyTrigger('4')) SelectMode(remoteCars, RemotePrediction::Mode::Physics);
 }
 
 void PredictionCompareDemo::SelectMode(RemoteCarManager& remoteCars, RemotePrediction::Mode mode)

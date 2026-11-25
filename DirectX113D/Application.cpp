@@ -106,7 +106,7 @@ bool Application::GameLoop()
     LocalBotManager::Instance().Update();
 
     // F11でボーダーレス全画面を切り替える
-    if (Input::GetKeyTrigger(VK_F11))
+    if (Input::Instance().GetKeyTrigger(VK_F11))
     {
         m_window.ToggleFullscreen();
     }
@@ -356,12 +356,14 @@ bool Application::Init(HINSTANCE hInst)
     Sound::Instance().Init();
 
     // シーンが使う窓口を組み立てる（どの具体的なクラスを使うかを決めるのは、ここだけ）
-    // 通信は MultiplayerManager 1つが、レース用とロビー用の両方の窓口になる
+    // 通信は MultiplayerManager 1つが、レース用とロビー用の両方の窓口になる。音は Sound、入力は Input
     MultiplayerManager& network = MultiplayerManager::Instance();
     SceneServices services;
     services.raceNetwork = &network;
     services.lobbyNetwork = &network;
     services.networkDevTools = &network;
+    services.sound = &Sound::Instance();
+    services.input = &Input::Instance();
     SceneManager::Instance().SetServices(services);
 
     // シーンの外で走る bot にも、ロビーの窓口を渡す

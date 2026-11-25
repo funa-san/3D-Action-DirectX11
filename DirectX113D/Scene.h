@@ -33,7 +33,7 @@ public:
 	virtual float GetEditorPanelWidth() const { return 0.0f; }
 
 	/**
-	 * @brief 外の窓口を受け取る（SceneManager が Init の直前に呼ぶ）
+	 * @brief 外の窓口を受け取る（SceneManager が ChangeScene で予約した時に呼ぶ。Init より前）
 	 * @details シーンは窓口をコンストラクタで受け取らない。シーンを作る所がどこでも、渡すのは SceneManager の1か所になる
 	 */
 	void SetServices(const SceneServices& services) { m_services = services; }
@@ -44,6 +44,12 @@ protected:
 
 	/// @brief ロビーの通信の窓口（Init より後で使う）
 	ILobbyNetwork& LobbyNetwork() const { assert(m_services.lobbyNetwork); return *m_services.lobbyNetwork; }
+
+	/// @brief 効果音と BGM の窓口（Init より後で使う）
+	ISoundPlayer& SoundPlayer() const { assert(m_services.sound); return *m_services.sound; }
+
+	/// @brief キーボードとコントローラーの窓口（Init より後で使う）
+	IInputDevice& InputDevice() const { assert(m_services.input); return *m_services.input; }
 
 	/// @brief 開発用の画面に渡す、通信の中身（無ければ nullptr）
 	MultiplayerManager* NetworkDevTools() const { return m_services.networkDevTools; }

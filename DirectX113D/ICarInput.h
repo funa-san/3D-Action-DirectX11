@@ -3,6 +3,8 @@
 #include <DirectXMath.h>
 #include <functional>
 
+class IInputDevice;
+
 /**
  * @struct CarInputState
  * @brief 車体（CarController）に渡す操作命令の構造体
@@ -36,11 +38,18 @@ public:
 /**
  * @class PlayerInput
  * @brief プレイヤーのキーボード/コントローラー入力を処理する具象戦略クラス
+ * @details 入力は IInputDevice から読む（具体的な入力のクラスは知らない）
  */
 class PlayerInput : public ICarInput
 {
 public:
+    /// @param input 操作を読む入力の窓口（この戦略より長く生きるもの）
+    explicit PlayerInput(const IInputDevice& input) : m_input(input) {}
+
     CarInputState GetInput(const TransformData* carTransform) override;
+
+private:
+    const IInputDevice& m_input; ///< 操作を読む入力の窓口
 };
 
 /**

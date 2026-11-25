@@ -1,5 +1,5 @@
 #include "ICarInput.h"
-#include "Input.h"
+#include "IInputDevice.h"
 #include <algorithm>
 #include <cmath>
 #include <DirectXMath.h>
@@ -9,28 +9,28 @@ CarInputState PlayerInput::GetInput(const TransformData* carTransform)
     CarInputState state;
 
     // キーボード入力
-    if (Input::GetKeyPress(VK_W)) state.accel += 1.0f;
-    if (Input::GetKeyPress(VK_S)) state.accel -= 1.0f;
+    if (m_input.GetKeyPress(VK_W)) state.accel += 1.0f;
+    if (m_input.GetKeyPress(VK_S)) state.accel -= 1.0f;
 
     // トリガー入力（右で前進、左で後退）
-    float rt = Input::GetRightTrigger();
-    float lt = Input::GetLeftTrigger();
+    float rt = m_input.GetRightTrigger();
+    float lt = m_input.GetLeftTrigger();
     if (rt > 0.1f) state.accel += rt;
     if (lt > 0.1f) state.accel -= lt;
 
     state.accel = std::clamp(state.accel, -1.0f, 1.0f);
 
     // ステアリング入力
-    if (Input::GetKeyPress(VK_D)) state.turn -= 1.0f;
-    if (Input::GetKeyPress(VK_A)) state.turn += 1.0f;
+    if (m_input.GetKeyPress(VK_D)) state.turn -= 1.0f;
+    if (m_input.GetKeyPress(VK_A)) state.turn += 1.0f;
 
-    float stickX = Input::GetLeftAnalogStick().x;
+    float stickX = m_input.GetLeftAnalogStick().x;
     if (std::abs(stickX) > 0.15f) state.turn -= stickX; // デッドゾーン処理
 
     state.turn = std::clamp(state.turn, -1.0f, 1.0f);
 
     // サイドブレーキ
-    state.handbrake = Input::GetKeyPress(VK_SPACE) || Input::GetButtonPress(XINPUT_A);
+    state.handbrake = m_input.GetKeyPress(VK_SPACE) || m_input.GetButtonPress(XINPUT_A);
 
     return state;
 }

@@ -24,6 +24,9 @@
 #include "RemotePrediction.h"
 #include "ReplayData.h"
 
+class IInputDevice;
+class ISoundPlayer;
+
 class CarFactory
 {
 public:
@@ -34,13 +37,17 @@ public:
      * @param pose 物理が動かす姿勢
      * @param partTransforms 名前ごとのパーツの姿勢
      * @param clientId 自分のID（順位の決め方に使う）
+     * @param input プレイヤーの操作を読む入力の窓口（車より長く生きるもの）
+     * @param sound 走行音を鳴らす音の窓口（車より長く生きるもの）
      * @return 作った車（持ち主は受け取った側）
      */
     static std::unique_ptr<GameObject> CreatePlayerCar(
         ID3D11Device* device,
         TransformData* pose,
         std::map<std::string, TransformData>& partTransforms,
-        uint8_t clientId
+        uint8_t clientId,
+        const IInputDevice& input,
+        ISoundPlayer& sound
     );
 
     /**

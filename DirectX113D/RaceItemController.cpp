@@ -6,17 +6,18 @@
 #include "GameSceneUI.h"
 #include "TransformData.h"
 #include "FixedStepTimer.h"
-#include "Input.h"
+#include "IInputDevice.h"
 
 #include <cmath>
 
 void RaceItemController::Init(ID3D11Device* device, const StageManager& stage, IRaceNetwork& network,
-    ReplayRecorder& recorder, CarController& car, const TransformData& pose)
+    ReplayRecorder& recorder, CarController& car, const TransformData& pose, const IInputDevice& input)
 {
     m_network = &network;
     m_recorder = &recorder;
     m_car = &car;
     m_pose = &pose;
+    m_input = &input;
 
     // アイテムの箱は、コースの中心線をもとに置く（コースを読み込んだ後）
     m_itemBoxes.Init(device, stage);
@@ -33,7 +34,7 @@ bool RaceItemController::IsEnabled() const
 
 void RaceItemController::Update(uint32_t frameNowMs)
 {
-    if (!m_car || !IsEnabled()) return;
+    if (!m_car || !m_input || !IsEnabled()) return;
 
     // サーバーが決めた取り合いの結果を反映する（受信は済んでいる）。リプレイにも残す
     for (const ItemOutcome& outcome : m_network->GetItemOutcomes())
@@ -56,7 +57,7 @@ void RaceItemController::Update(uint32_t frameNowMs)
     }
 
     // 持っているアイテムを使う（操作できる間だけ。スピン中は使えない。ダッシュはこのフレームの物理から効く）
-    const bool isUsePressed = Input::GetKeyTrigger(VK_E) || Input::GetButtonTrigger(XINPUT_LEFT_SHOULDER);
+    const bool isUsePressed = m_input->GetKeyTrigger(VK_E) || m_input->GetButtonTrigger(XINPUT_LEFT_SHOULDER);
     if (!isUsePressed || !m_car->IsControlEnabled() || m_car->IsSpinning()) return;
 
     if (const std::optional<ItemKind> used = m_itemSlot.TryUse())

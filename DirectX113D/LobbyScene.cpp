@@ -1,5 +1,5 @@
 #include "LobbyScene.h"
-#include "Input.h"
+#include "IInputDevice.h"
 #include "SceneManager.h"
 #include "GameScene.h"
 #include "ILobbyNetwork.h"
@@ -11,7 +11,7 @@
 #include "CarFactory.h"
 #include "CarPhysics.h"
 #include "TurntableComponent.h"
-#include "Sound.h"
+#include "ISoundPlayer.h"
 #include "TimeManager.h"
 #include "LightingManager.h"
 #include "NetworkNoticeUI.h"
@@ -52,7 +52,7 @@ void LobbyScene::Init(ID3D11Device* device)
 
     // UIの初期化をマネージャーに委譲
     m_uiManager = std::make_unique<LobbyUIManager>();
-    m_uiManager->Init(device, LobbyNetwork());
+    m_uiManager->Init(device, LobbyNetwork(), SoundPlayer());
 
     // GameSceneから来た場合自分で生成する
     if (m_gameObjects.empty())
@@ -91,15 +91,15 @@ void LobbyScene::Init(ID3D11Device* device)
     }
 
     // ロビーに戻ってきた時にBGMが鳴っていなければ再生
-    if (!Sound::Instance().IsPlaying(SOUND_LABEL::TitleBGM))
+    if (!SoundPlayer().IsPlaying(SOUND_LABEL::TitleBGM))
     {
-        Sound::Instance().Play(SOUND_LABEL::TitleBGM);
+        SoundPlayer().Play(SOUND_LABEL::TitleBGM);
     }
 }
 
 void LobbyScene::Update()
 {
-    Input::Update();
+    InputDevice().Update();
 
     const float dt = TimeManager::Instance().GetDeltaTime();
 
@@ -185,9 +185,9 @@ void LobbyScene::ProcessStateLogic()
 int LobbyScene::ReadVerticalInput()
 {
     // 十字キー または 左スティック（倒しっぱなしでは1回だけ）
-    const float stickY = Input::GetLeftAnalogStick().y;
-    const bool upInput = Input::GetKeyTrigger(VK_UP) || Input::GetButtonTrigger(XINPUT_UP) || (stickY > 0.5f && !m_stickMoved);
-    const bool downInput = Input::GetKeyTrigger(VK_DOWN) || Input::GetButtonTrigger(XINPUT_DOWN) || (stickY < -0.5f && !m_stickMoved);
+    const float stickY = InputDevice().GetLeftAnalogStick().y;
+    const bool upInput = InputDevice().GetKeyTrigger(VK_UP) || InputDevice().GetButtonTrigger(XINPUT_UP) || (stickY > 0.5f && !m_stickMoved);
+    const bool downInput = InputDevice().GetKeyTrigger(VK_DOWN) || InputDevice().GetButtonTrigger(XINPUT_DOWN) || (stickY < -0.5f && !m_stickMoved);
 
     if (std::abs(stickY) < 0.2f) m_stickMoved = false; // スティックが戻ったら連続入力防止を解除
     if (std::abs(stickY) > 0.5f) m_stickMoved = true;
@@ -197,9 +197,9 @@ int LobbyScene::ReadVerticalInput()
     return 0;
 }
 
-bool LobbyScene::IsBackPressed()
+bool LobbyScene::IsBackPressed() const
 {
-    return Input::GetKeyTrigger(VK_ESCAPE) || Input::GetButtonTrigger(XINPUT_B);
+    return InputDevice().GetKeyTrigger(VK_ESCAPE) || InputDevice().GetButtonTrigger(XINPUT_B);
 }
 
 // 部屋の一覧で選んでいる時のロジック
@@ -229,7 +229,7 @@ void LobbyScene::ProcessRoomSelectLogic()
     {
         m_noticeText = NetworkNoticeUI::ToMessageText(ConnectionState::Rejected, *rejection);
         m_noticeTimer = NOTICE_DISPLAY_SEC;
-        Sound::Instance().Play(SOUND_LABEL::CancelSE);
+        SoundPlayer().Play(SOUND_LABEL::CancelSE);
     }
 
     // 返事を待っている間は操作を受け付けない（二重に頼まないため）
@@ -238,7 +238,7 @@ void LobbyScene::ProcessRoomSelectLogic()
     // モード選択へ戻る（サーバーからも抜ける）
     if (IsBackPressed())
     {
-        Sound::Instance().Play(SOUND_LABEL::CancelSE);
+        SoundPlayer().Play(SOUND_LABEL::CancelSE);
         netManager.LeaveOnline();
         m_isReady = false;
         m_state = LobbyState::ModeSelect;
@@ -251,24 +251,24 @@ void LobbyScene::ProcessRoomSelectLogic()
     if (move != 0)
     {
         const int next = std::clamp(m_roomCursor + move, 0, RoomListUI::ROW_COUNT - 1);
-        if (next != m_roomCursor) Sound::Instance().Play(SOUND_LABEL::CursorSE);
+        if (next != m_roomCursor) SoundPlayer().Play(SOUND_LABEL::CursorSE);
         m_roomCursor = next;
     }
 
     // 決定。一覧がまだ届いていなければ選ばせない
     const auto& rooms = netManager.GetRoomSummaries();
-    if (rooms && (Input::GetKeyRelease(VK_RETURN) || Input::GetButtonRelease(XINPUT_A)))
+    if (rooms && (InputDevice().GetKeyRelease(VK_RETURN) || InputDevice().GetButtonRelease(XINPUT_A)))
     {
         const uint8_t roomId = RoomListUI::ToRoomId(m_roomCursor);
 
         // 入れないと分かっている部屋には頼まない（最後に決めるのはサーバー。ここをすり抜けても、サーバーが理由を返す）
         if (roomId != NO_ROOM && !RoomListUI::CanEnter((*rooms)[roomId]))
         {
-            Sound::Instance().Play(SOUND_LABEL::CancelSE);
+            SoundPlayer().Play(SOUND_LABEL::CancelSE);
             return;
         }
 
-        Sound::Instance().Play(SOUND_LABEL::DecisionSE);
+        SoundPlayer().Play(SOUND_LABEL::DecisionSE);
         netManager.EnterRoom(roomId);
     }
 }
@@ -277,19 +277,19 @@ void LobbyScene::ProcessRoomSelectLogic()
 void LobbyScene::ProcessModeSelectLogic()
 {
     // 十字キー または 左スティックでカーソル移動
-    float stickY = Input::GetLeftAnalogStick().y;
-    bool upInput = Input::GetKeyTrigger(VK_UP) || Input::GetButtonTrigger(XINPUT_UP) || (stickY > 0.5f && !m_stickMoved);
-    bool downInput = Input::GetKeyTrigger(VK_DOWN) || Input::GetButtonTrigger(XINPUT_DOWN) || (stickY < -0.5f && !m_stickMoved);
+    float stickY = InputDevice().GetLeftAnalogStick().y;
+    bool upInput = InputDevice().GetKeyTrigger(VK_UP) || InputDevice().GetButtonTrigger(XINPUT_UP) || (stickY > 0.5f && !m_stickMoved);
+    bool downInput = InputDevice().GetKeyTrigger(VK_DOWN) || InputDevice().GetButtonTrigger(XINPUT_DOWN) || (stickY < -0.5f && !m_stickMoved);
 
     if (upInput) 
     {
-        if (m_cursorIndex != 0) Sound::Instance().Play(SOUND_LABEL::CursorSE);
+        if (m_cursorIndex != 0) SoundPlayer().Play(SOUND_LABEL::CursorSE);
         m_cursorIndex = 0; // ソロモード
         m_stickMoved = true;
     }
     else if (downInput)
     {
-        if (m_cursorIndex != 1) Sound::Instance().Play(SOUND_LABEL::CursorSE);
+        if (m_cursorIndex != 1) SoundPlayer().Play(SOUND_LABEL::CursorSE);
         m_cursorIndex = 1; // マルチモード
         m_stickMoved = true;
     }
@@ -300,10 +300,10 @@ void LobbyScene::ProcessModeSelectLogic()
     }
 
     // Aボタン または Enterキー で決定
-    if ((Input::GetKeyRelease(VK_RETURN) || Input::GetButtonRelease(XINPUT_A)) && !m_isReady)
+    if ((InputDevice().GetKeyRelease(VK_RETURN) || InputDevice().GetButtonRelease(XINPUT_A)) && !m_isReady)
     {
         // 決定のSE
-        Sound::Instance().Play(SOUND_LABEL::DecisionSE);
+        SoundPlayer().Play(SOUND_LABEL::DecisionSE);
 
         if (m_cursorIndex == 0) // ソロモード
         {
@@ -361,7 +361,7 @@ void LobbyScene::ProcessWaitingLogic()
         // 部屋を出て一覧に戻る（レースが始まった後は出られない）
         if (IsBackPressed() && !netManager.IsGameStarted())
         {
-            Sound::Instance().Play(SOUND_LABEL::CancelSE);
+            SoundPlayer().Play(SOUND_LABEL::CancelSE);
             netManager.LeaveRoom();
             m_state = LobbyState::RoomSelect;
             return;
@@ -371,10 +371,10 @@ void LobbyScene::ProcessWaitingLogic()
         const bool isEveryoneReady = (roomCount > 0) && (netManager.GetReadyMemberCount() == roomCount);
 
         // 準備 / キャンセルの切り替え
-        if (Input::GetKeyRelease(VK_RETURN) || Input::GetButtonRelease(XINPUT_A))
+        if (InputDevice().GetKeyRelease(VK_RETURN) || InputDevice().GetButtonRelease(XINPUT_A))
         {
             const bool isReadyNow = netManager.IsPlayerReady(netManager.GetMyClientId());
-            Sound::Instance().Play(isReadyNow ? SOUND_LABEL::CancelSE : SOUND_LABEL::ReadySE);
+            SoundPlayer().Play(isReadyNow ? SOUND_LABEL::CancelSE : SOUND_LABEL::ReadySE);
 
             netManager.SendReadySignal();
         }
@@ -382,8 +382,8 @@ void LobbyScene::ProcessWaitingLogic()
         // 開始要求（ホストのみ）。実際に開始するかはサーバーが判定する
         if (netManager.IsHost() && isEveryoneReady)
         {
-            const bool startPadPressed = (Input::GetLeftTrigger() > 0.5f) && (Input::GetRightTrigger() > 0.5f);
-            const bool startKeyPressed = Input::GetKeyTrigger(VK_SPACE);
+            const bool startPadPressed = (InputDevice().GetLeftTrigger() > 0.5f) && (InputDevice().GetRightTrigger() > 0.5f);
+            const bool startKeyPressed = InputDevice().GetKeyTrigger(VK_SPACE);
 
             if (startKeyPressed || startPadPressed)
             {
@@ -415,7 +415,7 @@ void LobbyScene::ReturnToModeSelect()
     // 直後の決定ボタンの誤入力を防ぐ
     m_waitTime = 0.5f;
 
-    Sound::Instance().Play(SOUND_LABEL::CancelSE);
+    SoundPlayer().Play(SOUND_LABEL::CancelSE);
 }
 
 void LobbyScene::SetupShowroom(ID3D11Device* device)

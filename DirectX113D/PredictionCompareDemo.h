@@ -20,14 +20,17 @@
 #include <deque>
 #include <vector>
 
+class IInputDevice;
+
 class PredictionCompareDemo
 {
 public:
     /**
      * @brief キーで切り替える（F3 で見比べの表示、見比べ中は 1〜4 で先読みの方式）
+     * @param input キーを読む入力の窓口
      * @param remoteCars 方式を切り替える他車
      */
-    void HandleInput(RemoteCarManager& remoteCars);
+    void HandleInput(const IInputDevice& input, RemoteCarManager& remoteCars);
 
     /**
      * @brief bot の本当の位置を求め、描いている車とのずれを測る（他車の UpdateDisplay の後に呼ぶ）

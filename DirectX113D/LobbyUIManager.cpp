@@ -3,7 +3,7 @@
 #include "ILobbyNetwork.h"
 #include "LocalBotManager.h"
 #include "SpriteManager.h"
-#include "Sound.h"
+#include "ISoundPlayer.h"
 #include "TimeManager.h"
 #include "MathUtility.h"
 #include "JsonRead.h"
@@ -18,10 +18,11 @@
 
 using json = nlohmann::json;
 
-void LobbyUIManager::Init(ID3D11Device* device, const ILobbyNetwork& network)
+void LobbyUIManager::Init(ID3D11Device* device, const ILobbyNetwork& network, ISoundPlayer& sound)
 {
     // 部屋の人・準備・往復の時間は、この窓口から読む（持ち主はロビーのシーンより長く生きる）
     m_network = &network;
+    m_sound = &sound;
 
     // 2D UIの初期化（UI2：ゲーム画面と同じ黒い斜めの板にそろえた画像。並び（格子）は前の画像と同じ）
     m_soloLogo = std::make_unique<Sprite2D>();
@@ -130,7 +131,7 @@ void LobbyUIManager::Update(LobbyState state, int readyCount, int cursorIndex)
         // 人が増えた瞬間にSEを鳴らす
         if (players.size() > m_previousPlayerCount)
         {
-            Sound::Instance().Play(SOUND_LABEL::RankingSE);
+            if (m_sound) m_sound->Play(SOUND_LABEL::RankingSE);
         }
         m_previousPlayerCount = players.size(); // 人数を更新しておく
 

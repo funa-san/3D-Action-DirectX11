@@ -4,8 +4,8 @@
 #include "CameraComponent.h"
 #include "TransformData.h"
 #include "ICarInput.h"
-#include "Input.h"
-#include "Sound.h"
+#include "IInputDevice.h"
+#include "ISoundPlayer.h"
 #include "IRaceNetwork.h"
 #include "ServerConnection.h"
 #include "NetworkClock.h"
@@ -22,10 +22,14 @@ void RaceFlowController::Init(RaceManager* raceManager,
     CameraComponent* cameraComp,
     const TransformData* allOffset,
     IRaceNetwork* network,
+    ISoundPlayer* sound,
+    const IInputDevice* input,
     ID3D11Device* device)
 {
     m_pRaceManager = raceManager;
     m_network = network;
+    m_sound = sound;
+    m_input = input;
     m_carController = carController;
     m_cameraComp = cameraComp;
     m_pAllOffset = allOffset;
@@ -34,7 +38,7 @@ void RaceFlowController::Init(RaceManager* raceManager,
 
 void RaceFlowController::Update(float dt)
 {
-    if (!m_pRaceManager || !m_carController || !m_network) return;
+    if (!m_pRaceManager || !m_carController || !m_network || !m_sound || !m_input) return;
 
     // 回線が切れたらレースを続けず、通知を出してタイトルへ戻す
     if (IsConnectionLost())
@@ -93,7 +97,7 @@ void RaceFlowController::ProcessStartSequence()
         // 秒が切り替わった瞬間に 2, 1 の音を鳴らす
         if (static_cast<int>(m_pRaceManager->GetCountdownTimer()) != static_cast<int>(timer))
         {
-            Sound::Instance().Play(SOUND_LABEL::CountdownSE);
+            m_sound->Play(SOUND_LABEL::CountdownSE);
         }
     }
 
@@ -161,21 +165,21 @@ void RaceFlowController::EnterStartPhase(RaceState current, RaceState next)
     switch (next)
     {
     case RaceState::Countdown:
-        Sound::Instance().Play(SOUND_LABEL::CountdownSE);
+        m_sound->Play(SOUND_LABEL::CountdownSE);
         break;
 
     case RaceState::Go:
         m_carController->SetControlEnabled(true);
-        Sound::Instance().Play(SOUND_LABEL::GoSE);
-        Sound::Instance().Play(SOUND_LABEL::GameBGM);
+        m_sound->Play(SOUND_LABEL::GoSE);
+        m_sound->Play(SOUND_LABEL::GameBGM);
         break;
 
     case RaceState::Racing:
         // 読み込みが遅れてGOを過ぎていた場合も、ここで操作とBGMを始める
         m_carController->SetControlEnabled(true);
-        if (!Sound::Instance().IsPlaying(SOUND_LABEL::GameBGM))
+        if (!m_sound->IsPlaying(SOUND_LABEL::GameBGM))
         {
-            Sound::Instance().Play(SOUND_LABEL::GameBGM);
+            m_sound->Play(SOUND_LABEL::GameBGM);
         }
         break;
 
@@ -201,9 +205,9 @@ bool RaceFlowController::CanRequestReplay() const
 
 bool RaceFlowController::CheckReplayRequest()
 {
-    if (!(Input::GetKeyTrigger(VK_R) || Input::GetButtonTrigger(XINPUT_Y))) return false;
+    if (!(m_input->GetKeyTrigger(VK_R) || m_input->GetButtonTrigger(XINPUT_Y))) return false;
 
-    Sound::Instance().Play(SOUND_LABEL::DecisionSE);
+    m_sound->Play(SOUND_LABEL::DecisionSE);
     StopRaceSounds();
     m_isReplayRequested = true;
     return true;
@@ -213,7 +217,7 @@ void RaceFlowController::ProcessRankingState()
 {
     if (CheckReplayRequest()) return;
 
-    if (Input::GetKeyTrigger(VK_RETURN) || Input::GetButtonTrigger(XINPUT_A))
+    if (m_input->GetKeyTrigger(VK_RETURN) || m_input->GetButtonTrigger(XINPUT_A))
     {
         m_pRaceManager->SetState(RaceState::ResultSelect);
     }
@@ -223,20 +227,20 @@ void RaceFlowController::ProcessResultSelectState()
 {
     if (CheckReplayRequest()) return;
 
-    const float stickY = Input::GetLeftAnalogStick().y;
-    const bool upInput = Input::GetKeyTrigger(VK_UP) || Input::GetButtonTrigger(XINPUT_UP) || (stickY > 0.5f && !m_stickMoved);
-    const bool downInput = Input::GetKeyTrigger(VK_DOWN) || Input::GetButtonTrigger(XINPUT_DOWN) || (stickY < -0.5f && !m_stickMoved);
+    const float stickY = m_input->GetLeftAnalogStick().y;
+    const bool upInput = m_input->GetKeyTrigger(VK_UP) || m_input->GetButtonTrigger(XINPUT_UP) || (stickY > 0.5f && !m_stickMoved);
+    const bool downInput = m_input->GetKeyTrigger(VK_DOWN) || m_input->GetButtonTrigger(XINPUT_DOWN) || (stickY < -0.5f && !m_stickMoved);
 
     if (upInput)
     {
-        Sound::Instance().Play(SOUND_LABEL::CursorSE);
+        m_sound->Play(SOUND_LABEL::CursorSE);
         m_resultCursorIndex--;
         if (m_resultCursorIndex < 0) m_resultCursorIndex = 2;
         m_stickMoved = true;
     }
     else if (downInput)
     {
-        Sound::Instance().Play(SOUND_LABEL::CursorSE);
+        m_sound->Play(SOUND_LABEL::CursorSE);
         m_resultCursorIndex++;
         if (m_resultCursorIndex > 2) m_resultCursorIndex = 0;
         m_stickMoved = true;
@@ -244,9 +248,9 @@ void RaceFlowController::ProcessResultSelectState()
 
     if (std::abs(stickY) < 0.2f) m_stickMoved = false;
 
-    if (!(Input::GetKeyTrigger(VK_RETURN) || Input::GetButtonTrigger(XINPUT_A))) return;
+    if (!(m_input->GetKeyTrigger(VK_RETURN) || m_input->GetButtonTrigger(XINPUT_A))) return;
 
-    Sound::Instance().Play(SOUND_LABEL::DecisionSE);
+    m_sound->Play(SOUND_LABEL::DecisionSE);
     StopRaceSounds();
 
     IRaceNetwork& net = *m_network;
@@ -283,7 +287,7 @@ void RaceFlowController::ProcessRaceTransitionLogic(RaceState currentState)
     // ゴールした瞬間の演出（ゴールの判定とタイムは RaceManager が決める）
     if (m_pRaceManager->ConsumeGoalEvent())
     {
-        Sound::Instance().Play(SOUND_LABEL::GoalSE);
+        m_sound->Play(SOUND_LABEL::GoalSE);
 
         // 自分の画面のGOAL演出だけを始める
         m_localGoalTimer = 3.0f;
@@ -323,9 +327,9 @@ void RaceFlowController::ProcessConnectionLostState()
 {
     m_carController->SetControlEnabled(false);
 
-    if (Input::GetKeyTrigger(VK_RETURN) || Input::GetButtonTrigger(XINPUT_A))
+    if (m_input->GetKeyTrigger(VK_RETURN) || m_input->GetButtonTrigger(XINPUT_A))
     {
-        Sound::Instance().Play(SOUND_LABEL::DecisionSE);
+        m_sound->Play(SOUND_LABEL::DecisionSE);
         StopRaceSounds();
 
         m_network->LeaveOnline();
@@ -335,7 +339,7 @@ void RaceFlowController::ProcessConnectionLostState()
 
 void RaceFlowController::StopRaceSounds()
 {
-    Sound::Instance().Stop(SOUND_LABEL::AcceleratorSE);
-    Sound::Instance().Stop(SOUND_LABEL::CurveSE);
-    Sound::Instance().Stop(SOUND_LABEL::GameBGM);
+    m_sound->Stop(SOUND_LABEL::AcceleratorSE);
+    m_sound->Stop(SOUND_LABEL::CurveSE);
+    m_sound->Stop(SOUND_LABEL::GameBGM);
 }

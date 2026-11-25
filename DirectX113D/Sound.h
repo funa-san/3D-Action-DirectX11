@@ -9,14 +9,16 @@
 #include <xaudio2.h>
 #include <vector>
 #include "SoundData.h"
+#include "ISoundPlayer.h"
 
 #pragma comment(lib, "xaudio2.lib")
 
  /**
   * @class Sound
-  * @brief サウンドシステムの初期化、再生、停止、解放を統合管理するクラス
+  * @brief サウンドシステムの初期化、再生、停止、解放を統合管理するクラス（ISoundPlayer の本物）
+  * @details ゲームの側はこのクラスを直接使わず、ISoundPlayer を通して使う。Instance を呼ぶのは Application だけ
   */
-class Sound {
+class Sound : public ISoundPlayer {
 private:
     static constexpr int LABEL_COUNT = static_cast<int>(SOUND_LABEL_MAX); ///< サウンドの数
 
@@ -57,7 +59,7 @@ private:
 
     // シングルトンパターンのため、コンストラクタやコピーを隠蔽
     Sound() = default;
-    ~Sound() = default;
+    ~Sound() override = default;
     Sound(const Sound&) = delete;
     Sound& operator=(const Sound&) = delete;
 
@@ -88,23 +90,23 @@ public:
      * @brief 指定したサウンドを最初から再生する
      * @param label 再生するサウンドのラベル
      */
-    void Play(SOUND_LABEL label);
+    void Play(SOUND_LABEL label) override;
 
     /**
      * @brief 指定したサウンドを停止する
      * @param label 停止するサウンドのラベル
      */
-    void Stop(SOUND_LABEL label);
+    void Stop(SOUND_LABEL label) override;
 
     /**
      * @brief 指定したサウンドの再生を再開する
      * @param label 再開するサウンドのラベル
      */
-    void Resume(SOUND_LABEL label);
+    void Resume(SOUND_LABEL label) override;
 
     /// @brief 現在その音が鳴っているか
-    bool IsPlaying(SOUND_LABEL label) const;
+    bool IsPlaying(SOUND_LABEL label) const override;
 
     /// @brief 音量を変更する（鳴らしていない音には何もしない）
-    void SetVolume(SOUND_LABEL label, float volume);
+    void SetVolume(SOUND_LABEL label, float volume) override;
 };

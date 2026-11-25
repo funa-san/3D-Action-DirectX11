@@ -23,8 +23,7 @@ CarController::CarController(TransformData* pose, uint8_t clientId)
     m_physics = std::make_unique<CarPhysics>();
     m_physics->Init();
 
-    // デフォルト戦略としてプレイヤー操作を割り当て
-    m_inputStrategy = std::make_unique<PlayerInput>();
+    // 操作の戦略（プレイヤー・AI）は作る側が SetInputStrategy で渡す（このクラスは入力の機器を知らない）
     m_currentInput = CarInputState();
 
     LoadConfig();

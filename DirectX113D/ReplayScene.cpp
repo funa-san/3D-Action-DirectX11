@@ -11,8 +11,8 @@
 #include "LightingManager.h"
 #include "PostProcess.h"
 #include "ParticleSystem.h"
-#include "Input.h"
-#include "Sound.h"
+#include "IInputDevice.h"
+#include "ISoundPlayer.h"
 
 #include <imgui.h>
 #include <algorithm>
@@ -98,7 +98,7 @@ void ReplayScene::InitCamera()
 // --------------------------------------------------------
 void ReplayScene::Update()
 {
-    Input::Update();
+    InputDevice().Update();
 
     const float dt = TimeManager::Instance().GetDeltaTime();
 
@@ -127,44 +127,44 @@ void ReplayScene::Update()
 
 void ReplayScene::HandleInput()
 {
-    if (Input::GetKeyTrigger(VK_RETURN) || Input::GetButtonTrigger(XINPUT_B))
+    if (InputDevice().GetKeyTrigger(VK_RETURN) || InputDevice().GetButtonTrigger(XINPUT_B))
     {
         ExitReplay();
         return;
     }
 
-    if (Input::GetKeyTrigger(VK_SPACE) || Input::GetButtonTrigger(XINPUT_A))
+    if (InputDevice().GetKeyTrigger(VK_SPACE) || InputDevice().GetButtonTrigger(XINPUT_A))
     {
         TogglePause();
     }
 
-    if (Input::GetKeyTrigger(VK_LEFT) || Input::GetButtonTrigger(XINPUT_LEFT))
+    if (InputDevice().GetKeyTrigger(VK_LEFT) || InputDevice().GetButtonTrigger(XINPUT_LEFT))
     {
         SeekTo(GetNowMs() - SEEK_STEP_MS);
     }
-    if (Input::GetKeyTrigger(VK_RIGHT) || Input::GetButtonTrigger(XINPUT_RIGHT))
+    if (InputDevice().GetKeyTrigger(VK_RIGHT) || InputDevice().GetButtonTrigger(XINPUT_RIGHT))
     {
         SeekTo(GetNowMs() + SEEK_STEP_MS);
     }
 
-    if (Input::GetKeyTrigger(VK_UP) || Input::GetButtonTrigger(XINPUT_UP))
+    if (InputDevice().GetKeyTrigger(VK_UP) || InputDevice().GetButtonTrigger(XINPUT_UP))
     {
         m_clock.SpeedUp();
     }
-    if (Input::GetKeyTrigger(VK_DOWN) || Input::GetButtonTrigger(XINPUT_DOWN))
+    if (InputDevice().GetKeyTrigger(VK_DOWN) || InputDevice().GetButtonTrigger(XINPUT_DOWN))
     {
         m_clock.SlowDown();
     }
 
     // 見る車を順に切り替える（自車 → 他車を ID の小さい順 → 自車）
-    if (Input::GetKeyTrigger(VK_TAB) || Input::GetButtonTrigger(XINPUT_X))
+    if (InputDevice().GetKeyTrigger(VK_TAB) || InputDevice().GetButtonTrigger(XINPUT_X))
     {
         const int targetCount = 1 + static_cast<int>(m_carStreams.GetCarIds().size());
         m_cameraIndex = (m_cameraIndex + 1) % targetCount;
     }
 
     // カメラの置き方を順に切り替える（後ろ → 横 → 真上）
-    if (Input::GetKeyTrigger(VK_C) || Input::GetButtonTrigger(XINPUT_Y))
+    if (InputDevice().GetKeyTrigger(VK_C) || InputDevice().GetButtonTrigger(XINPUT_Y))
     {
         m_inspectionCamera.CycleMode();
     }
@@ -256,7 +256,7 @@ void ReplayScene::SeekTo(int32_t targetMs)
 
 void ReplayScene::ExitReplay()
 {
-    Sound::Instance().Play(SOUND_LABEL::DecisionSE);
+    SoundPlayer().Play(SOUND_LABEL::DecisionSE);
 
     // オンラインのままならロビーで再戦を待ち、ソロならロビーの最初へ（LobbyScene が接続の状態を見て分ける）
     SceneManager::Instance().ChangeScene(std::make_unique<LobbyScene>(), m_pDevice);

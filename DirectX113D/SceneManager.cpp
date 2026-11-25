@@ -8,6 +8,12 @@ SceneManager& SceneManager::Instance()
 
 void SceneManager::ChangeScene(std::unique_ptr<Scene> pNextScene, ID3D11Device* device)
 {
+    // 外の窓口は予約した時点で渡す（初期化されないまま破棄されるシーンも、デストラクタで窓口を使えるように）
+    if (pNextScene)
+    {
+        pNextScene->SetServices(m_services);
+    }
+
     // 即座に切り替えず、予約だけしておく
     // 既に予約が入っていた場合、古い方はここで自動的に破棄される
     m_pNextScene = std::move(pNextScene);
@@ -28,10 +34,9 @@ void SceneManager::Update()
         // 所有権を移すと同時に、古いシーンのデストラクタが走る
         m_pCurrentScene = std::move(m_pNextScene);
 
-        // 新しいシーンに外の窓口を渡してから初期化する
+        // 新しいシーンを初期化する（外の窓口は ChangeScene で渡してある）
         if (m_pCurrentScene)
         {
-            m_pCurrentScene->SetServices(m_services);
             m_pCurrentScene->Init(m_pNextDevice);
         }
 

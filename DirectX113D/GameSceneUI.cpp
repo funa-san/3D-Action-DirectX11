@@ -1,5 +1,5 @@
 #include "GameSceneUI.h"
-#include "Sound.h"
+#include "ISoundPlayer.h"
 
 #include <algorithm>
 #include <cmath>
@@ -27,8 +27,11 @@ namespace
 }
 
 
-void GameSceneUI::Init(ID3D11Device* device)
+void GameSceneUI::Init(ID3D11Device* device, ISoundPlayer& sound)
 {
+    // 順位のバーがスライドしてくる時の音を鳴らす窓口
+    m_sound = &sound;
+
     // レイアウトをJSONから読み込む（無ければ既定値）
     m_layout = GameSceneUILayout::LoadOrDefault(m_uiConfigPath);
 
@@ -578,7 +581,7 @@ void GameSceneUI::DrawRanking(const std::array<int, 4>& finalRanking, const std:
         // スライドし始めた瞬間にSEを鳴らす
         if (m_rankingAnimTimer >= delay && !m_rankingSePlayed[i])
         {
-            Sound::Instance().Play(SOUND_LABEL::RankingSE);
+            if (m_sound) m_sound->Play(SOUND_LABEL::RankingSE);
             m_rankingSePlayed[i] = true;
         }
 

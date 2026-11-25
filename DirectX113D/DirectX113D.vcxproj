@@ -169,6 +169,7 @@
     <ClInclude Include="GraphicsConfig.h" />
     <ClInclude Include="ICarInput.h" />
     <ClInclude Include="Input.h" />
+    <ClInclude Include="IInputDevice.h" />
     <ClInclude Include="InspectionCamera.h" />
     <ClInclude Include="IRaceVehicle.h" />
     <ClInclude Include="ItemBoxField.h" />
@@ -245,6 +246,7 @@
     <ClInclude Include="SkyBox.h" />
     <ClInclude Include="SkyBoxComponent.h" />
     <ClInclude Include="Sound.h" />
+    <ClInclude Include="ISoundPlayer.h" />
     <ClInclude Include="SoundData.h" />
     <ClInclude Include="Spline.h" />
     <ClInclude Include="Sprite2D.h" />

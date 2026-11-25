@@ -26,6 +26,7 @@ class ReplayRecorder;
 class CarController;
 class StageManager;
 class GameSceneUI;
+class IInputDevice;
 struct TransformData;
 
 class RaceItemController
@@ -39,9 +40,10 @@ public:
      * @param recorder リプレイの記録（触れた・取った出来事を残す）
      * @param car 自車（操作できるか・ダッシュ・スピンを読む・始める）
      * @param pose 物理が動かす自車の姿勢（触れた・踏んだの判定と、オイルを置く場所に使う）
+     * @param input アイテムを使う操作を読む入力の窓口
      */
     void Init(ID3D11Device* device, const StageManager& stage, IRaceNetwork& network,
-        ReplayRecorder& recorder, CarController& car, const TransformData& pose);
+        ReplayRecorder& recorder, CarController& car, const TransformData& pose, const IInputDevice& input);
 
     /// @brief アイテムを使えるか（オンラインは、時計合わせが済んでから。触れた時刻をサーバー時刻に直せないため）
     bool IsEnabled() const;
@@ -78,6 +80,7 @@ private:
     ReplayRecorder* m_recorder = nullptr;
     CarController* m_car = nullptr;
     const TransformData* m_pose = nullptr;
+    const IInputDevice* m_input = nullptr;
 
     ItemBoxField m_itemBoxes;  ///< コースに置いた箱（置き場所・見えているか・触れたか）
     ItemSlot m_itemSlot;       ///< 自車の持ち物（取得中・持っている・取られた）

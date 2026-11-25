@@ -1,6 +1,6 @@
 #include "CarSoundComponent.h"
 #include "CarController.h"
-#include "Sound.h"
+#include "ISoundPlayer.h"
 #include "TimeManager.h"
 
 #include <algorithm>
@@ -25,8 +25,9 @@ namespace
     constexpr float STOP_FADE_PER_SEC = 5.0f;
 }
 
-CarSoundComponent::CarSoundComponent(const CarController* car)
+CarSoundComponent::CarSoundComponent(const CarController* car, ISoundPlayer& sound)
     : m_car(car)
+    , m_sound(sound)
 {
 }
 
@@ -39,10 +40,10 @@ void CarSoundComponent::Update()
     // 最初の1回だけ、音量ゼロで鳴らし始める
     if (!m_isStarted)
     {
-        Sound::Instance().Play(SOUND_LABEL::AcceleratorSE);
-        Sound::Instance().Play(SOUND_LABEL::CurveSE);
-        Sound::Instance().SetVolume(SOUND_LABEL::AcceleratorSE, 0.0f);
-        Sound::Instance().SetVolume(SOUND_LABEL::CurveSE, 0.0f);
+        m_sound.Play(SOUND_LABEL::AcceleratorSE);
+        m_sound.Play(SOUND_LABEL::CurveSE);
+        m_sound.SetVolume(SOUND_LABEL::AcceleratorSE, 0.0f);
+        m_sound.SetVolume(SOUND_LABEL::CurveSE, 0.0f);
         m_isStarted = true;
     }
 
@@ -68,6 +69,6 @@ void CarSoundComponent::Update()
     m_accelVolume = std::clamp(m_accelVolume, 0.0f, 1.0f);
     m_curveVolume = std::clamp(m_curveVolume, 0.0f, 1.0f);
 
-    Sound::Instance().SetVolume(SOUND_LABEL::AcceleratorSE, m_accelVolume * ACCEL_MAX_VOLUME);
-    Sound::Instance().SetVolume(SOUND_LABEL::CurveSE, m_curveVolume * CURVE_MAX_VOLUME);
+    m_sound.SetVolume(SOUND_LABEL::AcceleratorSE, m_accelVolume * ACCEL_MAX_VOLUME);
+    m_sound.SetVolume(SOUND_LABEL::CurveSE, m_curveVolume * CURVE_MAX_VOLUME);
 }

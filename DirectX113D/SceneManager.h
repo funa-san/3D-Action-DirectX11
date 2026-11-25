@@ -25,7 +25,7 @@ public:
 	void SetServices(const SceneServices& services) { m_services = services; }
 
 	/**
-	 * @brief 次のフレームで切り替えるシーンを予約する
+	 * @brief 次のフレームで切り替えるシーンを予約する（外の窓口はここで渡す）
 	 * @param pNextScene 次のシーン（所有権が移動する）
 	 * @param device シーンの初期化に使うD3D11デバイス
 	 */

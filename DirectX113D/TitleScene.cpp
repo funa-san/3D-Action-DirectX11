@@ -1,5 +1,5 @@
 ﻿#include "TitleScene.h"
-#include "Input.h"
+#include "IInputDevice.h"
 #include "SceneManager.h"
 #include "SkyBoxComponent.h"
 #include "LobbyScene.h"
@@ -9,7 +9,7 @@
 #include "SceneTransitionData.h"
 #include "CarFactory.h"
 #include "TurntableComponent.h"
-#include "Sound.h"
+#include "ISoundPlayer.h"
 #include "TimeManager.h"
 #include "LightingManager.h"
 #include "PostProcess.h"
@@ -74,15 +74,15 @@ void TitleScene::Init(ID3D11Device* device)
     LoadConfig();
 
     // タイトルBGMが鳴っていなければ再生
-    if (!Sound::Instance().IsPlaying(SOUND_LABEL::TitleBGM))
+    if (!SoundPlayer().IsPlaying(SOUND_LABEL::TitleBGM))
     {
-        Sound::Instance().Play(SOUND_LABEL::TitleBGM);
+        SoundPlayer().Play(SOUND_LABEL::TitleBGM);
     }
 }
 
 void TitleScene::Update()
 {
-    Input::Update();
+    InputDevice().Update();
 
     const float dt = TimeManager::Instance().GetDeltaTime();
 
@@ -93,17 +93,17 @@ void TitleScene::Update()
     // 演出中でなければ入力を受け付ける
     else if (!m_isTransitioning)
     {
-        if (Input::GetKeyPress(VK_RETURN) || Input::GetButtonPress(XINPUT_A))
+        if (InputDevice().GetKeyPress(VK_RETURN) || InputDevice().GetButtonPress(XINPUT_A))
         {
             m_isEnterPressed = true;
         }
 
         // エンターを離した瞬間に演出スタートのフラグを立てる！
-        if (m_isEnterPressed && (Input::GetKeyRelease(VK_RETURN) || Input::GetButtonRelease(XINPUT_A)))
+        if (m_isEnterPressed && (InputDevice().GetKeyRelease(VK_RETURN) || InputDevice().GetButtonRelease(XINPUT_A)))
         {
             m_isTransitioning = true;
             // 決定音を鳴らす
-            Sound::Instance().Play(SOUND_LABEL::DecisionSE);
+            SoundPlayer().Play(SOUND_LABEL::DecisionSE);
         }
     }
     m_stageManager->Update();

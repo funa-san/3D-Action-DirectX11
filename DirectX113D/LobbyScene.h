@@ -104,7 +104,7 @@ private:
     int ReadVerticalInput();
 
     /// @brief 戻るの入力（Esc / B ボタン）
-    static bool IsBackPressed();
+    bool IsBackPressed() const;
 
     // 背景や車をセットアップする関数
     void SetupShowroom(ID3D11Device* device);

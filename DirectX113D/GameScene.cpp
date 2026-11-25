@@ -4,7 +4,7 @@
 #include "NetworkClock.h"
 #include "SceneManager.h"
 #include "ModelFactory.h"
-#include "Input.h"
+#include "IInputDevice.h"
 #include "StageEditorScene.h"
 #include "CarController.h"
 #include "CarFactory.h"
@@ -14,7 +14,7 @@
 #include "ICarInput.h"
 #include "TitleScene.h"
 #include "LobbyScene.h"
-#include "Sound.h"
+#include "ISoundPlayer.h"
 #include "LightingManager.h"
 #include "PostProcess.h"
 #include "ParticleSystem.h"
@@ -34,7 +34,7 @@
 GameScene::~GameScene()
 {
     // シーンを抜けるときに振動を持ち越さない
-    Input::StopVibration();
+    InputDevice().StopVibration();
 
     // リプレイを見なかったレースも、記録はファイルに残す（あとで同じ通信を流し直して確かめられるように）
     if (!m_isReplaySaved)
@@ -69,10 +69,11 @@ void GameScene::Init(ID3D11Device* device)
     m_replayRecorder.Begin(RaceNetwork().GetMyClientId(), CarPhysics::HashParams(remoteCarParams));
 
     // 車とカメラの生成後に行う
-    m_raceFlow.Init(&m_raceManager, m_carController, m_cameraComp, &m_allOffset, &RaceNetwork(), m_pDevice);
+    m_raceFlow.Init(&m_raceManager, m_carController, m_cameraComp, &m_allOffset,
+        &RaceNetwork(), &SoundPlayer(), &InputDevice(), m_pDevice);
 
     // アイテムの箱はコースの中心線をもとに置く。自車と記録も使うので、それらを作った後に行う
-    m_items.Init(m_pDevice, m_stageManager, RaceNetwork(), m_replayRecorder, *m_carController, m_allOffset);
+    m_items.Init(m_pDevice, m_stageManager, RaceNetwork(), m_replayRecorder, *m_carController, m_allOffset, InputDevice());
 
     ParticleSystem::Instance().Clear();
 
@@ -85,7 +86,7 @@ void GameScene::Init(ID3D11Device* device)
 
 void GameScene::Update()
 {
-    Input::Update();
+    InputDevice().Update();
 
     const float dt = TimeManager::Instance().GetDeltaTime();
 
@@ -157,7 +158,7 @@ void GameScene::InitPlayer()
     // 自車（1台 = 1つの GameObject。動かす部品と見た目の部品を付けたものを CarFactory が作る）
     // 物理は m_allOffset を動かすので、スタート位置に置いてから渡す
     auto playerCar = CarFactory::CreatePlayerCar(
-        m_pDevice, &m_allOffset, m_objectTransforms, RaceNetwork().GetMyClientId());
+        m_pDevice, &m_allOffset, m_objectTransforms, RaceNetwork().GetMyClientId(), InputDevice(), SoundPlayer());
     m_playerCarObject = playerCar.get();
     m_carController = playerCar->GetComponent<CarController>();
     m_gameObjects.push_back(std::move(playerCar));
@@ -174,13 +175,13 @@ void GameScene::InitPlayer()
 void GameScene::InitUI()
 {
     m_gameUI = std::make_unique<GameSceneUI>();
-    m_gameUI->Init(m_pDevice);
+    m_gameUI->Init(m_pDevice, SoundPlayer());
 
     // デバッグUIに監視対象を渡す（通信モニターは通信の中身を見せる開発用の画面なので、具体的なクラスを渡す）
     m_debugUIManager.Init(m_pDevice, m_carController, m_cameraComp, &m_allOffset,
         &m_objectTransforms, m_savePath, NetworkDevTools(), &m_remoteCars, m_gameUI.get());
 
-    Sound::Instance().Stop(SOUND_LABEL::TitleBGM);
+    SoundPlayer().Stop(SOUND_LABEL::TitleBGM);
 }
 
 void GameScene::InitCamera()
@@ -482,13 +483,13 @@ void GameScene::UpdateCameraAndUI()
     }
 
     // F2 で見せるモードを切り替える（開発用の窓・右のパネル・下の通信モニターを全部隠す）
-    if (Input::GetKeyTrigger(VK_F2))
+    if (InputDevice().GetKeyTrigger(VK_F2))
     {
         m_isShowMode = !m_isShowMode;
     }
 
     // F3 で先読みの見比べ（見比べ中は 1〜4 で方式を切り替える）。見せるモードと一緒に使う想定
-    m_compareDemo.HandleInput(m_remoteCars);
+    m_compareDemo.HandleInput(InputDevice(), m_remoteCars);
 
 #if defined(_DEBUG) || defined(DRIFT_DEV_TOOLS)
     if (!m_isShowMode)

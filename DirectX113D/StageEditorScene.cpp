@@ -3,14 +3,14 @@
 #include "GameScene.h"
 #include "ModelFactory.h"
 
-#include "Input.h"
+#include "IInputDevice.h"
 #include <imgui.h>
 #include <cmath>
 
 StageEditorScene::~StageEditorScene()
 {
     // シーンを抜けるときに振動を持ち越さない
-    Input::StopVibration();
+    InputDevice().StopVibration();
 }
 
 void StageEditorScene::Init(ID3D11Device* device)
@@ -64,7 +64,7 @@ void StageEditorScene::Init(ID3D11Device* device)
 
 void StageEditorScene::Update()
 {
-    Input::Update();
+    InputDevice().Update();
     // カメラ更新
     UpdateCamera();
 
@@ -297,10 +297,10 @@ void StageEditorScene::UpdateCamera()
     float pitch = 0.0f; // 上下回転
     float yaw = 0.0f;   // 左右回転
 
-    if (Input::GetKeyPress(VK_UP))    pitch += rotSpeed; // 上を向く
-    if (Input::GetKeyPress(VK_DOWN))  pitch -= rotSpeed; // 下を向く
-    if (Input::GetKeyPress(VK_RIGHT)) yaw += rotSpeed;   // 右を向く
-    if (Input::GetKeyPress(VK_LEFT))  yaw -= rotSpeed;   // 左を向く
+    if (InputDevice().GetKeyPress(VK_UP))    pitch += rotSpeed; // 上を向く
+    if (InputDevice().GetKeyPress(VK_DOWN))  pitch -= rotSpeed; // 下を向く
+    if (InputDevice().GetKeyPress(VK_RIGHT)) yaw += rotSpeed;   // 右を向く
+    if (InputDevice().GetKeyPress(VK_LEFT))  yaw -= rotSpeed;   // 左を向く
 
     if (pitch != 0.0f || yaw != 0.0f)
     {
@@ -322,7 +322,7 @@ void StageEditorScene::UpdateCamera()
 
     // カメラの移動
     float speed = 20.0f; // 元のスピード設定
-    if (Input::GetKeyPress(VK_SHIFT)) speed *= 3.0f; // Shiftキーで3倍速
+    if (InputDevice().GetKeyPress(VK_SHIFT)) speed *= 3.0f; // Shiftキーで3倍速
 
     DirectX::XMVECTOR vMove = DirectX::XMVectorZero();
 
@@ -330,12 +330,12 @@ void StageEditorScene::UpdateCamera()
     DirectX::XMVECTOR vForwardXZ = DirectX::XMVector3Normalize(DirectX::XMVector3Cross(vRight, vUp));
 
     // 移動方向の加算
-    if (Input::GetKeyPress(VK_W)) vMove = DirectX::XMVectorAdd(vMove, vForwardXZ);        // W: 水平に前進
-    if (Input::GetKeyPress(VK_S)) vMove = DirectX::XMVectorSubtract(vMove, vForwardXZ);   // S: 水平に後退
-    if (Input::GetKeyPress(VK_D)) vMove = DirectX::XMVectorAdd(vMove, vRight);            // D: 右へカニ歩き
-    if (Input::GetKeyPress(VK_A)) vMove = DirectX::XMVectorSubtract(vMove, vRight);       // A: 左へカニ歩き
-    if (Input::GetKeyPress(VK_E)) vMove = DirectX::XMVectorAdd(vMove, vUp);               // E: 真上へ上昇
-    if (Input::GetKeyPress(VK_Q)) vMove = DirectX::XMVectorSubtract(vMove, vUp);          // Q: 真下へ下降
+    if (InputDevice().GetKeyPress(VK_W)) vMove = DirectX::XMVectorAdd(vMove, vForwardXZ);        // W: 水平に前進
+    if (InputDevice().GetKeyPress(VK_S)) vMove = DirectX::XMVectorSubtract(vMove, vForwardXZ);   // S: 水平に後退
+    if (InputDevice().GetKeyPress(VK_D)) vMove = DirectX::XMVectorAdd(vMove, vRight);            // D: 右へカニ歩き
+    if (InputDevice().GetKeyPress(VK_A)) vMove = DirectX::XMVectorSubtract(vMove, vRight);       // A: 左へカニ歩き
+    if (InputDevice().GetKeyPress(VK_E)) vMove = DirectX::XMVectorAdd(vMove, vUp);               // E: 真上へ上昇
+    if (InputDevice().GetKeyPress(VK_Q)) vMove = DirectX::XMVectorSubtract(vMove, vUp);          // Q: 真下へ下降
 
     // 移動ベクトルがゼロでなければ適用
     if (!DirectX::XMVector3Equal(vMove, DirectX::XMVectorZero()))

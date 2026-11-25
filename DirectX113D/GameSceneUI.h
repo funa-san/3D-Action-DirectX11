@@ -14,6 +14,8 @@
 
 #include <optional>
 
+class ISoundPlayer;
+
 /// @brief 左上の順位表の1行
 struct StandingRow
 {
@@ -62,6 +64,8 @@ struct ItemNoticeView
 class GameSceneUI
 {
 private:
+    ISoundPlayer* m_sound = nullptr; ///< 順位のバーが出る時の音を鳴らす窓口（Init で受け取る）
+
     std::unique_ptr<Sprite2D> m_speedSprite;     // スピードメーター用の統合スプライト
     std::unique_ptr<Sprite2D> m_lapSprite;       // ラップカウンター用の統合スプライト
     std::unique_ptr<Sprite2D> m_rankSprite;      // 順位表示用の統合スプライト
@@ -201,8 +205,9 @@ public:
     /**
      * @brief UI全体の初期化とアセットのロードを行う
      * @param device DirectX11デバイス
+     * @param sound 順位のバーが出る時の音を鳴らす窓口（UI より長く生きるもの）
      */
-    void Init(ID3D11Device* device);
+    void Init(ID3D11Device* device, ISoundPlayer& sound);
 
     /**
      * @brief UIのアニメーション用タイマー（テスト再生用）を更新する

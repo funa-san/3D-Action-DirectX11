@@ -14,6 +14,7 @@
 
 // 循環参照を防ぐための前方宣言
 enum class LobbyState;
+class ISoundPlayer;
 
 /**
  * @class LobbyUIManager
@@ -26,6 +27,7 @@ class LobbyUIManager
 {
 private:
     const ILobbyNetwork* m_network = nullptr; ///< 部屋の人・準備・往復の時間を読む窓口（Init で受け取る）
+    ISoundPlayer* m_sound = nullptr;          ///< プレイヤーの帯が出る時の音を鳴らす窓口（Init で受け取る）
 
     // 2D UIスプライト
     std::unique_ptr<Sprite2D> m_soloLogo;
@@ -126,8 +128,9 @@ public:
      * @brief UIスプライトのロードと初期配置を行う
      * @param device DirectX11デバイス
      * @param network 部屋の人・準備・往復の時間を読む、ロビーの通信の窓口
+     * @param sound プレイヤーの帯が出る時の音を鳴らす窓口
      */
-    void Init(ID3D11Device* device, const ILobbyNetwork& network);
+    void Init(ID3D11Device* device, const ILobbyNetwork& network, ISoundPlayer& sound);
 
     /**
      * @brief 状態に応じたUIのアニメーション座標計算と、UV（ゲージ）の更新を行う
