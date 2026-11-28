@@ -47,7 +47,7 @@ HRESULT Sound::Init()
 {
     // COM の初期化はここではしない（Application::Init が最初に行う）
     // ここで初期化して失敗時に戻すと、同じ COM を使うテクスチャの読み込みまで壊れるため
-    HRESULT hr = XAudio2Create(&m_pXAudio2, 0);
+    HRESULT hr = XAudio2Create(m_pXAudio2.ReleaseAndGetAddressOf(), 0);
     if (FAILED(hr))
     {
         std::cout << "[Sound Error] Failed to create XAudio2. Sound is disabled." << std::endl;
@@ -154,11 +154,8 @@ void Sound::Uninit(void)
         m_pMasteringVoice = nullptr;
     }
 
-    if (m_pXAudio2)
-    {
-        m_pXAudio2->Release();
-        m_pXAudio2 = nullptr;
-    }
+    // ボイスを全部消してから本体を手放す（逆の順だと、消えた本体のボイスを触ってしまう）
+    m_pXAudio2.Reset();
 }
 
 //=============================================================================

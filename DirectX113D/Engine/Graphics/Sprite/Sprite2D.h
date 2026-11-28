@@ -30,6 +30,7 @@ public:
 
     /**
      * @brief 画像ファイルを読み込む
+     * @details 画像は TextureLibrary が1枚だけ持ち、同じパスのスプライトどうしで共有する
      * @param device D3D11デバイス
      * @param filepath 画像のパス（例: "Asset/Texture/ui.png"）
      * @return true 読み込み成功

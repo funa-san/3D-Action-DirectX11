@@ -7,6 +7,7 @@
 #include "Game/Scenes/GameScene.h"
 #include "Engine/Audio/Sound.h"
 #include "Engine/Graphics/Sprite/SpriteManager.h"
+#include "Engine/Resource/TextureLibrary.h"
 #include "Engine/Core/TimeManager.h"
 #include "Engine/Graphics/LightingManager.h"
 #include "Engine/Graphics/GraphicsConfig.h"
@@ -438,6 +439,9 @@ void Application::Terminate()
         }
         ImGui::DestroyContext();
     }
+
+    // 使い回していたテクスチャを手放す（デバイスより先に。まだ使っている物があれば、それが手放した時に消える）
+    TextureLibrary::Instance().Clear();
 
     // サウンドシステム解放（初期化に失敗していても安全に呼べる）
     Sound::Instance().Uninit();

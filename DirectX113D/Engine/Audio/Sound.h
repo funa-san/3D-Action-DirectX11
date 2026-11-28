@@ -7,6 +7,7 @@
  */
 #pragma once
 #include <xaudio2.h>
+#include <wrl/client.h>
 #include <vector>
 #include "Engine/Audio/SoundData.h"
 #include "Engine/Audio/ISoundPlayer.h"
@@ -22,7 +23,8 @@ class Sound : public ISoundPlayer {
 private:
     static constexpr int LABEL_COUNT = static_cast<int>(SOUND_LABEL_MAX); ///< サウンドの数
 
-    IXAudio2* m_pXAudio2 = nullptr;                        ///< XAudio2メインインターフェース
+    Microsoft::WRL::ComPtr<IXAudio2> m_pXAudio2;           ///< XAudio2メインインターフェース（COM なので ComPtr が解放する）
+    // ボイスは COM ではなく DestroyVoice で消すものなので、生のポインタのまま持つ（Uninit で消す）
     IXAudio2MasteringVoice* m_pMasteringVoice = nullptr;   ///< マスターボイス
     IXAudio2SourceVoice* m_pSourceVoice[LABEL_COUNT] = {}; ///< 各サウンドのソースボイス（鳴らしている間だけある）
     WAVEFORMATEXTENSIBLE m_wfx[LABEL_COUNT] = {};          ///< WAVフォーマット情報

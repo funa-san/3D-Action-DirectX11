@@ -1,11 +1,11 @@
 ﻿#include "Engine/Graphics/Model/Model.h"
+#include "Engine/Resource/TextureLibrary.h"
 
 #include <iostream>
 #include <fstream>
 #include <iterator>
 #include <filesystem>
 #include <d3dcompiler.h>
-#include <WICTextureLoader.h>
 
 #pragma comment(lib, "d3dcompiler.lib")
 
@@ -39,22 +39,6 @@ namespace
     {
         std::cout << "[Model Error] Invalid mesh file: " << filepath << " (" << reason << ")" << std::endl;
         return false;
-    }
-
-    /**
-     * @brief UTF-8 の文字列を、Windows の関数に渡せるワイド文字にする
-     * @details 1文字ずつ広げるだけだと、日本語を含むパスが壊れるため
-     * @param text UTF-8 の文字列
-     * @return ワイド文字の文字列（変換できなければ空）
-     */
-    std::wstring ToWide(const std::string& text)
-    {
-        const int size = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, nullptr, 0);
-        if (size <= 1) return {};
-
-        std::wstring result(static_cast<size_t>(size - 1), L'\0');
-        MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, result.data(), size);
-        return result;
     }
 }
 
@@ -263,19 +247,8 @@ bool Model::CreateWhiteTexture(ID3D11Device* device)
 
 Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> Model::LoadSRV(ID3D11Device* device, const std::string& path)
 {
-    // 遠くで模様がちらつかないよう、縮小した画像（ミップマップ）も一緒に作る
-    Microsoft::WRL::ComPtr<ID3D11DeviceContext> context;
-    device->GetImmediateContext(context.GetAddressOf());
-
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> srv;
-    const HRESULT hr = DirectX::CreateWICTextureFromFile(
-        device, context.Get(), ToWide(path).c_str(), nullptr, srv.GetAddressOf());
-    if (FAILED(hr))
-    {
-        std::cout << "[Model Error] Failed to load texture: " << path << std::endl;
-        return nullptr;
-    }
-    return srv;
+    // 同じ画像はアプリの中で1枚だけ（ミップマップつき。読めなければ空を返し、呼び出し側が白にする）
+    return TextureLibrary::Instance().Load(device, path).srv;
 }
 
 bool Model::CreatePlane(ID3D11Device* device, const std::string& texturePath)

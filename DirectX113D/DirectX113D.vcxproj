@@ -86,6 +86,7 @@
     <ClCompile Include="Engine\Utility\MathUtility.cpp" />
     <ClCompile Include="Engine\Graphics\Model\Model.cpp" />
     <ClCompile Include="Engine\Resource\ModelFactory.cpp" />
+    <ClCompile Include="Engine\Resource\TextureLibrary.cpp" />
     <ClCompile Include="Engine\Resource\ModelType.cpp" />
     <ClCompile Include="Network\Session\MultiplayerManager.cpp" />
     <ClCompile Include="Network\Session\NetworkConfig.cpp" />
@@ -225,6 +226,7 @@
     <ClInclude Include="Engine\Utility\MathUtility.h" />
     <ClInclude Include="Engine\Graphics\Model\Model.h" />
     <ClInclude Include="Engine\Resource\ModelFactory.h" />
+    <ClInclude Include="Engine\Resource\TextureLibrary.h" />
     <ClInclude Include="Engine\Resource\ModelType.h" />
     <ClInclude Include="Network\Session\MultiplayerManager.h" />
     <ClInclude Include="Network\Session\IRaceNetwork.h" />

@@ -1,9 +1,6 @@
 #include "Engine/Graphics/Sprite/Sprite2D.h"
 #include "Engine/Graphics/Sprite/SpriteManager.h"
-#include <WICTextureLoader.h>
-#include <iostream>
-
-#pragma comment(lib, "dxguid.lib")
+#include "Engine/Resource/TextureLibrary.h"
 
 Sprite2D::Sprite2D()
 {
@@ -15,30 +12,13 @@ Sprite2D::Sprite2D()
 
 bool Sprite2D::Load(ID3D11Device* device, const std::string& filepath)
 {
-    // 文字列をwstringに変換
-    std::wstring wpath(filepath.begin(), filepath.end());
+    // 同じ画像はアプリの中で1枚だけ（ほかのスプライトが読んでいれば、それを使う）
+    const Texture texture = TextureLibrary::Instance().Load(device, filepath);
+    if (!texture) return false; // 理由は TextureLibrary がログに出す
 
-    ID3D11Resource* resource = nullptr;
-    HRESULT hr = DirectX::CreateWICTextureFromFile(device, wpath.c_str(), &resource, m_pSRV.ReleaseAndGetAddressOf());
-
-    if (FAILED(hr))
-    {
-        std::cout << "[UI Error] Failed to load texture: " << filepath << std::endl;
-        return false;
-    }
-
-    // 読み込んだテクスチャの「本来の幅と高さ（ピクセル数）」を取得して保存しておく
-    ID3D11Texture2D* tex2D = nullptr;
-    if (SUCCEEDED(resource->QueryInterface(IID_ID3D11Texture2D, (void**)&tex2D)))
-    {
-        D3D11_TEXTURE2D_DESC desc;
-        tex2D->GetDesc(&desc);
-        m_width = static_cast<float>(desc.Width);
-        m_height = static_cast<float>(desc.Height);
-        tex2D->Release();
-    }
-    resource->Release();
-
+    m_pSRV = texture.srv;
+    m_width = static_cast<float>(texture.width);
+    m_height = static_cast<float>(texture.height);
     return true;
 }
 
