@@ -94,7 +94,7 @@ public:
 
     /**
      * @brief レース中の UI をまとめて描く
-     * @note SpriteManager::Instance().Begin() と End() の間で呼んでください。
+     * @note シーンの DrawUI の中で呼ぶ（前後の Begin と End は SceneManager が呼ぶ）
      */
     void Draw(int state);
 

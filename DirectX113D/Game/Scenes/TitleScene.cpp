@@ -4,7 +4,6 @@
 #include "Engine/Graphics/Model/SkyBoxComponent.h"
 #include "Game/Scenes/LobbyScene.h"
 #include "Engine/Resource/ModelFactory.h"
-#include "Engine/Graphics/Sprite/SpriteManager.h"
 #include "Game/Config/GameConfig.h"
 #include "Game/Scenes/SceneTransitionData.h"
 #include "Game/Car/CarFactory.h"
@@ -263,12 +262,8 @@ void TitleScene::DrawUI(ID3D11DeviceContext* context)
 {
     // 2D描画（UI・ロゴ）
     // ポストプロセスの後に描くため、ブラーや色収差の影響を受けない
-    SpriteManager::Instance().Begin();
-
     if (m_titleLogo)   m_titleLogo->Draw();
     if (m_pressButton) m_pressButton->Draw();
-
-    SpriteManager::Instance().End();
 }
 
 // JSONへのセーブ処理

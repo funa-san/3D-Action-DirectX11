@@ -39,7 +39,8 @@ public:
 
     /**
      * @brief 画面に描画する
-     * @note SpriteManager::Instance().Begin() と End() の間で呼んでください。
+     * @details 座標は 1280x720 の画面のピクセル（左上が 0,0）。黒帯やウィンドウの大きさは気にしなくてよい
+     * @note シーンの DrawUI の中で呼ぶ（前後の Begin と End は SceneManager が呼ぶ）。それ以外の所では何も描かない
      */
     void Draw();
 

@@ -22,6 +22,8 @@ public:
 	 * @details
 	 * ブラーや色収差が掛かると文字が読めなくなるため、UIはこちらに分離します。
 	 * 実装しないシーンのために純粋仮想にはしていません。
+	 * この中では Sprite2D::Draw を呼ぶだけで、1280x720 の画面の座標の平行投影で描かれる
+	 * （SpriteManager の Begin と End は SceneManager が前後で呼ぶので、書かなくてよい）
 	 */
 	virtual void DrawUI(ID3D11DeviceContext* context) {}
 

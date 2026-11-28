@@ -2,7 +2,6 @@
 #include "Game/Scenes/LobbyScene.h"
 #include "Network/Session/ILobbyNetwork.h"
 #include "Game/Bot/LocalBotManager.h"
-#include "Engine/Graphics/Sprite/SpriteManager.h"
 #include "Engine/Audio/ISoundPlayer.h"
 #include "Engine/Core/TimeManager.h"
 #include "Engine/Utility/MathUtility.h"
@@ -171,8 +170,6 @@ void LobbyUIManager::Update(LobbyState state, int readyCount, int cursorIndex)
 
 void LobbyUIManager::Draw(LobbyState state)
 {
-    SpriteManager::Instance().Begin();
-
     if (state == LobbyState::ModeSelect || state == LobbyState::TransitionToMulti)
     {
         if (m_soloLogo)  m_soloLogo->Draw();
@@ -255,8 +252,6 @@ void LobbyUIManager::Draw(LobbyState state)
             m_startPromptUI->Draw();
         }
     }
-
-    SpriteManager::Instance().End();
 }
 
 void LobbyUIManager::DrawRowText(uint8_t id, float x, float y)
@@ -325,8 +320,6 @@ void LobbyUIManager::DrawRoomList(const std::optional<std::array<RoomSummary, RO
 {
     if (!m_plateSprite || !m_segSprite) return;
 
-    SpriteManager::Instance().Begin();
-
     const UI2Text::Color white{};
     const UI2Text::Color ink = { 0.04f, 0.05f, 0.06f, 1.0f };
     const UI2Text::Color dim = { 1.0f, 1.0f, 1.0f, 0.6f };
@@ -345,7 +338,6 @@ void LobbyUIManager::DrawRoomList(const std::optional<std::array<RoomSummary, RO
     {
         // 一覧は入室の直後に届く。届くまでは選ばせない
         m_text.DrawWord(UI2Text::Word::RoomLoading, x, y, TEXT_S, dim);
-        SpriteManager::Instance().End();
         return;
     }
 
@@ -409,8 +401,6 @@ void LobbyUIManager::DrawRoomList(const std::optional<std::array<RoomSummary, RO
     // 操作の案内（入る返事を待っている間は、そのことを出す）
     const float hintY = y + RoomListUI::ROW_COUNT * m_roomRowSpacing + 8.0f;
     m_text.DrawWord(isEntering ? UI2Text::Word::RoomEntering : UI2Text::Word::RoomSelectHint, x, hintY, 0.42f, { 1.0f, 1.0f, 1.0f, 0.85f });
-
-    SpriteManager::Instance().End();
 }
 
 void LobbyUIManager::DrawImGui(bool isModeSelected, bool isHost, bool isMeReady, int currentPlayers, int readyPlayers, int maxPlayers)

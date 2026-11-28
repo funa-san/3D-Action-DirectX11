@@ -5,7 +5,6 @@
 #include "Network/Session/ILobbyNetwork.h"
 #include "Network/Session/IConnectionStatus.h"
 #include "Network/Session/ServerConnection.h"
-#include "Engine/Graphics/Sprite/SpriteManager.h"
 #include "Game/Config/GameConfig.h"
 #include "Engine/Resource/ModelFactory.h"
 #include "Engine/Graphics/Model/SkyBoxComponent.h"

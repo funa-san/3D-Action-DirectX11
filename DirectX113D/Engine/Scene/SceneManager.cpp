@@ -1,4 +1,5 @@
 #include "Engine/Scene/SceneManager.h"
+#include "Engine/Graphics/Sprite/SpriteManager.h"
 
 SceneManager& SceneManager::Instance()
 {
@@ -55,10 +56,14 @@ void SceneManager::Draw(ID3D11DeviceContext* context)
 
 void SceneManager::DrawUI(ID3D11DeviceContext* context)
 {
-    if (m_pCurrentScene)
-    {
-        m_pCurrentScene->DrawUI(context);
-    }
+    if (!m_pCurrentScene) return;
+
+    // UI は 1280x720 の画面の座標の平行投影で描く。前後の Begin と End はここで呼ぶので、
+    // シーンは DrawUI の中で Sprite2D::Draw を呼ぶだけでよい
+    SpriteManager& sprites = SpriteManager::Instance();
+    sprites.Begin();
+    m_pCurrentScene->DrawUI(context);
+    sprites.End();
 }
 
 float SceneManager::GetEditorPanelWidth() const

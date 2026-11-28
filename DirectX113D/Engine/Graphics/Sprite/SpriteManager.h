@@ -10,6 +10,10 @@
  * @brief 2D描画（スプライト）を管理するシングルトンクラス
  * @details DirectX Tool KitのSpriteBatchを利用し、高速かつアルファブレンド（透過）に
  * 対応した2D描画基盤を提供します。
+ *
+ * Begin と End は SceneManager がシーンの DrawUI の前後で呼ぶ。
+ * シーンは DrawUI の中で Sprite2D::Draw を呼ぶだけで、1280x720 の画面の座標の平行投影で描かれる
+ * （シーンが Begin と End を書く必要はない）
  */
 class SpriteManager
 {
@@ -19,6 +23,8 @@ private:
 
     // 内部解像度(1280x720)を実画面へ変換するための情報
     ScreenLayout m_layout;
+
+    bool m_isDrawing = false; ///< Begin と End の間か（SpriteBatch は2回続けて Begin すると例外を投げるため）
 
     // シングルトンのためコンストラクタを隠蔽
     SpriteManager() = default;
@@ -36,16 +42,19 @@ public:
     void Init(ID3D11Device* device, ID3D11DeviceContext* context);
 
     /**
-     * @brief 2D描画モードの開始
-     * @details 3D描画がすべて終わった後、UIを描画する直前に呼び出します。
+     * @brief 2D描画モードの開始（SceneManager が DrawUI の直前に呼ぶ）
+     * @details 1280x720 で書いた座標を、黒帯を除いた実際の画面へ合わせる。もう始まっていれば何もしない
      */
     void Begin();
 
     /**
-     * @brief 2D描画モードの終了
-     * @details UIの描画がすべて終わった後に呼び出します。
+     * @brief 2D描画モードの終了（SceneManager が DrawUI の直後に呼ぶ）
+     * @details ためた絵をまとめて描く。始まっていなければ何もしない
      */
     void End();
+
+    /// @brief Begin と End の間か（Sprite2D は、この間でだけ描く）
+    bool IsDrawing() const { return m_isDrawing; }
 
     /**
      * @brief Sprite2Dクラスが描画時にバッチを受け取るためのゲッター

@@ -26,8 +26,12 @@ void Sprite2D::Draw()
 {
     if (!m_pSRV) return;
 
+    // UI を描く時間（シーンの DrawUI の中）でなければ描かない（バッチが始まっていないと SpriteBatch が例外を投げる）
+    SpriteManager& sprites = SpriteManager::Instance();
+    if (!sprites.IsDrawing()) return;
+
     // SpriteManagerから描画用のバッチをもらう
-    auto batch = SpriteManager::Instance().GetSpriteBatch();
+    auto batch = sprites.GetSpriteBatch();
     if (batch)
     {
         // DirectXMathのベクター型に変換

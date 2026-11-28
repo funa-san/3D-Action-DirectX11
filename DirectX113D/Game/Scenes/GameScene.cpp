@@ -9,7 +9,6 @@
 #include "Game/Car/CarFactory.h"
 #include "Game/Car/CarPartsTransforms.h"
 #include "Engine/Graphics/Model/SkyBoxComponent.h"
-#include "Engine/Graphics/Sprite/SpriteManager.h"
 #include "Game/Car/ICarInput.h"
 #include "Game/Scenes/TitleScene.h"
 #include "Game/Scenes/LobbyScene.h"
@@ -680,8 +679,6 @@ void GameScene::Draw(ID3D11DeviceContext* context)
 
 void GameScene::DrawUI(ID3D11DeviceContext* context)
 {
-    SpriteManager::Instance().Begin();
-
     // UIを使う処理は、すべて null の確認の内側に置く
     if (m_gameUI)
     {
@@ -716,8 +713,6 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
             m_gameUI->DrawResultSelect(m_raceFlow.GetResultCursorIndex());
         }
     }
-
-    SpriteManager::Instance().End();
 
     // 結果の画面では、リプレイを見られることを知らせる
     if (m_raceFlow.CanRequestReplay())
