@@ -40,7 +40,7 @@
     <ClCompile Include="Game\Car\CarController.cpp" />
     <ClCompile Include="Game\Car\CarFactory.cpp" />
     <ClCompile Include="Engine\Utility\CollisionDetector.cpp" />
-    <ClCompile Include="Tools\EditorPanels.cpp" />
+    <ClCompile Include="Engine\Debug\EditorPanels.cpp" />
     <ClCompile Include="Engine\Core\FixedStepTimer.cpp" />
     <ClCompile Include="Game\Config\GameConfig.cpp" />
     <ClCompile Include="Engine\Object\GameObject.cpp" />
@@ -81,7 +81,7 @@
     <ClCompile Include="Game\Bot\LocalBotManager.cpp" />
     <ClCompile Include="Game\Scenes\LobbyScene.cpp" />
     <ClCompile Include="Game\UI\LobbyUIManager.cpp" />
-    <ClCompile Include="Tools\LogConsole.cpp" />
+    <ClCompile Include="Engine\Debug\LogConsole.cpp" />
     <ClCompile Include="App\main.cpp" />
     <ClCompile Include="Engine\Utility\MathUtility.cpp" />
     <ClCompile Include="Engine\Graphics\Model\Model.cpp" />
@@ -157,6 +157,9 @@
     <ClInclude Include="Game\Car\CarMotion.h" />
     <ClInclude Include="Game\Car\CarPartsTransforms.h" />
     <ClInclude Include="Domain\Car\CarPhysics.h" />
+    <ClInclude Include="Domain\Car\CarInputState.h" />
+    <ClInclude Include="Domain\Item\OilEvents.h" />
+    <ClInclude Include="Game\Debug\RaceDebugOverlay.h" />
     <ClInclude Include="Network\Sync\CarSendScheduler.h" />
     <ClInclude Include="Game\Car\CarSoundComponent.h" />
     <ClInclude Include="Game\Car\CarWheelAnimator.h" />
@@ -169,7 +172,7 @@
     <ClInclude Include="Game\Car\CarFactory.h" />
     <ClInclude Include="Engine\Utility\CollisionDetector.h" />
     <ClInclude Include="Engine\Object\Component.h" />
-    <ClInclude Include="Tools\EditorPanels.h" />
+    <ClInclude Include="Engine\Debug\EditorPanels.h" />
     <ClInclude Include="Engine\Core\FixedStepTimer.h" />
     <ClInclude Include="Game\Config\GameConfig.h" />
     <ClInclude Include="Engine\Object\GameObject.h" />
@@ -218,7 +221,7 @@
     <ClInclude Include="Network\Diagnostics\SimulatedLink.h" />
     <ClInclude Include="Game\Scenes\LobbyScene.h" />
     <ClInclude Include="Game\UI\LobbyUIManager.h" />
-    <ClInclude Include="Tools\LogConsole.h" />
+    <ClInclude Include="Engine\Debug\LogConsole.h" />
     <ClInclude Include="Engine\Utility\MathUtility.h" />
     <ClInclude Include="Engine\Graphics\Model\Model.h" />
     <ClInclude Include="Engine\Resource\ModelFactory.h" />

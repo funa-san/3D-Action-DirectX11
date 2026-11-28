@@ -12,7 +12,8 @@
 #include "Engine/Graphics/GraphicsConfig.h"
 #include "Engine/Graphics/Effect/ParticleSystem.h"
 #include "Engine/Input/Input.h"
-#include "Tools/LogConsole.h"
+#include "Engine/Debug/LogConsole.h"
+#include "Tools/DebugUIManager.h"
 #include "Engine/Utility/StringUtility.h"
 
 #include <timeapi.h>
@@ -373,6 +374,15 @@ bool Application::Init(HINSTANCE hInst)
 
     // シーンの外で走る bot にも、ロビーの窓口を渡す
     LocalBotManager::Instance().SetLobbyNetwork(&network);
+
+#if defined(_DEBUG) || defined(DRIFT_DEV_TOOLS)
+    // レース中の開発用画面の中身（開発ツールの層）を、ゲームの層に登録する。
+    // 開発ツールを入れないビルドでは登録しないので、ゲームの層は開発用の画面を出さない
+    RaceDebugOverlay::SetFactory([](const RaceDebugTargets& targets) -> std::unique_ptr<IRaceDebugOverlay>
+    {
+        return std::make_unique<DebugUIManager>(targets);
+    });
+#endif
 
     // 初期シーンのロード開始
     SceneManager::Instance().ChangeScene(std::make_unique<TitleScene>(), m_pDevice.Get());

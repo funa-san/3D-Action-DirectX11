@@ -1,14 +1,11 @@
 ﻿#pragma once
+#include "Engine/Graphics/Model/Vertex.h"
 #include "Game/Stage/Spline.h"
 #include <vector>
 #include <d3d11.h>
 
-// 道用の頂点構造体
-struct RoadVertex {
-    DirectX::XMFLOAT3 pos;
-    DirectX::XMFLOAT3 normal;
-    DirectX::XMFLOAT2 uv;
-};
+// 道の頂点（描画の頂点と同じ形なので、そのまま Model に渡せる）
+using RoadVertex = MyEngine::Vertex;
 
 class RoadMeshGenerator
 {

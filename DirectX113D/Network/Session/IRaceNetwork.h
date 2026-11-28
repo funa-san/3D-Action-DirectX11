@@ -11,12 +11,12 @@
 #pragma once
 #include "NetworkPacket.h"
 #include "Engine/Utility/TransformData.h"
-#include "Game/Car/ICarInput.h"
+#include "Domain/Car/CarInputState.h"
 #include "Domain/Car/RemoteCarState.h"
 #include "Network/Sync/RemoteCarSync.h"
 #include "Domain/Race/RaceResult.h"
 #include "Domain/Item/ItemOutcome.h"
-#include "Game/Item/OilSpots.h"
+#include "Domain/Item/OilEvents.h"
 
 #include <DirectXMath.h>
 #include <cstdint>

@@ -7,7 +7,7 @@
  */
 #pragma once
 #include "NetworkPacket.h"
-#include "Game/Item/OilSpots.h"
+#include "Domain/Item/OilEvents.h"
 
 #include <DirectXMath.h>
 #include <cstdint>

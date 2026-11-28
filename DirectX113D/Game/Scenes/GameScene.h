@@ -16,7 +16,7 @@
 #include "Game/RemoteCar/RemoteCarCollision.h"
 #include "Game/RemoteCar/PredictionCompareDemo.h"
 #include "Engine/Utility/TransformData.h"
-#include "Tools/DebugUIManager.h"
+#include "Game/Debug/RaceDebugOverlay.h"
 #include "Game/Race/RaceManager.h"
 #include "Game/Race/RaceFlowController.h"
 #include "Game/UI/GameSceneUI.h"
@@ -62,7 +62,7 @@ public:
 
     /// @brief 右側の Inspector が使っている幅（リリースビルドでは描かないので 0）
     // 見せるモードでは右のパネルを出さないので、ゲーム画面を横いっぱいに使う
-    float GetEditorPanelWidth() const override { return m_isShowMode ? 0.0f : m_debugUIManager.GetPanelWidth(); }
+    float GetEditorPanelWidth() const override { return (m_isShowMode || !m_debugOverlay) ? 0.0f : m_debugOverlay->GetPanelWidth(); }
 
 private:
     static constexpr float MAX_SPEED_KMH = 220.0f;     ///< 速度表示の上限
@@ -94,11 +94,10 @@ private:
     DirectX::XMMATRIX m_proj;
     ID3D11Device* m_pDevice = nullptr;
 
-    DebugUIManager m_debugUIManager;
+    std::unique_ptr<IRaceDebugOverlay> m_debugOverlay; ///< 開発用の画面（開発ツールを入れないビルドでは空）
     RaceManager m_raceManager;
     RaceFlowController m_raceFlow;       ///< カウントダウン・ゴール演出・リザルト選択
     std::unique_ptr<GameSceneUI> m_gameUI;
-    GameSceneUIEditor m_gameUIEditor;    ///< UI調整用のエディタ
 
     float m_smokeEmitAccumulator = 0.0f; ///< スモークの発生量をフレームレートに依存させないための蓄積値
     bool  m_smokeEmitLeft = true;        ///< 次にスモークを出すのが左後輪か

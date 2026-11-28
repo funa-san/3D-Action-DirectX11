@@ -5,10 +5,11 @@
  * UIの描画コードをGameSceneから完全に分離
  */
 #pragma once
+#include "Game/Debug/RaceDebugOverlay.h"
 #include "Engine/Utility/TransformData.h"
 #include "Tools/GameSceneUIEditor.h"
 #include "Engine/Core/TimeManager.h"
-#include "Tools/EditorPanels.h"
+#include "Engine/Debug/EditorPanels.h"
 #include "Tools/NetworkMonitorPanel.h"
 #include "Tools/ServerLogPanel.h"
 
@@ -23,7 +24,8 @@ class MultiplayerManager;
 class RemoteCarManager;
 class GameSceneUI;
 
-class DebugUIManager
+/// @brief レース中の開発用画面の中身（ゲームの層からは IRaceDebugOverlay として見える）
+class DebugUIManager : public IRaceDebugOverlay
 {
 private:
     ID3D11Device* m_pDevice = nullptr;
@@ -74,30 +76,16 @@ private:
     void DrawGameUITab();
 
 public:
-    DebugUIManager() = default;
-    ~DebugUIManager() = default;
+    /**
+     * @param targets 画面が見たり書き換えたりするもの（どれもこの画面より長く生きる）
+     */
+    explicit DebugUIManager(const RaceDebugTargets& targets);
 
     /**
-     * @brief デバッグUIに必要な各種変数の参照を登録する
+     * @brief ImGui の各種ウィンドウを描く（「ステージエディタを開く」が押されたら、エディタへ切り替える）
      */
-    void Init(
-        ID3D11Device* device,
-        CarController* carController,
-        CameraComponent* cameraComp,
-        TransformData* allOffset,
-        std::map<std::string, TransformData>* objectTransforms,
-        const std::string& savePath,
-        MultiplayerManager* multiplayerManager,
-        RemoteCarManager* remoteCars,
-        GameSceneUI* gameUI
-    );
-
-    /**
-     * @brief 登録された情報に基づきImGuiの各種ウィンドウを描画する
-     * @return bool シーン遷移（StageEditorへの移動など）が要求された場合はtrueを返す
-     */
-    bool Draw();
+    void Draw() override;
 
     /// @brief Inspector の今の幅（まだ一度も描いていなければ 0）
-    float GetPanelWidth() const { return m_editorPanels.GetPanelWidth(); }
+    float GetPanelWidth() const override { return m_editorPanels.GetPanelWidth(); }
 };

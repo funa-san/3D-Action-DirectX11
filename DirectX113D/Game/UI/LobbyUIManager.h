@@ -1,6 +1,6 @@
 #pragma once
 #include "Engine/Graphics/Sprite/Sprite2D.h"
-#include "Tools/EditorPanels.h"
+#include "Engine/Debug/EditorPanels.h"
 #include "Game/UI/UI2Text.h"
 #include "Network/Session/ILobbyNetwork.h"
 

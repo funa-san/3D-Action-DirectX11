@@ -5,7 +5,6 @@
 #include "Engine/Scene/SceneManager.h"
 #include "Engine/Resource/ModelFactory.h"
 #include "Engine/Input/IInputDevice.h"
-#include "Tools/StageEditorScene.h"
 #include "Game/Car/CarController.h"
 #include "Game/Car/CarFactory.h"
 #include "Game/Car/CarPartsTransforms.h"
@@ -178,9 +177,19 @@ void GameScene::InitUI()
     m_gameUI = std::make_unique<GameSceneUI>();
     m_gameUI->Init(m_pDevice, SoundPlayer());
 
-    // デバッグUIに監視対象を渡す（通信モニターは通信の中身を見せる開発用の画面なので、具体的なクラスを渡す）
-    m_debugUIManager.Init(m_pDevice, m_carController, m_cameraComp, &m_allOffset,
-        &m_objectTransforms, m_savePath, NetworkDevTools(), &m_remoteCars, m_gameUI.get());
+    // 開発用の画面を作ってもらう（中身は開発ツールの層にあり、このシーンは知らない。入れないビルドでは空のまま）
+    // 通信モニターは通信の中身を見せる開発用の画面なので、具体的なクラスを渡す
+    RaceDebugTargets debugTargets;
+    debugTargets.device = m_pDevice;
+    debugTargets.carController = m_carController;
+    debugTargets.camera = m_cameraComp;
+    debugTargets.allOffset = &m_allOffset;
+    debugTargets.objectTransforms = &m_objectTransforms;
+    debugTargets.savePath = m_savePath;
+    debugTargets.networkDevTools = NetworkDevTools();
+    debugTargets.remoteCars = &m_remoteCars;
+    debugTargets.gameUI = m_gameUI.get();
+    m_debugOverlay = RaceDebugOverlay::Create(debugTargets);
 
     SoundPlayer().Stop(SOUND_LABEL::TitleBGM);
 }
@@ -492,12 +501,10 @@ void GameScene::UpdateCameraAndUI()
     // F3 で先読みの見比べ（見比べ中は 1〜4 で方式を切り替える）。見せるモードと一緒に使う想定
     m_compareDemo.HandleInput(InputDevice(), m_remoteCars);
 
-#if defined(_DEBUG) || defined(DRIFT_DEV_TOOLS)
-    if (!m_isShowMode)
+    if (m_debugOverlay && !m_isShowMode)
     {
-        m_debugUIManager.Draw();
+        m_debugOverlay->Draw();
     }
-#endif
 }
 
 void GameScene::UpdateStandingsUI()

@@ -11,7 +11,7 @@
  * 送るかどうかは物理のステップの時刻で決める（同じ状態を2回送らない・FPS で送る間隔が変わらない）。
  */
 #pragma once
-#include "Game/Car/ICarInput.h"
+#include "Domain/Car/CarInputState.h"
 #include <array>
 #include <cstdint>
 

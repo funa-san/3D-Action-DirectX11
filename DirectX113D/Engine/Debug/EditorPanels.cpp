@@ -1,5 +1,5 @@
-#include "Tools/EditorPanels.h"
-#include "Tools/LogConsole.h"
+#include "Engine/Debug/EditorPanels.h"
+#include "Engine/Debug/LogConsole.h"
 #include "Engine/Graphics/ScreenLayout.h"
 
 #include <imgui.h>

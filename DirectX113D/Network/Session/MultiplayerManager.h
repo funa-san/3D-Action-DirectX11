@@ -25,7 +25,7 @@
 #include "Network/Diagnostics/NetworkDiagnostics.h"
 #include "Network/Session/NetworkConfig.h"
 #include "Engine/Utility/TransformData.h"
-#include "Game/Car/ICarInput.h"
+#include "Domain/Car/CarInputState.h"
 #include "Network/Session/LobbyRoom.h"
 #include "Network/Sync/RemoteCarSync.h"
 #include "Domain/Car/RemoteCarState.h"

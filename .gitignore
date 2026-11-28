@@ -18,6 +18,9 @@ mono_crash.*
 
 # Build results
 [Dd]ebug/
+# ソースの Debug フォルダー（開発用の画面のコード）はビルドの出力ではないので含める
+!DirectX113D/Engine/Debug/
+!DirectX113D/Game/Debug/
 [Dd]ebugPublic/
 [Rr]elease/
 [Rr]eleases/

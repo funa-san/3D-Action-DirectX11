@@ -13,7 +13,6 @@
 #include <wrl/client.h>
 
 #include "Engine/Graphics/Model/Vertex.h"
-#include "Game/Stage/RoadMeshGenerator.h"
 
  /**
   * @brief 頂点シェーダーへ送る座標変換用の定数バッファ
@@ -75,9 +74,9 @@ public:
     bool CreatePlane(ID3D11Device* device, const std::string& texturePath);
 
     /**
-     * @brief 動的に生成された頂点リストからメッシュを構築する（道路エディタ用）
+     * @brief 動的に生成された頂点リストからメッシュを構築する（道・オイル・アイテム箱など）
      */
-    bool CreateFromDynamicMesh(ID3D11Device* device, const std::vector<RoadVertex>& vertices, const std::vector<UINT>& indices, const std::string& texturePath = "");
+    bool CreateFromDynamicMesh(ID3D11Device* device, const std::vector<MyEngine::Vertex>& vertices, const std::vector<UINT>& indices, const std::string& texturePath = "");
 
     /**
      * @brief モデルを描画する

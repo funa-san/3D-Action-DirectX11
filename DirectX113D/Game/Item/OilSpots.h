@@ -7,29 +7,13 @@
  * - 踏んだかは、踏む本人（この一覧を持っている側）の車で決める。1つのオイルで滑るのは1回だけ
  */
 #pragma once
+#include "Domain/Item/OilEvents.h" // サーバーから届く知らせの型（通信の層と共有）
+
 #include <DirectXMath.h>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <vector>
-
-/// @brief サーバーが知らせてきたオイル（時刻はローカル時刻に直してある）
-struct OilPlacement
-{
-    uint16_t oilId = 0;           ///< サーバーが付けた番号
-    uint8_t ownerId = 0;          ///< 置いた人
-    uint8_t placeSeq = 0;         ///< 置いた人が付けた番号（自分の画面に先に出したオイルと結び付ける）
-    DirectX::XMFLOAT3 pos = {};   ///< 置いた場所
-    uint32_t activeLocalMs = 0;   ///< 効き始める時刻
-    uint32_t expireLocalMs = 0;   ///< 消える時刻
-};
-
-/// @brief 誰かがオイルで滑ったという知らせ（サーバーが確かめたもの）
-struct OilHitNotice
-{
-    uint8_t victimId = 0; ///< 滑った人
-    uint16_t oilId = 0;   ///< 滑ったオイル
-};
 
 /// @brief コースにあるオイル1つ
 struct OilSpot

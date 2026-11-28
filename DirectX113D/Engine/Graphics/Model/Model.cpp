@@ -424,7 +424,7 @@ HRESULT Model::LoadShader(ID3D11Device* device)
     return hr;
 }
 
-bool Model::CreateFromDynamicMesh(ID3D11Device* device, const std::vector<RoadVertex>& vertices, const std::vector<UINT>& indices, const std::string& texturePath)
+bool Model::CreateFromDynamicMesh(ID3D11Device* device, const std::vector<MyEngine::Vertex>& vertices, const std::vector<UINT>& indices, const std::string& texturePath)
 {
     ClearMeshes(); // 再生成時、前回のGPUリソース（VRAM）を解放する
 
@@ -432,19 +432,12 @@ bool Model::CreateFromDynamicMesh(ID3D11Device* device, const std::vector<RoadVe
     if (!SetupCommonResources(device)) return false;
     CreateWhiteTexture(device);
 
-    // 外部から渡された専用の頂点構造体(RoadVertex)を、描画用の汎用構造体に変換
-    std::vector<MyEngine::Vertex> myVertices(vertices.size());
-    for (size_t i = 0; i < vertices.size(); ++i) {
-        myVertices[i].pos = vertices[i].pos;
-        myVertices[i].normal = vertices[i].normal;
-        myVertices[i].uv = vertices[i].uv;
-    }
-
     Mesh mesh;
     mesh.indexCount = (UINT)indices.size();
 
-    D3D11_BUFFER_DESC vbd = { (UINT)(sizeof(MyEngine::Vertex) * myVertices.size()), D3D11_USAGE_DEFAULT, D3D11_BIND_VERTEX_BUFFER, 0, 0, 0 };
-    D3D11_SUBRESOURCE_DATA vd = { myVertices.data(), 0, 0 };
+    // 渡された頂点は描画用の形そのものなので、そのまま GPU に送る
+    D3D11_BUFFER_DESC vbd = { (UINT)(sizeof(MyEngine::Vertex) * vertices.size()), D3D11_USAGE_DEFAULT, D3D11_BIND_VERTEX_BUFFER, 0, 0, 0 };
+    D3D11_SUBRESOURCE_DATA vd = { vertices.data(), 0, 0 };
     device->CreateBuffer(&vbd, &vd, mesh.vertexBuffer.GetAddressOf());
 
     D3D11_BUFFER_DESC ibd = { (UINT)(sizeof(UINT) * indices.size()), D3D11_USAGE_DEFAULT, D3D11_BIND_INDEX_BUFFER, 0, 0, 0 };

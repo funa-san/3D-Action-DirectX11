@@ -2,244 +2,253 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="ソース ファイル">
-      <UniqueIdentifier>{a3dbd307-b9d0-4192-9ab1-5a7d001fb17d}</UniqueIdentifier>
+      <UniqueIdentifier>{e696e84e-7d15-4e87-8ab5-3a1a08e801d8}</UniqueIdentifier>
       <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
     </Filter>
     <Filter Include="ソース ファイル\App">
-      <UniqueIdentifier>{8aecde77-b4be-4b34-96d8-65c7c038deba}</UniqueIdentifier>
+      <UniqueIdentifier>{eace0463-f8cb-4293-8fec-db771e3962d8}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Domain">
-      <UniqueIdentifier>{fa3ee989-8551-4224-b6a8-6fc0dd6e48d8}</UniqueIdentifier>
+      <UniqueIdentifier>{b9672248-077e-4f55-ae2f-8c907e844299}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Domain\Car">
-      <UniqueIdentifier>{bf8c7e96-94c3-424b-974e-c33041bfee21}</UniqueIdentifier>
+      <UniqueIdentifier>{fa79d7b8-cfb0-4a03-9d60-b5548e3b33e3}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Engine">
-      <UniqueIdentifier>{b003f6b2-b0ca-46e5-9e7d-f893b42f04b1}</UniqueIdentifier>
+      <UniqueIdentifier>{834a420e-29ad-426e-b90a-350f0b5ea52e}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Engine\Audio">
-      <UniqueIdentifier>{db3d2ca4-2dd4-4e32-b56c-0e83b25d83d4}</UniqueIdentifier>
+      <UniqueIdentifier>{72bd3dc5-1c07-433f-819d-4fbce940d25e}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Engine\Core">
-      <UniqueIdentifier>{d36d26d2-7a0b-4353-8abb-c70bfc0f9286}</UniqueIdentifier>
+      <UniqueIdentifier>{24ccd8ac-c6ca-4658-ab6d-cd98b64db4b3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\Engine\Debug">
+      <UniqueIdentifier>{9ed6bb3f-80e4-48e2-a488-e9bc0bf3bd70}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Engine\Graphics">
-      <UniqueIdentifier>{79d23955-caba-494b-a1c0-f202df569d92}</UniqueIdentifier>
+      <UniqueIdentifier>{060b92a8-7a34-4d2d-a141-771b26fab4af}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Engine\Graphics\Camera">
-      <UniqueIdentifier>{40e87b9f-75c2-4111-8999-793da520c13b}</UniqueIdentifier>
+      <UniqueIdentifier>{3b260e8f-25f0-470f-aef9-c430ca69492a}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Engine\Graphics\Effect">
-      <UniqueIdentifier>{a5c6026f-9017-4370-852d-e4494bb84827}</UniqueIdentifier>
+      <UniqueIdentifier>{e8e50c64-6b2a-479f-8863-3ec7890a6124}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Engine\Graphics\Model">
-      <UniqueIdentifier>{d219c809-0638-4be5-9ad0-1767f9165d48}</UniqueIdentifier>
+      <UniqueIdentifier>{19bef0c3-de36-40a2-ae22-1f70b7a64b45}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Engine\Graphics\Sprite">
-      <UniqueIdentifier>{15d52865-f13e-467c-a1b0-5dab4cb0a025}</UniqueIdentifier>
+      <UniqueIdentifier>{1ceaf2d7-3bf2-42f6-a41f-7c6ff79e2743}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Engine\Input">
-      <UniqueIdentifier>{abc5c085-b31f-4bbf-8f62-5c8762129fa6}</UniqueIdentifier>
+      <UniqueIdentifier>{3aba1931-1123-403a-a448-b8df338d7344}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Engine\Object">
-      <UniqueIdentifier>{037c074b-563f-40c1-b84c-9619913f7789}</UniqueIdentifier>
+      <UniqueIdentifier>{f8734d4b-2769-4a4b-ba8a-f3a42d7280dc}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Engine\Platform">
-      <UniqueIdentifier>{3821da4d-f57e-4956-9d16-cef240fc3a04}</UniqueIdentifier>
+      <UniqueIdentifier>{062e6994-bdbe-41b5-a34e-ffecab889314}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Engine\Resource">
-      <UniqueIdentifier>{4628d562-7365-4a1c-81b1-7a975bac4a11}</UniqueIdentifier>
+      <UniqueIdentifier>{305686db-792a-4aa6-98fb-6423efc56143}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Engine\Scene">
-      <UniqueIdentifier>{d934f684-5736-4e35-9267-ffac5dac834c}</UniqueIdentifier>
+      <UniqueIdentifier>{a40688cc-c281-4806-bd4f-52dfdc8dd8e4}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Engine\Utility">
-      <UniqueIdentifier>{92b18fbc-cb43-41bc-8003-ec20568465b8}</UniqueIdentifier>
+      <UniqueIdentifier>{1d5ebdb9-9186-42ff-ad82-d50e43346c5e}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\External">
-      <UniqueIdentifier>{d98c6e7f-9182-42df-afc0-2b88e2bd43d3}</UniqueIdentifier>
+      <UniqueIdentifier>{8f0b38e0-efab-4622-a563-9a9fe083bf60}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\External\ImGui">
-      <UniqueIdentifier>{1567c32f-ef8d-41b1-a7ae-9b1d52612d8e}</UniqueIdentifier>
+      <UniqueIdentifier>{a69905fd-d87f-48e1-9054-66e3d578b54b}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Game">
-      <UniqueIdentifier>{86dde3be-f422-4cb0-af1f-553f03ac274b}</UniqueIdentifier>
+      <UniqueIdentifier>{b76dd384-705d-4bf8-ac20-b5749b7f6ad8}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Game\Bot">
-      <UniqueIdentifier>{65908f4f-83d0-42d8-9599-f8f1bf0ca9f1}</UniqueIdentifier>
+      <UniqueIdentifier>{e68a57f7-e1ed-4909-a731-111692a6f6f2}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Game\Car">
-      <UniqueIdentifier>{df4b5ea5-52e3-47bd-b549-6ca4dafde6a6}</UniqueIdentifier>
+      <UniqueIdentifier>{bf7dfaef-27dc-4c6f-bad2-eb0336d3e4aa}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Game\Config">
-      <UniqueIdentifier>{93a8e621-7253-461f-b5b8-4154fa631071}</UniqueIdentifier>
+      <UniqueIdentifier>{2848569f-c1c3-4ba6-8b3c-5a4a5881209a}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Game\Item">
-      <UniqueIdentifier>{8605a41e-9727-4ba5-989b-2e5074415a0d}</UniqueIdentifier>
+      <UniqueIdentifier>{bd677f18-7b37-47a2-ae4a-49851360b59e}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Game\Race">
-      <UniqueIdentifier>{e763f8ed-6fa8-415a-98b5-b091ff793d5c}</UniqueIdentifier>
+      <UniqueIdentifier>{cb8ac348-30bc-4130-81f0-980f162ee365}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Game\RemoteCar">
-      <UniqueIdentifier>{431414c4-8a62-45e5-a461-34d24fae35fe}</UniqueIdentifier>
+      <UniqueIdentifier>{3b3a18b2-75a4-410a-b009-023828a5734b}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Game\Replay">
-      <UniqueIdentifier>{737f746f-1a3e-412c-8bc4-7ce7908036df}</UniqueIdentifier>
+      <UniqueIdentifier>{f315960f-1813-49e6-9081-46d50b3c80a6}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Game\Scenes">
-      <UniqueIdentifier>{ae6223cd-63af-4262-bae3-bbbd8ecc0009}</UniqueIdentifier>
+      <UniqueIdentifier>{f9c3974c-69ee-4c13-a307-3c5fbdfdb000}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Game\Stage">
-      <UniqueIdentifier>{cbfb5b08-8fb1-41a4-89e0-8e459a8b56ab}</UniqueIdentifier>
+      <UniqueIdentifier>{03d9e09d-05b0-4e29-a845-c860185a8e46}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Game\UI">
-      <UniqueIdentifier>{a79a0ce0-d4df-4874-8f06-490aa4c47eda}</UniqueIdentifier>
+      <UniqueIdentifier>{ac40680e-32e2-49a8-bb18-50c5abe87f5b}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Network">
-      <UniqueIdentifier>{4a355e81-7f52-4ae4-9017-71222a0a97c9}</UniqueIdentifier>
+      <UniqueIdentifier>{2ddd58f2-7cf2-4db0-a385-a6f1a51fc3fb}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Network\Diagnostics">
-      <UniqueIdentifier>{8c88f168-cd66-4e2b-a9fe-d0aabd828a1d}</UniqueIdentifier>
+      <UniqueIdentifier>{a0155890-f268-46ef-93b4-6312d227a204}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Network\Session">
-      <UniqueIdentifier>{457791c1-641e-4047-81d1-bb49d87121c4}</UniqueIdentifier>
+      <UniqueIdentifier>{538300c1-fa86-4cb4-afcf-0069659dbed9}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Network\Sync">
-      <UniqueIdentifier>{ffb995e9-0b4a-4ae2-bf11-e89debe4ee16}</UniqueIdentifier>
+      <UniqueIdentifier>{353f4446-405d-48e7-8b51-aae9593c78b5}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Network\Transport">
-      <UniqueIdentifier>{9ab30b0c-15f8-4561-8361-60fe1b61cfd9}</UniqueIdentifier>
+      <UniqueIdentifier>{53699293-269f-4438-9c91-3d3b7cdd16ce}</UniqueIdentifier>
     </Filter>
     <Filter Include="ソース ファイル\Tools">
-      <UniqueIdentifier>{c686e504-8701-463b-a439-af9d7177cd92}</UniqueIdentifier>
+      <UniqueIdentifier>{67f11392-e72e-4edc-9123-1e2968b8e668}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル">
-      <UniqueIdentifier>{3847ad7e-e0b4-4599-bce7-e3e6a8bbaa35}</UniqueIdentifier>
+      <UniqueIdentifier>{071ee958-e865-4a31-a23f-506f5aaea82a}</UniqueIdentifier>
       <Extensions>h;hh;hpp;hxx;h++;hm;inl;inc;ipp;xsd</Extensions>
     </Filter>
     <Filter Include="ヘッダー ファイル\App">
-      <UniqueIdentifier>{12e5f28f-b19d-4333-b9c4-3bfb479ffc89}</UniqueIdentifier>
+      <UniqueIdentifier>{75de87bc-8c45-4580-bcdf-d842c3357ccc}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Domain">
-      <UniqueIdentifier>{95aa69ef-ff52-4e30-be15-baeabf33991d}</UniqueIdentifier>
+      <UniqueIdentifier>{188cb7c2-d3bc-4490-b3ce-4b9093e5ae50}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Domain\Car">
-      <UniqueIdentifier>{d8aaaf9e-bbe4-42a0-8241-bea25a8669e7}</UniqueIdentifier>
+      <UniqueIdentifier>{75035d50-0459-46d7-861c-254ff2ff032d}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Domain\Item">
-      <UniqueIdentifier>{7489fc9d-d670-4ced-8d03-39a90a4d4cde}</UniqueIdentifier>
+      <UniqueIdentifier>{7c6beb4b-0b6e-4655-b73b-0f92ae398bb0}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Domain\Race">
-      <UniqueIdentifier>{1bcf4f0d-f657-4837-977f-ca080de6fb7a}</UniqueIdentifier>
+      <UniqueIdentifier>{3ab43af1-280a-4eb2-93be-ba29ac1796d3}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Engine">
-      <UniqueIdentifier>{8844dc60-6f2d-4c18-b44a-595cda20954e}</UniqueIdentifier>
+      <UniqueIdentifier>{f15d4856-083d-4017-889f-b43f708aad34}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Engine\Audio">
-      <UniqueIdentifier>{6175951f-9ed1-4910-bd1d-1715bcf6cb02}</UniqueIdentifier>
+      <UniqueIdentifier>{763cb9a1-6cbc-428b-a34c-98f03327c79d}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Engine\Core">
-      <UniqueIdentifier>{fbe5015d-835d-46ff-9d8e-410f5820c5b9}</UniqueIdentifier>
+      <UniqueIdentifier>{8c64f901-4fa9-4a8b-bd23-3da8c8b91aea}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ヘッダー ファイル\Engine\Debug">
+      <UniqueIdentifier>{fba20243-cabe-43e5-9ee1-79005c78623b}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Engine\Graphics">
-      <UniqueIdentifier>{f407a323-420a-4f1e-929d-7d5836c42243}</UniqueIdentifier>
+      <UniqueIdentifier>{d33fb1c9-92a3-480c-b4ca-f53f206f335e}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Engine\Graphics\Camera">
-      <UniqueIdentifier>{60b0a348-17c5-4283-8aa5-d29b47bf6dfd}</UniqueIdentifier>
+      <UniqueIdentifier>{0f75d53f-88a3-40b7-8fbb-385f7a176c6a}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Engine\Graphics\Effect">
-      <UniqueIdentifier>{12391783-a63a-42c8-a8ff-fe9f6535f22a}</UniqueIdentifier>
+      <UniqueIdentifier>{de07d565-857e-4a15-ae25-800ec66142c0}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Engine\Graphics\Model">
-      <UniqueIdentifier>{ecb072a8-02b1-49a4-a1a0-c52b54acaf94}</UniqueIdentifier>
+      <UniqueIdentifier>{1e0ae945-9dba-462c-ad73-ffd3b535fd22}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Engine\Graphics\Sprite">
-      <UniqueIdentifier>{afda33d1-99b4-4b23-b3ff-f58eaf7cd68f}</UniqueIdentifier>
+      <UniqueIdentifier>{93bfb3e5-3b49-4581-a5ed-ddf1681f630f}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Engine\Input">
-      <UniqueIdentifier>{8e01d4b1-8379-4f20-a834-54131f48db3c}</UniqueIdentifier>
+      <UniqueIdentifier>{f4db00a0-3f0b-4d70-b5db-928948bce8af}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Engine\Object">
-      <UniqueIdentifier>{bf6f849c-f87c-496e-bd44-5d72005b63d6}</UniqueIdentifier>
+      <UniqueIdentifier>{05d2e89d-feff-45f6-8000-d578bef28128}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Engine\Platform">
-      <UniqueIdentifier>{93d27020-d161-4721-9f81-ac79f56567c4}</UniqueIdentifier>
+      <UniqueIdentifier>{0db7480e-be66-4326-888f-bc83bfd0fee5}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Engine\Resource">
-      <UniqueIdentifier>{d70e5f00-15d2-4808-88c9-4e38c588bc3d}</UniqueIdentifier>
+      <UniqueIdentifier>{b241b5ce-e53d-460d-801d-32ef5e5ee054}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Engine\Scene">
-      <UniqueIdentifier>{d51b0a4a-86ba-4f50-a9f0-3f37d4eb80ea}</UniqueIdentifier>
+      <UniqueIdentifier>{bd9cc88d-5553-4f7f-a380-5607c546b311}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Engine\Utility">
-      <UniqueIdentifier>{5ba4164a-2d26-4c77-a261-1d5ef1ff1eed}</UniqueIdentifier>
+      <UniqueIdentifier>{7d628277-5c1e-474a-a62b-b2563b2bc611}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\External">
-      <UniqueIdentifier>{6b49fab1-0404-4a8a-a36d-f5b14fc6e732}</UniqueIdentifier>
+      <UniqueIdentifier>{9d812c13-deea-4ff2-aa9e-9a082017c2c4}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\External\ImGui">
-      <UniqueIdentifier>{1a7d2011-8f72-422e-b6bb-75cc7bf0d565}</UniqueIdentifier>
+      <UniqueIdentifier>{936c1022-c80c-4ac3-9600-99e5ac1962b6}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Game">
-      <UniqueIdentifier>{0c0899b6-6e53-45c3-9940-d2425528e934}</UniqueIdentifier>
+      <UniqueIdentifier>{df307443-f4b8-436f-86e8-4193c9e5064e}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Game\Bot">
-      <UniqueIdentifier>{bf5788b8-ba88-4684-8e65-86a82b5ab378}</UniqueIdentifier>
+      <UniqueIdentifier>{f2332c1c-9c46-4c90-9192-842f17d4698d}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Game\Car">
-      <UniqueIdentifier>{d1dd32e5-e199-42f8-a006-068bdd809177}</UniqueIdentifier>
+      <UniqueIdentifier>{ccbd4660-9a2a-4998-a72b-b2d22a09a984}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Game\Config">
-      <UniqueIdentifier>{31c4e8d3-e841-4068-9087-bd53536de543}</UniqueIdentifier>
+      <UniqueIdentifier>{88362e43-edb6-493b-8749-9ce060e961d9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ヘッダー ファイル\Game\Debug">
+      <UniqueIdentifier>{23f2f74d-176f-467d-a4d8-6b55a0938ad6}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Game\Item">
-      <UniqueIdentifier>{ef3071cd-2872-4deb-b5ec-2ce9e3fd57b6}</UniqueIdentifier>
+      <UniqueIdentifier>{6e2bd043-e763-403f-9eaf-95d2b68576a6}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Game\Race">
-      <UniqueIdentifier>{c9f38855-7545-465a-a974-11a4ea09a9c6}</UniqueIdentifier>
+      <UniqueIdentifier>{e5d9aeaa-77de-40d4-a4ad-953854d3e9d7}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Game\RemoteCar">
-      <UniqueIdentifier>{a3acc936-d78b-4b05-b10b-667a6d7f5706}</UniqueIdentifier>
+      <UniqueIdentifier>{5e85a73d-42aa-48e6-a7f6-5946d75fe411}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Game\Replay">
-      <UniqueIdentifier>{51c00b61-8d3d-4d1d-9af6-968c0f20cc23}</UniqueIdentifier>
+      <UniqueIdentifier>{462ede4f-29cd-49da-83f7-b6accc33dacd}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Game\Scenes">
-      <UniqueIdentifier>{e3055a17-6416-47f6-8c96-27abc0952dc7}</UniqueIdentifier>
+      <UniqueIdentifier>{e99e9535-3caf-4f3f-a862-cce6a1fa96c7}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Game\Stage">
-      <UniqueIdentifier>{87aa4bde-02e0-4958-b012-5c12d95072f1}</UniqueIdentifier>
+      <UniqueIdentifier>{635d02eb-fc77-4f0e-aa6a-09dd7242ad45}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Game\UI">
-      <UniqueIdentifier>{1d219282-5e92-4325-875e-3c4624881dff}</UniqueIdentifier>
+      <UniqueIdentifier>{9d881510-256c-4286-9370-68d1ea5ce71f}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Network">
-      <UniqueIdentifier>{bf102d2a-caa3-4670-8c12-fd7fd47f7397}</UniqueIdentifier>
+      <UniqueIdentifier>{23830537-d919-4d55-8474-bbec80937223}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Network\Diagnostics">
-      <UniqueIdentifier>{56b9d5ac-e264-4b1e-a9b2-85f033ef53be}</UniqueIdentifier>
+      <UniqueIdentifier>{56ec88b0-a3f0-47bf-9275-5761ea920e29}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Network\Session">
-      <UniqueIdentifier>{1ae87dca-9c48-4364-9b04-50e407657f41}</UniqueIdentifier>
+      <UniqueIdentifier>{b1b15b4f-ce89-4576-9e58-9d7299375164}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Network\Sync">
-      <UniqueIdentifier>{7c537e01-3ea6-4ed3-9ce6-6525776e6907}</UniqueIdentifier>
+      <UniqueIdentifier>{40dc0b3e-2f9d-467f-ac5e-0ad6b6082e58}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Network\Transport">
-      <UniqueIdentifier>{e42be6fe-43a6-449c-9f96-fb82cd4c0ccd}</UniqueIdentifier>
+      <UniqueIdentifier>{a8f74bad-f184-4da1-975c-8eccb49f3f22}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Shared">
-      <UniqueIdentifier>{d7a84aeb-3c83-4cf4-b487-d8372a8f5189}</UniqueIdentifier>
+      <UniqueIdentifier>{91d2dcff-acbd-41e9-bc77-3a228bef9fe5}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\Tools">
-      <UniqueIdentifier>{530251cb-ff9b-4282-befe-c80dbbe791d0}</UniqueIdentifier>
+      <UniqueIdentifier>{74edbdf0-d8be-495d-9e4e-c8dae50bd3b7}</UniqueIdentifier>
     </Filter>
     <Filter Include="リソース ファイル">
-      <UniqueIdentifier>{c31ec3bd-c3e2-411f-8ca6-ca15171a3598}</UniqueIdentifier>
+      <UniqueIdentifier>{d7048a5f-4e0b-4737-871a-2fe897bc66dc}</UniqueIdentifier>
       <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms;hlsl;hlsli</Extensions>
     </Filter>
     <Filter Include="リソース ファイル\Shader">
-      <UniqueIdentifier>{b5ce0ffc-962f-417c-8d51-dc86ccc53d43}</UniqueIdentifier>
+      <UniqueIdentifier>{c4b97fa8-8e63-4bee-aec3-66029dc1705d}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -284,6 +293,12 @@
     </ClCompile>
     <ClCompile Include="Engine\Core\TimeManager.cpp">
       <Filter>ソース ファイル\Engine\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Debug\EditorPanels.cpp">
+      <Filter>ソース ファイル\Engine\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Debug\LogConsole.cpp">
+      <Filter>ソース ファイル\Engine\Debug</Filter>
     </ClCompile>
     <ClCompile Include="Engine\Graphics\Camera\CameraComponent.cpp">
       <Filter>ソース ファイル\Engine\Graphics\Camera</Filter>
@@ -582,13 +597,7 @@
     <ClCompile Include="Tools\EditorCamera.cpp">
       <Filter>ソース ファイル\Tools</Filter>
     </ClCompile>
-    <ClCompile Include="Tools\EditorPanels.cpp">
-      <Filter>ソース ファイル\Tools</Filter>
-    </ClCompile>
     <ClCompile Include="Tools\GameSceneUIEditor.cpp">
-      <Filter>ソース ファイル\Tools</Filter>
-    </ClCompile>
-    <ClCompile Include="Tools\LogConsole.cpp">
       <Filter>ソース ファイル\Tools</Filter>
     </ClCompile>
     <ClCompile Include="Tools\NetworkMonitorPanel.cpp">
@@ -641,6 +650,9 @@
     <ClInclude Include="App\Application.h">
       <Filter>ヘッダー ファイル\App</Filter>
     </ClInclude>
+    <ClInclude Include="Domain\Car\CarInputState.h">
+      <Filter>ヘッダー ファイル\Domain\Car</Filter>
+    </ClInclude>
     <ClInclude Include="Domain\Car\CarPhysics.h">
       <Filter>ヘッダー ファイル\Domain\Car</Filter>
     </ClInclude>
@@ -651,6 +663,9 @@
       <Filter>ヘッダー ファイル\Domain\Car</Filter>
     </ClInclude>
     <ClInclude Include="Domain\Item\ItemOutcome.h">
+      <Filter>ヘッダー ファイル\Domain\Item</Filter>
+    </ClInclude>
+    <ClInclude Include="Domain\Item\OilEvents.h">
       <Filter>ヘッダー ファイル\Domain\Item</Filter>
     </ClInclude>
     <ClInclude Include="Domain\Race\RaceResult.h">
@@ -673,6 +688,12 @@
     </ClInclude>
     <ClInclude Include="Engine\Core\TimeManager.h">
       <Filter>ヘッダー ファイル\Engine\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Debug\EditorPanels.h">
+      <Filter>ヘッダー ファイル\Engine\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Debug\LogConsole.h">
+      <Filter>ヘッダー ファイル\Engine\Debug</Filter>
     </ClInclude>
     <ClInclude Include="Engine\Graphics\Camera\CameraComponent.h">
       <Filter>ヘッダー ファイル\Engine\Graphics\Camera</Filter>
@@ -808,6 +829,9 @@
     </ClInclude>
     <ClInclude Include="Game\Config\GameConfig.h">
       <Filter>ヘッダー ファイル\Game\Config</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Debug\RaceDebugOverlay.h">
+      <Filter>ヘッダー ファイル\Game\Debug</Filter>
     </ClInclude>
     <ClInclude Include="Game\Item\ItemBoxField.h">
       <Filter>ヘッダー ファイル\Game\Item</Filter>
@@ -1031,13 +1055,7 @@
     <ClInclude Include="Tools\EditorCamera.h">
       <Filter>ヘッダー ファイル\Tools</Filter>
     </ClInclude>
-    <ClInclude Include="Tools\EditorPanels.h">
-      <Filter>ヘッダー ファイル\Tools</Filter>
-    </ClInclude>
     <ClInclude Include="Tools\GameSceneUIEditor.h">
-      <Filter>ヘッダー ファイル\Tools</Filter>
-    </ClInclude>
-    <ClInclude Include="Tools\LogConsole.h">
       <Filter>ヘッダー ファイル\Tools</Filter>
     </ClInclude>
     <ClInclude Include="Tools\NetworkMonitorPanel.h">

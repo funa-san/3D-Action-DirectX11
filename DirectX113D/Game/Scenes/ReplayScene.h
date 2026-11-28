@@ -17,7 +17,7 @@
 #include "Game/Replay/ReplayData.h"
 #include "Game/Replay/ReplayCarDrive.h"
 #include "Game/Replay/InspectionCamera.h"
-#include "Tools/EditorPanels.h"
+#include "Engine/Debug/EditorPanels.h"
 #include "Game/Replay/ReplayClock.h"
 #include "Game/Replay/ReplayCarStreams.h"
 #include "Game/Replay/ReplayItemView.h"

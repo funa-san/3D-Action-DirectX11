@@ -1,22 +1,10 @@
 ﻿#pragma once
+#include "Domain/Car/CarInputState.h" // 操作の型（物理・通信と共有）
 #include "Engine/Utility/TransformData.h"
 #include <DirectXMath.h>
 #include <functional>
 
 class IInputDevice;
-
-/**
- * @struct CarInputState
- * @brief 車体（CarController）に渡す操作命令の構造体
- */
-struct CarInputState
-{
-    float accel = 0.0f;      // アクセル量（1.0で前進、-1.0で後退）
-    float turn = 0.0f;       // ハンドル操作量（-1.0で右、1.0で左）
-    bool handbrake = false;  // サイドブレーキのON/OFF
-    bool boost = false;      // ダッシュ中か（アイテムを使った時。操作と同じように送り、受け手も同じ式で予想する）
-    bool spin = false;       // オイルでスピン中か（ほかの操作は効かない。ダッシュと同じく送り、受け手も同じ式で回す）
-};
 
 /**
  * @class ICarInput

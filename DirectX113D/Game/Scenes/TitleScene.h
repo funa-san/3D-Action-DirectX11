@@ -5,7 +5,7 @@
 #include "Engine/Utility/TransformData.h"
 #include "Game/Stage/StageManager.h"
 #include "Engine/Graphics/Sprite/Sprite2D.h"
-#include "Tools/EditorPanels.h"
+#include "Engine/Debug/EditorPanels.h"
 
 #include <vector>
 #include <memory>

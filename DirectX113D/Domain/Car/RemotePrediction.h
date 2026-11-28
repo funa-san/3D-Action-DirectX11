@@ -5,7 +5,7 @@
  */
 #pragma once
 #include <cstdint>
-#include "Game/Car/ICarInput.h"
+#include "Domain/Car/CarInputState.h"
 #include "Domain/Car/CarPhysics.h"
 
 /// @brief 位置・速度・向きと、その時の操作をまとめた動き

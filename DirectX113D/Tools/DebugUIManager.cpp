@@ -11,31 +11,22 @@
 #include "Game/UI/GameSceneUI.h"
 #include "Engine/Graphics/Effect/ParticleSystem.h"
 #include "Engine/Graphics/GraphicsConfig.h"
-#include "Tools/LogConsole.h"
+#include "Engine/Debug/LogConsole.h"
 #include "Game/Bot/LocalBotManager.h"
 
 #include <imgui.h>
 
-void DebugUIManager::Init(
-    ID3D11Device* device,
-    CarController* carController,
-    CameraComponent* cameraComp,
-    TransformData* allOffset,
-    std::map<std::string, TransformData>* objectTransforms,
-    const std::string& savePath,
-    MultiplayerManager* multiplayerManager,
-    RemoteCarManager* remoteCars,
-    GameSceneUI* gameUI)
+DebugUIManager::DebugUIManager(const RaceDebugTargets& targets)
+    : m_pDevice(targets.device)
+    , m_carController(targets.carController)
+    , m_cameraComp(targets.camera)
+    , m_pAllOffset(targets.allOffset)
+    , m_pObjectTransforms(targets.objectTransforms)
+    , m_savePath(targets.savePath)
+    , m_multiplayerManager(targets.networkDevTools)
+    , m_remoteCars(targets.remoteCars)
+    , m_gameUI(targets.gameUI)
 {
-    m_pDevice = device;
-    m_carController = carController;
-    m_cameraComp = cameraComp;
-    m_pAllOffset = allOffset;
-    m_pObjectTransforms = objectTransforms;
-    m_savePath = savePath;
-    m_multiplayerManager = multiplayerManager;
-    m_remoteCars = remoteCars;
-    m_gameUI = gameUI;
 }
 
 static void DrawInspectorVec3(const char* label, float* values, float resetValue = 0.0f, float speed = 0.1f)
@@ -75,7 +66,7 @@ static void DrawInspectorFloat(const char* label, float* value, float min = 0.0f
     ImGui::PopID();
 }
 
-bool DebugUIManager::Draw()
+void DebugUIManager::Draw()
 {
     // 右側に固定したパネル（幅は左端のドラッグで変えられ、タイトル・ロビーと同じ幅を使う）
     m_editorPanels.BeginInspector("Inspector");
@@ -207,10 +198,7 @@ bool DebugUIManager::Draw()
     if (changeToStageEditor && m_pDevice)
     {
         SceneManager::Instance().ChangeScene(std::make_unique<StageEditorScene>(), m_pDevice);
-        return true;
     }
-
-    return false;
 }
 
 void DebugUIManager::DrawBottomPanelContents()

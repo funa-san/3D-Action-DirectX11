@@ -1,4 +1,4 @@
-#include "Tools/LogConsole.h"
+#include "Engine/Debug/LogConsole.h"
 
 #include <iostream>
 

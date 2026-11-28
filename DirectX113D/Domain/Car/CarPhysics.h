@@ -1,6 +1,6 @@
 #pragma once
 #include "Engine/Utility/TransformData.h"
-#include "Game/Car/ICarInput.h"
+#include "Domain/Car/CarInputState.h"
 
 #include <DirectXMath.h>
 #include <cmath>
