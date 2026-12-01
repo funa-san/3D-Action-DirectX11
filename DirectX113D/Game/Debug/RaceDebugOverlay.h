@@ -9,6 +9,7 @@
  * シーンはお互いを直接 new して切り替えるので、コンストラクタで渡す代わりに、作る関数をここに1つだけ置く
  */
 #pragma once
+#include "Game/Debug/DevOverlay.h"
 #include "Engine/Utility/TransformData.h"
 
 #include <d3d11.h>
@@ -37,42 +38,18 @@ struct RaceDebugTargets
     GameSceneUI* gameUI = nullptr;                                   ///< ゲーム中の UI（配置の調整に使う）
 };
 
-/// @brief レース中の開発用画面
-class IRaceDebugOverlay
-{
-public:
-    virtual ~IRaceDebugOverlay() = default;
-
-    /// @brief 画面を描く（ImGui のフレームの中で呼ぶ）
-    virtual void Draw() = 0;
-
-    /// @brief 右側のパネルの今の幅（ゲーム画面はその左側に収める。まだ描いていなければ 0）
-    virtual float GetPanelWidth() const = 0;
-};
+/// @brief レース中の開発用画面（タイトル・ロビー・リプレイと同じ窓口）
+using IRaceDebugOverlay = IDevOverlay;
 
 namespace RaceDebugOverlay
 {
-    /// @brief 開発用の画面を作る関数
-    using Factory = std::function<std::unique_ptr<IRaceDebugOverlay>(const RaceDebugTargets&)>;
-
-    /// @brief 登録された作る関数の置き場所（中身は1つだけ）
-    inline Factory& FactorySlot()
-    {
-        static Factory factory;
-        return factory;
-    }
-
     /// @brief 作る関数を登録する（Application が起動時に1回呼ぶ）
-    inline void SetFactory(Factory factory) { FactorySlot() = std::move(factory); }
+    inline void SetFactory(DevOverlayFactory<RaceDebugTargets>::Factory factory) { DevOverlayFactory<RaceDebugTargets>::Set(std::move(factory)); }
 
     /**
      * @brief 開発用の画面を作る
      * @param targets 画面が見るもの
      * @return 作った画面（作る関数が登録されていなければ nullptr。その時は何も出さない）
      */
-    inline std::unique_ptr<IRaceDebugOverlay> Create(const RaceDebugTargets& targets)
-    {
-        const Factory& factory = FactorySlot();
-        return factory ? factory(targets) : nullptr;
-    }
+    inline std::unique_ptr<IRaceDebugOverlay> Create(const RaceDebugTargets& targets) { return DevOverlayFactory<RaceDebugTargets>::Create(targets); }
 }

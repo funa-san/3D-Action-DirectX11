@@ -14,9 +14,7 @@
 #include "Engine/Input/IInputDevice.h"
 #include "Engine/Audio/ISoundPlayer.h"
 
-#include <imgui.h>
 #include <algorithm>
-#include <cstdio>
 #include <utility>
 
 ReplayScene::ReplayScene(ReplayData data)
@@ -46,6 +44,21 @@ void ReplayScene::Init(ID3D11Device* device)
     {
         pp->SetSpeed(0.0f);
     }
+
+    // 開発用の画面（再生の操作・カメラ・予想・悪い回線・アイテム・ずれの確認。中身は Tools/ReplayDevPanel）
+    // 開発ツールを入れないビルドでは作られないので、キーとパッドの操作だけで見る
+    ReplayDebugTargets debugTargets;
+    debugTargets.clock = &m_clock;
+    debugTargets.carStreams = &m_carStreams;
+    debugTargets.inspectionCamera = &m_inspectionCamera;
+    debugTargets.items = &m_items;
+    debugTargets.gapMonitor = &m_gapMonitor;
+    debugTargets.cameraIndex = &m_cameraIndex;
+    debugTargets.seekTo = [this](int32_t targetMs) { SeekTo(targetMs); };
+    debugTargets.togglePause = [this] { TogglePause(); };
+    debugTargets.exitReplay = [this] { ExitReplay(); };
+    debugTargets.measureGap = [this] { return MeasureCarGap(); };
+    m_devOverlay = ReplayDebugOverlay::Create(debugTargets);
 }
 
 // --------------------------------------------------------
@@ -111,7 +124,10 @@ void ReplayScene::Update()
 
     // 操作を先に受け付ける（画面の幅もここで決まり、このフレームのゲーム画面の置き場所に使われる）
     HandleInput();
-    DrawEditorPanels();
+    if (m_devOverlay)
+    {
+        m_devOverlay->Draw();
+    }
 
     m_clock.Advance(dt);
     m_carStreams.Receive(GetNowMs());
@@ -346,149 +362,4 @@ void ReplayScene::Draw(ID3D11DeviceContext* context)
 
     // 比べる用：補間で描いた他車と、相手の画面に映っていた自車（どちらも半透明なので最後に描く）
     m_carStreams.DrawComparisons(context, m_view, m_proj);
-}
-
-// --------------------------------------------------------
-// 画面（タイトル・レースと同じ並び）
-// --------------------------------------------------------
-void ReplayScene::DrawEditorPanels()
-{
-    m_editorPanels.BeginInspector("リプレイ");
-
-    // 再生の操作は、タブを切り替えても常に見えるように上に置く
-    DrawPlaybackControls();
-    ImGui::Separator();
-
-    // 下にボタンの場所を空けて、残りをタブに使う（高さを負にすると「下から◯ピクセル空ける」意味）
-    const float footerHeight = ImGui::GetFrameHeightWithSpacing() * 2.0f + 12.0f;
-    ImGui::BeginChild("ReplayBody", ImVec2(0.0f, -footerHeight));
-
-    // 折り返しはウィンドウごとの設定なので、子ウィンドウの中でももう一度決める
-    ImGui::PushTextWrapPos(0.0f);
-    if (ImGui::BeginTabBar("ReplayTabs"))
-    {
-        if (ImGui::BeginTabItem("カメラ###ReplayCamera"))
-        {
-            DrawCameraTab();
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem("予想###ReplayPrediction"))
-        {
-            m_carStreams.DrawPredictionGUI();
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem("悪い回線###ReplayImpairment"))
-        {
-            m_carStreams.DrawNetworkGUI();
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem("アイテム###ReplayItems"))
-        {
-            DrawItemTab();
-            ImGui::EndTabItem();
-        }
-        ImGui::EndTabBar();
-    }
-    ImGui::PopTextWrapPos();
-    ImGui::EndChild();
-
-    // ---- 下に固定 ----
-    ImGui::Separator();
-    ImGui::TextDisabled("Space/A 再生　←→ 5秒　↑↓ 速さ　Tab/X 見る車　C/Y カメラ　Enter/B 戻る");
-    const bool isExitRequested = ImGui::Button("ロビーへ戻る", ImVec2(-1.0f, 26.0f));
-
-    m_editorPanels.EndInspector();
-
-    // パネルの幅が決まったので、ゲーム画面の下にずれのモニターを置く
-    m_editorPanels.DrawBottomPanel("ずれの確認", [this] { m_gapMonitor.Draw(MeasureCarGap()); }); 
-
-    // シーンの切り替えはパネルを閉じてから行う
-    if (isExitRequested)
-    {
-        ExitReplay();
-    }
-}
-
-void ReplayScene::DrawPlaybackControls()
-{
-    const float nowSec = static_cast<float>(GetNowMs()) / 1000.0f;
-    const float startSec = static_cast<float>(m_clock.GetStartMs()) / 1000.0f;
-    const float endSec = static_cast<float>(m_clock.GetEndMs()) / 1000.0f;
-    ImGui::Text("%s　%.1f 秒 ／ %.1f 秒（GO から）", m_clock.IsPaused() ? "一時停止" : "再生中", nowSec, endSec);
-
-    float seekSec = nowSec;
-    ImGui::PushItemWidth(-1.0f);
-    if (ImGui::SliderFloat("##Seek", &seekSec, startSec, endSec, "%.1f 秒"))
-    {
-        SeekTo(static_cast<int32_t>(seekSec * 1000.0f));
-    }
-    ImGui::PopItemWidth();
-
-    if (ImGui::Button(m_clock.IsPaused() ? "再生" : "一時停止"))
-    {
-        TogglePause();
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("最初から"))
-    {
-        SeekTo(m_clock.GetStartMs());
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("-5秒")) SeekTo(GetNowMs() - SEEK_STEP_MS);
-    ImGui::SameLine();
-    if (ImGui::Button("+5秒")) SeekTo(GetNowMs() + SEEK_STEP_MS);
-
-    ImGui::TextUnformatted("速さ");
-    for (int i = 0; i < ReplayClock::SPEED_COUNT; ++i)
-    {
-        ImGui::SameLine();
-        char label[16];
-        snprintf(label, sizeof(label), "%.2gx##Speed", ReplayClock::SPEEDS[i]);
-        if (ImGui::RadioButton(label, m_clock.GetSpeedIndex() == i)) m_clock.SetSpeedIndex(i);
-    }
-
-    if (m_carStreams.IsCarParamsMismatch())
-    {
-        ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.0f, 1.0f), "記録した時と車の性能が違います（物理の予想が記録した時と変わります）");
-    }
-}
-
-void ReplayScene::DrawCameraTab()
-{
-    // ---- 見る車 ----
-    ImGui::SeparatorText("見る車");
-    if (ImGui::RadioButton("自車##Watch", m_cameraIndex == 0)) m_cameraIndex = 0;
-    const std::vector<uint8_t>& remoteIds = m_carStreams.GetCarIds();
-    for (int i = 0; i < static_cast<int>(remoteIds.size()); ++i)
-    {
-        ImGui::SameLine();
-        char label[32];
-        snprintf(label, sizeof(label), "ID %d##Watch", static_cast<int>(remoteIds[i]));
-        if (ImGui::RadioButton(label, m_cameraIndex == i + 1)) m_cameraIndex = i + 1;
-    }
-    if (remoteIds.empty())
-    {
-        ImGui::TextDisabled("この記録には他車がいません（ソロのレース）");
-    }
-    else
-    {
-        ImGui::TextDisabled("自車：本当の位置と、相手の画面に映っていた位置のずれ ／ 他車：届いた位置と、予想した位置のずれ");
-    }
-
-    // ---- カメラの置き方 ----
-    ImGui::SeparatorText("カメラの置き方");
-    m_inspectionCamera.DrawGUI();
-
-    // ---- 表示（どの車を描くかと、補間の余裕） ----
-    m_carStreams.DrawDisplayGUI();
-}
-
-void ReplayScene::DrawItemTab()
-{
-    // 「見る」を押されたら、その場面の少し前から一番遅い速さで再生する
-    if (const std::optional<int32_t> jumpMs = m_items.DrawGUI(GetNowMs()))
-    {
-        SeekTo(*jumpMs);
-        m_clock.PlayAtSlowest();
-    }
 }

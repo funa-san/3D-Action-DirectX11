@@ -15,6 +15,9 @@
 #include "Engine/Input/Input.h"
 #include "Engine/Debug/LogConsole.h"
 #include "Tools/DebugUIManager.h"
+#include "Tools/TitleDevPanel.h"
+#include "Tools/LobbyDevPanel.h"
+#include "Tools/ReplayDevPanel.h"
 #include "Engine/Utility/StringUtility.h"
 
 #include <timeapi.h>
@@ -382,6 +385,20 @@ bool Application::Init(HINSTANCE hInst)
     RaceDebugOverlay::SetFactory([](const RaceDebugTargets& targets) -> std::unique_ptr<IRaceDebugOverlay>
     {
         return std::make_unique<DebugUIManager>(targets);
+    });
+
+    // タイトル・ロビー・リプレイも同じ形（ゲームの層は窓口と、渡すものの型だけを知る）
+    TitleDebugOverlay::Set([](const TitleDebugTargets& targets) -> std::unique_ptr<IDevOverlay>
+    {
+        return std::make_unique<TitleDevPanel>(targets);
+    });
+    LobbyDebugOverlay::Set([](const LobbyDebugTargets& targets) -> std::unique_ptr<IDevOverlay>
+    {
+        return std::make_unique<LobbyDevPanel>(targets);
+    });
+    ReplayDebugOverlay::Set([](const ReplayDebugTargets& targets) -> std::unique_ptr<IDevOverlay>
+    {
+        return std::make_unique<ReplayDevPanel>(targets);
     });
 #endif
 

@@ -11,12 +11,9 @@
 #include "Engine/Audio/ISoundPlayer.h"
 #include "Engine/Core/TimeManager.h"
 #include "Engine/Graphics/LightingManager.h"
-#include "Engine/Graphics/Effect/PostProcess.h"
-#include "Engine/Graphics/GraphicsConfig.h"
 #include "Engine/Utility/JsonRead.h"
 
 #include <algorithm>
-#include <imgui.h>
 #include <fstream>
 #include <iomanip>
 #include <nlohmann/json.hpp>
@@ -71,6 +68,16 @@ void TitleScene::Init(ID3D11Device* device)
 
     // JSONを読み込み
     LoadConfig();
+
+    // 開発用の画面に、動かしてよいものを渡す（保存は private なので、ここで包んで渡す）
+    TitleDebugTargets debugTargets;
+    debugTargets.camera = m_cameraComp;
+    debugTargets.logoPos = &m_logoPos;
+    debugTargets.logoScale = &m_logoScale;
+    debugTargets.buttonPos = &m_buttonPos;
+    debugTargets.buttonScale = &m_buttonScale;
+    debugTargets.saveLayout = [this] { SaveConfig(); };
+    m_devOverlay = TitleDebugOverlay::Create(debugTargets);
 
     // タイトルBGMが鳴っていなければ再生
     if (!SoundPlayer().IsPlaying(SOUND_LABEL::TitleBGM))
@@ -158,66 +165,12 @@ void TitleScene::Update()
         m_pressButton->SetColor(1.0f, 1.0f, 1.0f, 0.3f + (alpha * 0.7f));
     }
 
-    // ImGuiでのパラメータ調整（右側に固定したパネルに出し、ゲーム画面の下にコンソールを置く）
-#if defined(_DEBUG) || defined(DRIFT_DEV_TOOLS)
-    m_editorPanels.BeginInspector("タイトル画面の設定");
-
-    if (ImGui::CollapsingHeader("ライティング", ImGuiTreeNodeFlags_DefaultOpen))
+    // 開発用の画面（右側の設定パネルと、ゲーム画面の下のコンソール。中身は Tools/TitleDevPanel）
+    // 開発ツールを入れないビルドでは作られないので、何も出さない
+    if (m_devOverlay)
     {
-        LightingManager::Instance().DrawDebugGUI();
+        m_devOverlay->Draw();
     }
-
-    if (ImGui::CollapsingHeader("ポストプロセス", ImGuiTreeNodeFlags_DefaultOpen))
-    {
-        if (auto* pp = PostProcessAccess::Get())
-        {
-            pp->DrawDebugGUI();
-        }
-    }
-
-    // ライティングとポストプロセスは graphics.json にまとめて保存する
-    if (ImGui::Button("グラフィックの設定をJSONに保存", ImVec2(-1, 30)))
-    {
-        GraphicsConfig::Save("Asset/Config/graphics.json");
-    }
-
-    // 名前が切れないよう、スライダーは幅の55%にして残りを名前に使う
-    // 同じ名前は ## の後ろで区別する（画面には ## より前だけが出る）
-    ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.55f);
-
-    if (ImGui::CollapsingHeader("カメラ", ImGuiTreeNodeFlags_DefaultOpen))
-    {
-        DirectX::XMFLOAT3& eye = m_cameraComp->GetEye();
-        DirectX::XMFLOAT3& target = m_cameraComp->GetTarget();
-        ImGui::DragFloat3("視点##TitleCamera", &eye.x, 1.0f);
-        ImGui::DragFloat3("注視点##TitleCamera", &target.x, 1.0f);
-    }
-
-    if (ImGui::CollapsingHeader("ロゴ", ImGuiTreeNodeFlags_DefaultOpen))
-    {
-        ImGui::DragFloat2("位置 (X, Y)##Logo", &m_logoPos.x, 1.0f);
-        ImGui::DragFloat2("拡大率##Logo", &m_logoScale.x, 0.01f);
-    }
-
-    if (ImGui::CollapsingHeader("「PRESS A BUTTON」の表示", ImGuiTreeNodeFlags_DefaultOpen))
-    {
-        ImGui::DragFloat2("位置 (X, Y)##PressButton", &m_buttonPos.x, 1.0f);
-        ImGui::DragFloat2("拡大率##PressButton", &m_buttonScale.x, 0.01f);
-    }
-
-    ImGui::PopItemWidth();
-
-    ImGui::Separator();
-
-    // カメラとロゴの配置は title_config.json に保存する
-    if (ImGui::Button("タイトル画面の配置をJSONに保存", ImVec2(-1, 30)))
-    {
-        SaveConfig();
-    }
-
-    m_editorPanels.EndInspector();
-    m_editorPanels.DrawConsole();
-#endif
 
     // 現在のUI変数をスプライトに適用する
     if (m_titleLogo)

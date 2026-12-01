@@ -1,6 +1,5 @@
 #pragma once
 #include "Engine/Graphics/Sprite/Sprite2D.h"
-#include "Engine/Debug/EditorPanels.h"
 #include "Game/UI/UI2Text.h"
 #include "Network/Session/ILobbyNetwork.h"
 
@@ -15,6 +14,51 @@
 // 循環参照を防ぐための前方宣言
 enum class LobbyState;
 class ISoundPlayer;
+
+/**
+ * @brief ロビーの UI の配置（lobby_config.json に保存する値）
+ * @details 開発用の画面（Tools/LobbyDevPanel）が動かすので、まとめて外に出している
+ */
+struct LobbyUILayout
+{
+    DirectX::XMFLOAT2 soloTargetPos = { 640.0f, 300.0f };  ///< ソロのボタンの止まる位置
+    DirectX::XMFLOAT2 soloScale = { 0.5f, 0.5f };          ///< ソロのボタンの拡大率
+
+    DirectX::XMFLOAT2 multiTargetPos = { 640.0f, 450.0f }; ///< マルチのボタンの止まる位置
+    DirectX::XMFLOAT2 multiScale = { 0.5f, 0.5f };         ///< マルチのボタンの拡大率
+
+    /// 1P〜4P の帯の止まる位置
+    std::array<DirectX::XMFLOAT2, 4> playerBarTargetPos = { {
+        {640.0f, 150.0f},
+        {640.0f, 300.0f},
+        {640.0f, 450.0f},
+        {640.0f, 600.0f}
+    } };
+    DirectX::XMFLOAT2 playerBarScale = { 0.8f, 0.8f };     ///< 帯の拡大率（全員）
+
+    /// 「待機中」の位置のずれと拡大率（1P〜4P）
+    std::array<DirectX::XMFLOAT2, 4> waitTextOffset = { {
+        {250.0f, 0.0f}, {250.0f, 0.0f}, {250.0f, 0.0f}, {250.0f, 0.0f}
+    } };
+    std::array<float, 4> waitTextScale = { 0.8f, 0.8f, 0.8f, 0.8f };
+
+    /// 「準備完了」の位置のずれと拡大率（1P〜4P）
+    std::array<DirectX::XMFLOAT2, 4> readyTextOffset = { {
+        {250.0f, 0.0f}, {250.0f, 0.0f}, {250.0f, 0.0f}, {250.0f, 0.0f}
+    } };
+    std::array<float, 4> readyTextScale = { 0.8f, 0.8f, 0.8f, 0.8f };
+
+    DirectX::XMFLOAT2 startPromptPos = { 640.0f, 600.0f }; ///< スタートの案内（ホスト）の位置
+    DirectX::XMFLOAT2 startPromptScale = { 1.0f, 1.0f };   ///< スタートの案内（ホスト）の拡大率
+
+    DirectX::XMFLOAT2 hintPos = { 40.0f, 455.0f }; ///< 操作の案内の左上
+    float hintScale = 0.5f;                        ///< 操作の案内の大きさ
+    float nameOffsetX = 96.0f;                     ///< 名前の位置（帯の左端から）
+    float pingOffsetX = 300.0f;                    ///< 往復の時間の位置（帯の左端から）
+    float rowTextScale = 0.5f;                     ///< 帯の中の文字の大きさ（bot の回線の説明はこの 0.7 倍）
+
+    float uiLerpSpeed = 0.05f; ///< アニメーションの補間速度
+};
 
 /**
  * @class LobbyUIManager
@@ -44,37 +88,8 @@ private:
     // 1P〜4Pのバーのアニメーション用現在座標
     std::array<DirectX::XMFLOAT2, 4> m_playerBarCurrentPos;
 
-    DirectX::XMFLOAT2 m_soloTargetPos = { 640.0f, 300.0f };
-    DirectX::XMFLOAT2 m_soloScale = { 0.5f, 0.5f };
-
-    DirectX::XMFLOAT2 m_multiTargetPos = { 640.0f, 450.0f };
-    DirectX::XMFLOAT2 m_multiScale = { 0.5f, 0.5f };
-
-    // 1P〜4PのバーのImGui調整用目標座標
-    std::array<DirectX::XMFLOAT2, 4> m_playerBarTargetPos = { {
-        {640.0f, 150.0f},
-        {640.0f, 300.0f},
-        {640.0f, 450.0f},
-        {640.0f, 600.0f}
-    } };
-    DirectX::XMFLOAT2 m_playerBarScale = { 0.8f, 0.8f };
-
-    // 準備中のオフセットとスケール (1P〜4P)
-    std::array<DirectX::XMFLOAT2, 4> m_waitTextOffset = { {
-        {250.0f, 0.0f}, {250.0f, 0.0f}, {250.0f, 0.0f}, {250.0f, 0.0f}
-    } };
-    std::array<float, 4> m_waitTextScale = { 0.8f, 0.8f, 0.8f, 0.8f };
-
-    // 準備完了のオフセットとスケール (1P〜4P)
-    std::array<DirectX::XMFLOAT2, 4> m_readyTextOffset = { {
-        {250.0f, 0.0f}, {250.0f, 0.0f}, {250.0f, 0.0f}, {250.0f, 0.0f}
-    } };
-    std::array<float, 4> m_readyTextScale = { 0.8f, 0.8f, 0.8f, 0.8f };
-
     // ゲームスタート案内UI
     std::unique_ptr<Sprite2D> m_startPromptUI; // LTRT.png
-    DirectX::XMFLOAT2 m_startPromptPos = { 640.0f, 600.0f };
-    DirectX::XMFLOAT2 m_startPromptScale = { 1.0f, 1.0f };
 
     // 部屋の名前・名前・往復の時間・操作の案内（UI2。ことばと数字は画像から切り出して並べる）
     UI2Text m_text;
@@ -82,13 +97,6 @@ private:
     std::unique_ptr<Sprite2D> m_segSprite;   ///< 選んでいる行の左の赤い線（板の斜めの辺に沿う）
     DirectX::XMFLOAT2 m_roomListPos = { 400.0f, 150.0f }; ///< 部屋の一覧の左上（見出しの位置）
     float m_roomRowSpacing = 62.0f;                        ///< 部屋の一覧の行の間隔
-    DirectX::XMFLOAT2 m_hintPos = { 40.0f, 455.0f };   ///< 操作の案内の左上
-    float m_hintScale = 0.5f;                          ///< 操作の案内の大きさ
-    float m_nameOffsetX = 96.0f;                       ///< 名前の位置（帯の左端から）
-    float m_pingOffsetX = 300.0f;                      ///< 往復の時間の位置（帯の左端から）
-    float m_rowTextScale = 0.5f;                       ///< 帯の中の文字の大きさ（bot の回線の説明はこの 0.7 倍）
-
-    float m_uiLerpSpeed = 0.05f; ///< アニメーションの補間速度
 
     // 選択状態のアニメーション用倍率（1.0が基準）
     float m_soloAnimScale = 1.0f;
@@ -99,18 +107,12 @@ private:
 
     const std::string m_lobbyConfigPath = "Asset/Config/lobby_config.json"; ///< 設定ファイルの保存先
 
-
-    EditorPanels m_editorPanels; ///< 右側の設定パネルと、ゲーム画面の下のコンソール（デバッグビルドのみ）
+    LobbyUILayout m_layout; ///< UI の配置（lobby_config.json に保存する値）
 
     /**
      * @brief UIの座標やスケール設定をJSONファイルから読み込む
      */
     void LoadConfig();
-
-    /**
-     * @brief UIの座標やスケール設定をJSONファイルに保存する
-     */
-    void SaveConfig();
 
     /**
      * @brief 帯の中の名前と、往復の時間・bot の回線を描く
@@ -145,20 +147,16 @@ public:
      */
     void Draw(LobbyState state);
 
+    /// @brief UI の配置（開発用の画面が動かす。動かした値は次の Update から使われる）
+    LobbyUILayout& EditLayout() { return m_layout; }
+
     /**
-      * @brief デバッグ用およびプレイヤー案内のImGuiを描画する
-      * @param isModeSelected モードが選択済みか（マルチ待機中か）
-      * @param isHost 自分がホスト（部屋長）かどうか
-      * @param isMeReady 自分自身が準備完了しているか
-      * @param currentPlayers 部屋にいる現在の人数
-      * @param readyPlayers 準備完了している人数
-      * @param maxPlayers マッチングに必要な最大人数
-      */
-    void DrawImGui(bool isModeSelected, bool isHost, bool isMeReady, int currentPlayers, int readyPlayers, int maxPlayers);
+     * @brief UIの座標やスケール設定をJSONファイルに保存する
+     */
+    void SaveConfig();
 
-
-    /// @brief 右側の設定パネルが使っている幅（リリースビルドでは描かないので 0）
-    float GetEditorPanelWidth() const { return m_editorPanels.GetPanelWidth(); }
+    /// @brief 登場のアニメーションを最初からもう一度流す（配置を確かめる用）
+    void ReplayEntranceAnimation();
 
     /**
        * @brief ロゴが画面外へ退場するアニメーションが完了したかどうかを判定する

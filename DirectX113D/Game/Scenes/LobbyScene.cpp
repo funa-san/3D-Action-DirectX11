@@ -54,6 +54,13 @@ void LobbyScene::Init(ID3D11Device* device)
     m_uiManager = std::make_unique<LobbyUIManager>();
     m_uiManager->Init(device, LobbyNetwork(), SoundPlayer());
 
+    // 開発用の画面（ロビーの状態・bot・UI の配置。中身は Tools/LobbyDevPanel）
+    LobbyDebugTargets debugTargets;
+    debugTargets.ui = m_uiManager.get();
+    debugTargets.network = &LobbyNetwork();
+    debugTargets.isModeSelected = &m_isReady;
+    m_devOverlay = LobbyDebugOverlay::Create(debugTargets);
+
     // GameSceneから来た場合自分で生成する
     if (m_gameObjects.empty())
     {
@@ -121,17 +128,12 @@ void LobbyScene::Update()
     if (m_uiManager)
     {
         m_uiManager->Update(m_state, LobbyNetwork().GetReadyMemberCount(), m_cursorIndex);
+    }
 
-        // 右側の設定パネルはここで描く（パネルの幅で、このフレームのゲーム画面の大きさが決まるため）
-        ILobbyNetwork& net = LobbyNetwork();
-        m_uiManager->DrawImGui(
-            m_isReady,                               // モード選択が終わったか
-            net.IsHost(),                            // 自分がホストか
-            net.IsPlayerReady(net.GetMyClientId()),  // 自分が準備完了しているか
-            net.GetRoomMemberCount(),                // 部屋にいる合計人数
-            net.GetReadyMemberCount(),               // 準備完了している人数
-            net.GetTargetPlayerCount()               // 最大人数
-        );
+    // 右側の設定パネルはここで描く（パネルの幅で、このフレームのゲーム画面の大きさが決まるため）
+    if (m_devOverlay)
+    {
+        m_devOverlay->Draw();
     }
 
     // 待機中なら以降のロジックは処理しない

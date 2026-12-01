@@ -7,7 +7,7 @@
  * 本当の自車との差が、回線のせいで相手に見えていたずれそのもの。そのずれを測って出すのは ReplayGapMonitor に任せる。
  * 再生の時刻は ReplayClock が持つ（一時停止・スロー）。車の処理は時刻を外から受け取るので、巻き戻しはシーンが流し直して行う。
  * アイテムの箱と取り合いの出来事の一覧は ReplayItemView に任せる（記録から、その時刻の見え方を決める）。
- * 画面の並びはタイトル・レースと同じ（右に Inspector、ゲーム画面の下にパネル）。
+ * 画面の並びはタイトル・レースと同じ（右に Inspector、ゲーム画面の下にパネル）。中身は開発ツールの層（Tools/ReplayDevPanel）にある。
  */
 #pragma once
 #include "Engine/Scene/Scene.h"
@@ -17,7 +17,7 @@
 #include "Game/Replay/ReplayData.h"
 #include "Game/Replay/ReplayCarDrive.h"
 #include "Game/Replay/InspectionCamera.h"
-#include "Engine/Debug/EditorPanels.h"
+#include "Game/Debug/ReplayDebugOverlay.h"
 #include "Game/Replay/ReplayClock.h"
 #include "Game/Replay/ReplayCarStreams.h"
 #include "Game/Replay/ReplayItemView.h"
@@ -46,7 +46,7 @@ public:
     void Draw(ID3D11DeviceContext* context) override;
 
     /// @brief 右側の Inspector が使っている幅（ゲーム画面はその左側に収める）
-    float GetEditorPanelWidth() const override { return m_editorPanels.GetPanelWidth(); }
+    float GetEditorPanelWidth() const override { return m_devOverlay ? m_devOverlay->GetPanelWidth() : 0.0f; }
 
 private:
     static constexpr int32_t SEEK_STEP_MS = 5000;                  ///< ← → で飛ぶ時間
@@ -83,8 +83,8 @@ private:
     int m_cameraIndex = 0; ///< 0 なら自車、1 からは他車（ID の小さい順）
 
     // ---- 画面 ----
-    EditorPanels m_editorPanels;   ///< 右の Inspector と、ゲーム画面の下のパネル（タイトル・レースと同じ並び）
     ReplayGapMonitor m_gapMonitor; ///< 下のパネル：見ている車のずれ（数字とグラフ）
+    std::unique_ptr<IDevOverlay> m_devOverlay; ///< 開発用の画面（右の Inspector と下のパネル。上の部品を指すので最後に置き、先に消す）
 
     // ---- 初期化 ----
     void InitStage();  ///< 空とコースを読み込む
@@ -113,12 +113,6 @@ private:
 
     /// @brief 見ている車の、2つの位置のずれ（比べるものが無ければ nullopt）
     std::optional<ReplayGapMonitor::CarGap> MeasureCarGap() const;
-
-    // ---- 画面 ----
-    void DrawEditorPanels();     ///< 右の Inspector と下のパネルを描く
-    void DrawPlaybackControls(); ///< 再生の操作（Inspector の上に固定）
-    void DrawCameraTab();        ///< 見る車・カメラの置き方・表示
-    void DrawItemTab();          ///< アイテムの取り合いの出来事（「見る」を押されたら、その場面の少し前へ飛ぶ）
 
     int32_t GetNowMs() const { return m_clock.GetNowMs(); }
 

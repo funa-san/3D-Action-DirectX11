@@ -7,6 +7,7 @@
 #include "Engine/Utility/TransformData.h"
 #include "Engine/Graphics/Sprite/Sprite2D.h"
 #include "Game/UI/LobbyUIManager.h"
+#include "Game/Debug/LobbyDebugOverlay.h"
 #include "Engine/Input/MenuCursorInput.h"
 
 #include <memory>
@@ -45,6 +46,7 @@ private:
     LobbyState m_state = LobbyState::ModeSelect;
 
     std::unique_ptr<LobbyUIManager> m_uiManager; // UIの描画と設定を管理するマネージャー
+    std::unique_ptr<IDevOverlay> m_devOverlay;   ///< 開発用の画面（UI より後に作り先に消す。開発ツールを入れないビルドでは空）
 
     // 3D空間・モデル用
     std::vector<std::unique_ptr<GameObject>> m_gameObjects;
@@ -136,5 +138,5 @@ public:
     void DrawUI(ID3D11DeviceContext* context) override;
 
     /// @brief 右側の設定パネルが使っている幅（リリースビルドでは描かないので 0）
-    float GetEditorPanelWidth() const override { return m_uiManager ? m_uiManager->GetEditorPanelWidth() : 0.0f; }
+    float GetEditorPanelWidth() const override { return m_devOverlay ? m_devOverlay->GetPanelWidth() : 0.0f; }
 };

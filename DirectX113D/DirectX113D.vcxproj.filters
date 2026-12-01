@@ -597,6 +597,15 @@
     <ClCompile Include="Tools\DebugUIManager.cpp">
       <Filter>ソース ファイル\Tools</Filter>
     </ClCompile>
+    <ClCompile Include="Tools\TitleDevPanel.cpp">
+      <Filter>ソース ファイル\Tools</Filter>
+    </ClCompile>
+    <ClCompile Include="Tools\LobbyDevPanel.cpp">
+      <Filter>ソース ファイル\Tools</Filter>
+    </ClCompile>
+    <ClCompile Include="Tools\ReplayDevPanel.cpp">
+      <Filter>ソース ファイル\Tools</Filter>
+    </ClCompile>
     <ClCompile Include="Tools\EditorCamera.cpp">
       <Filter>ソース ファイル\Tools</Filter>
     </ClCompile>
@@ -839,6 +848,18 @@
     <ClInclude Include="Game\Debug\RaceDebugOverlay.h">
       <Filter>ヘッダー ファイル\Game\Debug</Filter>
     </ClInclude>
+    <ClInclude Include="Game\Debug\DevOverlay.h">
+      <Filter>ヘッダー ファイル\Game\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Debug\TitleDebugOverlay.h">
+      <Filter>ヘッダー ファイル\Game\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Debug\LobbyDebugOverlay.h">
+      <Filter>ヘッダー ファイル\Game\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Debug\ReplayDebugOverlay.h">
+      <Filter>ヘッダー ファイル\Game\Debug</Filter>
+    </ClInclude>
     <ClInclude Include="Game\Item\ItemBoxField.h">
       <Filter>ヘッダー ファイル\Game\Item</Filter>
     </ClInclude>
@@ -1056,6 +1077,15 @@
       <Filter>ヘッダー ファイル\Network\Transport</Filter>
     </ClInclude>
     <ClInclude Include="Tools\DebugUIManager.h">
+      <Filter>ヘッダー ファイル\Tools</Filter>
+    </ClInclude>
+    <ClInclude Include="Tools\TitleDevPanel.h">
+      <Filter>ヘッダー ファイル\Tools</Filter>
+    </ClInclude>
+    <ClInclude Include="Tools\LobbyDevPanel.h">
+      <Filter>ヘッダー ファイル\Tools</Filter>
+    </ClInclude>
+    <ClInclude Include="Tools\ReplayDevPanel.h">
       <Filter>ヘッダー ファイル\Tools</Filter>
     </ClInclude>
     <ClInclude Include="Tools\EditorCamera.h">
