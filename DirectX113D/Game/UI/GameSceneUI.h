@@ -74,23 +74,21 @@ public:
     void UpdateStandings(const std::array<StandingRow, 4>& rowsInOrder, int count, int localSlot);
 
     /**
-     * @brief 左下のアイテムの枠の中身を更新する（毎フレーム呼ぶ）
-     * @param isVisible 出すか（走っている間で、アイテムを使える時だけ）
-     * @param item 持ち物の様子
+     * @brief 左下のアイテムの枠と、その上のお知らせを更新する（毎フレーム呼ぶ）
+     * @param hud 出す中身（RaceItemController::GetHudState が決める。UI は描くだけ）
      */
-    void UpdateItem(bool isVisible, const ItemView& item) { m_item.SetItem(isVisible, item); }
-
-    /// @brief 「届いた順なら○P、触った時刻で○P の勝ち」を出す・消す（nullopt なら消す）
-    void UpdateItemNotice(const std::optional<ItemNoticeView>& notice) { m_item.SetItemNotice(notice); }
+    void UpdateItemHud(const ItemHudState& hud)
+    {
+        m_item.SetItem(hud.isVisible, hud.item);
+        m_item.SetItemNotice(hud.notice);
+        m_item.SetOilNotice(hud.oilNotice);
+    }
 
     /// @brief 1P〜4P の名前を更新する（リザルトの行に YOU / BOT 1 などを出す）
     void UpdatePlayerNames(const std::array<PlayerName, 4>& names) { m_result.SetPlayerNames(names); }
 
     /// @brief 先読みの見比べに出すもの（見比べ中でなければ何も描かない）
     void UpdateCompare(const PredictionCompareView& view) { m_compare.SetView(view); }
-
-    /// @brief オイルで滑った知らせ（出さない時は nullopt）
-    void UpdateOilNotice(const std::optional<OilNoticeView>& notice) { m_item.SetOilNotice(notice); }
 
     /**
      * @brief レース中の UI をまとめて描く

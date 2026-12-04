@@ -5,32 +5,10 @@
 #pragma once
 #include "Game/UI/HudPainter.h"
 #include "Game/UI/GameSceneUILayout.h"
-#include "Game/Item/ItemSlot.h"
+#include "Game/Item/ItemHudState.h" // 出す中身（ItemView など）はアイテムの側が決める
 
 #include <memory>
 #include <optional>
-
-/// @brief 左下のアイテムの枠に出すもの
-struct ItemView
-{
-    ItemSlotState state = ItemSlotState::Empty;
-    float pickupRate = 0.0f; ///< 取得中のゲージ（0〜1）
-    bool isBoosting = false; ///< ダッシュ中か
-    ItemKind kind = ItemKind::Dash; ///< 持っているアイテム（Holding の時に使う）
-};
-
-/// @brief 「スピン！」「○P がスピン！」
-struct OilNoticeView
-{
-    int victimSlot = 0; ///< 滑った人（何P。1始まり。0 なら自分）
-};
-
-/// @brief 「届いた順なら○P、触った時刻で○P の勝ち」
-struct ItemNoticeView
-{
-    int winnerSlot = 0;       ///< 取った人（何P。1始まり）
-    int firstArrivedSlot = 0; ///< 届いた順なら取っていた人（何P。1始まり）
-};
 
 class ItemHud
 {

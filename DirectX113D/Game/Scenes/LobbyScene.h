@@ -7,6 +7,7 @@
 #include "Engine/Utility/TransformData.h"
 #include "Engine/Graphics/Sprite/Sprite2D.h"
 #include "Game/UI/LobbyUIManager.h"
+#include "Game/UI/LobbyState.h"
 #include "Game/Debug/LobbyDebugOverlay.h"
 #include "Engine/Input/MenuCursorInput.h"
 
@@ -14,14 +15,6 @@
 #include <map>
 #include <string>
 #include <DirectXMath.h>
-
-enum class LobbyState
-{
-    ModeSelect,         // モード選択画面（ソロ/マルチロゴ表示中）
-    TransitionToMulti,  // マルチ選択直後（ロゴ退場アニメーション中）
-    RoomSelect,         // 部屋の一覧から入る部屋を選んでいる
-    WaitingForMatch     // 部屋の中でマッチング待機中（プレイヤーの帯を表示中）
-};
 
 /**
  * @class LobbyScene

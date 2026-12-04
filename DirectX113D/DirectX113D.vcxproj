@@ -117,7 +117,7 @@
     <ClCompile Include="Engine\Graphics\Effect\PostProcess.cpp" />
     <ClCompile Include="Game\RemoteCar\PredictionErrorMeter.cpp" />
     <ClCompile Include="Game\Race\RaceData.cpp" />
-    <ClCompile Include="Game\Race\RaceFlowController.cpp" />
+    <ClCompile Include="Game\Scenes\RaceFlowController.cpp" />
     <ClCompile Include="Game\Race\StartCountdown.cpp" />
     <ClCompile Include="Game\Race\RaceManager.cpp" />
     <ClCompile Include="Network\Sync\RemoteCarSync.cpp" />
@@ -214,6 +214,8 @@
     <ClInclude Include="Network\Sync\OilSync.h" />
     <ClInclude Include="Domain\Item\ItemOutcome.h" />
     <ClInclude Include="Game\Item\ItemSlot.h" />
+    <ClInclude Include="Game\Item\ItemEvents.h" />
+    <ClInclude Include="Game\Item\ItemHudState.h" />
     <ClInclude Include="Game\Item\ItemPickup.h" />
     <ClInclude Include="Game\Item\RaceItemController.h" />
     <ClInclude Include="Game\UI\UI2Text.h" />
@@ -232,6 +234,7 @@
     <ClInclude Include="Network\Diagnostics\SimulatedLink.h" />
     <ClInclude Include="Game\Scenes\LobbyScene.h" />
     <ClInclude Include="Game\UI\LobbyUIManager.h" />
+    <ClInclude Include="Game\UI\LobbyState.h" />
     <ClInclude Include="Engine\Debug\LogConsole.h" />
     <ClInclude Include="Engine\Utility\MathUtility.h" />
     <ClInclude Include="Engine\Graphics\Model\Model.h" />
@@ -244,6 +247,7 @@
     <ClInclude Include="Network\Session\IConnectionStatus.h" />
     <ClInclude Include="Engine\Platform\NetworkClock.h" />
     <ClInclude Include="Engine\Core\IClock.h" />
+    <ClInclude Include="Engine\Core\EventQueue.h" />
     <ClInclude Include="Network\Session\NetworkConfig.h" />
     <ClInclude Include="Network\Diagnostics\NetworkDiagnostics.h" />
     <ClInclude Include="Tools\NetworkMonitorPanel.h" />
@@ -271,7 +275,7 @@
     <ClInclude Include="Engine\Graphics\Effect\PostProcess.h" />
     <ClInclude Include="Game\RemoteCar\PredictionErrorMeter.h" />
     <ClInclude Include="Game\Race\RaceData.h" />
-    <ClInclude Include="Game\Race\RaceFlowController.h" />
+    <ClInclude Include="Game\Scenes\RaceFlowController.h" />
     <ClInclude Include="Game\Race\StartCountdown.h" />
     <ClInclude Include="Game\Race\RaceManager.h" />
     <ClInclude Include="Network\Sync\RemoteCarSync.h" />

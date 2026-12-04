@@ -71,8 +71,10 @@ void GameScene::Init(ID3D11Device* device)
     m_raceFlow.Init(&m_raceManager, m_carController, m_cameraComp, &m_allOffset,
         &RaceNetwork(), &ConnectionStatus(), &SoundPlayer(), &InputDevice(), &Clock(), m_pDevice);
 
-    // アイテムの箱はコースの中心線をもとに置く。自車と記録も使うので、それらを作った後に行う
-    m_items.Init(m_pDevice, m_stageManager, RaceNetwork(), m_replayRecorder, *m_carController, m_allOffset, InputDevice());
+    // アイテムの箱はコースの中心線をもとに置く。自車を使うので、作った後に行う
+    // アイテムは触れた・取ったを知らせるだけで、リプレイの記録は自分で受け取りを登録する（アイテムはリプレイを知らない）
+    m_items.Init(m_pDevice, m_stageManager, RaceNetwork(), m_itemEvents, *m_carController, m_allOffset, InputDevice());
+    m_replayRecorder.SubscribeItemEvents(m_itemEvents);
 
     ParticleSystem::Instance().Clear();
 
@@ -95,6 +97,7 @@ void GameScene::Update()
     // 1フレームの流れ
     // ・受信は物理の前：衝突判定で他車の最新の状態を使う
     // ・判定と送信は物理の後：できたての状態と、それで求めた進行度をそろえて送る
+    // ・知らせを配るのは、結果が決まる処理（受信〜送信）が全部終わった後：受け手（記録など）が結果を変えないようにする
     // ・表示は最後：自車も他車も「今 − 1ステップ」の時刻にそろえる
     UpdateRaceFlow(dt);
     UpdateReplay();
@@ -103,6 +106,7 @@ void GameScene::Update()
     UpdatePhysics(dt, frameNowMs);
     UpdateRaceJudge(dt);
     SendLocalCar();
+    m_itemEvents.Dispatch();
     UpdateVisuals(frameNowMs);
     UpdateCameraAndUI();
     UpdateTireSmoke(dt);
@@ -686,7 +690,7 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
 
         // 走っている間は、持ち物と、スピン・取った人のお知らせを出す
         const bool isRacing = (state == RaceState::Go || state == RaceState::Racing);
-        m_items.UpdateHud(*m_gameUI, isRacing, Clock().NowMs());
+        m_gameUI->UpdateItemHud(m_items.GetHudState(isRacing, Clock().NowMs()));
 
         // 見比べ中は、先読みの方式と本当の位置とのずれを上に出す
         m_gameUI->UpdateCompare(m_compareDemo.GetView(m_remoteCars.GetPredictionMode()));

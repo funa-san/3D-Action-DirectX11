@@ -1,7 +1,9 @@
 ﻿/**
  * @file RaceFlowController.h
  * @brief レースの進行（導入→カウントダウン→レース→リザルト）を制御する
- * @details ルール判定は RaceManager、演出・入力・シーン遷移はこのクラスが担当する
+ * @details ルール判定は RaceManager、演出・入力・シーン遷移はこのクラスが担当する。
+ * 自車を操作し、シーンも切り替えるので、GameScene の一部として Scenes に置く。
+ * Race のフォルダーには、車もシーンも知らないルールとインターフェースだけを残す（テストで偽物を渡せる形）
  */
 #pragma once
 #include "Game/Race/RaceManager.h"

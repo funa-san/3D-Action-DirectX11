@@ -18,7 +18,7 @@
 #include "Engine/Utility/TransformData.h"
 #include "Game/Debug/RaceDebugOverlay.h"
 #include "Game/Race/RaceManager.h"
-#include "Game/Race/RaceFlowController.h"
+#include "Game/Scenes/RaceFlowController.h"
 #include "Game/UI/GameSceneUI.h"
 #include "Game/Scenes/SceneTransitionData.h"
 #include "Engine/Core/FixedStepTimer.h"
@@ -112,7 +112,10 @@ private:
     void UpdateStandingsUI();
 
     // ---- アイテムとオイル ----
-    RaceItemController m_items; ///< 箱・持ち物・ダッシュ・オイル（呼ぶ順番だけこのシーンが決める）
+    // メンバーは宣言の逆順に消える。この並びで「受け手（上の m_replayRecorder）は入れ物より後に消え、
+    // 知らせる側（m_items）は入れ物より先に消える」ので、どちらも消えた相手を触らない。並びを入れ替えないこと
+    ItemEventQueue m_itemEvents; ///< アイテムの知らせ（触れた・取った）。Update の決まった位置で1回配る
+    RaceItemController m_items;  ///< 箱・持ち物・ダッシュ・オイル（呼ぶ順番だけこのシーンが決める）
 
     // ---- 初期化 ----
     void InitStage();  ///< スカイボックスとコースを読み込む

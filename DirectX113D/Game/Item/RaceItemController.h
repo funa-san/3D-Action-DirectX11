@@ -5,13 +5,19 @@
  * 前は GameScene が直接持っていた処理を、1つの責任（アイテムとオイル）としてここに分けた（単一責任の原則）。
  * 箱に触れたか・オイルを踏んだかは物理の1ステップごとに、結果の反映と使う操作はフレームごとに行う。
  * 取ったかを決めるのは、オンラインならサーバー（触れた時刻で決める）、ソロならこのクラス（その場で確定）。
- * 通信は IRaceNetwork だけを知る（具体的な通信のクラスには依存しない）
+ * 通信は IRaceNetwork だけを知る（具体的な通信のクラスには依存しない）。
+ *
+ * リプレイと UI は知らない（ゲームの層の中で、アイテムはリプレイと UI より下にある）
+ * - 触れた・取ったは ItemEventQueue に知らせるだけ。リプレイの記録は受け手の側で登録する
+ * - HUD に出す中身は GetHudState で見せるだけ。UI に渡すのはシーン
  */
 #pragma once
 #include "Game/Item/ItemBoxField.h"
 #include "Game/Item/ItemPickup.h"
 #include "Game/Item/OilSpots.h"
 #include "Game/Item/OilRenderer.h"
+#include "Game/Item/ItemEvents.h"
+#include "Game/Item/ItemHudState.h"
 #include "Domain/Item/ItemOutcome.h"
 #include "Engine/Object/Component.h"
 
@@ -21,10 +27,8 @@
 #include <optional>
 
 class IRaceNetwork;
-class ReplayRecorder;
 class CarController;
 class StageManager;
-class GameSceneUI;
 class IInputDevice;
 struct TransformData;
 
@@ -36,13 +40,13 @@ public:
      * @param device D3D11デバイス
      * @param stage コース（箱はコースの中心線をもとに置く）
      * @param network レース中の通信の窓口
-     * @param recorder リプレイの記録（触れた・取った出来事を残す）
+     * @param events 触れた・取ったを知らせる先（誰が受け取るかは知らない）
      * @param car 自車（操作できるか・ダッシュ・スピンを読む・始める）
      * @param pose 物理が動かす自車の姿勢（触れた・踏んだの判定と、オイルを置く場所に使う）
      * @param input アイテムを使う操作を読む入力の窓口
      */
     void Init(ID3D11Device* device, const StageManager& stage, IRaceNetwork& network,
-        ReplayRecorder& recorder, CarController& car, const TransformData& pose, const IInputDevice& input);
+        ItemEventQueue& events, CarController& car, const TransformData& pose, const IInputDevice& input);
 
     /// @brief アイテムを使えるか（オンラインは、時計合わせが済んでから。触れた時刻をサーバー時刻に直せないため）
     bool IsEnabled() const;
@@ -64,18 +68,18 @@ public:
     void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj, uint32_t nowMs);
 
     /**
-     * @brief 左下の持ち物と、お知らせ（スピン・取った人）を UI に渡す
-     * @param ui レースの UI
+     * @brief 左下の持ち物と、お知らせ（スピン・取った人）に出す中身を決める（描くのは UI）
      * @param isRacing 走っている間か（GO の表示中とレース中。それ以外では出さない）
      * @param nowMs 今の時刻（ゲージとお知らせを出しておく時間に使う）
+     * @return このフレームに HUD へ出すもの
      */
-    void UpdateHud(GameSceneUI& ui, bool isRacing, uint32_t nowMs) const;
+    ItemHudState GetHudState(bool isRacing, uint32_t nowMs) const;
 
 private:
     static constexpr uint32_t OIL_NOTICE_SHOW_MS = 1500;  ///< 「スピン！」「○P がスピン！」を出しておく時間
 
     IRaceNetwork* m_network = nullptr;
-    ReplayRecorder* m_recorder = nullptr;
+    ItemEventQueue* m_events = nullptr; ///< 触れた・取ったの知らせ先（持ち主は GameScene）
     CarController* m_car = nullptr;
     const TransformData* m_pose = nullptr;
     const IInputDevice* m_input = nullptr;

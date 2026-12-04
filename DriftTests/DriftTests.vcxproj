@@ -99,6 +99,7 @@
     <ClCompile Include="RaceManagerTests.cpp" />
     <ClCompile Include="ProgressTrailTests.cpp" />
     <ClCompile Include="RoomSelectorTests.cpp" />
+    <ClCompile Include="EventQueueTests.cpp" />
   </ItemGroup>
   <ItemGroup Label="Code under test (server)">
     <ClCompile Include="..\DriftGameServer\ClockRateMonitor.cpp" />

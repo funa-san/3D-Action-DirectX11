@@ -426,8 +426,8 @@
     <ClCompile Include="Game\Race\RaceData.cpp">
       <Filter>ソース ファイル\Game\Race</Filter>
     </ClCompile>
-    <ClCompile Include="Game\Race\RaceFlowController.cpp">
-      <Filter>ソース ファイル\Game\Race</Filter>
+    <ClCompile Include="Game\Scenes\RaceFlowController.cpp">
+      <Filter>ソース ファイル\Game\Scenes</Filter>
     </ClCompile>
     <ClCompile Include="Game\Race\RaceManager.cpp">
       <Filter>ソース ファイル\Game\Race</Filter>
@@ -698,6 +698,9 @@
     <ClInclude Include="Engine\Core\IClock.h">
       <Filter>ヘッダー ファイル\Engine\Core</Filter>
     </ClInclude>
+    <ClInclude Include="Engine\Core\EventQueue.h">
+      <Filter>ヘッダー ファイル\Engine\Core</Filter>
+    </ClInclude>
     <ClInclude Include="Engine\Core\TimeManager.h">
       <Filter>ヘッダー ファイル\Engine\Core</Filter>
     </ClInclude>
@@ -869,6 +872,12 @@
     <ClInclude Include="Game\Item\ItemSlot.h">
       <Filter>ヘッダー ファイル\Game\Item</Filter>
     </ClInclude>
+    <ClInclude Include="Game\Item\ItemEvents.h">
+      <Filter>ヘッダー ファイル\Game\Item</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Item\ItemHudState.h">
+      <Filter>ヘッダー ファイル\Game\Item</Filter>
+    </ClInclude>
     <ClInclude Include="Game\Item\OilRenderer.h">
       <Filter>ヘッダー ファイル\Game\Item</Filter>
     </ClInclude>
@@ -890,8 +899,8 @@
     <ClInclude Include="Game\Race\RaceData.h">
       <Filter>ヘッダー ファイル\Game\Race</Filter>
     </ClInclude>
-    <ClInclude Include="Game\Race\RaceFlowController.h">
-      <Filter>ヘッダー ファイル\Game\Race</Filter>
+    <ClInclude Include="Game\Scenes\RaceFlowController.h">
+      <Filter>ヘッダー ファイル\Game\Scenes</Filter>
     </ClInclude>
     <ClInclude Include="Game\Race\RaceManager.h">
       <Filter>ヘッダー ファイル\Game\Race</Filter>
@@ -996,6 +1005,9 @@
       <Filter>ヘッダー ファイル\Game\UI</Filter>
     </ClInclude>
     <ClInclude Include="Game\UI\LobbyUIManager.h">
+      <Filter>ヘッダー ファイル\Game\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\UI\LobbyState.h">
       <Filter>ヘッダー ファイル\Game\UI</Filter>
     </ClInclude>
     <ClInclude Include="Game\UI\NetworkNoticeUI.h">

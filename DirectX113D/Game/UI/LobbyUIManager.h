@@ -2,6 +2,7 @@
 #include "Engine/Graphics/Sprite/Sprite2D.h"
 #include "Game/UI/UI2Text.h"
 #include "Network/Session/ILobbyNetwork.h"
+#include "Game/UI/LobbyState.h"
 
 #include <d3d11.h>
 #include <memory>
@@ -11,8 +12,6 @@
 #include <cstdint>
 #include <DirectXMath.h>
 
-// 循環参照を防ぐための前方宣言
-enum class LobbyState;
 class ISoundPlayer;
 
 /**

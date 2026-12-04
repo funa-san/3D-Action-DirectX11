@@ -84,7 +84,7 @@ void ReplayScene::InitStage()
 void ReplayScene::InitCars()
 {
     // 自車は記録をなぞる部品で動かす（見た目の部品は本編と同じ）
-    auto localCar = CarFactory::CreateReplayCar(m_pDevice, m_data.localFrames, m_allOffset.scale, m_carParts);
+    auto localCar = CarFactory::CreateDrivenCar<ReplayCarDrive>(m_pDevice, m_carParts, m_data.localFrames, m_allOffset.scale);
     m_localCarObject = localCar.get();
     m_localDrive = localCar->GetComponent<ReplayCarDrive>();
     m_gameObjects.push_back(std::move(localCar));

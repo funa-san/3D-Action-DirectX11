@@ -78,6 +78,13 @@ void ReplayRecorder::RecordSentPackets(const std::vector<SentCarPacket>& packets
     }
 }
 
+void ReplayRecorder::SubscribeItemEvents(ItemEventQueue& events)
+{
+    // 知らせは時刻を持っているので、フレームの後半にまとめて受け取っても、残す時刻は触れた・決まった瞬間のまま
+    events.Subscribe<ItemBoxTouched>([this](const ItemBoxTouched& e) { RecordItemTouch(e.boxId, e.touchLocalMs); });
+    events.Subscribe<ItemOutcomeDecided>([this](const ItemOutcomeDecided& e) { RecordItemResult(e.outcome, e.decidedLocalMs); });
+}
+
 void ReplayRecorder::RecordItemTouch(uint8_t boxId, uint32_t touchLocalMs)
 {
     if (m_itemEvents.size() >= MAX_ITEM_EVENTS) return;

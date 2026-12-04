@@ -1,9 +1,7 @@
 #include "Game/Item/RaceItemController.h"
 #include "Network/Session/IRaceNetwork.h"
-#include "Game/Replay/ReplayRecorder.h"
 #include "Game/Car/CarController.h"
 #include "Game/Stage/StageManager.h"
-#include "Game/UI/GameSceneUI.h"
 #include "Engine/Utility/TransformData.h"
 #include "Engine/Core/FixedStepTimer.h"
 #include "Engine/Input/IInputDevice.h"
@@ -12,10 +10,10 @@
 #include <random>
 
 void RaceItemController::Init(ID3D11Device* device, const StageManager& stage, IRaceNetwork& network,
-    ReplayRecorder& recorder, CarController& car, const TransformData& pose, const IInputDevice& input)
+    ItemEventQueue& events, CarController& car, const TransformData& pose, const IInputDevice& input)
 {
     m_network = &network;
-    m_recorder = &recorder;
+    m_events = &events;
     m_car = &car;
     m_pose = &pose;
     m_input = &input;
@@ -37,11 +35,11 @@ void RaceItemController::Update(uint32_t frameNowMs)
 {
     if (!m_car || !m_input || !IsEnabled()) return;
 
-    // サーバーが決めた取り合いの結果を反映する（受信は済んでいる）。リプレイにも残す
+    // サーバーが決めた取り合いの結果を反映する（受信は済んでいる）。決まったことを知らせる（リプレイの記録などが受け取る）
     for (const ItemOutcome& outcome : m_network->GetItemOutcomes())
     {
         ApplyItemOutcome(outcome, frameNowMs);
-        m_recorder->RecordItemResult(outcome, frameNowMs);
+        m_events->Post(ItemOutcomeDecided{ outcome, frameNowMs });
     }
 
     // 届いたオイルを出し、消える時刻が来たオイルを消す
@@ -140,15 +138,15 @@ void RaceItemController::CheckItemTouch(const DirectX::XMFLOAT2& from, const Fix
         m_itemBoxes.FindTouch(from, to, step.timeMs - FixedStepTimer::STEP_MS, step.timeMs);
     if (!touch) return;
 
-    // 触れたらすぐ、仮に取った表示にする（箱を隠して、取得中のゲージを出す）。リプレイにも残す
+    // 触れたらすぐ、仮に取った表示にする（箱を隠して、取得中のゲージを出す）。触れたことを知らせる
     m_itemBoxes.MarkPending(touch->boxId);
-    m_recorder->RecordItemTouch(touch->boxId, touch->touchLocalMs);
+    m_events->Post(ItemBoxTouched{ touch->boxId, touch->touchLocalMs });
 
-    // 取ったかを決める（オンラインはサーバーに頼む。ソロはその場で決まるので、箱を戻る時刻まで隠して記録する）
+    // 取ったかを決める（オンラインはサーバーに頼む。ソロはその場で決まるので、箱を戻る時刻まで隠して、決まったことを知らせる）
     if (const std::optional<ItemOutcome> soloOutcome = m_pickup.Touch(touch->boxId, touch->touchLocalMs))
     {
         m_itemBoxes.MarkTaken(soloOutcome->boxId, soloOutcome->respawnLocalMs);
-        m_recorder->RecordItemResult(*soloOutcome, touch->touchLocalMs);
+        m_events->Post(ItemOutcomeDecided{ *soloOutcome, touch->touchLocalMs });
     }
 }
 
@@ -177,36 +175,29 @@ void RaceItemController::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX vi
     m_oilRenderer.Draw(context, view, proj, m_oils, nowMs);
 }
 
-void RaceItemController::UpdateHud(GameSceneUI& ui, bool isRacing, uint32_t nowMs) const
+ItemHudState RaceItemController::GetHudState(bool isRacing, uint32_t nowMs) const
 {
+    ItemHudState hud;
+
     // 走っている間は、持ち物を左下に出す（2D の HUD と同じ画像の作りで描く）
-    const bool showItem = IsEnabled() && m_car && isRacing;
-    ItemView item;
-    if (showItem)
-    {
-        item.state = m_pickup.GetSlot().GetState();
-        item.pickupRate = m_pickup.GetSlot().GetPickupRate(nowMs);
-        item.isBoosting = m_car->IsBoosting();
-        item.kind = m_pickup.GetSlot().GetKind();
-    }
-    ui.UpdateItem(showItem, item);
+    hud.isVisible = IsEnabled() && m_car && isRacing;
+    if (!hud.isVisible) return hud;
+
+    hud.item.state = m_pickup.GetSlot().GetState();
+    hud.item.pickupRate = m_pickup.GetSlot().GetPickupRate(nowMs);
+    hud.item.isBoosting = m_car->IsBoosting();
+    hud.item.kind = m_pickup.GetSlot().GetKind();
 
     // 「スピン！」「○P がスピン！」は、少しの間だけ出す
-    std::optional<OilNoticeView> oilNotice;
-    if (showItem && m_oilNotice && static_cast<int32_t>(nowMs - m_oilNotice->untilLocalMs) < 0)
+    if (m_oilNotice && static_cast<int32_t>(nowMs - m_oilNotice->untilLocalMs) < 0)
     {
-        oilNotice = OilNoticeView{ m_oilNotice->victimSlot };
+        hud.oilNotice = OilNoticeView{ m_oilNotice->victimSlot };
     }
-    ui.UpdateOilNotice(oilNotice);
 
     // 「届いた順なら○P、触った時刻で○P」は、少しの間だけ出す
-    std::optional<ItemNoticeView> notice;
-    if (showItem)
+    if (const std::optional<ItemDecisionNotice> active = m_pickup.GetNotice(nowMs))
     {
-        if (const std::optional<ItemDecisionNotice> active = m_pickup.GetNotice(nowMs))
-        {
-            notice = ItemNoticeView{ active->winnerSlot, active->firstArrivedSlot };
-        }
+        hud.notice = ItemNoticeView{ active->winnerSlot, active->firstArrivedSlot };
     }
-    ui.UpdateItemNotice(notice);
+    return hud;
 }

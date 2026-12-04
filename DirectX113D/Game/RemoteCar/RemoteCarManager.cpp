@@ -166,9 +166,9 @@ RemoteCarDrive& RemoteCarManager::FindOrCreateCar(uint8_t id, ID3D11Device* devi
     const auto it = m_cars.find(id);
     if (it != m_cars.end()) return *it->second.drive;
 
-    // 組み合わせ（届いた状態で動かす部品＋見た目の部品）は CarFactory が決める
+    // 動かす部品（届いた状態で動かす）はここで決め、見た目の部品は CarFactory が付ける
     RemoteCar car;
-    car.object = CarFactory::CreateRemoteCar(device, id, allScale, parts, m_carParams, m_predictionMode);
+    car.object = CarFactory::CreateDrivenCar<RemoteCarDrive>(device, parts, id, allScale, m_carParams, m_predictionMode);
     car.drive = car.object->GetComponent<RemoteCarDrive>();
     car.model = car.object->GetComponent<CarModelComponent>();
 

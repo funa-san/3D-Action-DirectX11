@@ -12,6 +12,7 @@
 #include "Network/Session/IRaceNetwork.h"
 #include "Engine/Utility/TransformData.h"
 #include "Game/Car/ICarInput.h"
+#include "Game/Item/ItemEvents.h"
 
 #include <cstdint>
 #include <optional>
@@ -56,6 +57,13 @@ public:
      * @param packets 送ったパケット
      */
     void RecordSentPackets(const std::vector<SentCarPacket>& packets);
+
+    /**
+     * @brief アイテムの知らせ（触れた・取り合いの結果）を受け取って残すように登録する（レース画面の初期化で1回呼ぶ）
+     * @details アイテムの側はリプレイを知らずに知らせるだけ。何を残すかは、受け取るこのクラスが決める
+     * @param events アイテムの知らせ（このクラスより先に消えない物。持ち主は GameScene）
+     */
+    void SubscribeItemEvents(ItemEventQueue& events);
 
     /**
      * @brief 自分がアイテムの箱に触れたことを残す（仮に取った時）
