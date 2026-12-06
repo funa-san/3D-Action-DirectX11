@@ -41,6 +41,13 @@ struct RaceJudgeInput
     const RaceResult* serverResult = nullptr;       ///< サーバーが決めた着順（届くまでは null）
 };
 
+/**
+ * @class RaceManager
+ * @brief レースのルール（周回・ゴール・順位・状態の移り変わり）を判定する
+ * @details
+ * 演出・入力・シーンの切り替えは RaceFlowController が受け持ち、このクラスは判定だけを行う。
+ * IRaceCourse と IRaceCar しか知らないので、DriftTests で偽物のコースと車を渡して、画面も通信も無しに確かめられる
+ */
 class RaceManager
 {
 public:
@@ -112,8 +119,8 @@ private:
     IRaceCar* m_car = nullptr;       ///< 自車（持ち主は自車の GameObject）
     RaceSlotFinder m_findRaceSlot;            ///< IDから何Pかを求める
 
-    RaceState m_currentState = RaceState::WaitSync;
-    float m_countdownTimer = 2.99f;
+    RaceState m_currentState = RaceState::WaitSync; ///< 今の進行状態
+    float m_countdownTimer = 2.99f;                 ///< 今の状態で使う残り時間（ソロのゴール後の待ち・結果の表示時間）
 
     uint32_t m_raceStartMs = 0;       ///< GOのローカル時刻
     bool m_hasRaceStart = false;      ///< GOの時刻が決まったか
@@ -121,8 +128,8 @@ private:
     uint32_t m_localFinishTimeMs = 0; ///< 自車のゴールタイム
     bool m_hasGoalEvent = false;      ///< ゴールをまだ演出側に伝えていない
 
-    std::array<float, 4> m_finalTimes = { -1.0f, -1.0f, -1.0f, -1.0f };
-    std::array<int, 4> m_finalRanking = { -1, -1, -1, -1 };
+    std::array<float, 4> m_finalTimes = { -1.0f, -1.0f, -1.0f, -1.0f }; ///< 着順ごとのタイム（秒。完走していなければ -1）
+    std::array<int, 4> m_finalRanking = { -1, -1, -1, -1 };             ///< 着順ごとの何P（0始まり。いなければ -1）
 
     /**
      * @brief ゴールラインを0とした、今の周の進行度を求める

@@ -11,9 +11,14 @@
 
 #include <cstdint>
 
+/**
+ * @class IClock
+ * @brief 今の時刻を読む窓口（本物は SystemClock、テストでは FakeClock）
+ */
 class IClock
 {
 public:
+    /// @brief 派生クラスを基底クラスのポインタで扱うので、仮想にする
     virtual ~IClock() = default;
 
     /// @brief 今のローカル時刻（ミリ秒）

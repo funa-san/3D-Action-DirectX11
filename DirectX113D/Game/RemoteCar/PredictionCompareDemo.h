@@ -41,6 +41,9 @@ public:
 
     /**
      * @brief 本当の位置に薄い車を描く（他車を描いた後に呼ぶ）
+     * @param context DirectX のデバイスコンテキスト
+     * @param view カメラのビュー行列
+     * @param proj カメラのプロジェクション行列
      * @param remoteCars 車の見た目を借りる他車
      */
     void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj,

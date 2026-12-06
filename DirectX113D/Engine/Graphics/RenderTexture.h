@@ -29,6 +29,9 @@ private:
 public:
     /**
      * @brief オフスクリーンの描画先一式を生成する
+     * @param device D3D11 デバイス
+     * @param width 幅（ピクセル）
+     * @param height 高さ（ピクセル）
      * @param sampleCount MSAAのサンプル数（バックバッファと揃える）
      */
     bool Init(ID3D11Device* device, UINT width, UINT height, UINT sampleCount);

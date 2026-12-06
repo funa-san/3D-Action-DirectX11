@@ -98,6 +98,8 @@ private:
 
     /**
      * @brief 中心線を index から distance だけ進んだ所
+     * @param index 進み始める点の番号
+     * @param distance 進む道のり
      * @param outSegment その位置がある区間の始まりの点
      * @param outT 区間の中の割合（0〜1）
      */

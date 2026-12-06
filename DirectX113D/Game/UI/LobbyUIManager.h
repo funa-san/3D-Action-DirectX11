@@ -137,6 +137,7 @@ public:
      * @brief 状態に応じたUIのアニメーション座標計算と、UV（ゲージ）の更新を行う
      * @param state 現在のロビーの状態
      * @param readyCount 現在準備完了しているプレイヤーの人数
+     * @param cursorIndex 選んでいるモード（0 = ソロ、1 = マルチ。選んだ方のロゴを大きくする）
      */
     void Update(LobbyState state, int readyCount, int cursorIndex = 0);
 
@@ -158,10 +159,6 @@ public:
     void ReplayEntranceAnimation();
 
     /**
-       * @brief ロゴが画面外へ退場するアニメーションが完了したかどうかを判定する
-       * @return true 退場完了 / false アニメーション中
-       */
-    /**
      * @brief 部屋の一覧を描く（部屋を選んでいる間だけ）
      * @param rooms 部屋の一覧（まだ届いていなければ空）
      * @param cursor 選んでいる行（0 = おまかせ、1〜ROOM_COUNT = 部屋）
@@ -169,6 +166,10 @@ public:
      */
     void DrawRoomList(const std::optional<std::array<RoomSummary, ROOM_COUNT>>& rooms, int cursor, bool isEntering);
 
+    /**
+     * @brief ロゴが画面外へ退場するアニメーションが完了したかどうかを判定する
+     * @return true 退場完了 / false アニメーション中
+     */
     bool IsTransitionComplete() const;
 
     void SetupRematchAnimation();

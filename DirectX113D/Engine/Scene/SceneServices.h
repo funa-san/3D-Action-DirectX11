@@ -16,6 +16,11 @@ class IClock;
 class MultiplayerManager;
 class NetworkDiagnostics;
 
+/**
+ * @struct SceneServices
+ * @brief シーンが使う外の窓口（インターフェースへのポインタ）をまとめた入れ物
+ * @details どれも持ち主は Application で、シーンより長く生きる。シーンは Scene の RaceNetwork() などから使う
+ */
 struct SceneServices
 {
     IRaceNetwork* raceNetwork = nullptr;   ///< レース中の通信（GameScene とその部品が使う）

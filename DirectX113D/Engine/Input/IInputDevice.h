@@ -10,6 +10,10 @@
 #include <Windows.h>
 #include <DirectXMath.h>
 
+//! @name コントローラーのボタン（IInputDevice::GetButtonPress などに渡す番号）
+//! @{
+
+/// コントローラーのボタンを表すビット（XInput の wButtons と同じ並び）
 #define XINPUT_A              0x1000
 #define XINPUT_B              0x2000
 #define XINPUT_X              0x4000
@@ -25,6 +29,12 @@
 #define XINPUT_LEFT_SHOULDER  0x0100 //L
 #define XINPUT_RIGHT_SHOULDER 0x0200 //R
 
+//! @}
+
+//! @name キーボードの数字と英字（Windows.h には VK_0 や VK_A が無いので足す）
+//! @{
+
+/// キーボードのキーを表す仮想キーコード（数字と英字は ASCII コードと同じ）
 #define VK_0 0x30
 #define VK_1 0x31
 #define VK_2 0x32
@@ -62,6 +72,12 @@
 #define VK_Y 0x59
 #define VK_Z 0x5A
 
+//! @}
+
+/**
+ * @class IInputDevice
+ * @brief キーボードとコントローラーの入力の窓口（本物は Input、テストでは FakeInputDevice）
+ */
 class IInputDevice
 {
 public:

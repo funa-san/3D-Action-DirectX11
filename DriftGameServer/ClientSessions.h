@@ -39,6 +39,8 @@ public:
 
     /**
      * @brief select で見張るソケットを登録する（送り残しがある相手は、書き込めるようになったかも見る）
+     * @param readfds 読めるようになったかを見張るソケットの集まり（ここに足す）
+     * @param writefds 書き込めるようになったかを見張るソケットの集まり（ここに足す）
      * @param maxSocket 登録したソケットの番号の最大（Linux の select に渡す数を求めるため、大きければ書き換える）
      */
     void AddToFdSets(fd_set& readfds, fd_set& writefds, SOCKET& maxSocket) const;

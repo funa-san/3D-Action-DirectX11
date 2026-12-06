@@ -3,13 +3,33 @@
 #include <cassert>
 #include "Engine/Scene/SceneServices.h"
 
+/**
+ * @class Scene
+ * @brief 1つの画面（タイトル・ロビー・レース・リプレイ）の基底クラス
+ * @details
+ * シーンは、その画面で使う物をすべて持つ持ち主になる。シーンが消えると、持っている物もまとめて消える。
+ * 作る・切り替えるのは SceneManager（ChangeScene で予約し、Update の最後で切り替える）。
+ *
+ * 呼ばれる順番
+ * 1. SetServices（予約した時。外の窓口を受け取る）
+ * 2. Init（切り替えた時に1回）
+ * 3. 毎フレーム Update → Draw → DrawUI
+ * 4. デストラクタ（次のシーンに切り替わった時）
+ */
 class Scene
 {
 public:
-	virtual ~Scene() = default; //デストラクタでメモリ開放
+	/// @brief 派生クラスを基底クラスの unique_ptr で持つので、仮想にする
+	virtual ~Scene() = default;
 
-	virtual void Init(ID3D11Device* device) = 0;        // 初期化
-	virtual void Update() = 0;                          // 更新
+	/**
+	 * @brief 初期化（SceneManager が切り替えた時に1回呼ぶ。外の窓口はもう使える）
+	 * @param device モデルやテクスチャの読み込みに使う D3D11 デバイス
+	 */
+	virtual void Init(ID3D11Device* device) = 0;
+
+	/// @brief 毎フレームの更新（このシーンの処理の順番は、この中で決める）
+	virtual void Update() = 0;
 
 	/**
 	 * @brief 3Dの描画（ポストプロセスの対象になる）
@@ -66,5 +86,5 @@ protected:
 	MultiplayerManager* NetworkDevTools() const { return m_services.networkDevTools; }
 
 private:
-	SceneServices m_services;
+	SceneServices m_services; ///< 外の窓口（SceneManager が渡す。持ち主は Application）
 };

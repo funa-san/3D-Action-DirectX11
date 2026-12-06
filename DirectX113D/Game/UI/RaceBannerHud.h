@@ -20,6 +20,8 @@ public:
 
     /**
      * @brief 3,2,1 と GO! を描く
+     * @param painter HUD の共通の描き方
+     * @param layout HUD の配置
      * @param state レースの状態（1: Countdown、2: Go。それ以外は描かない）
      * @param timer Countdown では 2.99→0、Go では 0→-1
      */
@@ -46,6 +48,8 @@ private:
 
     /**
      * @brief 帯（中心で傾ける）
+     * @param layout HUD の配置
+     * @param alpha 不透明度
      * @param openRate 横に開いた割合（0〜1。真ん中から開く）
      * @param offsetX 横へずらす量（ゆっくり流す）
      * @param offsetY 縦へずらす量（数字が変わった時に揺らす）

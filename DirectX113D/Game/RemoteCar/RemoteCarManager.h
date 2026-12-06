@@ -68,6 +68,9 @@ public:
 
     /**
      * @brief 他車を描画する
+     * @param context DirectX のデバイスコンテキスト
+     * @param view カメラのビュー行列
+     * @param proj カメラのプロジェクション行列
      * @param showGhost 届いたままの位置も半透明で描くか（遅延の確認用）
      * @param carAlpha 予想した位置に描く車の不透明度（リプレイで「相手の画面での自車」を、本当の自車と重ねて薄く描く時に使う）
      */

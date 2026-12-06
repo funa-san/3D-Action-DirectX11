@@ -178,7 +178,10 @@ private:
 
     /**
      * @brief 座標の履歴で確かめてから、箱の窓に入れる
+     * @param clientId 請求した人
+     * @param boxId 触った箱
      * @param touchMs 丸めた後の、触ったサーバー時刻
+     * @param trail 請求した人の座標の履歴（その時刻に箱の近くにいたかを確かめる）
      * @param nowMs 今のサーバー時刻（窓を開く時刻になる）
      */
     ItemClaimStatus Judge(uint8_t clientId, uint8_t boxId, uint64_t touchMs, const ProgressTrail& trail, uint64_t nowMs);

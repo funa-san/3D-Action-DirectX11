@@ -141,14 +141,19 @@ private:
 public:
     /**
      * @brief シェーダーと中間バッファを生成する
+     * @param device D3D11 デバイス
      * @param width 画面の幅（ブルーム用バッファはこの1/4で作られる）
+     * @param height 画面の高さ
      */
     bool Init(ID3D11Device* device, UINT width, UINT height);
 
     /**
-   * @brief シーンにポストプロセスを適用し、指定の描画先へ出力する
-   * @param layout 内部解像度をどの位置・倍率で出力するか
-   */
+     * @brief シーンにポストプロセスを適用し、指定の描画先へ出力する
+     * @param context DirectX のデバイスコンテキスト
+     * @param source ポストプロセスを掛けるシーンの絵（内部解像度）
+     * @param dest 出力先（バックバッファ）
+     * @param layout 内部解像度をどの位置・倍率で出力するか
+     */
     void Apply(ID3D11DeviceContext* context, ID3D11ShaderResourceView* source,
         ID3D11RenderTargetView* dest, const ScreenLayout& layout);
 

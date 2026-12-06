@@ -80,6 +80,10 @@ public:
 
     /**
      * @brief モデルを描画する
+     * @param context DirectX のデバイスコンテキスト
+     * @param world ワールド行列
+     * @param view カメラのビュー行列
+     * @param proj カメラのプロジェクション行列
      * @param uvScale UVのタイリング（リピート）スケール
      * @param alpha 透明度（1.0未満で自動的に半透明描画ステートに切り替わる）
      */

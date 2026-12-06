@@ -19,6 +19,9 @@ public:
 
     /**
      * @brief オイルを描く（半透明なので、不透明な物を描いた後に呼ぶ）
+     * @param context DirectX のデバイスコンテキスト
+     * @param view カメラのビュー行列
+     * @param proj カメラのプロジェクション行列
      * @param spots 今あるオイル
      * @param nowLocalMs 今の時刻（広がる・消える演出に使う）
      */

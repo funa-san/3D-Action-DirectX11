@@ -48,6 +48,8 @@ namespace CameraTuningFile
     /**
      * @brief JSON から読む
      * @details 無い項目や形の違う項目は、渡された値のまま残す（手で書き換えたファイルでも落ちない）
+     * @param path 読むファイル
+     * @param outTuning 読んだ値を書き込む先（ファイルに無い項目はそのまま）
      * @param outDistance 通常時の距離（ファイルにあれば上書き）
      * @param outHeight 通常時の高さ（ファイルにあれば上書き）
      * @return ファイルを読めたら true

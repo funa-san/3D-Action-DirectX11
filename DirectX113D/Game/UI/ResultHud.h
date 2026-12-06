@@ -36,6 +36,8 @@ public:
 
     /**
      * @brief 順位のバーとタイムを描く
+     * @param painter HUD の共通の描き方
+     * @param layout HUD の配置
      * @param finalRanking 1位〜4位のプレイヤーインデックス(0〜3)の配列（いなければ -1）
      * @param finalTimes   1位〜4位のゴールタイムの配列（未完走は -1）
      */

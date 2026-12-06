@@ -25,12 +25,18 @@ struct FixedStepInfo
     uint32_t timeMs = 0; ///< このステップが表す時刻（ローカル時計。通信で送る状態の時刻に使う）
 };
 
+/**
+ * @class Component
+ * @brief GameObject に付けて機能を足す部品の基底クラス（使う関数だけを派生クラスで上書きする）
+ */
 class Component
 {
     friend class GameObject; // 持ち主を設定できるのは GameObject だけ
 
 public:
     Component() = default;
+
+    /// @brief 派生クラスを基底クラスの unique_ptr で持つので、仮想にする（派生クラスのデストラクタも呼ばれるように）
     virtual ~Component() = default;
 
     // 持ち主へのポインタを持つので、コピーすると2つの部品が同じ持ち主を指してしまう
@@ -65,5 +71,6 @@ protected:
     GameObject* m_owner = nullptr; ///< このコンポーネントが付いている GameObject
 
 private:
+    /// @brief 持ち主を覚える（GameObject::AddComponent だけが、OnAttach の前に呼ぶ）
     void SetOwner(GameObject* owner) { m_owner = owner; }
 };

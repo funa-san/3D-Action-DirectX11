@@ -24,17 +24,27 @@ class IInputDevice;
 class IClock;
 struct TransformData;
 
+/**
+ * @class RaceFlowController
+ * @brief レースの進行役（導入 → カウントダウン → レース → ゴール演出 → リザルトの選択 → 次のシーン）
+ * @details RaceManager の判定の結果を見て、自車の操作の可否・カメラ・音・シーンの切り替えを行う
+ */
 class RaceFlowController
 {
 public:
     /**
      * @brief 進行に必要な参照を登録する
      * @details CarController と CameraComponent の生成後に呼ぶ
+     * @param raceManager ルールの判定（持ち主は GameScene）
+     * @param carController 自車を動かす部品（持ち主は自車の GameObject）
+     * @param cameraComp カメラ（持ち主はカメラの GameObject）
+     * @param allOffset 物理が動かす自車の姿勢（持ち主は GameScene）
      * @param network GOの時刻・ゴールの報告に使う、レース中の通信の窓口
      * @param connection 回線が切れたかを調べる、接続の様子の窓口
      * @param sound カウントダウン・GO・ゴール・選択の音を鳴らす窓口
      * @param input リザルトの選択とリプレイの操作を読む窓口
      * @param clock スタートの時刻を決めるのに使う時計
+     * @param device 次のシーンへ切り替える時に渡すデバイス
      */
     void Init(RaceManager* raceManager,
         CarController* carController,
@@ -78,15 +88,15 @@ public:
 private:
     static constexpr int RESULT_ITEM_COUNT = 3;              ///< リザルトの選択肢の数（0:タイトル 1:ロビー 2:再戦）
 
-    RaceManager* m_pRaceManager = nullptr;
+    RaceManager* m_pRaceManager = nullptr; ///< ルールの判定（持ち主は GameScene）
     CarController* m_carController = nullptr; ///< 自車を動かす部品（持ち主は自車の GameObject）
     CameraComponent* m_cameraComp = nullptr; ///< カメラ（持ち主はカメラの GameObject）
-    const TransformData* m_pAllOffset = nullptr;
+    const TransformData* m_pAllOffset = nullptr; ///< 物理が動かす自車の姿勢（持ち主は GameScene）
     IRaceNetwork* m_network = nullptr; ///< レース中の通信の窓口（持ち主は Application）
     const IConnectionStatus* m_connection = nullptr; ///< 接続の様子（持ち主は Application）
     ISoundPlayer* m_sound = nullptr;   ///< 音の窓口（持ち主は Application）
     const IInputDevice* m_input = nullptr; ///< 入力の窓口（持ち主は Application）
-    ID3D11Device* m_pDevice = nullptr;
+    ID3D11Device* m_pDevice = nullptr; ///< 次のシーンへ切り替える時に渡すデバイス
 
     bool     m_isFirstFrame = true;       ///< 導入演出を1回だけ行う
     StartCountdown m_countdown;           ///< いつ GO か・今どの段階かを決める（時計と通信だけを知るのでテストできる）

@@ -21,6 +21,7 @@ namespace NetworkNoticeUI
 
     /**
      * @brief 通知ウィンドウを画面中央に描画する（ImGuiのフレーム内で呼ぶこと）
+     * @param message 知らせる内容
      * @param hint 操作案内（不要なら nullptr）
      */
     void Draw(const char* message, const char* hint);

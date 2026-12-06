@@ -72,32 +72,32 @@ private:
     GameObject* m_playerCarObject = nullptr;  ///< 自車（1台 = 1つの GameObject。カメラの追従先）
 
     // ---- カメラ ----
-    std::unique_ptr<GameObject> m_cameraObject;
+    std::unique_ptr<GameObject> m_cameraObject; ///< カメラの GameObject（持ち主はこのシーン）
     CameraComponent* m_cameraComp = nullptr; ///< カメラ（持ち主はカメラの GameObject）
-    DirectX::XMFLOAT3 m_cameraEye = { 0.0f, 10.0f, -500.0f };
-    DirectX::XMFLOAT3 m_cameraTarget = { 0.0f, 0.0f, 0.0f };
+    DirectX::XMFLOAT3 m_cameraEye = { 0.0f, 10.0f, -500.0f }; ///< JSONから読み込んだカメラの位置（追従を始める前の初期値）
+    DirectX::XMFLOAT3 m_cameraTarget = { 0.0f, 0.0f, 0.0f };  ///< JSONから読み込んだ注視点（追従を始める前の初期値）
     float m_cameraDistance = 400.0f; ///< JSONから読み込んだカメラ距離
     float m_cameraHeight = 120.0f;   ///< JSONから読み込んだカメラ高さ
 
     // ---- 姿勢 ----
-    const std::string m_savePath = "Asset/Config/transform.json";
+    const std::string m_savePath = "Asset/Config/transform.json"; ///< 車のパーツの姿勢とカメラの設定のファイル
     std::map<std::string, TransformData> m_objectTransforms; ///< 車パーツの基準姿勢
     TransformData m_allOffset;         ///< 物理が動かす自車の姿勢（判定・通信はこちらを使う）
     FixedStepTimer m_fixedStep;        ///< 物理を固定間隔で回すタイマー
 
     // ---- オブジェクト ----
-    std::vector<std::unique_ptr<GameObject>> m_gameObjects;
+    std::vector<std::unique_ptr<GameObject>> m_gameObjects; ///< 自車と背景（持ち主はこのシーン。Update と Draw を毎フレーム呼ぶ）
     RemoteCarManager m_remoteCars; ///< 他車（届いた状態を反映して描く。通信の層からはゲームの型だけを受け取る）
-    StageManager m_stageManager;
+    StageManager m_stageManager;   ///< コース（道路・縁石・中心線。周回の判定にも使う）
 
-    DirectX::XMMATRIX m_view;
-    DirectX::XMMATRIX m_proj;
-    ID3D11Device* m_pDevice = nullptr;
+    DirectX::XMMATRIX m_view;          ///< このフレームのビュー行列
+    DirectX::XMMATRIX m_proj;          ///< このフレームのプロジェクション行列
+    ID3D11Device* m_pDevice = nullptr; ///< モデルの読み込みと、次のシーンの初期化に使うデバイス
 
     std::unique_ptr<IRaceDebugOverlay> m_debugOverlay; ///< 開発用の画面（開発ツールを入れないビルドでは空）
-    RaceManager m_raceManager;
+    RaceManager m_raceManager;           ///< 周回・ゴール・順位の判定
     RaceFlowController m_raceFlow;       ///< カウントダウン・ゴール演出・リザルト選択
-    std::unique_ptr<GameSceneUI> m_gameUI;
+    std::unique_ptr<GameSceneUI> m_gameUI; ///< HUD（速度・周回・順位・アイテム）
 
     float m_smokeEmitAccumulator = 0.0f; ///< スモークの発生量をフレームレートに依存させないための蓄積値
     bool  m_smokeEmitLeft = true;        ///< 次にスモークを出すのが左後輪か

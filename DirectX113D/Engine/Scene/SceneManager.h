@@ -2,20 +2,31 @@
 #include <memory>
 #include "Engine/Scene/Scene.h"
 
+/**
+ * @class SceneManager
+ * @brief 今のシーンを持ち、シーンの切り替えを受け持つ（シングルトン）
+ * @details
+ * 切り替えは予約にして、Update の最後でまとめて行う。シーンの Update の途中で次のシーンを予約しても、
+ * 動いている最中のシーンが消えることはない（自分自身を消して落ちる事故が起きない）。
+ *
+ * シングルトンにしている理由：今のシーンはアプリに1つしか無く、シーンが次のシーンを予約する時に呼ぶため。
+ * 呼んでよいのは App・Tools と、Game/Scenes のフォルダーだけ（ARCHITECTURE.md の「Singleton の仕分け」）
+ */
 class SceneManager
 {
 private:
-	//現在のシーンのメモリを管理
-	std::unique_ptr<Scene> m_pCurrentScene = nullptr;
+	std::unique_ptr<Scene> m_pCurrentScene = nullptr; ///< 今のシーン（持ち主はここだけ）
+	std::unique_ptr<Scene> m_pNextScene;              ///< 予約した次のシーン（Update の最後で今のシーンと入れ替える）
+	ID3D11Device* m_pNextDevice = nullptr;            ///< 次のシーンの Init に渡すデバイス
+	SceneServices m_services;                         ///< 各シーンへ渡す外の窓口
 
-	// 遷移先のシーンを予約しておくためのポインタ
-	std::unique_ptr<Scene> m_pNextScene;
-
-	ID3D11Device* m_pNextDevice = nullptr;
-	SceneServices m_services; ///< 各シーンへ渡す外の窓口
 	SceneManager() = default;
 
 public:
+	SceneManager(const SceneManager&) = delete;
+	SceneManager& operator=(const SceneManager&) = delete;
+
+	/// @brief ただ1つのインスタンス
 	static SceneManager& Instance();
 
 	/**
@@ -31,12 +42,22 @@ public:
 	 */
 	void ChangeScene(std::unique_ptr<Scene> pNextScene, ID3D11Device* device);
 
+	/**
+	 * @brief 今のシーンを更新し、予約があればその後で切り替える
+	 * @details 切り替えると、古いシーンのデストラクタ → 新しいシーンの Init の順に呼ばれる
+	 */
 	void Update();
 
+	/**
+	 * @brief 今のシーンの 3D を描く（ポストプロセスの対象）
+	 * @param context DirectX のデバイスコンテキスト
+	 */
 	void Draw(ID3D11DeviceContext* context);
 
 	/**
-	 * @brief ポストプロセス後のUI描画を現在のシーンへ委譲する
+	 * @brief ポストプロセスの後に、今のシーンの UI を描く
+	 * @details 前後で SpriteManager の Begin と End を呼ぶので、シーンは Sprite2D::Draw を呼ぶだけでよい
+	 * @param context DirectX のデバイスコンテキスト
 	 */
 	void DrawUI(ID3D11DeviceContext* context);
 

@@ -31,8 +31,8 @@ struct CarPhysicsParams
  */
 struct CarPhysicsState
 {
-    float posX = 0.0f;
-    float posZ = 0.0f;
+    float posX = 0.0f;         ///< 位置X
+    float posZ = 0.0f;         ///< 位置Z
     float yawDeg = 0.0f;       ///< 車の向き（度）
     float velX = 0.0f;         ///< 速度X（1フレームあたり）
     float velZ = 0.0f;         ///< 速度Z（1フレームあたり）
@@ -42,14 +42,16 @@ struct CarPhysicsState
 
 /**
  * @class CarPhysics
- * @brief 車両の物理挙動（加速、摩擦、横滑り）を専門に計算するコンポーネント
- * @details 計算そのものは状態を持たない Step にまとめ、自車の更新と他車の先読みで同じ式を使う
+ * @brief 車両の物理挙動（加速、摩擦、横滑り）を計算する
+ * @details
+ * 計算そのものは状態を持たない Step にまとめ、自車の更新と他車の先読み（通信の層）で同じ式を使う。
+ * ゲームと通信の両方が使うので、どちらにも属さない Domain の層に置く。描画も入力も知らない
+ * （コンポーネントではない。自車では CarController が持つ）
  */
 class CarPhysics
 {
 public:
-    // この横滑り速度を超えたらドリフト状態とみなす
-    static constexpr float SLIDE_THRESHOLD = 5.0f;
+    static constexpr float SLIDE_THRESHOLD = 5.0f; ///< この横滑り速度を超えたらドリフト状態とみなす
 
 	/// @brief 車の性能ファイル
 	static constexpr const char* CONFIG_PATH = "Asset/Config/car_physics.json";
@@ -85,8 +87,13 @@ public:
      */
     static uint32_t HashParams(const CarPhysicsParams& params);
 
+    /// @brief 速度を 0 に戻す（性能はそのまま）
     void Init();
+
+    /// @brief 車の性能をファイルから読み直す（開発用の調整画面から呼ぶ）
     void LoadConfig(const std::string& filePath) { LoadParams(filePath, m_params); }
+
+    /// @brief 今の車の性能をファイルに書き出す（開発用の調整画面から呼ぶ）
     void SaveConfig(const std::string& filePath) const;
 
     /**
@@ -101,9 +108,9 @@ public:
     /// @brief 車の性能
     const CarPhysicsParams& GetParams() const { return m_params; }
 
-    float GetVelocityX() const { return m_velocityX; }
-    float GetVelocityZ() const { return m_velocityZ; }
-    float GetForwardSpeed() const { return m_forwardSpeed; }
+    float GetVelocityX() const { return m_velocityX; }       ///< 速度X（1フレームあたり）
+    float GetVelocityZ() const { return m_velocityZ; }       ///< 速度Z（1フレームあたり）
+    float GetForwardSpeed() const { return m_forwardSpeed; } ///< 前後方向の速さ（前進で正、後退で負）
 
     /**
      * @brief 横滑りの速度を取得する（符号は滑っている向き）
@@ -115,23 +122,25 @@ public:
      */
     bool IsDrifting() const { return std::abs(m_lateralSpeed) > SLIDE_THRESHOLD; }
 
+    /// @brief 他車とぶつかった時に、速度へ弾かれる勢いを足す
     void AddKnockback(float kx, float kz) { m_velocityX += kx; m_velocityZ += kz; }
 
-    float* GetAccelPtr() { return &m_params.acceleration; }
-    float* GetMaxSpeedPtr() { return &m_params.maxSpeed; }
-    float* GetTurnSpeedPtr() { return &m_params.turnSpeed; }
-    float* GetNormalFricPtr() { return &m_params.normalFriction; }
-    float* GetDriftFricPtr() { return &m_params.driftFriction; }
-    float* GetHandbrakeFricPtr() { return &m_params.handbrakeFriction; }
-    float* GetDriftOversteerPtr() { return &m_params.driftOversteer; }
+    //! @name 開発用の調整画面（ImGui のスライダー）が直接書き換える性能の値
+    //! @{
+    float* GetAccelPtr() { return &m_params.acceleration; } ///< 加速度
+    float* GetMaxSpeedPtr() { return &m_params.maxSpeed; }                 ///< 最高速
+    float* GetTurnSpeedPtr() { return &m_params.turnSpeed; }               ///< ハンドル全開での1フレームあたりの旋回量（度）
+    float* GetNormalFricPtr() { return &m_params.normalFriction; }         ///< 横滑りの残り方（通常時）
+    float* GetDriftFricPtr() { return &m_params.driftFriction; }           ///< 横滑りの残り方（滑り出した後）
+    float* GetHandbrakeFricPtr() { return &m_params.handbrakeFriction; }   ///< 横滑りの残り方（サイドブレーキ中）
+    float* GetDriftOversteerPtr() { return &m_params.driftOversteer; }     ///< サイドブレーキ中の曲がりの倍率
+    //! @}
 
 private:
     CarPhysicsParams m_params; ///< 車の性能
 
-    float m_velocityX = 0.0f;
-    float m_velocityZ = 0.0f;
-    float m_forwardSpeed = 0.0f;
-
-    // 横滑りの速度。エフェクトの発生判定に使うため保持する
-    float m_lateralSpeed = 0.0f;
+    float m_velocityX = 0.0f;    ///< 速度X（1フレームあたり）
+    float m_velocityZ = 0.0f;    ///< 速度Z（1フレームあたり）
+    float m_forwardSpeed = 0.0f; ///< 前後方向の速さ（結果の記録）
+    float m_lateralSpeed = 0.0f; ///< 横滑りの速度（結果の記録。スモークの発生判定に使う）
 };

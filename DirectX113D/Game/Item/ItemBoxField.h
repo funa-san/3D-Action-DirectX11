@@ -75,6 +75,9 @@ public:
 
     /**
      * @brief 出ている箱を描く
+     * @param context DirectX のデバイスコンテキスト
+     * @param view カメラのビュー行列
+     * @param proj カメラのプロジェクション行列
      * @param nowLocalMs 今のローカル時刻（箱を回すのに使う）
      */
     void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj, uint32_t nowLocalMs);

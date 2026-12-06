@@ -20,6 +20,7 @@ public:
 
     /**
      * @brief その位置が、中心線のどこにいるか（点の番号の物差し。小数で点の間も表す）
+     * @param pos 調べる位置（ワールド座標）
      * @param hintIndex 前に近かった点（ここの近くから探す）
      */
     virtual float FindProgress(const DirectX::XMFLOAT3& pos, int hintIndex) const = 0;

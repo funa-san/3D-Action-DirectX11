@@ -74,8 +74,11 @@ public:
 
     /**
      * @brief ことばを描く
+     * @param word 描くことば
      * @param x 左端
      * @param y 上端（1行の高さは 64 ピクセル × scale）
+     * @param scale 大きさの倍率
+     * @param color 色
      * @return 描いた幅（次のものを並べる位置に使う）
      */
     float DrawWord(Word word, float x, float y, float scale, const Color& color);
@@ -85,8 +88,11 @@ public:
 
     /**
      * @brief 数字と記号（0〜9 + : - .）を並べて描く
+     * @param text 描く文字（0〜9 と : - . だけ）
      * @param x 左端
      * @param y 上端（1文字の高さは 96 ピクセル × scale）
+     * @param scale 大きさの倍率
+     * @param color 色
      * @return 描いた幅
      */
     float DrawNumber(const std::string& text, float x, float y, float scale, const Color& color);
@@ -98,9 +104,11 @@ public:
      * @brief ことばと同じ行に、同じくらいの大きさの数字を並べる（「BOT 1」「部屋 2」「遅延 100ms」など）
      * @details 数字の画像はことばより字が大きく、1マスも高い（96 と 64）。
      * そのまま同じ大きさで並べると数字だけ大きく上に飛び出すので、字の高さをそろえ、縦の真ん中を合わせる
+     * @param text 描く文字（0〜9 と : - . だけ）
      * @param x 左端
      * @param wordTop 並べることばの上端
      * @param wordScale 並べることばの大きさ
+     * @param color 色
      * @param sizeRatio ことばに対する数字の大きさ（字の高さがそろうのは 0.55 くらい）
      * @return 描いた幅
      */

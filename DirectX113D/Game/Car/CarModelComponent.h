@@ -52,6 +52,9 @@ public:
 
     /**
      * @brief 指定した姿勢で描く（届いたままの位置にゴーストを描く時など）
+     * @param context DirectX のデバイスコンテキスト
+     * @param view カメラのビュー行列
+     * @param proj カメラのプロジェクション行列
      * @param pose 車体全体の姿勢
      * @param alpha 不透明度
      */

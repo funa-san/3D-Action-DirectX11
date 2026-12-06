@@ -6,6 +6,16 @@
 #pragma once
 #include <cstdint>
 
+/**
+ * @class FixedStepTimer
+ * @brief フレームの経過時間をためて、60Hz の物理を何回回すかを決める
+ * @details
+ * @code
+ * const int steps = m_fixedStep.Advance(dt);
+ * for (int i = 0; i < steps; ++i) { 物理を1ステップ進める; }
+ * 表示 = 前のステップと最新のステップを GetAlpha() の割合で混ぜる;
+ * @endcode
+ */
 class FixedStepTimer
 {
 public:
