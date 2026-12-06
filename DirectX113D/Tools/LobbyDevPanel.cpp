@@ -18,9 +18,9 @@ void LobbyDevPanel::Draw()
     }
 
     // bot（PC1台で、自分を入れて最大4人で走る）
-    if (ImGui::CollapsingHeader("bot（PC1台で対戦）", ImGuiTreeNodeFlags_DefaultOpen))
+    if (m_targets.localBots && ImGui::CollapsingHeader("bot（PC1台で対戦）", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        LocalBotManager::Instance().DrawDebugGUI();
+        m_targets.localBots->DrawDebugGUI();
     }
 
     DrawLayout();

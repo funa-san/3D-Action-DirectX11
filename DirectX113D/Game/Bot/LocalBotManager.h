@@ -1,11 +1,18 @@
 /**
  * @file LocalBotManager.h
- * @brief ゲームの中で走る bot をまとめて持つ（シングルトン）
+ * @brief ゲームの中で走る bot をまとめて持つ
  * @details
  * PC1台で、自分を含めて最大4人のレースを見せるためのもの。
  * bot は自分のいる部屋に、本物のクライアントと同じ通信で入る。サーバーは bot と人を区別しない。
- * シーン（ロビー・レース）をまたいで生きるので、Application のループから毎フレーム Update を呼ぶ。
  * コースはレースの画面が読み込んだものを、値だけ写して受け取る（SetCourse）
+ *
+ * 持ち主と渡し方
+ * - シーン（ロビー・レース）をまたいで生きるので、持ち主はシーンより長く生きる Application（メンバーとして持つ）
+ * - Application のループから毎フレーム Update を呼ぶ
+ * - シーンへは SceneServices で渡し、シーンはその下の部品（ロビーの UI・先読みの見比べ・開発用の画面）へ引数で渡す
+ *
+ * 以前はシングルトンだった。bot はレースに出る「ゲームの中身」で、2つあっても壊れない（Singleton にする理由が無い）。
+ * どこからでも Instance() で呼べると、どの部品が bot を使うのかがコードから見えないので、持ち主から渡す形に直した
  */
 #pragma once
 #include "Game/Bot/BotCourseLine.h"
@@ -25,12 +32,11 @@ class LocalBotManager
 public:
     static constexpr int MAX_BOTS = 3; ///< 自分を入れて1部屋の定員（4人）まで
 
-    /// @brief インスタンスを取得する
-    static LocalBotManager& Instance()
-    {
-        static LocalBotManager instance;
-        return instance;
-    }
+    LocalBotManager() = default;
+
+    // bot の接続を持つので、コピーで同じ bot が2つにならないようにする
+    LocalBotManager(const LocalBotManager&) = delete;
+    LocalBotManager& operator=(const LocalBotManager&) = delete;
 
     /**
      * @brief 自分のいる部屋を調べるのに使う、ロビーの通信の窓口を受け取る（Application の初期化で1回呼ぶ）
@@ -84,9 +90,4 @@ private:
     /// @brief bot 1台分の設定と様子を出す
     /// @return 「外す」が押されたら true
     static bool DrawBot(LocalBot& bot);
-
-    LocalBotManager() = default;
-    ~LocalBotManager() = default;
-    LocalBotManager(const LocalBotManager&) = delete;
-    LocalBotManager& operator=(const LocalBotManager&) = delete;
 };

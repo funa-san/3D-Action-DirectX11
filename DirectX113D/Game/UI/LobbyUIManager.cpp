@@ -20,6 +20,7 @@ void LobbyUIManager::Init(ID3D11Device* device, const ILobbyNetwork& network, IS
     // 部屋の人・準備・往復の時間は、この窓口から読む（持ち主はロビーのシーンより長く生きる）
     m_network = &network;
     m_sound = &sound;
+    m_localBots = &localBots;
 
     // 2D UIの初期化（UI2：ゲーム画面と同じ黒い斜めの板にそろえた画像。並び（格子）は前の画像と同じ）
     m_soloLogo = std::make_unique<Sprite2D>();
@@ -260,7 +261,7 @@ void LobbyUIManager::DrawRowText(uint8_t id, float x, float y)
     const UI2Text::Color white{};
     const UI2Text::Color dim = { 1.0f, 1.0f, 1.0f, 0.6f };
 
-    const LocalBot* bot = LocalBotManager::Instance().FindByClientId(id);
+    const LocalBot* bot = m_localBots->FindByClientId(id);
     const float nameX = x + m_layout.nameOffsetX;
 
     if (id == net.GetMyClientId())

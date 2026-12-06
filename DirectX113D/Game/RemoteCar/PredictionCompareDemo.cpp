@@ -38,7 +38,7 @@ void PredictionCompareDemo::SelectMode(RemoteCarManager& remoteCars, RemotePredi
     m_samples.clear();
 }
 
-void PredictionCompareDemo::Update(const RemoteCarManager& remoteCars, uint32_t frameNowMs)
+void PredictionCompareDemo::Update(const RemoteCarManager& remoteCars, const LocalBotManager& localBots, uint32_t frameNowMs)
 {
     m_trueCars.clear();
     if (!m_isEnabled) return;
@@ -53,7 +53,7 @@ void PredictionCompareDemo::Update(const RemoteCarManager& remoteCars, uint32_t 
         // 描いていない車・ゴールした車（すり抜けるのでずれは関係ない）は比べない
         if (car.drive->IsTimeout() || car.drive->IsFinished()) continue;
 
-        const LocalBot* bot = LocalBotManager::Instance().FindByClientId(id);
+        const LocalBot* bot = localBots.FindByClientId(id);
         if (!bot) continue;
 
         const std::optional<BotTruePose> truth = bot->GetTruePoseAt(displayMs);

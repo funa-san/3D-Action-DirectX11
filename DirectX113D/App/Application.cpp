@@ -109,7 +109,7 @@ bool Application::GameLoop()
     SceneManager::Instance().Update();
 
     // ゲームの中の bot は、ロビーとレースをまたいで走るので、シーンの外で毎フレーム進める
-    LocalBotManager::Instance().Update();
+    m_localBots.Update();
 
     // F11でボーダーレス全画面を切り替える
     if (Input::Instance().GetKeyTrigger(VK_F11))
@@ -374,10 +374,11 @@ bool Application::Init(HINSTANCE hInst)
     services.input = &Input::Instance();
     static const SystemClock systemClock; // 本物の時計（アプリの間ずっと使う）
     services.clock = &systemClock;
+    services.localBots = &m_localBots;
     SceneManager::Instance().SetServices(services);
 
     // シーンの外で走る bot にも、ロビーの窓口を渡す
-    LocalBotManager::Instance().SetLobbyNetwork(&network);
+    m_localBots.SetLobbyNetwork(&network);
 
 #if defined(_DEBUG) || defined(DRIFT_DEV_TOOLS)
     // レース中の開発用画面の中身（開発ツールの層）を、ゲームの層に登録する。

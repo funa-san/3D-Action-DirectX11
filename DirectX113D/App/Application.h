@@ -9,6 +9,7 @@
 #include "Engine/Platform/Window.h"
 #include "Engine/Graphics/RenderTexture.h"
 #include "Engine/Graphics/Effect/PostProcess.h"
+#include "Game/Bot/LocalBotManager.h"
 #include <d3d11.h> 
 #include <wrl/client.h>
 
@@ -33,6 +34,9 @@ private:
     UINT m_backBufferWidth = 1280;
     UINT m_backBufferHeight = 720;
     ScreenLayout m_screenLayout;
+
+    // ゲームの中で走る bot。ロビーとレースをまたいで生きるので、シーンではなくアプリが持ち、シーンへは SceneServices で渡す
+    LocalBotManager m_localBots;
 
     // 終了処理で「初期化できた分だけ」を戻すための記録
     bool m_isComInitialized = false; ///< COM を初期化したか

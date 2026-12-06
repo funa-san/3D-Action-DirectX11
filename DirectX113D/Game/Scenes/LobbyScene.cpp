@@ -52,13 +52,14 @@ void LobbyScene::Init(ID3D11Device* device)
 
     // UIの初期化をマネージャーに委譲
     m_uiManager = std::make_unique<LobbyUIManager>();
-    m_uiManager->Init(device, LobbyNetwork(), SoundPlayer());
+    m_uiManager->Init(device, LobbyNetwork(), SoundPlayer(), LocalBots());
 
     // 開発用の画面（ロビーの状態・bot・UI の配置。中身は Tools/LobbyDevPanel）
     LobbyDebugTargets debugTargets;
     debugTargets.ui = m_uiManager.get();
     debugTargets.network = &LobbyNetwork();
     debugTargets.isModeSelected = &m_isReady;
+    debugTargets.localBots = &LocalBots();
     m_devOverlay = LobbyDebugOverlay::Create(debugTargets);
 
     // GameSceneから来た場合自分で生成する

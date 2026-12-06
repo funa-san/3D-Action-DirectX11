@@ -23,6 +23,7 @@ class CameraComponent;
 class MultiplayerManager;
 class RemoteCarManager;
 class GameSceneUI;
+class LocalBotManager;
 
 /// @brief レース中の開発用画面の中身（ゲームの層からは IRaceDebugOverlay として見える）
 class DebugUIManager : public IRaceDebugOverlay
@@ -36,6 +37,7 @@ private:
     std::string m_savePath;
     MultiplayerManager* m_multiplayerManager = nullptr;
     RemoteCarManager* m_remoteCars = nullptr; ///< 他車（持ち主はシーン）
+    LocalBotManager* m_localBots = nullptr;   ///< ゲームの中の bot（持ち主は Application）
 
     // UI配置の調整パネル（ウィンドウはこのクラスが持ち、中身は専用クラスが描く）
     GameSceneUI* m_gameUI = nullptr;

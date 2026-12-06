@@ -23,6 +23,7 @@ class CameraComponent;
 class MultiplayerManager;
 class RemoteCarManager;
 class GameSceneUI;
+class LocalBotManager;
 
 /// @brief 開発用の画面が見たり書き換えたりするもの（どれも持ち主はシーン。画面より長く生きる）
 struct RaceDebugTargets
@@ -36,6 +37,7 @@ struct RaceDebugTargets
     MultiplayerManager* networkDevTools = nullptr;                   ///< 通信の中身（通信モニターが見せる）
     RemoteCarManager* remoteCars = nullptr;                          ///< 他車
     GameSceneUI* gameUI = nullptr;                                   ///< ゲーム中の UI（配置の調整に使う）
+    LocalBotManager* localBots = nullptr;                            ///< ゲームの中の bot（走っている途中でも回線を変えられる。持ち主は Application）
 };
 
 /// @brief レース中の開発用画面（タイトル・ロビー・リプレイと同じ窓口）

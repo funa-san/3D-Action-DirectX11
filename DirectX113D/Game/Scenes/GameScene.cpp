@@ -88,7 +88,7 @@ void GameScene::Init(ID3D11Device* device)
     ParticleSystem::Instance().Clear();
 
     // ゲームの中の bot にコースを渡す（bot はこれでスタート位置に並び、読み込みの完了を伝える）
-    LocalBotManager::Instance().SetCourse(m_stageManager);
+    LocalBots().SetCourse(m_stageManager);
 
     // 重い初期化がすべて終わってから伝える（サーバーは全員分そろうのを待ってGOの時刻を決める）
     RaceNetwork().NotifyLoadComplete();
@@ -201,6 +201,7 @@ void GameScene::InitUI()
     debugTargets.networkDevTools = NetworkDevTools();
     debugTargets.remoteCars = &m_remoteCars;
     debugTargets.gameUI = m_gameUI.get();
+    debugTargets.localBots = &LocalBots();
     m_debugOverlay = RaceDebugOverlay::Create(debugTargets);
 
     SoundPlayer().Stop(SOUND_LABEL::TitleBGM);
@@ -437,7 +438,7 @@ void GameScene::UpdateVisuals(uint32_t frameNowMs)
     m_remoteCars.UpdateDisplay(frameNowMs);
 
     // 見比べ中は、描いた他車と同じ時刻の bot の本当の位置を求めて、ずれを測る
-    m_compareDemo.Update(m_remoteCars, frameNowMs);
+    m_compareDemo.Update(m_remoteCars, LocalBots(), frameNowMs);
 
     for (auto& obj : m_gameObjects)
     {
@@ -574,7 +575,7 @@ void GameScene::UpdateStandingsUI()
         {
             const int slot = net.GetRaceSlot(id);
             if (slot < 0 || slot >= 4) continue;
-            if (const LocalBot* bot = LocalBotManager::Instance().FindByClientId(id))
+            if (const LocalBot* bot = LocalBots().FindByClientId(id))
             {
                 names[slot].isBot = true;
                 names[slot].botNumber = bot->GetNumber();

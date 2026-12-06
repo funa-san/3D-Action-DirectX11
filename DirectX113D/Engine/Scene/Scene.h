@@ -82,6 +82,9 @@ protected:
 	/// @brief 今の時刻を読む窓口（Init より後で使う）
 	const IClock& Clock() const { assert(m_services.clock); return *m_services.clock; }
 
+	/// @brief ゲームの中で走る bot（持ち主は Application。Init より後で使う）
+	LocalBotManager& LocalBots() const { assert(m_services.localBots); return *m_services.localBots; }
+
 	/// @brief 開発用の画面に渡す、通信の中身（無ければ nullptr）
 	MultiplayerManager* NetworkDevTools() const { return m_services.networkDevTools; }
 

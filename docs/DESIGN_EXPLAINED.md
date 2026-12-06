@@ -135,7 +135,8 @@ Application ──持つ──▶ SceneManager ──unique_ptr──▶ Scene�
 | GPU の資源・ログ | `ModelFactory`・`TextureLibrary`・`LogConsole` | 残す。2つあると同じ物を二重に読む |
 | 窓口の中身 | `Sound`・`Input`・`MultiplayerManager` | 残すが、呼ぶのは `Application` だけ。シーンにはインターフェースで渡す |
 | シーンの切り替え | `SceneManager` | 残す。呼ぶのは App・Tools と Game/Scenes だけ |
-| 直す候補 | `TimeManager`・`LocalBotManager` | 経過時間や bot はゲームの中身なので、引数で渡す形にしたい（「6. 限界」） |
+| 直した | `LocalBotManager` | bot はゲームの中身なので Singleton をやめた。`Application` が持ち、`SceneServices` でシーンへ、シーンの下には引数で渡す |
+| 直す候補 | `TimeManager` | 経過時間を直接読む所が13ファイルあり、テストで時間を進められない（「6. 限界」） |
 
 ---
 
@@ -183,7 +184,7 @@ eventmanager は「ID で相手を指し、仲介役（EventManager）が配る�
 | 1フレームの順番を `GameScene` が全部決めている | 処理を足すたびに `GameScene` が大きくなる | 順番を「段階」の一覧にして、部品は自分の段階に登録する |
 | 知らせの受け手はコードから見えない | 送る行から、誰が受け取るか分からない | 種類を少なく保ち、`SetTraceSink` で配った内容を確かめる |
 | 自車やコースを生ポインタで見ている | 相手がシーンより先に消えると落ちる | 今は寿命が同じなので安全。途中で増減する物を足すなら、他車と同じく ID で持つ |
-| `TimeManager` と `LocalBotManager` が Singleton | 経過時間を直接読む所があり、テストで時間を進められない | 経過時間は引数で渡す。bot はシーンの外の持ち主（Application）から窓口で渡す |
+| `TimeManager` が Singleton | 経過時間を直接読む所があり、テストで時間を進められない | 経過時間は引数で渡すか `IClock` にまとめる。`LocalBotManager` で同じ直し方（持ち主を `Application` にして `SceneServices` で渡す）を済ませている |
 | 全部を順に調べる探し方 | 数百台なら当たり判定が重い | 空間を区切って近くだけ調べる |
 | 部品は `dynamic_cast` で探す | 毎フレーム探すと遅い | 作る時に1回だけ探して、ポインタを覚えておく（今もそうしている） |
 
@@ -235,7 +236,8 @@ eventmanager は「ID で相手を指し、仲介役（EventManager）が配る�
 **Q6. Singleton は使っていますか？**
 使っています。GPU の資源やログのように、2つあると同じ物を二重に読む物だけです。
 音・入力・通信は、Singleton の実体があっても、シーンには呼ばせずインターフェースで渡しています。
-`TimeManager` と `LocalBotManager` は、テストで差し替えられないので直す候補として残しています。
+`LocalBotManager` は、bot がゲームの中身なのに Singleton だったので直しました。`Application` が持ち、`SceneServices` でシーンに渡しています。
+`TimeManager` は、経過時間を直接読む所が多く、テストで時間を進められないので、次に直す候補として残しています。
 
 **Q7. フレームレートが違うと結果が変わりませんか？**
 物理は固定 60Hz で回しているので変わりません。フレームの時間をためて、1/60 秒ずつ回します。

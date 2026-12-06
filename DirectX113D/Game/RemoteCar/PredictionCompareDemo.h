@@ -21,6 +21,7 @@
 #include <vector>
 
 class IInputDevice;
+class LocalBotManager;
 
 class PredictionCompareDemo
 {
@@ -35,9 +36,10 @@ public:
     /**
      * @brief bot の本当の位置を求め、描いている車とのずれを測る（他車の UpdateDisplay の後に呼ぶ）
      * @param remoteCars 描いている他車（描いた時刻も、ここから読む）
+     * @param localBots 本当の位置を聞く bot（この PC で走っている bot だけが比べられる）
      * @param frameNowMs このフレームの時刻（平均を取る期間に使う）
      */
-    void Update(const RemoteCarManager& remoteCars, uint32_t frameNowMs);
+    void Update(const RemoteCarManager& remoteCars, const LocalBotManager& localBots, uint32_t frameNowMs);
 
     /**
      * @brief 本当の位置に薄い車を描く（他車を描いた後に呼ぶ）

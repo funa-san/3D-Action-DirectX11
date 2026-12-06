@@ -135,7 +135,7 @@ App → Tools → Game → Network → Domain → Engine
 | `Sound`・`Input`・`MultiplayerManager` | `Application` だけ | 残す。シーンには `ISoundPlayer`・`IInputDevice`・`IRaceNetwork` の窓口で渡していて、シーンからは名指ししていない |
 | `SceneManager` | シーンの切り替え | 残す。呼ぶのは App・Tools と、Scenes のフォルダー（シーンと、その一部の `RaceFlowController`）だけ |
 | `TimeManager` | シーンと部品の13ファイル（フレームの経過時間） | 直す候補。経過時間をあちこちで直接読むので、テストで時間を進められない。引数で渡すか `IClock` にまとめる |
-| `LocalBotManager` | `GameScene`・UI・見比べデモ | 直す候補。レースに出る bot はゲームの中身なので、Singleton ではなくシーンに渡す |
+| `LocalBotManager` | `GameScene`・`LobbyScene`・UI・見比べデモ・デバッグ画面 | **直した**。`Application` がメンバーとして持ち、`SceneServices::localBots` でシーンに渡す。シーンの下（UI・見比べデモ）には引数、デバッグ画面には `DebugTargets` で渡し、名指しの `Instance()` は無くした |
 
 ## ゲームの層の中の向き
 

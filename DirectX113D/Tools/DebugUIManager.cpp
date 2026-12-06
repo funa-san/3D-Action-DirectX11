@@ -26,6 +26,7 @@ DebugUIManager::DebugUIManager(const RaceDebugTargets& targets)
     , m_multiplayerManager(targets.networkDevTools)
     , m_remoteCars(targets.remoteCars)
     , m_gameUI(targets.gameUI)
+    , m_localBots(targets.localBots)
 {
 }
 
@@ -146,9 +147,9 @@ void DebugUIManager::Draw()
             ImGui::EndTabItem();
         }
         // ゲームの中の bot（走っている途中でも、bot ごとの回線を変えられる）
-        if (ImGui::BeginTabItem("bot###Bot"))
+        if (m_localBots && ImGui::BeginTabItem("bot###Bot"))
         {
-            LocalBotManager::Instance().DrawDebugGUI();
+            m_localBots->DrawDebugGUI();
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("グラフィック###Graphics"))
