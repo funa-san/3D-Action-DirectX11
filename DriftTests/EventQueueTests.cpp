@@ -10,6 +10,7 @@
 #include "Game/Item/ItemEvents.h"
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -154,6 +155,41 @@ namespace EventQueueTests
             events.Dispatch();
 
             Assert::AreEqual(1, decided, L"次の Dispatch で配られる");
+        }
+    };
+
+    TEST_CLASS(TraceTests)
+    {
+    public:
+        TEST_METHOD(TraceShowsEachDeliveredEventAndItsHandlerCount)
+        {
+            ItemEventQueue events;
+            std::vector<std::string> trace;
+            events.SetTraceSink([&](std::string_view name, size_t handlerCount)
+            {
+                trace.push_back(std::string(name) + ":" + std::to_string(handlerCount));
+            });
+            events.Subscribe<ItemBoxTouched>([](const ItemBoxTouched&) {});
+            events.Subscribe<ItemBoxTouched>([](const ItemBoxTouched&) {});
+
+            events.Post(ItemBoxTouched{ 1, 100 });
+            events.Post(Outcome(1));
+            events.Dispatch();
+
+            const std::vector<std::string> expected = { "ItemBoxTouched:2", "ItemOutcomeDecided:0" };
+            Assert::IsTrue(trace == expected, L"配った順に名前と受け手の数が出る（受け手0は、誰も聞いていない知らせ）");
+        }
+
+        TEST_METHOD(NoTraceUntilSinkIsSet)
+        {
+            ItemEventQueue events;
+            int received = 0;
+            events.Subscribe<ItemBoxTouched>([&](const ItemBoxTouched&) { ++received; });
+
+            events.Post(ItemBoxTouched{ 1, 100 });
+            events.Dispatch();
+
+            Assert::AreEqual(1, received, L"書き出し先が無くても、配る動きは変わらない");
         }
     };
 }

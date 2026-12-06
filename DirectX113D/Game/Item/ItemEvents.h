@@ -11,10 +11,12 @@
 #include "Domain/Item/ItemOutcome.h"
 
 #include <cstdint>
+#include <string_view>
 
 /// @brief 自分の車がアイテムの箱に触れた（仮に取った表示にした）
 struct ItemBoxTouched
 {
+    static constexpr std::string_view NAME = "ItemBoxTouched"; ///< 配った内容を書き出す時の名前
     uint8_t boxId = 0;         ///< 触れた箱
     uint32_t touchLocalMs = 0; ///< 触れたローカル時刻（物理のステップの中で補間した値）
 };
@@ -22,6 +24,7 @@ struct ItemBoxTouched
 /// @brief アイテムの取り合いの結果が決まった（オンラインはサーバーから届いた時、ソロはその場で決めた時）
 struct ItemOutcomeDecided
 {
+    static constexpr std::string_view NAME = "ItemOutcomeDecided"; ///< 配った内容を書き出す時の名前
     ItemOutcome outcome;          ///< 結果
     uint32_t decidedLocalMs = 0;  ///< 結果が届いた（決まった）ローカル時刻
 };

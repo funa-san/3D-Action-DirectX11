@@ -76,6 +76,15 @@ void GameScene::Init(ID3D11Device* device)
     m_items.Init(m_pDevice, m_stageManager, RaceNetwork(), m_itemEvents, *m_carController, m_allOffset, InputDevice());
     m_replayRecorder.SubscribeItemEvents(m_itemEvents);
 
+#if defined(_DEBUG) || defined(DRIFT_DEV_TOOLS)
+    // 開発ビルドでは、配った知らせを画面のログに出す（「誰が受け取るか」が送る側の行から見えない弱点を補う）
+    // アイテムの知らせは箱に触れた時だけ出るので、ログがあふれることはない
+    m_itemEvents.SetTraceSink([](std::string_view name, size_t handlerCount)
+    {
+        std::cout << "[ItemEvents] " << name << " -> 受け手 " << handlerCount << "\n";
+    });
+#endif
+
     ParticleSystem::Instance().Clear();
 
     // ゲームの中の bot にコースを渡す（bot はこれでスタート位置に並び、読み込みの完了を伝える）
