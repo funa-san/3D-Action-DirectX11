@@ -63,8 +63,9 @@ public:
      * @brief 他車を描く時刻の姿勢にして、タイヤの動きを進める（物理の後に毎フレーム呼ぶ）
      * @details 自車は補間で「今 − 1ステップ」を描いているので、他車も同じ時刻で描く
      * @param frameNowMs このフレームの現在時刻
+     * @param dt フレームの経過時間（タイヤの回転などの見た目を進める）
      */
-    void UpdateDisplay(uint32_t frameNowMs);
+    void UpdateDisplay(uint32_t frameNowMs, float dt);
 
     /**
      * @brief 他車を描画する

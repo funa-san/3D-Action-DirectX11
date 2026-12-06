@@ -15,11 +15,11 @@ void GameObject::FixedUpdate(const FixedStepInfo& step)
     }
 }
 
-void GameObject::Update()
+void GameObject::Update(float dt)
 {
     for (auto& comp : m_components)
     {
-        comp->Update();
+        comp->Update(dt);
     }
 }
 

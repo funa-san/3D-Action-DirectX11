@@ -45,7 +45,7 @@ public:
     void SetAlpha(float alpha) { m_alpha = alpha; }
 
     /// @brief タイヤの回転とハンドルの角度を進め、描く姿勢を GameObject の位置と向きにも写す
-    void Update() override;
+    void Update(float dt) override;
 
     /// @brief 動かす部品が決めた姿勢で描く
     void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj) override;

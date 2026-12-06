@@ -40,7 +40,7 @@ public:
 	 */
 	static Input& Instance();
 
-	void Update() override; //更新
+	void Update(float dt) override; //更新
 
 	/**
 	 * @brief コントローラーの振動を即座に止める

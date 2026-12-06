@@ -70,8 +70,9 @@ private:
     /**
      * @brief 3Dモデル（背景、車体、タイヤ）の更新処理を行う
      * @details ステージの更新、車の回転計算、および行列の適用をこのメソッドに集約します。
+     * @param dt フレームの経過時間
      */
-    void Update3DModels();
+    void Update3DModels(float dt);
 
     /**
      * @brief 現在のシーン状態に応じた入出力およびネットワークロジックの振り分けを行う
@@ -121,7 +122,7 @@ public:
     /**
      * @brief 毎フレームの更新処理（入力判定やロビー状態の更新など）
      */
-    void Update() override;
+    void Update(float dt) override;
 
     /**
      * @brief 描画処理（3Dモデルの描画とImGuiによるUI描画）

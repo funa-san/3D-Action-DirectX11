@@ -22,7 +22,7 @@ public:
     float GetSpinSpeed() const { return m_spinSpeed; }
 
     /// @brief 回る角度を進める
-    void Update() override;
+    void Update(float dt) override;
 
     /// @brief 今の姿勢（止まっているので、速さとハンドルは 0）
     CarMotionState GetMotionState() const override;

@@ -2,7 +2,6 @@
 #include "Network/Session/ILobbyNetwork.h"
 #include "Game/Bot/LocalBotManager.h"
 #include "Engine/Audio/ISoundPlayer.h"
-#include "Engine/Core/TimeManager.h"
 #include "Engine/Utility/MathUtility.h"
 #include "Engine/Utility/JsonRead.h"
 #include "Game/UI/RoomListUI.h"
@@ -69,13 +68,12 @@ void LobbyUIManager::Init(ID3D11Device* device, const ILobbyNetwork& network, IS
     }
 }
 
-void LobbyUIManager::Update(LobbyState state, int readyCount, int cursorIndex)
+void LobbyUIManager::Update(float dt, LobbyState state, int readyCount, int cursorIndex)
 {
     const float UI_HIDE_POS_X = -2000.0f;  // モードロゴが退場する左外
     const float BAR_HIDE_POS_X = -3000.0f; // バーが待機する左外
 
     // フレームレートに依存しない補間係数に変換する（60FPS時と同じ曲線になる）
-    const float dt = TimeManager::Instance().GetDeltaTime();
     const float lerpT = MathUtility::FrameRateIndependentLerp(m_layout.uiLerpSpeed, dt);
     const float scaleLerpT = MathUtility::FrameRateIndependentLerp(0.15f, dt);
 

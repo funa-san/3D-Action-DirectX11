@@ -45,8 +45,10 @@ public:
 	/**
 	 * @brief 今のシーンを更新し、予約があればその後で切り替える
 	 * @details 切り替えると、古いシーンのデストラクタ → 新しいシーンの Init の順に呼ばれる
+	 * @param dt 前のフレームからの経過時間（秒。今のシーンの Update に渡す）
+	 * @return このフレームでシーンを切り替えたら true（重い読み込みの時間を次の dt に入れないよう、呼ぶ側が時計を測り直す）
 	 */
-	void Update();
+	[[nodiscard]] bool Update(float dt);
 
 	/**
 	 * @brief 今のシーンの 3D を描く（ポストプロセスの対象）

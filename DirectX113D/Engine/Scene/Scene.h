@@ -28,8 +28,11 @@ public:
 	 */
 	virtual void Init(ID3D11Device* device) = 0;
 
-	/// @brief 毎フレームの更新（このシーンの処理の順番は、この中で決める）
-	virtual void Update() = 0;
+	/**
+	 * @brief 毎フレームの更新（このシーンの処理の順番は、この中で決める）
+	 * @param dt 前のフレームからの経過時間（秒）。Application の TimeManager が測り、SceneManager が渡す
+	 */
+	virtual void Update(float dt) = 0;
 
 	/**
 	 * @brief 3Dの描画（ポストプロセスの対象になる）

@@ -50,7 +50,7 @@ void RemoteCarManager::RemoveCarsNotIn(const std::vector<uint8_t>& players)
     }
 }
 
-void RemoteCarManager::UpdateDisplay(uint32_t frameNowMs)
+void RemoteCarManager::UpdateDisplay(uint32_t frameNowMs, float dt)
 {
     // 自車は補間で、いつもちょうど1ステップ前を描いている。他車を「今」で描くと、
     // 並んで走っていても他車だけ「速さ × 1ステップ」前に見える（最高速で約57.5＝車長の約1/5）
@@ -63,7 +63,7 @@ void RemoteCarManager::UpdateDisplay(uint32_t frameNowMs)
     {
         // 動かす部品が描く時刻の姿勢を決めてから、見た目の部品がタイヤを動かす
         car.drive->UpdateDisplay(displayMs);
-        car.object->Update();
+        car.object->Update(dt);
     }
 }
 

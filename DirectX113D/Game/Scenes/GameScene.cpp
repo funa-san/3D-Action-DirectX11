@@ -1,5 +1,4 @@
 #include "Game/Scenes/GameScene.h"
-#include "Engine/Core/TimeManager.h"
 #include "Game/Config/GameConfig.h"
 #include "Engine/Core/IClock.h"
 #include "Engine/Scene/SceneManager.h"
@@ -48,7 +47,6 @@ GameScene::~GameScene()
 void GameScene::Init(ID3D11Device* device)
 {
     m_pDevice = device;
-    TimeManager::Instance().Init();
 
     // 役割ごとに初期化する
     InitStage();
@@ -94,11 +92,9 @@ void GameScene::Init(ID3D11Device* device)
     RaceNetwork().NotifyLoadComplete();
 }
 
-void GameScene::Update()
+void GameScene::Update(float dt)
 {
-    InputDevice().Update();
-
-    const float dt = TimeManager::Instance().GetDeltaTime();
+    InputDevice().Update(dt);
 
     // このフレームの時刻は1回だけ読む（物理のステップの時刻と、表示の時刻を同じ基準で決める）
     const uint32_t frameNowMs = Clock().NowMs();
@@ -116,8 +112,8 @@ void GameScene::Update()
     UpdateRaceJudge(dt);
     SendLocalCar();
     m_itemEvents.Dispatch();
-    UpdateVisuals(frameNowMs);
-    UpdateCameraAndUI();
+    UpdateVisuals(dt, frameNowMs);
+    UpdateCameraAndUI(dt);
     UpdateTireSmoke(dt);
     ParticleSystem::Instance().Update(dt);
 }
@@ -397,7 +393,7 @@ void GameScene::UpdateRaceJudge(float dt)
 
     // 周回・ゴール・順位は、このフレームの物理の結果で判定する
     m_raceManager.Update(input);
-    m_stageManager.Update();
+    m_stageManager.Update(dt);
 }
 
 void GameScene::SendLocalCar()
@@ -425,7 +421,7 @@ void GameScene::SendLocalCar()
     m_replayRecorder.RecordSentPackets(RaceNetwork().GetSentCarPackets());
 }
 
-void GameScene::UpdateVisuals(uint32_t frameNowMs)
+void GameScene::UpdateVisuals(float dt, uint32_t frameNowMs)
 {
     // 物理は60Hz、描画はフレームごとなので、2つのステップの間のどこを描くかを自車に伝える
     // 混ぜた結果は、いつも「今 − 1ステップ」の時刻になる（FixedStepTimer::GetRenderTimeMs）
@@ -435,18 +431,18 @@ void GameScene::UpdateVisuals(uint32_t frameNowMs)
     }
 
     // 他車も自車と同じ時刻で描く（そろえないと、並んで走っていても他車だけ前に見える）
-    m_remoteCars.UpdateDisplay(frameNowMs);
+    m_remoteCars.UpdateDisplay(frameNowMs, dt);
 
     // 見比べ中は、描いた他車と同じ時刻の bot の本当の位置を求めて、ずれを測る
     m_compareDemo.Update(m_remoteCars, LocalBots(), frameNowMs);
 
     for (auto& obj : m_gameObjects)
     {
-        obj->Update();
+        obj->Update(dt);
     }
 }
 
-void GameScene::UpdateCameraAndUI()
+void GameScene::UpdateCameraAndUI(float dt)
 {
     if (m_carController && m_gameUI)
     {
@@ -471,11 +467,11 @@ void GameScene::UpdateCameraAndUI()
         UpdateStandingsUI();
 
         // UIのテスト再生用タイマー
-        m_gameUI->Update(TimeManager::Instance().GetDeltaTime());
+        m_gameUI->Update(dt);
 
         // ランキングUIのアニメーションタイマー
         bool isRanking = (m_raceManager.GetState() == RaceState::Ranking);
-        m_gameUI->UpdateRankingTimer(TimeManager::Instance().GetDeltaTime(), isRanking);
+        m_gameUI->UpdateRankingTimer(dt, isRanking);
     }
 
     // ダッシュ中はカメラの距離・高さ・画角を変える（量は camera.json）
@@ -484,7 +480,7 @@ void GameScene::UpdateCameraAndUI()
         m_cameraComp->SetBoosting(m_carController->IsBoosting());
     }
 
-    m_cameraObject->Update();
+    m_cameraObject->Update(dt);
     m_view = m_cameraComp->GetView();
     m_proj = m_cameraComp->GetProj();
 

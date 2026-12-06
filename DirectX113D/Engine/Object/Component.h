@@ -53,8 +53,11 @@ public:
      */
     virtual void FixedUpdate(const FixedStepInfo& step) {}
 
-    /// @brief 毎フレーム呼ばれる更新（見た目・カメラなど）
-    virtual void Update() {}
+    /**
+     * @brief 毎フレーム呼ばれる更新（見た目・カメラなど）
+     * @param dt 前のフレームからの経過時間（秒）。時計を直接読まず、ここで受け取る（テストで時間を進められるように）
+     */
+    virtual void Update(float dt) {}
 
     /**
      * @brief 描画処理が必要なコンポーネントでオーバーライドする関数

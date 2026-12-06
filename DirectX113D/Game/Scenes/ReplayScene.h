@@ -42,7 +42,7 @@ public:
     explicit ReplayScene(ReplayData data);
 
     void Init(ID3D11Device* device) override;
-    void Update() override;
+    void Update(float dt) override;
     void Draw(ID3D11DeviceContext* context) override;
 
     /// @brief 右側の Inspector が使っている幅（ゲーム画面はその左側に収める）
@@ -94,7 +94,7 @@ private:
     // ---- 更新 ----
     void HandleInput();          ///< キーとパッドの操作
     void TogglePause();          ///< 再生と一時停止を切り替える（最後で止まっていたら最初から）
-    void UpdateVisuals();        ///< 自車と他車を、描く時刻の姿勢にする
+    void UpdateVisuals(float dt); ///< 自車と他車を、描く時刻の姿勢にする
     void UpdateCamera(float dt); ///< 見る車を選び、置き方に合わせてカメラを動かす
 
     /**

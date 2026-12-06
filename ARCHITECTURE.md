@@ -134,7 +134,7 @@ App → Tools → Game → Network → Domain → Engine
 | `ModelFactory`・`TextureLibrary`・`SpriteManager`・`LightingManager`・`ParticleSystem`・`LogConsole` | 描画の土台とログ | 残す。GPU の資源やログはアプリに1つで、2つあると二重に読み込む |
 | `Sound`・`Input`・`MultiplayerManager` | `Application` だけ | 残す。シーンには `ISoundPlayer`・`IInputDevice`・`IRaceNetwork` の窓口で渡していて、シーンからは名指ししていない |
 | `SceneManager` | シーンの切り替え | 残す。呼ぶのは App・Tools と、Scenes のフォルダー（シーンと、その一部の `RaceFlowController`）だけ |
-| `TimeManager` | シーンと部品の13ファイル（フレームの経過時間） | 直す候補。経過時間をあちこちで直接読むので、テストで時間を進められない。引数で渡すか `IClock` にまとめる |
+| `TimeManager` | シーン・部品・入力・通信の13ファイル（フレームの経過時間） | **直した**。`Application` がメンバーとして持ち、測った `dt` を `SceneManager::Update(dt)` → `Scene::Update(dt)` → `GameObject::Update(dt)` → `Component::Update(dt)` と引数で渡す。通信の帯域は、通信の時計で実際に経った時間を測る。テストでは `Update(時刻)` に好きな時刻を渡せる（`DriftTests/TimeManagerTests.cpp`） |
 | `LocalBotManager` | `GameScene`・`LobbyScene`・UI・見比べデモ・デバッグ画面 | **直した**。`Application` がメンバーとして持ち、`SceneServices::localBots` でシーンに渡す。シーンの下（UI・見比べデモ）には引数、デバッグ画面には `DebugTargets` で渡し、名指しの `Instance()` は無くした |
 
 ## ゲームの層の中の向き

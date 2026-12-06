@@ -260,6 +260,7 @@ private:
 
     ServerConnection m_connection;    ///< 接続・入室・生存確認・時計合わせ
     NetworkDiagnostics m_diagnostics; ///< 通信の計測と、悪い回線の再現
+    uint32_t m_lastReceiveMs = 0;     ///< 前回 UDP を受信した時刻（帯域を、実際に経った時間で割るため。0 はまだ受信していない）
     NetworkConfig m_config;           ///< 接続先と人数の設定
     LobbyRoom m_room;                 ///< 部屋の参加者・準備状態・レースの並び順（サーバーの通知の写し）
     RemoteCarSync m_remoteCars;       ///< 他車の受信（古いものを除いて、ゲームの型に直す）
@@ -320,7 +321,7 @@ private:
 
     // ---- UDP ----
     void SendPingIfDue();        ///< 時計合わせのPingを送る（送ったら帯域に数える）
-    void ReceiveUdp(float dt);   ///< UDPを受信し、帯域とRTTを記録する
+    void ReceiveUdp(uint32_t nowMs); ///< UDPを受信し、帯域とRTTを記録する（帯域は前回の受信からの実際の時間で割る）
     void QueueReceivedPackets(); ///< 受信した座標を、人工レイテンシとロスを掛けて他車の処理へ渡す
 
     // ---- レース同期 ----

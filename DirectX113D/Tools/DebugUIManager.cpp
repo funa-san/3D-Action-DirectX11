@@ -16,7 +16,7 @@
 
 #include <imgui.h>
 
-DebugUIManager::DebugUIManager(const RaceDebugTargets& targets)
+DebugUIManager::DebugUIManager(const RaceDebugTargets& targets, TimeManager& time)
     : m_pDevice(targets.device)
     , m_carController(targets.carController)
     , m_cameraComp(targets.camera)
@@ -27,6 +27,7 @@ DebugUIManager::DebugUIManager(const RaceDebugTargets& targets)
     , m_remoteCars(targets.remoteCars)
     , m_gameUI(targets.gameUI)
     , m_localBots(targets.localBots)
+    , m_time(time)
 {
 }
 
@@ -91,7 +92,7 @@ void DebugUIManager::Draw()
         // ここを動かしても車の速度・他車の同期・ドリフトの挙動が
         // 一切変わらないことを実演できるようにしている
         {
-            TimeManager& time = TimeManager::Instance();
+            TimeManager& time = m_time;
 
             bool unlimited = (time.GetTargetFps() <= 0.0f);
             if (ImGui::Checkbox("上限なし", &unlimited))

@@ -12,16 +12,20 @@ void TimeManager::Init()
 
 void TimeManager::Update()
 {
-    auto currentTime = std::chrono::steady_clock::now();
-    std::chrono::duration<float> elapsed = currentTime - m_prevTime;
+    Update(std::chrono::steady_clock::now());
+}
+
+void TimeManager::Update(std::chrono::steady_clock::time_point now)
+{
+    const std::chrono::duration<float> elapsed = now - m_prevTime;
 
     m_deltaTime = elapsed.count();
-    m_prevTime = currentTime;
+    m_prevTime = now;
 
     // 上限クランプ
-    if (m_deltaTime > 0.1f)
+    if (m_deltaTime > MAX_DELTA_TIME)
     {
-        m_deltaTime = 0.1f;
+        m_deltaTime = MAX_DELTA_TIME;
     }
 
     // 下限クランプ

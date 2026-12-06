@@ -26,9 +26,9 @@ void StageManager::Init(ID3D11Device* device, const std::string& path, std::vect
     }
 }
 
-void StageManager::Update()
+void StageManager::Update(float dt)
 {
-    for (auto& t : m_tiles) t->Update();
+    for (auto& t : m_tiles) t->Update(dt);
 }
 
 void StageManager::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj, const std::vector<DirectX::XMFLOAT3>* pEditorCenterPoints)

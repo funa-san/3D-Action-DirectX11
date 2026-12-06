@@ -139,11 +139,12 @@ public:
 
     /**
      * @brief 状態に応じたUIのアニメーション座標計算と、UV（ゲージ）の更新を行う
+     * @param dt 前のフレームからの経過時間（秒）
      * @param state 現在のロビーの状態
      * @param readyCount 現在準備完了しているプレイヤーの人数
      * @param cursorIndex 選んでいるモード（0 = ソロ、1 = マルチ。選んだ方のロゴを大きくする）
      */
-    void Update(LobbyState state, int readyCount, int cursorIndex = 0);
+    void Update(float dt, LobbyState state, int readyCount, int cursorIndex = 0);
 
     /**
      * @brief 状態に応じて必要なUIスプライトを描画する

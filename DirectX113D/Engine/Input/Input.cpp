@@ -1,5 +1,4 @@
 #include "Engine/Input/Input.h"
-#include "Engine/Core/TimeManager.h"
 
 Input::Input()
 	: keyState{}, keyState_old{}, controllerState{}, controllerState_old{}, VibrationTime(0)
@@ -20,7 +19,7 @@ Input& Input::Instance()
 	return instance;
 }
 
-void Input::Update()
+void Input::Update(float dt)
 {
 	//1フレーム前の入力を記録しておく
 	for (int i = 0; i < 256; i++)
@@ -54,7 +53,7 @@ void Input::Update()
 	//振動継続時間をカウント
 	if (VibrationTime > 0.0f)
 	{
-		VibrationTime -= TimeManager::Instance().GetDeltaTime();
+		VibrationTime -= dt;
 		if (VibrationTime <= 0.0f)
 		{
 			//振動継続時間が経ったので振動を止める

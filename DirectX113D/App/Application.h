@@ -9,6 +9,7 @@
 #include "Engine/Platform/Window.h"
 #include "Engine/Graphics/RenderTexture.h"
 #include "Engine/Graphics/Effect/PostProcess.h"
+#include "Engine/Core/TimeManager.h"
 #include "Game/Bot/LocalBotManager.h"
 #include <d3d11.h> 
 #include <wrl/client.h>
@@ -34,6 +35,9 @@ private:
     UINT m_backBufferWidth = 1280;
     UINT m_backBufferHeight = 720;
     ScreenLayout m_screenLayout;
+
+    // フレームの経過時間を測る時計。ここで測った dt を SceneManager → シーン → 部品へ引数で渡す（どこも時計を直接読まない）
+    TimeManager m_time;
 
     // ゲームの中で走る bot。ロビーとレースをまたいで生きるので、シーンではなくアプリが持ち、シーンへは SceneServices で渡す
     LocalBotManager m_localBots;

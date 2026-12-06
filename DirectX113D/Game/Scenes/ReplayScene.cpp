@@ -1,5 +1,4 @@
 ﻿#include "Game/Scenes/ReplayScene.h"
-#include "Engine/Core/TimeManager.h"
 #include "Game/Config/GameConfig.h"
 #include "Engine/Scene/SceneManager.h"
 #include "Game/Scenes/LobbyScene.h"
@@ -25,7 +24,6 @@ ReplayScene::ReplayScene(ReplayData data)
 void ReplayScene::Init(ID3D11Device* device)
 {
     m_pDevice = device;
-    TimeManager::Instance().Init();
 
     InitStage();
     InitCars();
@@ -99,7 +97,7 @@ void ReplayScene::InitCamera()
 
     // 最初のフレームから車の後ろにいるよう、車を最初の位置に置いてからカメラを寄せる
     m_localDrive->SetDisplayTime(m_data.GetStartMs(), 0.0f);
-    m_localCarObject->Update();
+    m_localCarObject->Update(0.0f); // 置くだけなので、タイヤは回さない
 
     m_cameraTarget = m_localCarObject;
     m_cameraComp->SetFollowTarget(m_cameraTarget);
@@ -109,11 +107,9 @@ void ReplayScene::InitCamera()
 // --------------------------------------------------------
 // 更新
 // --------------------------------------------------------
-void ReplayScene::Update()
+void ReplayScene::Update(float dt)
 {
-    InputDevice().Update();
-
-    const float dt = TimeManager::Instance().GetDeltaTime();
+    InputDevice().Update(dt);
 
     // オンラインのまま見ている時は、接続が切れないよう受信と生存確認だけ続ける（ロビーと同じ）
     ILobbyNetwork& net = LobbyNetwork();
@@ -131,7 +127,7 @@ void ReplayScene::Update()
 
     m_clock.Advance(dt);
     m_carStreams.Receive(GetNowMs());
-    UpdateVisuals();
+    UpdateVisuals(dt);
     UpdateCamera(dt);
 
     // 時間が進んでいる間だけ、ずれをグラフに足す（一時停止中に同じ値が並ばないように）
@@ -196,17 +192,17 @@ void ReplayScene::TogglePause()
     m_clock.TogglePause();
 }
 
-void ReplayScene::UpdateVisuals()
+void ReplayScene::UpdateVisuals(float dt)
 {
     // 本編と同じく、自車も他車も「今 − 1ステップ」の時刻で描く（そろえないと並びがずれる）
     const int32_t nowMs = GetNowMs();
     m_items.Update(nowMs);
     m_localDrive->SetDisplayTime(nowMs - static_cast<int32_t>(FixedStepTimer::STEP_MS), m_clock.GetPlaybackRate());
-    m_carStreams.UpdateDisplay(nowMs);
+    m_carStreams.UpdateDisplay(nowMs, dt);
 
     for (auto& obj : m_gameObjects)
     {
-        obj->Update();
+        obj->Update(dt);
     }
 }
 
@@ -233,7 +229,7 @@ void ReplayScene::UpdateCamera(float dt)
         {
             m_cameraComp->SnapToTarget();
         }
-        m_cameraObject->Update();
+        m_cameraObject->Update(dt);
     }
     else
     {

@@ -40,7 +40,7 @@ public:
     void Restart();
 
     /// @brief 他車と相手の画面での自車を、描く時刻の姿勢にする（本編と同じく「今 − 1ステップ」）
-    void UpdateDisplay(int32_t nowMs);
+    void UpdateDisplay(int32_t nowMs, float dt);
 
     /// @brief 他車を描く（届いたままの位置のゴーストも、本編と同じ描き方）
     void DrawRemoteCars(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj);

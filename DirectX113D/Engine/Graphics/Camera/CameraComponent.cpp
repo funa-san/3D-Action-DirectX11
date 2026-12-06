@@ -1,6 +1,5 @@
 #include "Engine/Graphics/Camera/CameraComponent.h"
 #include "Engine/Object/GameObject.h"
-#include "Engine/Core/TimeManager.h"
 #include "Engine/Utility/MathUtility.h"
 
 #include <algorithm>
@@ -68,11 +67,10 @@ void CameraComponent::SetFollowTarget(GameObject* target)
     m_hasPrevFollowPos = false;
 }
 
-void CameraComponent::Update()
+void CameraComponent::Update(float dt)
 {
     if (!m_followTarget) return;
 
-    const float dt = TimeManager::Instance().GetDeltaTime();
     const DirectX::XMFLOAT3 pos = m_followTarget->GetPos();
 
     // 追う相手の向き（車は、見た目の部品が表示用の姿勢の向きを書き込んでいる）

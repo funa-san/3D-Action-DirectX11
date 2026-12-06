@@ -1,6 +1,5 @@
 ﻿#include "Network/Session/MultiplayerManager.h"
 #include "Engine/Platform/NetworkClock.h"
-#include "Engine/Core/TimeManager.h"
 
 #include <iostream>
 #include <algorithm>
@@ -308,7 +307,7 @@ void MultiplayerManager::UpdateLobby()
 
     // ロビーにいる間に時計を合わせ、レース開始時には同期済みにしておく
     SendPingIfDue();
-    ReceiveUdp(TimeManager::Instance().GetDeltaTime());
+    ReceiveUdp(NetworkClock::NowMs());
 
 #if defined(_DEBUG) || defined(DRIFT_DEV_TOOLS)
     // 参加者リストが全クライアントで一致しているかの確認用
@@ -422,7 +421,7 @@ void MultiplayerManager::ReceiveGameState()
     SendDueItemClaims();
 
     SendPingIfDue();
-    ReceiveUdp(TimeManager::Instance().GetDeltaTime());
+    ReceiveUdp(NetworkClock::NowMs());
     QueueReceivedPackets();
 
     // 反映時刻が来た他車の状態を、ゲームの型に直して取り出す（反映と表示はゲーム側）
@@ -585,8 +584,13 @@ void MultiplayerManager::SendPingIfDue()
     }
 }
 
-void MultiplayerManager::ReceiveUdp(float dt)
+void MultiplayerManager::ReceiveUdp(uint32_t nowMs)
 {
+    // 帯域は「届いたバイト数 ÷ 実際に経った時間」なので、ゲームのフレーム時間（上限で切ってある）ではなく、
+    // 通信の時計で前回の受信からの時間を測る。通信の層がゲームの時計を知らずに済む
+    const float elapsedSec = (m_lastReceiveMs == 0) ? 0.0f : static_cast<float>(nowMs - m_lastReceiveMs) / 1000.0f;
+    m_lastReceiveMs = nowMs;
+
     // 受信と時計合わせは接続の担当。ここでは帯域とRTTを記録する
     m_received.Clear();
     m_connection.ReceiveUdp(m_received);
@@ -600,7 +604,7 @@ void MultiplayerManager::ReceiveUdp(float dt)
     // 帯域は届いたバイト数そのもので数える
     // 帯域の計測はロビーでもレース中でも毎フレーム行う
     m_diagnostics.AddReceivedBytes(m_received.receivedBytes);
-    m_diagnostics.UpdateBandwidth(dt);
+    m_diagnostics.UpdateBandwidth(elapsedSec);
 
     for (const PacketPing& ping : m_received.pings)
     {

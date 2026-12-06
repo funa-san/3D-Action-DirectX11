@@ -12,7 +12,6 @@
 #include "Domain/Car/CarPhysics.h"
 #include "Game/Car/TurntableComponent.h"
 #include "Engine/Audio/ISoundPlayer.h"
-#include "Engine/Core/TimeManager.h"
 #include "Engine/Graphics/LightingManager.h"
 #include "Game/UI/NetworkNoticeUI.h"
 #include "Game/UI/RoomListUI.h"
@@ -105,11 +104,9 @@ void LobbyScene::Init(ID3D11Device* device)
     }
 }
 
-void LobbyScene::Update()
+void LobbyScene::Update(float dt)
 {
-    InputDevice().Update();
-
-    const float dt = TimeManager::Instance().GetDeltaTime();
+    InputDevice().Update(dt);
 
     if (m_waitTime > 0.0f)
     {
@@ -123,12 +120,12 @@ void LobbyScene::Update()
     }
 
     // 3Dモデルの更新
-    Update3DModels();
+    Update3DModels(dt);
 
     // UIの更新
     if (m_uiManager)
     {
-        m_uiManager->Update(m_state, LobbyNetwork().GetReadyMemberCount(), m_cursorIndex);
+        m_uiManager->Update(dt, m_state, LobbyNetwork().GetReadyMemberCount(), m_cursorIndex);
     }
 
     // 右側の設定パネルはここで描く（パネルの幅で、このフレームのゲーム画面の大きさが決まるため）
@@ -147,14 +144,14 @@ void LobbyScene::Update()
 // --------------------------------------------------------
 // 3Dモデルの更新処理
 // --------------------------------------------------------
-void LobbyScene::Update3DModels()
+void LobbyScene::Update3DModels(float dt)
 {
-    if (m_skyBoxObject) m_skyBoxObject->Update();
-    if (m_stageManager) m_stageManager->Update();
+    if (m_skyBoxObject) m_skyBoxObject->Update(dt);
+    if (m_stageManager) m_stageManager->Update(dt);
 
     for (auto& obj : m_gameObjects)
     {
-        obj->Update();
+        obj->Update(dt);
     }
 
     if (m_cameraComp) 

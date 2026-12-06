@@ -1,7 +1,6 @@
 #include "Game/Car/CarModelComponent.h"
 #include "Engine/Object/GameObject.h"
 #include "Engine/Resource/ModelType.h"
-#include "Engine/Core/TimeManager.h"
 
 CarModelComponent::CarModelComponent(ModelType* bodyModel, ModelType* wheelModel, const CarPartsTransforms& parts)
     : m_bodyModel(bodyModel)
@@ -19,13 +18,13 @@ const ICarMotionSource* CarModelComponent::FindMotionSource()
     return m_motion;
 }
 
-void CarModelComponent::Update()
+void CarModelComponent::Update(float dt)
 {
     const ICarMotionSource* motion = FindMotionSource();
     if (!motion) return;
 
     const CarMotionState state = motion->GetMotionState();
-    m_animator.Update(TimeManager::Instance().GetDeltaTime(),
+    m_animator.Update(dt,
         state.velocityX, state.velocityZ, state.pose.rotY, state.steerDeg, state.isHandbrake);
 
     // 描く姿勢を GameObject の位置と向きにも写す

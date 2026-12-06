@@ -71,7 +71,7 @@ public:
     */
     void SetFollowTarget(GameObject* target);
 
-    void Update() override;
+    void Update(float dt) override;
 
     /**
      * @brief エディタ等で外部からカメラ位置を直接上書きするための関数

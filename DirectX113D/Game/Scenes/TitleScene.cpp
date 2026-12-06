@@ -9,7 +9,6 @@
 #include "Game/Car/CarFactory.h"
 #include "Game/Car/TurntableComponent.h"
 #include "Engine/Audio/ISoundPlayer.h"
-#include "Engine/Core/TimeManager.h"
 #include "Engine/Graphics/LightingManager.h"
 #include "Engine/Utility/JsonRead.h"
 
@@ -86,11 +85,9 @@ void TitleScene::Init(ID3D11Device* device)
     }
 }
 
-void TitleScene::Update()
+void TitleScene::Update(float dt)
 {
-    InputDevice().Update();
-
-    const float dt = TimeManager::Instance().GetDeltaTime();
+    InputDevice().Update(dt);
 
     if (m_waitTime > 0.0f)
     {
@@ -112,7 +109,7 @@ void TitleScene::Update()
             SoundPlayer().Play(SOUND_LABEL::DecisionSE);
         }
     }
-    m_stageManager->Update();
+    m_stageManager->Update(dt);
 
     // 車の回転とUIの移動
     if (m_isTransitioning)
@@ -189,14 +186,14 @@ void TitleScene::Update()
     LightingManager::Instance().SetCameraPos(m_cameraComp->GetEye());
     for (auto& obj : m_gameObjects)
     {
-        obj->Update();
+        obj->Update(dt);
     }
 
     // 行列の取得
     m_view = m_cameraComp->GetView();
     m_proj = m_cameraComp->GetProj();
 
-    if (m_skyBoxObject) m_skyBoxObject->Update();
+    if (m_skyBoxObject) m_skyBoxObject->Update(dt);
 }
 
 void TitleScene::Draw(ID3D11DeviceContext* context)

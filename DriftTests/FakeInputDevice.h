@@ -20,7 +20,7 @@ public:
     float leftTrigger = 0.0f;                        ///< 左トリガー（0〜1）
     float rightTrigger = 0.0f;                       ///< 右トリガー（0〜1）
 
-    void Update() override {}
+    void Update(float) override {}
     void StopVibration() override {}
 
     bool GetKeyPress(int key) const override { return pressedKeys.count(key) != 0; }

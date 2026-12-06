@@ -1,7 +1,6 @@
 #include "Game/Car/CarSoundComponent.h"
 #include "Game/Car/CarController.h"
 #include "Engine/Audio/ISoundPlayer.h"
-#include "Engine/Core/TimeManager.h"
 
 #include <algorithm>
 #include <cmath>
@@ -31,11 +30,9 @@ CarSoundComponent::CarSoundComponent(const CarController* car, ISoundPlayer& sou
 {
 }
 
-void CarSoundComponent::Update()
+void CarSoundComponent::Update(float dt)
 {
     if (!m_car) return;
-
-    const float dt = TimeManager::Instance().GetDeltaTime();
 
     // 最初の1回だけ、音量ゼロで鳴らし始める
     if (!m_isStarted)

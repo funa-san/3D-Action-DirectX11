@@ -38,6 +38,7 @@ private:
     MultiplayerManager* m_multiplayerManager = nullptr;
     RemoteCarManager* m_remoteCars = nullptr; ///< 他車（持ち主はシーン）
     LocalBotManager* m_localBots = nullptr;   ///< ゲームの中の bot（持ち主は Application）
+    TimeManager& m_time;                      ///< フレームレートの上限を変える時計（持ち主は Application）
 
     // UI配置の調整パネル（ウィンドウはこのクラスが持ち、中身は専用クラスが描く）
     GameSceneUI* m_gameUI = nullptr;
@@ -80,8 +81,9 @@ private:
 public:
     /**
      * @param targets 画面が見たり書き換えたりするもの（どれもこの画面より長く生きる）
+     * @param time フレームレートの上限を変える時計（持ち主は Application。この画面より長く生きる）
      */
-    explicit DebugUIManager(const RaceDebugTargets& targets);
+    DebugUIManager(const RaceDebugTargets& targets, TimeManager& time);
 
     /**
      * @brief ImGui の各種ウィンドウを描く（「ステージエディタを開く」が押されたら、エディタへ切り替える）

@@ -100,6 +100,7 @@
     <ClCompile Include="ProgressTrailTests.cpp" />
     <ClCompile Include="RoomSelectorTests.cpp" />
     <ClCompile Include="EventQueueTests.cpp" />
+    <ClCompile Include="TimeManagerTests.cpp" />
   </ItemGroup>
   <ItemGroup Label="Code under test (server)">
     <ClCompile Include="..\DriftGameServer\ClockRateMonitor.cpp" />
@@ -118,6 +119,7 @@
     <ClCompile Include="..\DirectX113D\Game\Car\ICarInput.cpp" />
     <ClCompile Include="..\DirectX113D\Engine\Input\MenuCursorInput.cpp" />
     <ClCompile Include="..\DirectX113D\Game\Race\StartCountdown.cpp" />
+    <ClCompile Include="..\DirectX113D\Engine\Core\TimeManager.cpp" />
     <ClCompile Include="..\DirectX113D\Game\Race\RaceManager.cpp" />
     <ClCompile Include="..\DirectX113D\Game\Race\RaceData.cpp" />
   </ItemGroup>

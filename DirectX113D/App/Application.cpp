@@ -8,7 +8,6 @@
 #include "Engine/Audio/Sound.h"
 #include "Engine/Graphics/Sprite/SpriteManager.h"
 #include "Engine/Resource/TextureLibrary.h"
-#include "Engine/Core/TimeManager.h"
 #include "Engine/Graphics/LightingManager.h"
 #include "Engine/Graphics/GraphicsConfig.h"
 #include "Engine/Graphics/Effect/ParticleSystem.h"
@@ -103,10 +102,15 @@ bool Application::GameLoop()
     ImGui_ImplWin32_NewFrame();
     ImGui::NewFrame();
 
-    TimeManager::Instance().Update();
+    m_time.Update();
     m_postProcess.BeginFrame();
 
-    SceneManager::Instance().Update();
+    // 経過時間は、ここから SceneManager → シーン → 部品へ引数で渡す（どこも時計を直接読まない）
+    if (SceneManager::Instance().Update(m_time.GetDeltaTime()))
+    {
+        // 新しいシーンの重い読み込みにかかった時間を、次のフレームの dt に入れない
+        m_time.Init();
+    }
 
     // ゲームの中の bot は、ロビーとレースをまたいで走るので、シーンの外で毎フレーム進める
     m_localBots.Update();
@@ -383,9 +387,10 @@ bool Application::Init(HINSTANCE hInst)
 #if defined(_DEBUG) || defined(DRIFT_DEV_TOOLS)
     // レース中の開発用画面の中身（開発ツールの層）を、ゲームの層に登録する。
     // 開発ツールを入れないビルドでは登録しないので、ゲームの層は開発用の画面を出さない
-    RaceDebugOverlay::SetFactory([](const RaceDebugTargets& targets) -> std::unique_ptr<IRaceDebugOverlay>
+    // フレームレートの上限は、開発ツールの層が Application の TimeManager を直接触る（ゲームの層は知らなくてよい）
+    RaceDebugOverlay::SetFactory([this](const RaceDebugTargets& targets) -> std::unique_ptr<IRaceDebugOverlay>
     {
-        return std::make_unique<DebugUIManager>(targets);
+        return std::make_unique<DebugUIManager>(targets, m_time);
     });
 
     // タイトル・ロビー・リプレイも同じ形（ゲームの層は窓口と、渡すものの型だけを知る）
@@ -407,7 +412,7 @@ bool Application::Init(HINSTANCE hInst)
     SceneManager::Instance().ChangeScene(std::make_unique<TitleScene>(), m_pDevice.Get());
 
     // フレームリミッターの基準時間を初期化
-    TimeManager::Instance().Init();
+    m_time.Init();
 
     // シーン側のデバッグUIから調整できるようにする
     PostProcessAccess::Register(&m_postProcess);
@@ -437,7 +442,7 @@ void Application::Loop()
         if (result == false) break;
 
         // 60FPSになるまで待機
-        TimeManager::Instance().WaitForNextFrame();
+        m_time.WaitForNextFrame();
     }
 }
 

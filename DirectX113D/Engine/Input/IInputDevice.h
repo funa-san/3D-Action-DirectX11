@@ -83,8 +83,11 @@ class IInputDevice
 public:
 	virtual ~IInputDevice() = default;
 
-	/// @brief 入力の状態を読み直す（各シーンの Update の最初に1回呼ぶ）
-	virtual void Update() = 0;
+	/**
+	 * @brief 入力の状態を読み直す（各シーンの Update の最初に1回呼ぶ）
+	 * @param dt 前のフレームからの経過時間（秒。振動を止めるまでの時間を数える）
+	 */
+	virtual void Update(float dt) = 0;
 
 	/// @brief コントローラーの振動を即座に止める（シーンを抜ける時など）
 	virtual void StopVibration() = 0;

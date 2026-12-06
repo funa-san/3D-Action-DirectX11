@@ -44,8 +44,8 @@ public:
     // 初期化（ファイルからロード）
     void Init(ID3D11Device* device, const std::string& path, std::vector<DirectX::XMFLOAT3>* outRoadPoints = nullptr, bool generateRoadMesh = true);
    
-    // 更新（エディタUIの表示）
-    void Update();
+    // 更新（エディタUIの表示）。dt は前のフレームからの経過時間（秒）
+    void Update(float dt);
    
     // 描画（全タイルの描画）
     void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj, const std::vector<DirectX::XMFLOAT3>* pEditorCenterPoints = nullptr);

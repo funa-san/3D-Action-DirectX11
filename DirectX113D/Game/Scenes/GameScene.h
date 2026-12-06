@@ -52,7 +52,7 @@ public:
     void Init(ID3D11Device* device) override;
 
     /// @brief 1フレーム分更新する
-    void Update() override;
+    void Update(float dt) override;
 
     /// @brief 3Dを描画する
     void Draw(ID3D11DeviceContext* context) override;
@@ -170,12 +170,16 @@ private:
     /**
      * @brief 物理ステップの間を補間した姿勢で、見た目を更新する
      * @details 自車も他車も「今 − 1ステップ」の時刻で描く（そろえないと、他車との並びがずれる）
+     * @param dt フレームの経過時間
      * @param frameNowMs このフレームの現在時刻
      */
-    void UpdateVisuals(uint32_t frameNowMs);
+    void UpdateVisuals(float dt, uint32_t frameNowMs);
 
-    /// @brief カメラの追従とUIの数値を更新する
-    void UpdateCameraAndUI();
+    /**
+     * @brief カメラの追従とUIの数値を更新する
+     * @param dt フレームの経過時間
+     */
+    void UpdateCameraAndUI(float dt);
 
     /**
      * @brief ドリフト中に後輪からスモークを出す

@@ -21,29 +21,26 @@ void SceneManager::ChangeScene(std::unique_ptr<Scene> pNextScene, ID3D11Device* 
     m_pNextDevice = device;
 }
 
-void SceneManager::Update()
+bool SceneManager::Update(float dt)
 {
     // 現在のシーンの更新処理を実行
     if (m_pCurrentScene)
     {
-        m_pCurrentScene->Update();
+        m_pCurrentScene->Update(dt);
     }
 
     // Update処理が完全に終わった後でシーンを切り替える
-    if (m_pNextScene)
-    {
-        // 所有権を移すと同時に、古いシーンのデストラクタが走る
-        m_pCurrentScene = std::move(m_pNextScene);
+    if (!m_pNextScene) return false;
 
-        // 新しいシーンを初期化する（外の窓口は ChangeScene で渡してある）
-        if (m_pCurrentScene)
-        {
-            m_pCurrentScene->Init(m_pNextDevice);
-        }
+    // 所有権を移すと同時に、古いシーンのデストラクタが走る
+    m_pCurrentScene = std::move(m_pNextScene);
 
-        // m_pNextScene は move によって空になっているので、デバイスだけクリアする
-        m_pNextDevice = nullptr;
-    }
+    // 新しいシーンを初期化する（外の窓口は ChangeScene で渡してある）
+    m_pCurrentScene->Init(m_pNextDevice);
+
+    // m_pNextScene は move によって空になっているので、デバイスだけクリアする
+    m_pNextDevice = nullptr;
+    return true;
 }
 
 void SceneManager::Draw(ID3D11DeviceContext* context)

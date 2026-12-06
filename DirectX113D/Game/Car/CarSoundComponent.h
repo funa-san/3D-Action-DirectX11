@@ -20,7 +20,7 @@ public:
     CarSoundComponent(const CarController* car, ISoundPlayer& sound);
 
     /// @brief 操作と速さに合わせて、音量を少しずつ変える
-    void Update() override;
+    void Update(float dt) override;
 
 private:
     const CarController* m_car = nullptr; ///< 音の元になる車（持ち主は同じ GameObject）

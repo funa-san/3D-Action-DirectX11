@@ -1,9 +1,8 @@
 #include "Game/Car/TurntableComponent.h"
-#include "Engine/Core/TimeManager.h"
 
-void TurntableComponent::Update()
+void TurntableComponent::Update(float dt)
 {
-    m_angleDeg += m_spinSpeed * TimeManager::Instance().GetDeltaTime();
+    m_angleDeg += m_spinSpeed * dt;
     while (m_angleDeg >= 360.0f) m_angleDeg -= 360.0f;
 }
 

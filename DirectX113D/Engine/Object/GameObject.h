@@ -83,8 +83,11 @@ public:
 	/// @brief 60Hzの更新（付いているコンポーネントの FixedUpdate を呼ぶ）
 	void FixedUpdate(const FixedStepInfo& step);
 
-	/// @brief 毎フレームの更新（付いているコンポーネントの Update を呼ぶ）
-	void Update();
+	/**
+	 * @brief 毎フレームの更新（付いているコンポーネントの Update を呼ぶ）
+	 * @param dt 前のフレームからの経過時間（秒）
+	 */
+	void Update(float dt);
 
 	/**
 	 * @brief モデルを描き、続けて付いているコンポーネントの Draw を呼ぶ

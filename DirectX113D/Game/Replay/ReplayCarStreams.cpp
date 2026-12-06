@@ -68,10 +68,10 @@ void ReplayCarStreams::Restart()
     m_interpolators.clear();
 }
 
-void ReplayCarStreams::UpdateDisplay(int32_t nowMs)
+void ReplayCarStreams::UpdateDisplay(int32_t nowMs, float dt)
 {
-    m_remoteCars.UpdateDisplay(static_cast<uint32_t>(nowMs));
-    m_seenLocalCar.UpdateDisplay(static_cast<uint32_t>(nowMs));
+    m_remoteCars.UpdateDisplay(static_cast<uint32_t>(nowMs), dt);
+    m_seenLocalCar.UpdateDisplay(static_cast<uint32_t>(nowMs), dt);
 
     // 補間も同じ「今 − 1ステップ」を基準にする（再生の時刻 + GOのサーバー時刻 = 記録した時のサーバー時刻）
     const uint32_t renderServerMs = static_cast<uint32_t>(nowMs - static_cast<int32_t>(FixedStepTimer::STEP_MS)) + m_goServerMs;

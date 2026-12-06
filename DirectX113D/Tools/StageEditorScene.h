@@ -37,6 +37,6 @@ public:
     virtual ~StageEditorScene() override;
 
     virtual void Init(ID3D11Device* device) override;
-    virtual void Update() override;
+    void Update(float dt) override;
     virtual void Draw(ID3D11DeviceContext* context) override;
 };

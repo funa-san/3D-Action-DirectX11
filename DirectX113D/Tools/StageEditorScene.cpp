@@ -62,9 +62,9 @@ void StageEditorScene::Init(ID3D11Device* device)
     m_pMarkerModel = ModelFactory::Instance().GetType(device, "#Plane");
 }
 
-void StageEditorScene::Update()
+void StageEditorScene::Update(float dt)
 {
-    InputDevice().Update();
+    InputDevice().Update(dt);
     // カメラ更新
     UpdateCamera();
 
@@ -236,7 +236,7 @@ void StageEditorScene::Update()
 
     // ステージエディタの更新
     DirectX::XMFLOAT3 playerPos = { 0.0f, 0.0f, 0.0f };
-    m_stageManager.Update();
+    m_stageManager.Update(dt);
 
     m_stageEditorUI.DrawStageEditor(m_stageManager, m_pDevice, playerPos,
         m_editingSpline.GetPoints(), m_roadGenerator.GetCenterPoints());
