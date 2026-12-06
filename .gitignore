@@ -412,3 +412,6 @@ DirectX113D/Replay/
 # 他の PC に渡すフォルダー（tools/make_dist.ps1 が作る）と、Linux 用サーバーの CMake のビルド先
 /dist/
 /build/
+
+# Doxygen の出力（doxygen Doxyfile で作り直せる）
+docs/doxygen/

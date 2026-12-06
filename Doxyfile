@@ -1,0 +1,53 @@
+# Doxygen の設定（ソースのコメントから HTML の説明書を作る）
+#   使い方: このファイルがあるフォルダーで  doxygen Doxyfile
+#   出力:   docs/doxygen/html/index.html
+# 書いていない項目は Doxygen の既定値になる。変えたい項目だけを書いている
+
+PROJECT_NAME           = "Drift Race (DirectX11)"
+PROJECT_BRIEF          = "アイテムとドリフトで競う、4人のオンラインレースゲーム（C++20 / DirectX11 / Winsock）"
+OUTPUT_LANGUAGE        = Japanese
+INPUT_ENCODING         = UTF-8
+
+# 読むファイル（トップページ・設計の資料・クライアント・共有のパケット定義・サーバー・bot）
+INPUT                  = docs/mainpage.md \
+                         ARCHITECTURE.md \
+                         docs/DESIGN_EXPLAINED.md \
+                         TESTING.md \
+                         RUDP_DESIGN.md \
+                         ITEM_MEASUREMENT.md \
+                         DirectX113D \
+                         Shared \
+                         DriftGameServer \
+                         DriftBot
+FILE_PATTERNS          = *.h *.cpp *.md
+RECURSIVE              = YES
+EXCLUDE                = DirectX113D/Asset DirectX113D/Shader
+USE_MDFILE_AS_MAINPAGE = docs/mainpage.md
+
+OUTPUT_DIRECTORY       = docs/doxygen
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+
+# 中の仕組み（private のメンバー）も載せる。メンバーは宣言の順に並べる
+EXTRACT_ALL            = YES
+EXTRACT_PRIVATE        = YES
+EXTRACT_STATIC         = YES
+SORT_MEMBER_DOCS       = NO
+DISTRIBUTE_GROUP_DOC   = YES
+SOURCE_BROWSER         = YES
+MARKDOWN_SUPPORT       = YES
+
+# include の依存図とクラスの継承図（Graphviz が無ければ NO にする）
+HAVE_DOT               = YES
+DOT_IMAGE_FORMAT       = svg
+INTERACTIVE_SVG        = YES
+CLASS_GRAPH            = YES
+COLLABORATION_GRAPH    = YES
+INCLUDE_GRAPH          = YES
+INCLUDED_BY_GRAPH      = YES
+DOT_GRAPH_MAX_NODES    = 60
+
+# 警告はファイルに書き出す（0件を保つ）
+QUIET                  = YES
+WARN_IF_UNDOCUMENTED   = NO
+WARN_LOGFILE           = docs/doxygen/warnings.txt
