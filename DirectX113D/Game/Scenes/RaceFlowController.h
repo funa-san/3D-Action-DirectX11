@@ -16,7 +16,7 @@
 #include <optional>
 
 class CarController;
-class CameraComponent;
+class Camera;
 class IRaceNetwork;
 class IConnectionStatus;
 class ISoundPlayer;
@@ -34,10 +34,10 @@ class RaceFlowController
 public:
     /**
      * @brief 進行に必要な参照を登録する
-     * @details CarController と CameraComponent の生成後に呼ぶ
+     * @details CarController と Camera の生成後に呼ぶ
      * @param raceManager ルールの判定（持ち主は GameScene）
      * @param carController 自車を動かす部品（持ち主は自車の GameObject）
-     * @param cameraComp カメラ（持ち主はカメラの GameObject）
+     * @param camera カメラ（持ち主はシーン）
      * @param allOffset 物理が動かす自車の姿勢（持ち主は GameScene）
      * @param network GOの時刻・ゴールの報告に使う、レース中の通信の窓口
      * @param connection 回線が切れたかを調べる、接続の様子の窓口
@@ -48,7 +48,7 @@ public:
      */
     void Init(RaceManager* raceManager,
         CarController* carController,
-        CameraComponent* cameraComp,
+        Camera* camera,
         const TransformData* allOffset,
         IRaceNetwork* network,
         const IConnectionStatus* connection,
@@ -90,7 +90,7 @@ private:
 
     RaceManager* m_pRaceManager = nullptr; ///< ルールの判定（持ち主は GameScene）
     CarController* m_carController = nullptr; ///< 自車を動かす部品（持ち主は自車の GameObject）
-    CameraComponent* m_cameraComp = nullptr; ///< カメラ（持ち主はカメラの GameObject）
+    Camera* m_camera = nullptr; ///< カメラ（持ち主はシーン）
     const TransformData* m_pAllOffset = nullptr; ///< 物理が動かす自車の姿勢（持ち主は GameScene）
     IRaceNetwork* m_network = nullptr; ///< レース中の通信の窓口（持ち主は Application）
     const IConnectionStatus* m_connection = nullptr; ///< 接続の様子（持ち主は Application）

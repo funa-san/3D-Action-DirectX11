@@ -19,7 +19,7 @@
 #include <string>
 
 class CarController;
-class CameraComponent;
+class Camera;
 class MultiplayerManager;
 class RemoteCarManager;
 class GameSceneUI;
@@ -30,7 +30,7 @@ struct RaceDebugTargets
 {
     ID3D11Device* device = nullptr;
     CarController* carController = nullptr;                          ///< 自車を動かす部品
-    CameraComponent* camera = nullptr;                               ///< カメラ
+    Camera* camera = nullptr;                               ///< カメラ
     TransformData* allOffset = nullptr;                              ///< 車の部品全体のずらし
     std::map<std::string, TransformData>* objectTransforms = nullptr; ///< 車の部品ごとの位置
     std::string savePath;                                            ///< 部品の位置の保存先

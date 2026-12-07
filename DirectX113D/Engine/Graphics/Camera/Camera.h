@@ -1,15 +1,27 @@
 /**
- * @file CameraComponent.h
- * @brief 特定のターゲットを滑らかに追従するカメラのコンポーネント
+ * @file Camera.h
+ * @brief 車を滑らかに追うカメラ（固定の位置に置くこともできる）
  */
 #pragma once
-#include "Engine/Object/Component.h"
 #include "Engine/Graphics/Camera/CameraTuning.h"
 #include <DirectXMath.h>
 
 class GameObject;
 
-class CameraComponent : public Component
+/**
+ * @class Camera
+ * @brief 追う相手の後ろへ、ばねでなめらかに回り込むカメラ
+ * @details
+ * 持ち主はシーンです（`std::unique_ptr<Camera>`）。シーンが毎フレーム `Update(dt)` を呼び、
+ * `GetView()`・`GetProj()` で描く時の行列を取り出します。
+ *
+ * 以前はコンポーネント（`CameraComponent`）で、カメラ用の GameObject に1つだけ付けていました。
+ * 普通のクラスにしたのは、カメラは **いつも1つの部品だけで、組み合わせが変わらない** からです。
+ * コンポーネントは、車のように「動かし方が4種類あり、見た目は共通」という、組み合わせが変わる物にだけ使います。
+ *
+ * 追う相手は GameObject のまま受け取ります（車の位置と向きを読むため）。
+ */
+class Camera
 {
 private:
     DirectX::XMFLOAT3 m_eye;    ///< カメラの現在位置（視点）
@@ -63,7 +75,7 @@ public:
      * @param width 画面の幅（縦横比に使う）
      * @param height 画面の高さ
      */
-    CameraComponent(float width, float height);
+    Camera(float width, float height);
 
     /**
     * @brief 追う GameObject を決める
@@ -71,7 +83,11 @@ public:
     */
     void SetFollowTarget(GameObject* target);
 
-    void Update(float dt) override;
+    /**
+     * @brief 追う相手へ近づける（追う相手が無い時は何もしない。固定のカメラは UpdateForEditor で置く）
+     * @param dt 前のフレームからの経過時間（秒）
+     */
+    void Update(float dt);
 
     /**
      * @brief エディタ等で外部からカメラ位置を直接上書きするための関数

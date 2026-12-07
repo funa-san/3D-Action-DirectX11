@@ -2,7 +2,8 @@
 #include "Engine/Scene/Scene.h"
 #include "Game/Scenes/SceneTransitionData.h"
 #include "Engine/Object/GameObject.h"
-#include "Engine/Graphics/Camera/CameraComponent.h"
+#include "Engine/Graphics/Camera/Camera.h"
+#include "Engine/Graphics/Model/SkyBox.h"
 #include "Game/Stage/StageManager.h"
 #include "Engine/Utility/TransformData.h"
 #include "Engine/Graphics/Sprite/Sprite2D.h"
@@ -45,9 +46,8 @@ private:
     std::vector<std::unique_ptr<GameObject>> m_gameObjects;
 
     // TitleSceneから引き継いだ3Dデータ群
-    GameObject* m_cameraObject = nullptr;
-    CameraComponent* m_cameraComp = nullptr; ///< カメラ（持ち主はカメラの GameObject）
-    GameObject* m_skyBoxObject = nullptr;
+    std::unique_ptr<Camera> m_camera; ///< 固定のカメラ（持ち主はこのシーン。タイトルから引き継ぐか、自分で作る）
+    std::unique_ptr<SkyBox> m_skyBox; ///< 空（持ち主はこのシーン。タイトルから引き継ぐか、自分で作る）
     std::unique_ptr<StageManager> m_stageManager;
 
     GameObject* m_titleCar = nullptr; ///< 展示の車（車体とタイヤをまとめた1台）

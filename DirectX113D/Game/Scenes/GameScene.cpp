@@ -7,7 +7,6 @@
 #include "Game/Car/CarController.h"
 #include "Game/Car/CarFactory.h"
 #include "Game/Car/CarPartsTransforms.h"
-#include "Engine/Graphics/Model/SkyBoxComponent.h"
 #include "Game/Car/ICarInput.h"
 #include "Game/Scenes/TitleScene.h"
 #include "Game/Scenes/LobbyScene.h"
@@ -66,7 +65,7 @@ void GameScene::Init(ID3D11Device* device)
     m_replayRecorder.Begin(RaceNetwork().GetMyClientId(), CarPhysics::HashParams(remoteCarParams));
 
     // 車とカメラの生成後に行う
-    m_raceFlow.Init(&m_raceManager, m_carController, m_cameraComp, &m_allOffset,
+    m_raceFlow.Init(&m_raceManager, m_carController, m_camera.get(), &m_allOffset,
         &RaceNetwork(), &ConnectionStatus(), &SoundPlayer(), &InputDevice(), &Clock(), m_pDevice);
 
     // アイテムの箱はコースの中心線をもとに置く。自車を使うので、作った後に行う
@@ -123,13 +122,9 @@ void GameScene::Update(float dt)
 // --------------------------------------------------------
 void GameScene::InitStage()
 {
-    auto skyObject = std::make_unique<GameObject>();
-
-    // GameObjectにSkyBoxコンポーネントを取り付け、初期化する
-    auto skyComp = skyObject->AddComponent<SkyBoxComponent>(m_pDevice);
-
-    // リストに登録すれば Update と Draw が自動で呼ばれる
-    m_gameObjects.push_back(std::move(skyObject));
+    // 空は部品の組み合わせが変わらないので、GameObject にせずシーンが直接持つ（描く順番は Draw に書く）
+    m_skyBox = std::make_unique<SkyBox>();
+    m_skyBox->Init(m_pDevice);
 
     // Jsonファイルを読み込む
     GameConfig::LoadTransformConfig(m_savePath, m_cameraEye, m_cameraTarget, m_cameraDistance, m_cameraHeight, m_allOffset, m_objectTransforms);
@@ -190,7 +185,7 @@ void GameScene::InitUI()
     RaceDebugTargets debugTargets;
     debugTargets.device = m_pDevice;
     debugTargets.carController = m_carController;
-    debugTargets.camera = m_cameraComp;
+    debugTargets.camera = m_camera.get();
     debugTargets.allOffset = &m_allOffset;
     debugTargets.objectTransforms = &m_objectTransforms;
     debugTargets.savePath = m_savePath;
@@ -205,24 +200,23 @@ void GameScene::InitUI()
 
 void GameScene::InitCamera()
 {
-    m_cameraObject = std::make_unique<GameObject>();
-    m_cameraComp = m_cameraObject->AddComponent<CameraComponent>(1280.0f, 720.0f);
-    m_cameraComp->GetDistance() = m_cameraDistance;
-    m_cameraComp->GetHeight() = m_cameraHeight;
+    m_camera = std::make_unique<Camera>(1280.0f, 720.0f);
+    m_camera->GetDistance() = m_cameraDistance;
+    m_camera->GetHeight() = m_cameraHeight;
 
     // 動き方の調整値（無ければ既定値のまま。距離と高さもあれば transform.json より優先する）
-    CameraTuningFile::Load(CameraTuningFile::DEFAULT_PATH, m_cameraComp->GetTuning(),
-        m_cameraComp->GetDistance(), m_cameraComp->GetHeight());
+    CameraTuningFile::Load(CameraTuningFile::DEFAULT_PATH, m_camera->GetTuning(),
+        m_camera->GetDistance(), m_camera->GetHeight());
 
     // カメラは自車の GameObject を追う（見た目の部品が、補間した表示用の姿勢を書き込んでいる）
     if (m_playerCarObject != nullptr)
     {
-        m_cameraComp->SetFollowTarget(m_playerCarObject);
+        m_camera->SetFollowTarget(m_playerCarObject);
     }
 
     // JSONから読み込んだ値をカメラに反映
-    m_cameraComp->GetEye() = m_cameraEye;
-    m_cameraComp->GetTarget() = m_cameraTarget;
+    m_camera->GetEye() = m_cameraEye;
+    m_camera->GetTarget() = m_cameraTarget;
 }
 
 // --------------------------------------------------------
@@ -475,18 +469,18 @@ void GameScene::UpdateCameraAndUI(float dt)
     }
 
     // ダッシュ中はカメラの距離・高さ・画角を変える（量は camera.json）
-    if (m_cameraComp && m_carController)
+    if (m_camera && m_carController)
     {
-        m_cameraComp->SetBoosting(m_carController->IsBoosting());
+        m_camera->SetBoosting(m_carController->IsBoosting());
     }
 
-    m_cameraObject->Update(dt);
-    m_view = m_cameraComp->GetView();
-    m_proj = m_cameraComp->GetProj();
+    m_camera->Update(dt);
+    m_view = m_camera->GetView();
+    m_proj = m_camera->GetProj();
 
-    if (m_cameraComp)
+    if (m_camera)
     {
-        LightingManager::Instance().SetCameraPos(m_cameraComp->GetEye());
+        LightingManager::Instance().SetCameraPos(m_camera->GetEye());
     }
 
     // 速度に応じた演出量をポストプロセスへ渡す
@@ -498,7 +492,7 @@ void GameScene::UpdateCameraAndUI(float dt)
         pp->SetSpeed(maxSpeed > 0.0f ? speed / maxSpeed : 0.0f);
 
         // ダッシュの効きはカメラと同じ値を使う（始まりと終わりのなめらかさを camera.json でそろえる）
-        if (m_cameraComp) pp->SetBoost(m_cameraComp->GetBoostBlend());
+        if (m_camera) pp->SetBoost(m_camera->GetBoostBlend());
     }
 
     // F2 で見せるモードを切り替える（開発用の窓・右のパネル・下の通信モニターを全部隠す）
@@ -666,7 +660,10 @@ void GameScene::Draw(ID3D11DeviceContext* context)
     // 地面を先に描く
     m_stageManager.Draw(context, m_view, m_proj);
 
-    // 空と自車
+    // 空
+    m_skyBox->Draw(context, m_view, m_proj);
+
+    // 自車
     for (auto& obj : m_gameObjects)
     {
         obj->Draw(context, m_view, m_proj);

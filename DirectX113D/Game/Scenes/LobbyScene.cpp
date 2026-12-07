@@ -7,7 +7,6 @@
 #include "Network/Session/ServerConnection.h"
 #include "Game/Config/GameConfig.h"
 #include "Engine/Resource/ModelFactory.h"
-#include "Engine/Graphics/Model/SkyBoxComponent.h"
 #include "Game/Car/CarFactory.h"
 #include "Domain/Car/CarPhysics.h"
 #include "Game/Car/TurntableComponent.h"
@@ -25,9 +24,8 @@ LobbyScene::LobbyScene(TitleToLobbyData&& data)
     // std::move を使って、箱の中から安全に所有権を受け取る
     m_gameObjects = std::move(data.gameObjects);
 
-    m_cameraObject = data.cameraObject;
-    m_cameraComp = data.cameraComp;
-    m_skyBoxObject = data.skyBoxObject;
+    m_camera = std::move(data.camera);
+    m_skyBox = std::move(data.skyBox);
     m_stageManager = std::move(data.stageManager);
 
     m_titleCar = data.titleCar;
@@ -37,10 +35,10 @@ LobbyScene::LobbyScene(TitleToLobbyData&& data)
     m_allOffset = data.allOffset;
 
     // 遷移直後の1フレーム目のチラつき防止
-    if (m_cameraComp) 
+    if (m_camera) 
     {
-        m_view = m_cameraComp->GetView();
-        m_proj = m_cameraComp->GetProj();
+        m_view = m_camera->GetView();
+        m_proj = m_camera->GetProj();
     }
 }
 
@@ -146,7 +144,6 @@ void LobbyScene::Update(float dt)
 // --------------------------------------------------------
 void LobbyScene::Update3DModels(float dt)
 {
-    if (m_skyBoxObject) m_skyBoxObject->Update(dt);
     if (m_stageManager) m_stageManager->Update(dt);
 
     for (auto& obj : m_gameObjects)
@@ -154,11 +151,11 @@ void LobbyScene::Update3DModels(float dt)
         obj->Update(dt);
     }
 
-    if (m_cameraComp) 
+    if (m_camera) 
     {
-        LightingManager::Instance().SetCameraPos(m_cameraComp->GetEye());
-        m_view = m_cameraComp->GetView();
-        m_proj = m_cameraComp->GetProj();
+        LightingManager::Instance().SetCameraPos(m_camera->GetEye());
+        m_view = m_camera->GetView();
+        m_proj = m_camera->GetProj();
     }
 }
 
@@ -397,25 +394,19 @@ void LobbyScene::ReturnToModeSelect()
 void LobbyScene::SetupShowroom(ID3D11Device* device)
 {
     // カメラの生成と設定（JSONから綺麗に読み込む！）
-    auto cameraObj = std::make_unique<GameObject>();
-    m_cameraComp = cameraObj->AddComponent<CameraComponent>(1280.0f, 720.0f);
+    m_camera = std::make_unique<Camera>(1280.0f, 720.0f);
 
     DirectX::XMFLOAT3 camEye = { 57.0f, 200.0f, -600.0f };
     DirectX::XMFLOAT3 camTarget = { -157.0f, 22.0f, -94.0f };
     GameConfig::LoadTitleConfig("Asset/Config/title_config.json", camEye, camTarget);
 
-    m_cameraComp->GetEye() = camEye;
-    m_cameraComp->GetTarget() = camTarget;
-    m_cameraComp->UpdateForEditor(camEye, camTarget);
-
-    m_cameraObject = cameraObj.get();
-    m_gameObjects.push_back(std::move(cameraObj));
+    m_camera->GetEye() = camEye;
+    m_camera->GetTarget() = camTarget;
+    m_camera->UpdateForEditor(camEye, camTarget);
 
     // スカイボックス
-    auto skyBoxObj = std::make_unique<GameObject>();
-    skyBoxObj->AddComponent<SkyBoxComponent>(device);
-    m_skyBoxObject = skyBoxObj.get();
-    m_gameObjects.push_back(std::move(skyBoxObj));
+    m_skyBox = std::make_unique<SkyBox>();
+    m_skyBox->Init(device);
 
     // マップ
     m_stageManager = std::make_unique<StageManager>();
@@ -438,6 +429,7 @@ void LobbyScene::Draw(ID3D11DeviceContext* context)
     if (m_stageManager) m_stageManager->Draw(context, m_view, m_proj);
 
     // 空と車を描画する
+    if (m_skyBox) m_skyBox->Draw(context, m_view, m_proj);
     for (auto& obj : m_gameObjects)
     {
         obj->Draw(context, m_view, m_proj);

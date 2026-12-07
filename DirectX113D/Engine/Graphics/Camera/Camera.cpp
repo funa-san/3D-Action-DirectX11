@@ -1,4 +1,4 @@
-#include "Engine/Graphics/Camera/CameraComponent.h"
+#include "Engine/Graphics/Camera/Camera.h"
 #include "Engine/Object/GameObject.h"
 #include "Engine/Utility/MathUtility.h"
 
@@ -48,7 +48,7 @@ namespace {
     }
 }
 
-CameraComponent::CameraComponent(float width, float height)
+Camera::Camera(float width, float height)
 {
     m_eye = { 0.0f, 100.0f, -500.0f };
     m_target = { 0.0f, 0.0f, 0.0f };
@@ -59,7 +59,7 @@ CameraComponent::CameraComponent(float width, float height)
     ApplyProjection();
 }
 
-void CameraComponent::SetFollowTarget(GameObject* target)
+void Camera::SetFollowTarget(GameObject* target)
 {
     m_followTarget = target;
 
@@ -67,7 +67,7 @@ void CameraComponent::SetFollowTarget(GameObject* target)
     m_hasPrevFollowPos = false;
 }
 
-void CameraComponent::Update(float dt)
+void Camera::Update(float dt)
 {
     if (!m_followTarget) return;
 
@@ -151,7 +151,7 @@ void CameraComponent::Update(float dt)
     ApplyView(pos);
 }
 
-void CameraComponent::ApplyView(const DirectX::XMFLOAT3& followPos)
+void Camera::ApplyView(const DirectX::XMFLOAT3& followPos)
 {
     using namespace DirectX;
 
@@ -176,12 +176,12 @@ void CameraComponent::ApplyView(const DirectX::XMFLOAT3& followPos)
     m_view = XMMatrixLookAtLH(eye, target, XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f));
 }
 
-void CameraComponent::ApplyProjection()
+void Camera::ApplyProjection()
 {
     m_proj = DirectX::XMMatrixPerspectiveFovLH(DirectX::XMConvertToRadians(m_currentFovDeg), m_aspect, 1.0f, 20000.0f);
 }
 
-void CameraComponent::UpdateForEditor(const DirectX::XMFLOAT3& eye, const DirectX::XMFLOAT3& target)
+void Camera::UpdateForEditor(const DirectX::XMFLOAT3& eye, const DirectX::XMFLOAT3& target)
 {
     // エディタ操作時は補間を無視し、即座に座標と行列を上書きする
     m_eye = eye;
@@ -192,7 +192,7 @@ void CameraComponent::UpdateForEditor(const DirectX::XMFLOAT3& eye, const Direct
     m_view = DirectX::XMMatrixLookAtLH(vEye, vTarget, vUp);
 }
 
-void CameraComponent::SnapToTarget()
+void Camera::SnapToTarget()
 {
     if (!m_followTarget) return;
 

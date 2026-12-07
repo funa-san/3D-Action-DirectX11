@@ -9,7 +9,7 @@
 #include "Engine/Object/GameObject.h"
 #include "Game/Stage/StageObject.h"
 #include "Game/Stage/StageManager.h"
-#include "Engine/Graphics/Camera/CameraComponent.h"
+#include "Engine/Graphics/Camera/Camera.h"
 #include "Engine/Graphics/Model/SkyBox.h"
 #include "Network/Session/IRaceNetwork.h"
 #include "Game/RemoteCar/RemoteCarManager.h"
@@ -71,9 +71,10 @@ private:
     CarController* m_carController = nullptr; ///< 自車を動かす部品（持ち主は自車の GameObject）
     GameObject* m_playerCarObject = nullptr;  ///< 自車（1台 = 1つの GameObject。カメラの追従先）
 
+    std::unique_ptr<SkyBox> m_skyBox; ///< 空（持ち主はこのシーン。地面の後、車の前に描く）
+
     // ---- カメラ ----
-    std::unique_ptr<GameObject> m_cameraObject; ///< カメラの GameObject（持ち主はこのシーン）
-    CameraComponent* m_cameraComp = nullptr; ///< カメラ（持ち主はカメラの GameObject）
+    std::unique_ptr<Camera> m_camera; ///< 自車を追うカメラ（持ち主はこのシーン。部品が1つだけなので GameObject にしない）
     DirectX::XMFLOAT3 m_cameraEye = { 0.0f, 10.0f, -500.0f }; ///< JSONから読み込んだカメラの位置（追従を始める前の初期値）
     DirectX::XMFLOAT3 m_cameraTarget = { 0.0f, 0.0f, 0.0f };  ///< JSONから読み込んだ注視点（追従を始める前の初期値）
     float m_cameraDistance = 400.0f; ///< JSONから読み込んだカメラ距離

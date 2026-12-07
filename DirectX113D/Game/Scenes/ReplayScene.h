@@ -13,7 +13,8 @@
 #include "Engine/Scene/Scene.h"
 #include "Engine/Object/GameObject.h"
 #include "Game/Stage/StageManager.h"
-#include "Engine/Graphics/Camera/CameraComponent.h"
+#include "Engine/Graphics/Camera/Camera.h"
+#include "Engine/Graphics/Model/SkyBox.h"
 #include "Game/Replay/ReplayData.h"
 #include "Game/Replay/ReplayCarDrive.h"
 #include "Game/Replay/InspectionCamera.h"
@@ -59,13 +60,13 @@ private:
 
     ID3D11Device* m_pDevice = nullptr;
     StageManager m_stageManager;
-    std::vector<std::unique_ptr<GameObject>> m_gameObjects; ///< 空と自車
+    std::unique_ptr<SkyBox> m_skyBox; ///< 空（持ち主はこのシーン）
+    std::vector<std::unique_ptr<GameObject>> m_gameObjects; ///< 自車
     GameObject* m_localCarObject = nullptr; ///< 自車（持ち主は m_gameObjects）
     ReplayCarDrive* m_localDrive = nullptr; ///< 自車を動かす部品（持ち主は自車の GameObject）
 
     // ---- カメラ ----
-    std::unique_ptr<GameObject> m_cameraObject;
-    CameraComponent* m_cameraComp = nullptr; ///< カメラ（持ち主はカメラの GameObject）
+    std::unique_ptr<Camera> m_camera;        ///< 後ろから追うカメラ（持ち主はこのシーン）
     GameObject* m_cameraTarget = nullptr;    ///< 今カメラが見ている車
     InspectionCamera m_inspectionCamera;     ///< 横・真上から見るカメラ（ずれを見るため）
     InspectionCamera::Mode m_lastCameraMode = InspectionCamera::Mode::Follow; ///< 前のフレームの置き方

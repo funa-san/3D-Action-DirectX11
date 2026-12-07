@@ -1,7 +1,7 @@
 #include "Game/Scenes/RaceFlowController.h"
 
 #include "Game/Car/CarController.h"
-#include "Engine/Graphics/Camera/CameraComponent.h"
+#include "Engine/Graphics/Camera/Camera.h"
 #include "Engine/Utility/TransformData.h"
 #include "Game/Car/ICarInput.h"
 #include "Engine/Input/IInputDevice.h"
@@ -20,7 +20,7 @@
 
 void RaceFlowController::Init(RaceManager* raceManager,
     CarController* carController,
-    CameraComponent* cameraComp,
+    Camera* camera,
     const TransformData* allOffset,
     IRaceNetwork* network,
     const IConnectionStatus* connection,
@@ -35,7 +35,7 @@ void RaceFlowController::Init(RaceManager* raceManager,
     m_sound = sound;
     m_input = input;
     m_carController = carController;
-    m_cameraComp = cameraComp;
+    m_camera = camera;
     m_pAllOffset = allOffset;
     m_pDevice = device;
 
@@ -117,9 +117,9 @@ void RaceFlowController::PlayIntroCameraOnce()
 
     // 真正面だと回り込む向きがブレるため、約170度ずらして始める
     const float carYawRad = DirectX::XMConvertToRadians(m_pAllOffset->rotY);
-    m_cameraComp->SetCurrentYaw(carYawRad + 3.0f);
-    m_cameraComp->SnapToTarget();
-    m_cameraComp->SetCinematicMode(true);
+    m_camera->SetCurrentYaw(carYawRad + 3.0f);
+    m_camera->SnapToTarget();
+    m_camera->SetCinematicMode(true);
 }
 
 void RaceFlowController::EnterStartPhase(RaceState current, RaceState next)
@@ -129,7 +129,7 @@ void RaceFlowController::EnterStartPhase(RaceState current, RaceState next)
     // 導入が終わったらカメラを通常に戻す
     if (current == RaceState::WaitSync)
     {
-        m_cameraComp->SetCinematicMode(false);
+        m_camera->SetCinematicMode(false);
     }
 
     switch (next)

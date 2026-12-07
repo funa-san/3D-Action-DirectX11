@@ -1,7 +1,6 @@
 ﻿#include "Game/Scenes/TitleScene.h"
 #include "Engine/Input/IInputDevice.h"
 #include "Engine/Scene/SceneManager.h"
-#include "Engine/Graphics/Model/SkyBoxComponent.h"
 #include "Game/Scenes/LobbyScene.h"
 #include "Engine/Resource/ModelFactory.h"
 #include "Game/Config/GameConfig.h"
@@ -23,10 +22,8 @@ void TitleScene::Init(ID3D11Device* device)
     m_pDevice = device;
 
     // 背景(SkyBox)とマップ(StageManager)の初期化
-    auto skyBox = std::make_unique<GameObject>();
-    skyBox->AddComponent<SkyBoxComponent>(device);
-    m_skyBoxObject = skyBox.get(); // ポインタを保存
-    m_gameObjects.push_back(std::move(skyBox)); // 実家へ登録
+    m_skyBox = std::make_unique<SkyBox>();
+    m_skyBox->Init(device);
     m_stageManager = std::make_unique<StageManager>();
     m_stageManager->Init(device, "Asset/Config/map.json");
     ModelFactory::Instance().GetType(m_pDevice, "#Plane");
@@ -41,14 +38,11 @@ void TitleScene::Init(ID3D11Device* device)
     m_titleCar = titleCar.get();
     m_gameObjects.push_back(std::move(titleCar));
 
-    auto cameraObj = std::make_unique<GameObject>();
-    m_cameraComp = cameraObj->AddComponent<CameraComponent>(1280.0f, 720.0f);
-    m_cameraObject = cameraObj.get();
-    m_gameObjects.push_back(std::move(cameraObj));
+    m_camera = std::make_unique<Camera>(1280.0f, 720.0f);
 
     // カメラを固定配置
-    m_cameraComp->GetEye() = { 57.0f, 200.0f, -600.0f };
-    m_cameraComp->GetTarget() = { -157.0f, 22.0f, -94.0f };
+    m_camera->GetEye() = { 57.0f, 200.0f, -600.0f };
+    m_camera->GetTarget() = { -157.0f, 22.0f, -94.0f };
 
     // 2D UIの初期化
     // タイトルロゴ
@@ -70,7 +64,7 @@ void TitleScene::Init(ID3D11Device* device)
 
     // 開発用の画面に、動かしてよいものを渡す（保存は private なので、ここで包んで渡す）
     TitleDebugTargets debugTargets;
-    debugTargets.camera = m_cameraComp;
+    debugTargets.camera = m_camera.get();
     debugTargets.logoPos = &m_logoPos;
     debugTargets.logoScale = &m_logoScale;
     debugTargets.buttonPos = &m_buttonPos;
@@ -136,9 +130,8 @@ void TitleScene::Update(float dt)
 
             data.gameObjects = std::move(m_gameObjects);
 
-            data.cameraObject = m_cameraObject;
-            data.cameraComp = m_cameraComp;
-            data.skyBoxObject = m_skyBoxObject;
+            data.camera = std::move(m_camera);
+            data.skyBox = std::move(m_skyBox);
             data.stageManager = std::move(m_stageManager);
 
             data.titleCar = m_titleCar;
@@ -181,19 +174,18 @@ void TitleScene::Update(float dt)
         m_pressButton->SetScale(m_buttonScale.x, m_buttonScale.y);
     }
 
-    m_cameraComp->UpdateForEditor(m_cameraComp->GetEye(), m_cameraComp->GetTarget());
+    m_camera->UpdateForEditor(m_camera->GetEye(), m_camera->GetTarget());
     // スペキュラの計算に視点座標が必要なので毎フレーム渡す
-    LightingManager::Instance().SetCameraPos(m_cameraComp->GetEye());
+    LightingManager::Instance().SetCameraPos(m_camera->GetEye());
     for (auto& obj : m_gameObjects)
     {
         obj->Update(dt);
     }
 
     // 行列の取得
-    m_view = m_cameraComp->GetView();
-    m_proj = m_cameraComp->GetProj();
+    m_view = m_camera->GetView();
+    m_proj = m_camera->GetProj();
 
-    if (m_skyBoxObject) m_skyBoxObject->Update(dt);
 }
 
 void TitleScene::Draw(ID3D11DeviceContext* context)
@@ -202,6 +194,7 @@ void TitleScene::Draw(ID3D11DeviceContext* context)
     m_stageManager->Draw(context, m_view, m_proj);
 
     // 空と車
+    m_skyBox->Draw(context, m_view, m_proj);
     for (auto& obj : m_gameObjects)
     {
         obj->Draw(context, m_view, m_proj);
@@ -222,8 +215,8 @@ void TitleScene::SaveConfig()
     json j;
 
     // カメラの保存
-    j["camera"]["eye"] = { m_cameraComp->GetEye().x, m_cameraComp->GetEye().y, m_cameraComp->GetEye().z };
-    j["camera"]["target"] = { m_cameraComp->GetTarget().x, m_cameraComp->GetTarget().y, m_cameraComp->GetTarget().z };
+    j["camera"]["eye"] = { m_camera->GetEye().x, m_camera->GetEye().y, m_camera->GetEye().z };
+    j["camera"]["target"] = { m_camera->GetTarget().x, m_camera->GetTarget().y, m_camera->GetTarget().z };
 
     // ロゴの保存
     j["logo"]["pos"] = { m_logoPos.x, m_logoPos.y };
@@ -249,8 +242,8 @@ void TitleScene::LoadConfig()
 
     // 形の違う項目は読み飛ばす（手で書き換えたファイルでも落ちない）
     const json& camera = JsonRead::Child(j, "camera");
-    JsonRead::Float3(JsonRead::Child(camera, "eye"), m_cameraComp->GetEye());
-    JsonRead::Float3(JsonRead::Child(camera, "target"), m_cameraComp->GetTarget());
+    JsonRead::Float3(JsonRead::Child(camera, "eye"), m_camera->GetEye());
+    JsonRead::Float3(JsonRead::Child(camera, "target"), m_camera->GetTarget());
 
     const json& logo = JsonRead::Child(j, "logo");
     JsonRead::Float2(JsonRead::Child(logo, "pos"), m_logoPos);

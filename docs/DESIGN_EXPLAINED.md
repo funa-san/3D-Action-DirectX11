@@ -55,7 +55,8 @@ Application ──持つ──▶ SceneManager ──unique_ptr──▶ Scene�
                                                     │
                      ┌──────────────────────────────┼─────────────────────────────┐
               unique_ptr<GameObject>         RemoteCarManager                RaceManager など（値で持つ）
-                     │                     （clientId → 他車）
+              （車。部品の組み合わせ）       （clientId → 他車）             unique_ptr<Camera>・unique_ptr<SkyBox>
+                     │                                                    （部品が1つだけの物は GameObject にしない）
               unique_ptr<Component>
        （CarController・CarModelComponent …）
 ```
@@ -125,7 +126,8 @@ Application ──持つ──▶ SceneManager ──unique_ptr──▶ Scene�
 ### ポイント⑥ 車は「動かす部品＋見た目の部品」の組み合わせで作る
 
 - **何をしたか**：自車・他車・リプレイの車・展示の車は、どれも1つの `GameObject`。違うのは動かす部品だけ（`CarController`・`RemoteCarDrive`・`ReplayCarDrive`・`TurntableComponent`）。見た目の部品（`CarModelComponent`）は、インターフェース `ICarMotionSource` を通して姿勢を読む
-- **なぜか**：見た目のコードを4回書かない。動かし方を足しても、見た目の部品は変えない
+- **なぜか**：見た目のコードを4回書かない。動かし方を足しても、見た目の部品は変えない。音は自車にだけ付けるなど、違いを「部品を付けるか付けないか」だけで表せる
+- **使わない所**：カメラと空は、いつも部品が1つだけで組み合わせが変わらないので、コンポーネントにしない。普通のクラス（`Camera`・`SkyBox`）をシーンが `unique_ptr` で持つ。**コンポーネントは、組み合わせが変わる物（車）にだけ使う**
 - **C++20 で間違いを早く見つける**：`CarFactory::CreateDrivenCar<Drive>` と `GameObject::AddComponent<T>` は、`std::derived_from` と `std::constructible_from` で、部品でない型や作れない引数を呼んだ行で止める
 
 ### ポイント⑦ Singleton は「本当に1つでないと困る物」だけ
@@ -254,7 +256,8 @@ GO の時刻にステップの刻みをそろえるので、全員が同じ時�
 
 **Q10. Unity や Unreal Engine の仕組みと比べてどうですか？**
 コンポーネントで物を組み立てる形は Unity の GameObject と同じ考え方です。
-違うのは、更新の順番をエンジンに任せず、シーンの1か所に明示している点です。順番で結果が変わるネットゲームなので、順番がコードから読めることを優先しました。
+ただ、Unity のように何でも GameObject にはせず、組み合わせが変わる車にだけ使っています。カメラや空は普通のクラスです。
+もう1つ違うのは、更新の順番をエンジンに任せず、シーンの1か所に明示している点です。順番で結果が変わるネットゲームなので、順番がコードから読めることを優先しました。
 
 ### こう答えると評価が下がる
 

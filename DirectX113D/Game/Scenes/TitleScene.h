@@ -1,7 +1,8 @@
 #pragma once
 #include "Engine/Scene/Scene.h"
 #include "Engine/Object/GameObject.h"
-#include "Engine/Graphics/Camera/CameraComponent.h"
+#include "Engine/Graphics/Camera/Camera.h"
+#include "Engine/Graphics/Model/SkyBox.h"
 #include "Engine/Utility/TransformData.h"
 #include "Game/Stage/StageManager.h"
 #include "Engine/Graphics/Sprite/Sprite2D.h"
@@ -23,9 +24,8 @@ private:
 
     // 3D空間・モデル用
     std::vector<std::unique_ptr<GameObject>> m_gameObjects;
-    GameObject* m_skyBoxObject = nullptr;
-    GameObject* m_cameraObject = nullptr;
-    CameraComponent* m_cameraComp = nullptr; ///< カメラ（持ち主はカメラの GameObject）
+    std::unique_ptr<SkyBox> m_skyBox; ///< 空（持ち主はこのシーン。ロビーへそのまま引き継ぐ）
+    std::unique_ptr<Camera> m_camera; ///< 固定のカメラ（持ち主はこのシーン。ロビーへそのまま引き継ぐ）
     std::unique_ptr<StageManager> m_stageManager;
     DirectX::XMMATRIX m_view;
     DirectX::XMMATRIX m_proj;

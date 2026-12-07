@@ -9,7 +9,7 @@
 #pragma once
 #include <DirectXMath.h>
 
-class CameraComponent;
+class Camera;
 
 class InspectionCamera
 {
@@ -17,7 +17,7 @@ public:
     /// @brief カメラの置き方
     enum class Mode
     {
-        Follow, ///< 後ろから追う（ゲーム本編と同じ。CameraComponent の追従に任せる）
+        Follow, ///< 後ろから追う（ゲーム本編と同じ。Camera の追従に任せる）
         Side,   ///< 横から（前後のずれが見える）
         Top,    ///< 真上から（前後と横のずれが見える）
     };
@@ -49,7 +49,7 @@ public:
      * @param dt フレームの経過時間（向きを少しずつ寄せるのに使う）
      * @param camera 書き込む先のカメラ
      */
-    void Apply(const Subject& subject, float dt, CameraComponent& camera);
+    void Apply(const Subject& subject, float dt, Camera& camera);
 
     /// @brief 置き方・距離・高さなどの設定を描く
     void DrawGUI();

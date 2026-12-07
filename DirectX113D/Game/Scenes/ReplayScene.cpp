@@ -3,7 +3,6 @@
 #include "Engine/Scene/SceneManager.h"
 #include "Game/Scenes/LobbyScene.h"
 #include "Engine/Resource/ModelFactory.h"
-#include "Engine/Graphics/Model/SkyBoxComponent.h"
 #include "Game/Car/CarFactory.h"
 #include "Engine/Core/FixedStepTimer.h"
 #include "Network/Session/ILobbyNetwork.h"
@@ -64,9 +63,8 @@ void ReplayScene::Init(ID3D11Device* device)
 // --------------------------------------------------------
 void ReplayScene::InitStage()
 {
-    auto skyObject = std::make_unique<GameObject>();
-    skyObject->AddComponent<SkyBoxComponent>(m_pDevice);
-    m_gameObjects.push_back(std::move(skyObject));
+    m_skyBox = std::make_unique<SkyBox>();
+    m_skyBox->Init(m_pDevice);
 
     // 車パーツの姿勢・大きさと、カメラの距離・高さは本編と同じファイルから読む（カメラの位置は車を追うので使わない）
     DirectX::XMFLOAT3 cameraEye{};
@@ -90,18 +88,17 @@ void ReplayScene::InitCars()
 
 void ReplayScene::InitCamera()
 {
-    m_cameraObject = std::make_unique<GameObject>();
-    m_cameraComp = m_cameraObject->AddComponent<CameraComponent>(1280.0f, 720.0f);
-    m_cameraComp->GetDistance() = m_cameraDistance;
-    m_cameraComp->GetHeight() = m_cameraHeight;
+    m_camera = std::make_unique<Camera>(1280.0f, 720.0f);
+    m_camera->GetDistance() = m_cameraDistance;
+    m_camera->GetHeight() = m_cameraHeight;
 
     // 最初のフレームから車の後ろにいるよう、車を最初の位置に置いてからカメラを寄せる
     m_localDrive->SetDisplayTime(m_data.GetStartMs(), 0.0f);
     m_localCarObject->Update(0.0f); // 置くだけなので、タイヤは回さない
 
     m_cameraTarget = m_localCarObject;
-    m_cameraComp->SetFollowTarget(m_cameraTarget);
-    m_cameraComp->SnapToTarget();
+    m_camera->SetFollowTarget(m_cameraTarget);
+    m_camera->SnapToTarget();
 }
 
 // --------------------------------------------------------
@@ -218,7 +215,7 @@ void ReplayScene::UpdateCamera(float dt)
     if (isTargetChanged)
     {
         m_cameraTarget = target;
-        m_cameraComp->SetFollowTarget(target);
+        m_camera->SetFollowTarget(target);
         m_inspectionCamera.ResetHeading();
     }
 
@@ -227,19 +224,19 @@ void ReplayScene::UpdateCamera(float dt)
         // 横・真上から戻ってきた時も、遠くから飛んでこないよう、すぐ後ろへ回る
         if (isTargetChanged || m_lastCameraMode != InspectionCamera::Mode::Follow)
         {
-            m_cameraComp->SnapToTarget();
+            m_camera->SnapToTarget();
         }
-        m_cameraObject->Update(dt);
+        m_camera->Update(dt);
     }
     else
     {
-        m_inspectionCamera.Apply(MakeCameraSubject(), dt, *m_cameraComp);
+        m_inspectionCamera.Apply(MakeCameraSubject(), dt, *m_camera);
     }
     m_lastCameraMode = mode;
 
-    m_view = m_cameraComp->GetView();
-    m_proj = m_cameraComp->GetProj();
-    LightingManager::Instance().SetCameraPos(m_cameraComp->GetEye());
+    m_view = m_camera->GetView();
+    m_proj = m_camera->GetProj();
+    LightingManager::Instance().SetCameraPos(m_camera->GetEye());
 }
 
 void ReplayScene::SeekTo(int32_t targetMs)
@@ -344,7 +341,9 @@ void ReplayScene::Draw(ID3D11DeviceContext* context)
 {
     m_stageManager.Draw(context, m_view, m_proj);
 
-    // 空と、本当の自車
+    m_skyBox->Draw(context, m_view, m_proj);
+
+    // 本当の自車
     for (auto& obj : m_gameObjects)
     {
         obj->Draw(context, m_view, m_proj);

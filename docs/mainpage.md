@@ -37,7 +37,7 @@ App → Tools → Game → Network → Domain → Engine
 1. `Application`（App）：どの具体的なクラスを使うかを決める、組み立ての場所
 2. `SceneManager` と `Scene`（Engine/Scene）：シーンの持ち方と、切り替えを予約にしている理由
 3. `GameScene::Update`（Game/Scenes）：1フレームの処理の順番（受信 → 物理 → 判定 → 送信 → 知らせを配る → 表示）
-4. `GameObject` と `Component`（Engine/Object）：車を部品の組み合わせで作る仕組み
+4. `GameObject` と `Component`（Engine/Object）：車を部品の組み合わせで作る仕組み（組み合わせが変わらないカメラと空は、普通のクラス）
 5. `EventQueue`（Engine/Core）：起きたことを、型で縛ってフレームの決まった位置で配る仕組み
 6. `RaceManager`（Game/Race）：インターフェースだけを知るので、偽物を渡してテストできるルール
 

@@ -4,7 +4,7 @@
 #include <memory>
 #include <DirectXMath.h>
 #include "Engine/Utility/TransformData.h"
-#include "Engine/Graphics/Camera/CameraComponent.h"
+#include "Engine/Graphics/Camera/Camera.h"
 
 /**
  * @class GameConfig
@@ -16,7 +16,7 @@ class GameConfig
 public:
     static void SaveTransformConfig(
         const std::string& savePath,
-        const CameraComponent* camera,
+        const Camera* camera,
         const TransformData& allOffset,
         const std::map<std::string, TransformData>& objectTransforms);
 

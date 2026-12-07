@@ -9,12 +9,12 @@
 #include <DirectXMath.h>
 #include <functional>
 
-class CameraComponent;
+class Camera;
 
 /// @brief タイトル画面の開発用画面が見たり書き換えたりするもの（どれも持ち主はシーン）
 struct TitleDebugTargets
 {
-    CameraComponent* camera = nullptr;          ///< 固定のカメラ（視点と注視点を動かす）
+    Camera* camera = nullptr;          ///< 固定のカメラ（視点と注視点を動かす）
     DirectX::XMFLOAT2* logoPos = nullptr;       ///< ロゴの位置
     DirectX::XMFLOAT2* logoScale = nullptr;     ///< ロゴの拡大率
     DirectX::XMFLOAT2* buttonPos = nullptr;     ///< 「PRESS A BUTTON」の位置

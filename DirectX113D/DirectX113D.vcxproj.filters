@@ -300,7 +300,7 @@
     <ClCompile Include="Engine\Debug\LogConsole.cpp">
       <Filter>ソース ファイル\Engine\Debug</Filter>
     </ClCompile>
-    <ClCompile Include="Engine\Graphics\Camera\CameraComponent.cpp">
+    <ClCompile Include="Engine\Graphics\Camera\Camera.cpp">
       <Filter>ソース ファイル\Engine\Graphics\Camera</Filter>
     </ClCompile>
     <ClCompile Include="Engine\Graphics\Camera\CameraTuning.cpp">
@@ -322,9 +322,6 @@
       <Filter>ソース ファイル\Engine\Graphics\Model</Filter>
     </ClCompile>
     <ClCompile Include="Engine\Graphics\Model\SkyBox.cpp">
-      <Filter>ソース ファイル\Engine\Graphics\Model</Filter>
-    </ClCompile>
-    <ClCompile Include="Engine\Graphics\Model\SkyBoxComponent.cpp">
       <Filter>ソース ファイル\Engine\Graphics\Model</Filter>
     </ClCompile>
     <ClCompile Include="Engine\Graphics\RenderTexture.cpp">
@@ -710,7 +707,7 @@
     <ClInclude Include="Engine\Debug\LogConsole.h">
       <Filter>ヘッダー ファイル\Engine\Debug</Filter>
     </ClInclude>
-    <ClInclude Include="Engine\Graphics\Camera\CameraComponent.h">
+    <ClInclude Include="Engine\Graphics\Camera\Camera.h">
       <Filter>ヘッダー ファイル\Engine\Graphics\Camera</Filter>
     </ClInclude>
     <ClInclude Include="Engine\Graphics\Camera\CameraTuning.h">
@@ -732,9 +729,6 @@
       <Filter>ヘッダー ファイル\Engine\Graphics\Model</Filter>
     </ClInclude>
     <ClInclude Include="Engine\Graphics\Model\SkyBox.h">
-      <Filter>ヘッダー ファイル\Engine\Graphics\Model</Filter>
-    </ClInclude>
-    <ClInclude Include="Engine\Graphics\Model\SkyBoxComponent.h">
       <Filter>ヘッダー ファイル\Engine\Graphics\Model</Filter>
     </ClInclude>
     <ClInclude Include="Engine\Graphics\Model\Vertex.h">

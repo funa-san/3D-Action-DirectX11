@@ -1,5 +1,5 @@
 #include "Tools/TitleDevPanel.h"
-#include "Engine/Graphics/Camera/CameraComponent.h"
+#include "Engine/Graphics/Camera/Camera.h"
 #include "Engine/Graphics/LightingManager.h"
 #include "Engine/Graphics/Effect/PostProcess.h"
 #include "Engine/Graphics/GraphicsConfig.h"

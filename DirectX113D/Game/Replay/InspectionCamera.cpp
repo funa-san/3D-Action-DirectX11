@@ -1,5 +1,5 @@
 ﻿#include "Game/Replay/InspectionCamera.h"
-#include "Engine/Graphics/Camera/CameraComponent.h"
+#include "Engine/Graphics/Camera/Camera.h"
 #include "Engine/Utility/MathUtility.h"
 
 #include <algorithm>
@@ -16,7 +16,7 @@ void InspectionCamera::CycleMode()
     }
 }
 
-void InspectionCamera::Apply(const Subject& subject, float dt, CameraComponent& camera)
+void InspectionCamera::Apply(const Subject& subject, float dt, Camera& camera)
 {
     using namespace DirectX;
 

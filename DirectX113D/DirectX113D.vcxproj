@@ -38,7 +38,7 @@
     <ClCompile Include="Tools\LobbyDevPanel.cpp" />
     <ClCompile Include="Tools\ReplayDevPanel.cpp" />
     <ClCompile Include="Tools\EditorCamera.cpp" />
-    <ClCompile Include="Engine\Graphics\Camera\CameraComponent.cpp" />
+    <ClCompile Include="Engine\Graphics\Camera\Camera.cpp" />
     <ClCompile Include="Engine\Graphics\Camera\CameraTuning.cpp" />
     <ClCompile Include="Game\Car\CarController.cpp" />
     <ClCompile Include="Game\Car\CarFactory.cpp" />
@@ -128,7 +128,6 @@
     <ClCompile Include="Engine\Graphics\ScreenLayout.cpp" />
     <ClCompile Include="Network\Session\ServerConnection.cpp" />
     <ClCompile Include="Engine\Graphics\Model\SkyBox.cpp" />
-    <ClCompile Include="Engine\Graphics\Model\SkyBoxComponent.cpp" />
     <ClCompile Include="Engine\Audio\Sound.cpp" />
     <ClCompile Include="Game\Stage\Spline.cpp" />
     <ClCompile Include="Engine\Graphics\Sprite\Sprite2D.cpp" />
@@ -177,7 +176,7 @@
     <ClInclude Include="Tools\LobbyDevPanel.h" />
     <ClInclude Include="Tools\ReplayDevPanel.h" />
     <ClInclude Include="Tools\EditorCamera.h" />
-    <ClInclude Include="Engine\Graphics\Camera\CameraComponent.h" />
+    <ClInclude Include="Engine\Graphics\Camera\Camera.h" />
     <ClInclude Include="Engine\Graphics\Camera\CameraTuning.h" />
     <ClInclude Include="Game\Car\CarController.h" />
     <ClInclude Include="Game\Car\CarFactory.h" />
@@ -289,7 +288,6 @@
     <ClInclude Include="Engine\Graphics\ScreenLayout.h" />
     <ClInclude Include="Network\Session\ServerConnection.h" />
     <ClInclude Include="Engine\Graphics\Model\SkyBox.h" />
-    <ClInclude Include="Engine\Graphics\Model\SkyBoxComponent.h" />
     <ClInclude Include="Engine\Audio\Sound.h" />
     <ClInclude Include="Engine\Audio\ISoundPlayer.h" />
     <ClInclude Include="Engine\Audio\SoundData.h" />

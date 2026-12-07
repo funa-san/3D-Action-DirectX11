@@ -32,7 +32,7 @@ namespace
     }
 }
 
-void GameConfig::SaveTransformConfig(const std::string& savePath, const CameraComponent* camera, const TransformData& allOffset, const std::map<std::string, TransformData>& objectTransforms)
+void GameConfig::SaveTransformConfig(const std::string& savePath, const Camera* camera, const TransformData& allOffset, const std::map<std::string, TransformData>& objectTransforms)
 {
     if (!camera) return;
 

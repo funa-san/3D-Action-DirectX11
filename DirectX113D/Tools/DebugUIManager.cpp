@@ -1,6 +1,6 @@
 #include "Tools/DebugUIManager.h"
 #include "Game/Car/CarController.h"
-#include "Engine/Graphics/Camera/CameraComponent.h"
+#include "Engine/Graphics/Camera/Camera.h"
 #include "Network/Session/MultiplayerManager.h"
 #include "Game/RemoteCar/RemoteCarManager.h"
 #include "Game/Config/GameConfig.h"
@@ -19,7 +19,7 @@
 DebugUIManager::DebugUIManager(const RaceDebugTargets& targets, TimeManager& time)
     : m_pDevice(targets.device)
     , m_carController(targets.carController)
-    , m_cameraComp(targets.camera)
+    , m_camera(targets.camera)
     , m_pAllOffset(targets.allOffset)
     , m_pObjectTransforms(targets.objectTransforms)
     , m_savePath(targets.savePath)
@@ -174,14 +174,14 @@ void DebugUIManager::Draw()
 
     if (ImGui::Button("姿勢と車の設定を保存", ImVec2(-1, 30)))
     {
-        if (m_cameraComp && m_pAllOffset && m_pObjectTransforms)
+        if (m_camera && m_pAllOffset && m_pObjectTransforms)
         {
-            GameConfig::SaveTransformConfig(m_savePath, m_cameraComp, *m_pAllOffset, *m_pObjectTransforms);
+            GameConfig::SaveTransformConfig(m_savePath, m_camera, *m_pAllOffset, *m_pObjectTransforms);
         }
-        if (m_cameraComp)
+        if (m_camera)
         {
-            CameraTuningFile::Save(CameraTuningFile::DEFAULT_PATH, m_cameraComp->GetTuning(),
-                m_cameraComp->GetDistance(), m_cameraComp->GetHeight());
+            CameraTuningFile::Save(CameraTuningFile::DEFAULT_PATH, m_camera->GetTuning(),
+                m_camera->GetDistance(), m_camera->GetHeight());
         }
         if (m_carController) m_carController->SaveConfig();
     }
@@ -315,17 +315,17 @@ void DebugUIManager::DrawPlayerTab()
     }
 
     // 見出しが二重になっていたので1つにまとめた（最初は閉じておく）
-    if (m_cameraComp && ImGui::CollapsingHeader("カメラ"))
+    if (m_camera && ImGui::CollapsingHeader("カメラ"))
     {
-        DrawInspectorVec3("視点", &m_cameraComp->GetEye().x, 0.0f, 1.0f);
-        DrawInspectorVec3("注視点", &m_cameraComp->GetTarget().x, 0.0f, 1.0f);
-        DrawInspectorFloat("距離", &m_cameraComp->GetDistance(), 50.0f, 1000.0f, 5.0f);
-        DrawInspectorFloat("高さ", &m_cameraComp->GetHeight(), 10.0f, 500.0f, 5.0f);
+        DrawInspectorVec3("視点", &m_camera->GetEye().x, 0.0f, 1.0f);
+        DrawInspectorVec3("注視点", &m_camera->GetTarget().x, 0.0f, 1.0f);
+        DrawInspectorFloat("距離", &m_camera->GetDistance(), 50.0f, 1000.0f, 5.0f);
+        DrawInspectorFloat("高さ", &m_camera->GetHeight(), 10.0f, 500.0f, 5.0f);
 
         if (ImGui::Button("初期値に戻す##Camera", ImVec2(-1, 24)))
         {
-            m_cameraComp->GetEye() = { 0.0f, 200.0f, -600.0f };
-            m_cameraComp->GetTarget() = { 0.0f, 0.0f, 0.0f };
+            m_camera->GetEye() = { 0.0f, 200.0f, -600.0f };
+            m_camera->GetTarget() = { 0.0f, 0.0f, 0.0f };
         }
 
         DrawCameraTuning();
@@ -339,15 +339,15 @@ void DebugUIManager::DrawPlayerTab()
 
 void DebugUIManager::DrawCameraTuning()
 {
-    CameraTuning& tuning = m_cameraComp->GetTuning();
+    CameraTuning& tuning = m_camera->GetTuning();
 
     // 今の効き（走りながら、どの状態がどれだけ効いているかを見て調整する）
     ImGui::Spacing();
     ImGui::SeparatorText("今の値");
     ImGui::Text("加速の効き %.2f　曲がる速さ %.0f 度/秒　ダッシュの効き %.2f",
-        m_cameraComp->GetSpeedRatio(), m_cameraComp->GetCarYawRateDeg(), m_cameraComp->GetBoostBlend());
-    ImGui::Text("距離 %.0f　画角 %.1f 度　斜めの角度 %.1f 度", m_cameraComp->GetCurrentDistance(),
-        m_cameraComp->GetCurrentFovDeg(), m_cameraComp->GetCornerYawDeg());
+        m_camera->GetSpeedRatio(), m_camera->GetCarYawRateDeg(), m_camera->GetBoostBlend());
+    ImGui::Text("距離 %.0f　画角 %.1f 度　斜めの角度 %.1f 度", m_camera->GetCurrentDistance(),
+        m_camera->GetCurrentFovDeg(), m_camera->GetCornerYawDeg());
 
     ImGui::SeparatorText("通常");
     DrawInspectorFloat("画角（度）", &tuning.fovDeg, 20.0f, 100.0f);
@@ -380,13 +380,13 @@ void DebugUIManager::DrawCameraTuning()
     if (ImGui::Button("camera.json に保存", ImVec2(half, 24)))
     {
         CameraTuningFile::Save(CameraTuningFile::DEFAULT_PATH, tuning,
-            m_cameraComp->GetDistance(), m_cameraComp->GetHeight());
+            m_camera->GetDistance(), m_camera->GetHeight());
     }
     ImGui::SameLine();
     if (ImGui::Button("camera.json から読む", ImVec2(half, 24)))
     {
         CameraTuningFile::Load(CameraTuningFile::DEFAULT_PATH, tuning,
-            m_cameraComp->GetDistance(), m_cameraComp->GetHeight());
+            m_camera->GetDistance(), m_camera->GetHeight());
     }
     if (ImGui::Button("動き方を既定値に戻す", ImVec2(-1, 24)))
     {

@@ -4,7 +4,7 @@
  * @details
  * カメラの動き方を決める数字をここにまとめ、開発用の ImGui で触って camera.json に保存できるようにする。
  * 基本は車の真後ろに付き、曲がっている時だけ外側へ少しずらして、斜め後ろから車の側面を見せる。ダッシュの効きの既定値は 0。
- * 通常時の距離と高さは、前から transform.json に入っていたので CameraComponent が持ち、保存の時だけここに一緒に書く
+ * 通常時の距離と高さは、前から transform.json に入っていたので Camera が持ち、保存の時だけここに一緒に書く
  */
 #pragma once
 #include <string>
