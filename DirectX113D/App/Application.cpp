@@ -11,6 +11,7 @@
 #include "Engine/Graphics/LightingManager.h"
 #include "Engine/Graphics/GraphicsConfig.h"
 #include "Engine/Graphics/Effect/ParticleSystem.h"
+#include "Engine/Graphics/Effect/TireMarkRenderer.h"
 #include "Engine/Input/Input.h"
 #include "Engine/Debug/LogConsole.h"
 #include "Tools/DebugUIManager.h"
@@ -424,6 +425,12 @@ bool Application::Init(HINSTANCE hInst)
     if (!ParticleSystem::Instance().Init(m_pDevice.Get()))
     {
         std::cout << "[Render Error] Failed to initialize particle system." << std::endl;
+    }
+
+    // タイヤ痕の初期化（失敗しても、痕が出ないだけでゲームは続けられる）
+    if (!TireMarkRenderer::Instance().Init(m_pDevice.Get()))
+    {
+        std::cout << "[Render Error] Failed to initialize tire marks." << std::endl;
     }
 
     return true;

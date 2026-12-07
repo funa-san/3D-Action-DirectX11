@@ -14,6 +14,7 @@
 #include "Engine/Graphics/LightingManager.h"
 #include "Engine/Graphics/Effect/PostProcess.h"
 #include "Engine/Graphics/Effect/ParticleSystem.h"
+#include "Engine/Graphics/Effect/TireMarkRenderer.h"
 #include "Game/UI/NetworkNoticeUI.h"
 #include "Network/Diagnostics/NetworkDiagnostics.h"
 #include "Network/Session/IConnectionStatus.h"
@@ -83,6 +84,7 @@ void GameScene::Init(ID3D11Device* device)
 #endif
 
     ParticleSystem::Instance().Clear();
+    TireMarkRenderer::Instance().Clear();
 
     // ゲームの中の bot にコースを渡す（bot はこれでスタート位置に並び、読み込みの完了を伝える）
     LocalBots().SetCourse(m_stageManager);
@@ -114,6 +116,7 @@ void GameScene::Update(float dt)
     UpdateVisuals(dt, frameNowMs);
     UpdateCameraAndUI(dt);
     UpdateTireSmoke(dt);
+    UpdateTireMarks(dt);
     ParticleSystem::Instance().Update(dt);
 }
 
@@ -652,6 +655,42 @@ void GameScene::UpdateTireSmoke(float dt)
     }
 }
 
+void GameScene::UpdateTireMarks(float dt)
+{
+    TireMarkRenderer& renderer = TireMarkRenderer::Instance();
+    renderer.Update(dt);
+    if (!m_carController) return;
+
+    const CarPartsTransforms parts = MakeCarPartsTransforms(m_objectTransforms);
+    const float width = renderer.GetSettings().width;
+    m_newTireMarks.clear();
+
+    // 道の上にいる車だけ付ける（道かどうかはコースの点を順に調べるので、ドリフト中の車だけにする）
+    const auto canMark = [this](const CarMotionState& motion)
+        {
+            return TireMarkEmitter::GetDriftStrength(motion) > 0.0f
+                && m_stageManager.IsOnRoad({ motion.pose.posX, motion.pose.posY, motion.pose.posZ });
+        };
+
+    const CarMotionState local = m_carController->GetMotionState();
+    m_localTireMarks.Update(local, parts, canMark(local), width, m_newTireMarks);
+
+    // 他車も、描いている姿勢と速さから同じ計算で付ける（痕のための通信は要らない）
+    const RemoteCarManager::CarMap& cars = m_remoteCars.GetCars();
+    std::erase_if(m_remoteTireMarks, [&cars](const auto& entry) { return !cars.contains(entry.first); });
+    for (const auto& [id, car] : cars)
+    {
+        const CarMotionState motion = car.drive->GetMotionState();
+        const bool isVisible = !car.drive->IsTimeout();
+        m_remoteTireMarks[id].Update(motion, parts, isVisible && canMark(motion), width, m_newTireMarks);
+    }
+
+    for (const TireMarkSegment& segment : m_newTireMarks)
+    {
+        renderer.Add(segment);
+    }
+}
+
 // --------------------------------------------------------
 // 描画
 // --------------------------------------------------------
@@ -659,6 +698,9 @@ void GameScene::Draw(ID3D11DeviceContext* context)
 {
     // 地面を先に描く
     m_stageManager.Draw(context, m_view, m_proj);
+
+    // タイヤ痕（地面の上、車の下に見えるよう、この間に描く）
+    TireMarkRenderer::Instance().Draw(context, m_view, m_proj);
 
     // 空
     m_skyBox->Draw(context, m_view, m_proj);

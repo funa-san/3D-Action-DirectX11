@@ -10,6 +10,7 @@
 #include "Engine/Graphics/Effect/PostProcess.h"
 #include "Game/UI/GameSceneUI.h"
 #include "Engine/Graphics/Effect/ParticleSystem.h"
+#include "Engine/Graphics/Effect/TireMarkRenderer.h"
 #include "Engine/Graphics/GraphicsConfig.h"
 #include "Engine/Debug/LogConsole.h"
 #include "Game/Bot/LocalBotManager.h"
@@ -412,6 +413,11 @@ void DebugUIManager::DrawGraphicsTab()
     if (ImGui::CollapsingHeader("タイヤスモーク", ImGuiTreeNodeFlags_DefaultOpen))
     {
         ParticleSystem::Instance().DrawDebugGUI();
+    }
+
+    if (ImGui::CollapsingHeader("タイヤ痕", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        TireMarkRenderer::Instance().DrawDebugGUI();
     }
 
     // スモークはレース中にしか見られないので、その場で保存できるようにする

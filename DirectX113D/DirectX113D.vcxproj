@@ -114,6 +114,8 @@
     <ClCompile Include="Game\UI\NetworkNoticeUI.cpp" />
     <ClCompile Include="Game\UI\RoomListUI.cpp" />
     <ClCompile Include="Engine\Graphics\Effect\ParticleSystem.cpp" />
+    <ClCompile Include="Engine\Graphics\Effect\TireMarkRenderer.cpp" />
+    <ClCompile Include="Game\Car\TireMarkEmitter.cpp" />
     <ClCompile Include="Engine\Graphics\Effect\PostProcess.cpp" />
     <ClCompile Include="Game\RemoteCar\PredictionErrorMeter.cpp" />
     <ClCompile Include="Game\Race\RaceData.cpp" />
@@ -271,6 +273,9 @@
     <ClInclude Include="Game\UI\NetworkNoticeUI.h" />
     <ClInclude Include="Game\UI\RoomListUI.h" />
     <ClInclude Include="Engine\Graphics\Effect\ParticleSystem.h" />
+    <ClInclude Include="Engine\Graphics\Effect\TireMarkRenderer.h" />
+    <ClInclude Include="Engine\Graphics\Effect\TireMarkSegment.h" />
+    <ClInclude Include="Game\Car\TireMarkEmitter.h" />
     <ClInclude Include="Engine\Graphics\Effect\PostProcess.h" />
     <ClInclude Include="Game\RemoteCar\PredictionErrorMeter.h" />
     <ClInclude Include="Game\Race\RaceData.h" />

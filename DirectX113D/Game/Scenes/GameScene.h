@@ -24,11 +24,13 @@
 #include "Engine/Core/FixedStepTimer.h"
 #include "Game/Replay/ReplayRecorder.h"
 #include "Game/Item/RaceItemController.h"
+#include "Game/Car/TireMarkEmitter.h"
 
 #include <vector>
 #include <map>
 #include <memory>
 #include <string>
+#include <unordered_map>
 
 class CarController;
 
@@ -102,6 +104,11 @@ private:
 
     float m_smokeEmitAccumulator = 0.0f; ///< スモークの発生量をフレームレートに依存させないための蓄積値
     bool  m_smokeEmitLeft = true;        ///< 次にスモークを出すのが左後輪か
+
+    // ---- タイヤ痕 ----
+    TireMarkEmitter m_localTireMarks; ///< 自車のタイヤ痕
+    std::unordered_map<uint8_t, TireMarkEmitter> m_remoteTireMarks; ///< 他車のタイヤ痕（IDごと）
+    std::vector<TireMarkSegment> m_newTireMarks; ///< このフレームに付いた痕（毎フレーム使い回す）
 
     // ---- リプレイ ----
     ReplayRecorder m_replayRecorder; ///< 自車の物理の結果と、届いた他車のパケットを集める
@@ -187,6 +194,12 @@ private:
      * @param dt フレームの経過時間
      */
     void UpdateTireSmoke(float dt);
+
+    /**
+     * @brief ドリフト中の自車と他車の後輪から、道にタイヤ痕を付ける
+     * @param dt フレームの経過時間
+     */
+    void UpdateTireMarks(float dt);
 
     /**
       * @brief パーツのワールド座標を求める

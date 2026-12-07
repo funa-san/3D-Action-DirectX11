@@ -105,6 +105,7 @@
     <ClCompile Include="RemotePredictionTests.cpp" />
     <ClCompile Include="RecordedDriveTests.cpp" />
     <ClCompile Include="CheckpointTests.cpp" />
+    <ClCompile Include="TireMarkTests.cpp" />
   </ItemGroup>
   <ItemGroup Label="Code under test (server)">
     <ClCompile Include="..\DriftGameServer\ClockRateMonitor.cpp" />
@@ -128,6 +129,7 @@
     <ClCompile Include="..\DirectX113D\Game\Race\RaceManager.cpp" />
     <ClCompile Include="..\DirectX113D\Game\Race\RaceData.cpp" />
     <ClCompile Include="..\DirectX113D\Domain\Car\CarPhysics.cpp" />
+    <ClCompile Include="..\DirectX113D\Game\Car\TireMarkEmitter.cpp" />
     <ClCompile Include="..\DirectX113D\Domain\Car\RemotePrediction.cpp" />
   </ItemGroup>
   <ItemGroup>

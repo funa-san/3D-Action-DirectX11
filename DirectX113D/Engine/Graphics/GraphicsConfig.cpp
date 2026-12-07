@@ -2,7 +2,9 @@
 #include "Engine/Graphics/LightingManager.h"
 #include "Engine/Graphics/Effect/PostProcess.h"
 #include "Engine/Graphics/Effect/ParticleSystem.h"
+#include "Engine/Graphics/Effect/TireMarkRenderer.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -82,6 +84,16 @@ void GraphicsConfig::Load(const std::string& path)
             if (t.contains("spread"))        s.spread = t["spread"].get<float>();
             if (t.contains("trailFactor"))   s.trailFactor = t["trailFactor"].get<float>();
             if (t.contains("riseScale"))     s.riseScale = t["riseScale"].get<float>();
+        }
+
+        if (j.contains("tireMark"))
+        {
+            const auto& t = j["tireMark"];
+            auto& s = TireMarkRenderer::Instance().GetSettings();
+
+            if (t.contains("opacity")) s.opacity = t["opacity"].get<float>();
+            if (t.contains("width"))   s.width = t["width"].get<float>();
+            if (t.contains("lifeSec")) s.lifeSec = (std::max)(t["lifeSec"].get<float>(), 1.0f); // 0 では割れない
         }
 
         std::cout << "[Graphics] Config loaded: " << path << std::endl;
@@ -164,6 +176,13 @@ bool GraphicsConfig::Save(const std::string& path)
         { "spread",        smoke.spread },
         { "trailFactor",   smoke.trailFactor },
         { "riseScale",     smoke.riseScale }
+    };
+
+    const auto& mark = TireMarkRenderer::Instance().GetSettings();
+    j["tireMark"] = {
+        { "opacity", mark.opacity },
+        { "width",   mark.width },
+        { "lifeSec", mark.lifeSec }
     };
 
     file << std::setw(4) << j << std::endl;
