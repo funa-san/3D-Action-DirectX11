@@ -29,6 +29,17 @@ struct BotReport
 
     LatencySamples rttMs;     ///< Ping の往復時間
     LatencySamples stateAgeMs; ///< 他の bot の座標が、計算されてから届くまでの時間（送る側の遅れ + サーバーの中継 + 受け取り）
+    LatencySamples jitterMs;   ///< 届いた間隔と送った間隔の差（RFC 3550 のジッターと同じ考え方。ループの刻み 5ms より小さい差は見分けられない）
+    LatencySamples lossBurstLength; ///< 連番の穴1つごとの、続けて届かなかった座標の数（1つずつ落ちるのか、まとめて落ちるのかを見る）
+
+    /// @brief 時刻つきの計測値1つ（時間の流れでグラフにするために CSV へ書く）
+    struct Sample
+    {
+        uint32_t localMs; ///< 記録した時刻（NetworkClock）
+        char kind;        ///< 'r' RTT, 'a' 届くまでの時間, 'j' ジッター, 'l' 続けて落ちた数
+        int32_t value;    ///< 値（'l' は個数、それ以外は ms）
+    };
+    std::vector<Sample> samples;
 
     uint64_t carUpdatesSent = 0;      ///< 送った座標（回線の再現で捨てたものは含まない）
     uint64_t carUpdatesDropped = 0;   ///< 回線の再現で捨てた座標
@@ -130,6 +141,14 @@ private:
     uint32_t m_resultAtMs = 0;       ///< 結果が届いた時刻
 
     std::unordered_map<uint8_t, uint32_t> m_lastSequence; ///< 送り主ごとの、最後に届いた連番
+
+    /// @brief 送り主ごとの、前に届いた座標の届いた時刻（自分の時計）と送った時刻（サーバー時計）
+    struct ArrivalMark
+    {
+        uint32_t arrivalMs = 0;
+        uint32_t sendMs = 0;
+    };
+    std::unordered_map<uint8_t, ArrivalMark> m_lastArrival;
     std::unordered_map<uint8_t, uint32_t> m_claimSentMs;  ///< 結果を待っている請求（箱の番号 → 送った時刻）
     std::unordered_map<uint8_t, uint32_t> m_boxRespawnServerMs; ///< 取られたと分かっている箱が戻る時刻（サーバー時計。本物の画面ではその間 箱が消えているので、請求しない）
 

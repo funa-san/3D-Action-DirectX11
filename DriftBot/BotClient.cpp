@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <iostream>
 
 namespace
@@ -247,7 +248,9 @@ void BotClient::ReceiveUdp(uint32_t nowMs)
 
     for (const PacketPing& ping : m_received.pings)
     {
-        m_report.rttMs.Add(static_cast<int32_t>(nowMs - ping.clientTimeMs));
+        const int32_t rtt = static_cast<int32_t>(nowMs - ping.clientTimeMs);
+        m_report.rttMs.Add(rtt);
+        m_report.samples.push_back({ nowMs, 'r', rtt });
     }
 
     const ClockSync& clock = m_connection.GetClock();
@@ -259,18 +262,46 @@ void BotClient::ReceiveUdp(uint32_t nowMs)
 
         if (clock.IsSynced())
         {
-            m_report.stateAgeMs.Add(static_cast<int32_t>(clock.ToServerMs(nowMs) - update.sendTimeMs));
+            const int32_t age = static_cast<int32_t>(clock.ToServerMs(nowMs) - update.sendTimeMs);
+            m_report.stateAgeMs.Add(age);
+            m_report.samples.push_back({ nowMs, 'a', age });
         }
 
         // 連番が飛んだ分は届かなかった。前より古い連番は、順番が入れ替わって届いた
         auto [it, isFirst] = m_lastSequence.try_emplace(update.header.clientId, update.sequence);
-        if (isFirst) continue;
+        if (isFirst)
+        {
+            m_lastArrival[update.header.clientId] = { nowMs, update.sendTimeMs };
+            continue;
+        }
 
         const int32_t step = static_cast<int32_t>(update.sequence - it->second);
-        if (step > 1)       m_report.carUpdatesMissing += static_cast<uint64_t>(step - 1);
-        else if (step <= 0) ++m_report.carUpdatesReordered;
+        if (step > 1)
+        {
+            const int32_t burst = step - 1;
+            m_report.carUpdatesMissing += static_cast<uint64_t>(burst);
+            m_report.lossBurstLength.Add(burst);
+            m_report.samples.push_back({ nowMs, 'l', burst });
+        }
+        else if (step <= 0)
+        {
+            ++m_report.carUpdatesReordered;
+        }
 
-        if (step > 0) it->second = update.sequence;
+        if (step > 0)
+        {
+            it->second = update.sequence;
+
+            // ジッター：届いた間隔が、送った間隔からどれだけずれたか。
+            // 送った間隔は相手の時刻どうし、届いた間隔は自分の時刻どうしの差なので、時計のずれは引き算で消える
+            ArrivalMark& last = m_lastArrival[update.header.clientId];
+            const int32_t arrivalGap = static_cast<int32_t>(nowMs - last.arrivalMs);
+            const int32_t sendGap = static_cast<int32_t>(update.sendTimeMs - last.sendMs);
+            const int32_t jitter = std::abs(arrivalGap - sendGap);
+            m_report.jitterMs.Add(jitter);
+            m_report.samples.push_back({ nowMs, 'j', jitter });
+            last = { nowMs, update.sendTimeMs };
+        }
     }
 }
 

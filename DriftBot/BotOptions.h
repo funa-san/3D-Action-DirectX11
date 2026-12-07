@@ -32,6 +32,10 @@ struct BotOptions
 
     uint32_t timeoutSec = 900;          ///< これを過ぎても終わらなければ失敗として止める
 
+    std::string label;                  ///< この計測の名前（例: "aws-tokyo"。CSV で、どの条件の行かを見分ける）
+    std::string csvPath;                ///< 1回の計測を1行にまとめて足していく CSV（空なら書かない）
+    std::string samplesPath;            ///< 計測値を時刻つきで全部書く CSV（空なら書かない。時間の流れでグラフにする時に使う）
+
     /**
      * @brief コマンドライン引数を読む
      * @param argc, argv main の引数
