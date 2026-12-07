@@ -14,7 +14,7 @@
 
 using json = nlohmann::json;
 
-void LobbyUIManager::Init(ID3D11Device* device, const ILobbyNetwork& network, ISoundPlayer& sound)
+void LobbyUIManager::Init(ID3D11Device* device, const ILobbyNetwork& network, ISoundPlayer& sound, const LocalBotManager& localBots)
 {
     // 部屋の人・準備・往復の時間は、この窓口から読む（持ち主はロビーのシーンより長く生きる）
     m_network = &network;
