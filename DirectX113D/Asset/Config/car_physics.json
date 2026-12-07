@@ -2,6 +2,7 @@
     "acceleration": 1.1699999570846558,
     "drift_friction": 0.9399999976158142,
     "drift_oversteer": 2.4000000953674316,
+    "handbrake_drag": 0.9950000047683716,
     "handbrake_friction": 0.9670000076293945,
     "max_speed": 57.5,
     "normal_friction": 0.8370000123977661,

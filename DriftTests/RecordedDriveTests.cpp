@@ -25,7 +25,13 @@ using namespace RemotePrediction;
 
 namespace RecordedDriveTests
 {
-    const CarPhysicsParams PARAMS = CarTestData::MakeParams(); ///< 記録した時と同じ性能
+    /// @brief 記録した時（2026-12-01）の性能。サイドブレーキで減速しなかった頃の走りなので、減速だけ外す
+    const CarPhysicsParams PARAMS = []
+        {
+            CarPhysicsParams params = CarTestData::MakeParams();
+            params.handbrakeDrag = 1.0f;
+            return params;
+        }();
 
     constexpr float CAR_LENGTH = 280.0f;
     constexpr uint32_t SEED = 20261207; ///< 乱数の種（毎回同じ揺れとロスにする）

@@ -94,8 +94,8 @@ netem は WSL の eth0 から**出ていく**パケット（サーバー → ク
    ```
    cd /mnt/c/Users/PC_User/Documents/GitHub/DirectX113D/DriftGameServer
    g++ -std=c++20 -O2 -I. -I../Shared *.cpp -o ~/dgs/DriftGameServer
-   ~/dgs/DriftGameServer 50000 5321667E          # RUDP
-   ~/dgs/DriftGameServer 50000 5321667E tcp      # TCP
+   ~/dgs/DriftGameServer 50000 49F39FD3          # RUDP
+   ~/dgs/DriftGameServer 50000 49F39FD3 tcp      # TCP
    ```
 3. 別の WSL の窓で回線を悪くする（パスワードを聞かれる）
    ```
@@ -106,7 +106,7 @@ netem は WSL の eth0 から**出ていく**パケット（サーバー → ク
    `Specified qdisc kind is unknown` と出たら、先に `sudo modprobe sch_netem`
 4. Windows で bot を走らせる（座標のロスはここでは掛けない。netem だけにする）
    ```
-   DriftBot.exe --ip <WSL の IP> --hash 5321667E --bots 4 --races 10 --lap 20000
+   DriftBot.exe --ip <WSL の IP> --hash 49F39FD3 --bots 4 --races 10 --lap 20000
    ```
    最後のまとめの `Item result (ms) [RUDP]` / `[TCP]` の p50・p95・max を比べる。RUDP の時は送り直しの数も出る
 5. ロス 0 / 5 / 10 / 20% で、RUDP と TCP をそれぞれ1回ずつ。サーバーを起動し直す時も netem はそのままでよい

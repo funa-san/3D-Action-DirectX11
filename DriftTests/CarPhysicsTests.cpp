@@ -79,6 +79,17 @@ namespace CarPhysicsTests
             Assert::IsTrue(std::abs(slide.velX) > std::abs(grip.velX));
         }
 
+        TEST_METHOD(HandbrakeSlowsTheCar)
+        {
+            const CarPhysicsState start = MovingForward(50.0f);
+
+            const float rolling = SpeedOf(CarTestData::Run(PARAMS, start, { .accel = 1.0f }, true, 30));
+            const float braking = SpeedOf(CarTestData::Run(PARAMS, start, { .accel = 1.0f, .handbrake = true }, true, 30));
+
+            Assert::IsTrue(braking < rolling, L"引いたら遅くなる");
+            Assert::IsTrue(braking > rolling * 0.8f, L"落としすぎると、ドリフトしない方が速くなる");
+        }
+
         TEST_METHOD(DirtIsSlowerThanRoad)
         {
             const CarInputState gas = { .accel = 1.0f };
@@ -189,7 +200,7 @@ namespace CarPhysicsTests
             float CarPhysicsParams::* const members[] = {
                 &CarPhysicsParams::acceleration, &CarPhysicsParams::maxSpeed, &CarPhysicsParams::turnSpeed,
                 &CarPhysicsParams::normalFriction, &CarPhysicsParams::driftFriction,
-                &CarPhysicsParams::handbrakeFriction, &CarPhysicsParams::driftOversteer };
+                &CarPhysicsParams::handbrakeFriction, &CarPhysicsParams::driftOversteer, &CarPhysicsParams::handbrakeDrag };
 
             // 性能を増やしたら、この一覧と HashParams の両方に足す
             static_assert(sizeof(CarPhysicsParams) == sizeof(members) / sizeof(members[0]) * sizeof(float),

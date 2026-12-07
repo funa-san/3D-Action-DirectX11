@@ -21,6 +21,7 @@ struct CarPhysicsParams
     float driftFriction = 0.98f;     ///< 横滑りの残り方（滑り出した後）
     float handbrakeFriction = 0.90f; ///< 横滑りの残り方（サイドブレーキ中）
     float driftOversteer = 1.2f;     ///< サイドブレーキ中の曲がりの倍率
+    float handbrakeDrag = 1.0f;      ///< 前への速さの残り方（サイドブレーキ中、1フレームあたり。1 なら減速しない）
 };
 
 /**
@@ -134,6 +135,7 @@ public:
     float* GetDriftFricPtr() { return &m_params.driftFriction; }           ///< 横滑りの残り方（滑り出した後）
     float* GetHandbrakeFricPtr() { return &m_params.handbrakeFriction; }   ///< 横滑りの残り方（サイドブレーキ中）
     float* GetDriftOversteerPtr() { return &m_params.driftOversteer; }     ///< サイドブレーキ中の曲がりの倍率
+    float* GetHandbrakeDragPtr() { return &m_params.handbrakeDrag; }       ///< 前への速さの残り方（サイドブレーキ中）
     //! @}
 
 private:

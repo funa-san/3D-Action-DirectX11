@@ -97,6 +97,7 @@ CarPhysicsState CarPhysics::Step(const CarPhysicsParams& params, const CarPhysic
     if (input.handbrake)
     {
         lateralFriction = params.handbrakeFriction; // サイドブレーキによる強制的なスライド
+        forwardSpeed *= std::pow(params.handbrakeDrag, frames); // 後輪が止まる分、前への速さも落ちる
     }
     else if (std::abs(lateralSpeed) > SLIDE_THRESHOLD)
     {
@@ -165,6 +166,7 @@ bool CarPhysics::LoadParams(const std::string& filePath, CarPhysicsParams& param
     read("drift_friction", params.driftFriction);
     read("handbrake_friction", params.handbrakeFriction);
     read("drift_oversteer", params.driftOversteer);
+    read("handbrake_drag", params.handbrakeDrag);
     return true;
 }
 
@@ -195,6 +197,7 @@ uint32_t CarPhysics::HashParams(const CarPhysicsParams& params)
     add(params.driftFriction);
     add(params.handbrakeFriction);
     add(params.driftOversteer);
+    add(params.handbrakeDrag);
     return hash;
 }
 
@@ -208,6 +211,7 @@ void CarPhysics::SaveConfig(const std::string& filePath) const
     j["drift_friction"] = m_params.driftFriction;
     j["handbrake_friction"] = m_params.handbrakeFriction;
     j["drift_oversteer"] = m_params.driftOversteer;
+    j["handbrake_drag"] = m_params.handbrakeDrag;
 
     std::ofstream file(filePath);
     if (file.is_open()) file << std::setw(4) << j << std::endl;

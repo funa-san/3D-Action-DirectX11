@@ -148,6 +148,7 @@ void CarController::DrawDebugGUI()
     ImGui::SliderFloat("滑り出した後", m_physics->GetDriftFricPtr(), 0.0f, 1.0f);
     ImGui::SliderFloat("サイドブレーキ中", m_physics->GetHandbrakeFricPtr(), 0.0f, 1.0f);
     ImGui::DragFloat("サイドブレーキ中の曲がり(倍)", m_physics->GetDriftOversteerPtr(), 0.1f);
+    ImGui::SliderFloat("サイドブレーキの減速(1で減速なし)", m_physics->GetHandbrakeDragPtr(), 0.95f, 1.0f, "%.4f");
 
     ImGui::PopItemWidth();
 

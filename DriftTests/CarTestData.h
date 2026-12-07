@@ -22,6 +22,7 @@ namespace CarTestData
         params.driftFriction = 0.94f;
         params.handbrakeFriction = 0.967f;
         params.driftOversteer = 2.4f;
+        params.handbrakeDrag = 0.995f;
         return params;
     }
 

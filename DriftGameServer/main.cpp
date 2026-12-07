@@ -3,10 +3,10 @@
  * @brief 専用サーバー（Dedicated Server）のエントリーポイント
  * @details
  * 起動の仕方: DriftGameServer.exe [ポート] [公式の車の性能のハッシュ] [アイテムの知らせの送り方 rudp / tcp] [course]
- * 例: DriftGameServer.exe 50000 5321667E（5321667E は 2026-10-07 時点の car_physics.json の値）
+ * 例: DriftGameServer.exe 50000 49F39FD3（49F39FD3 は 2026-12-07 時点の car_physics.json の値）
  * - アイテムの知らせはふだん RUDP。TCP と比べる時だけ 3つ目に tcp を付ける（入室した全員がサーバーに従う。RUDP_DESIGN.md）
  * - 4つ目に course を付けると、コースを本当に走った人だけを完走と認める（Shared/CourseRules.h のチェックポイント）。
- *   例: DriftGameServer.exe 50000 5321667E rudp course
+ *   例: DriftGameServer.exe 50000 49F39FD3 rudp course
  *   DriftBot は本物のコースではなく円を走るので、bot で測る時は付けない（付けると完走と認められない）
  * - ポートを変えた時は、クライアントの Asset/Config/network.json の serverPort も合わせる
  * - ハッシュは car_physics.json から作った値（16進数8桁。クライアントのコンソールに「Car settings hash」として出る）。
