@@ -104,6 +104,7 @@
     <ClCompile Include="CarPhysicsTests.cpp" />
     <ClCompile Include="RemotePredictionTests.cpp" />
     <ClCompile Include="RecordedDriveTests.cpp" />
+    <ClCompile Include="CheckpointTests.cpp" />
   </ItemGroup>
   <ItemGroup Label="Code under test (server)">
     <ClCompile Include="..\DriftGameServer\ClockRateMonitor.cpp" />
@@ -111,6 +112,7 @@
     <ClCompile Include="..\DriftGameServer\ItemArbiter.cpp" />
     <ClCompile Include="..\DriftGameServer\OilRegistry.cpp" />
     <ClCompile Include="..\DriftGameServer\MatchRoom.cpp" />
+    <ClCompile Include="..\DriftGameServer\CheckpointTracker.cpp" />
     <ClCompile Include="..\DriftGameServer\ProgressTrail.cpp" />
     <ClCompile Include="..\DriftGameServer\RoomSelector.cpp" />
   </ItemGroup>

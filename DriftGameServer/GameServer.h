@@ -38,9 +38,11 @@ public:
      * @param port 待ち受けるポート（TCP と UDP で同じ番号）
      * @param officialCarParamsHash 公式の車の性能のハッシュ（空なら、最初に入った人の値が部屋の基準になる）
      * @param itemTransport アイテムの知らせを RUDP と TCP のどちらで送るか（ふだんは RUDP。比べる時だけ TCP）
+     * @param checksCourse コースを本当に走ったかを確かめるか（円を走る DriftBot とは一緒に使えない）
      * @return 開けたら true
      */
-    bool Init(uint16_t port, std::optional<uint32_t> officialCarParamsHash, ItemTransport itemTransport = ItemTransport::Rudp);
+    bool Init(uint16_t port, std::optional<uint32_t> officialCarParamsHash, ItemTransport itemTransport = ItemTransport::Rudp,
+        bool checksCourse = false);
 
     /// @brief メインループを回す（終了するまで戻らない）
     void Run();
@@ -57,6 +59,7 @@ private:
     static constexpr long TICK_INTERVAL_MS = 50; ///< 何も届かなくても、この間隔で定期処理を回す
 
     uint16_t m_port = 0;
+    bool m_checksCourse = false; ///< コースを本当に走ったかを確かめるか（起動時の表示に使う）
 
     // メンバーは宣言した順に作られ、逆の順に壊される。
     // ログの横取りを一番先に作って一番後に壊すので、ほかの担当が壊れる時に出すログも元のコンソールに残る

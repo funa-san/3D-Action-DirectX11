@@ -38,6 +38,9 @@ public:
      */
     void SetOfficialCarParamsHash(uint32_t carParamsHash);
 
+    /// @brief コースを本当に走ったかを、全部の部屋でチェックポイントを使って確かめる
+    void EnableCourseCheck();
+
     /// @brief 公式の車の性能のハッシュ（決まっていなければ空）
     std::optional<uint32_t> GetOfficialCarParamsHash() const { return m_officialCarParamsHash; }
 

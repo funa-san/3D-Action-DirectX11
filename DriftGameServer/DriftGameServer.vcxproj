@@ -155,6 +155,7 @@
     <ClCompile Include="main.cpp" />
     <ClCompile Include="MatchController.cpp" />
     <ClCompile Include="MatchRoom.cpp" />
+    <ClCompile Include="CheckpointTracker.cpp" />
     <ClCompile Include="ProgressTrail.cpp" />
     <ClCompile Include="RoomDirectory.cpp" />
     <ClCompile Include="RoomSelector.cpp" />
@@ -175,6 +176,7 @@
     <ClInclude Include="MatchController.h" />
     <ClInclude Include="MatchRoom.h" />
     <ClInclude Include="Packet.h" />
+    <ClInclude Include="CheckpointTracker.h" />
     <ClInclude Include="ProgressTrail.h" />
     <ClInclude Include="RoomDirectory.h" />
     <ClInclude Include="RoomSelector.h" />

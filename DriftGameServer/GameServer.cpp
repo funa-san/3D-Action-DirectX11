@@ -19,13 +19,15 @@ namespace
     }
 }
 
-bool GameServer::Init(uint16_t port, std::optional<uint32_t> officialCarParamsHash, ItemTransport itemTransport)
+bool GameServer::Init(uint16_t port, std::optional<uint32_t> officialCarParamsHash, ItemTransport itemTransport, bool checksCourse)
 {
     // 起動時のログからクライアントにも送れるよう、何かを出す前に std::cout を横取りする
     m_logTap.Install();
 
     m_port = port;
+    m_checksCourse = checksCourse;
     m_reliable.SetItemTransport(itemTransport);
+    if (checksCourse) m_rooms.EnableCourseCheck();
     if (officialCarParamsHash) m_rooms.SetOfficialCarParamsHash(*officialCarParamsHash);
 
     return m_sockets.Open(port);
@@ -108,6 +110,7 @@ void GameServer::PrintStartupInfo() const
     std::cout << " Protocol Version: " << static_cast<int>(PROTOCOL_VERSION) << "\n";
     std::cout << " Rooms: " << ROOM_COUNT << " (up to " << MatchRoom::MAX_MEMBERS << " players each)\n";
     std::cout << " Car Settings: " << DescribeCarSettings(officialHash) << "\n";
+    std::cout << " Course Check: " << (m_checksCourse ? "on" : "off") << "\n";
     std::cout << " Item Messages: " << ((m_reliable.GetItemTransport() == ItemTransport::Tcp) ? "TCP (for comparison)" : "RUDP") << "\n";
     std::cout << "=======================================\n\n";
 

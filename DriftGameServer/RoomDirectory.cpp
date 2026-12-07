@@ -76,6 +76,11 @@ void RoomDirectory::SetOfficialCarParamsHash(uint32_t carParamsHash)
     for (MatchRoom& room : m_rooms) room.SetOfficialCarParamsHash(carParamsHash);
 }
 
+void RoomDirectory::EnableCourseCheck()
+{
+    for (MatchRoom& room : m_rooms) room.SetCheckpoints(COURSE_CHECKPOINTS);
+}
+
 MatchRoom* RoomDirectory::FindRoom(uint8_t roomId)
 {
     return (roomId < m_rooms.size()) ? &m_rooms[roomId] : nullptr;

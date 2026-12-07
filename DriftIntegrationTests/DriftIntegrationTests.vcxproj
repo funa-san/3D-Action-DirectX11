@@ -95,6 +95,7 @@
     <ClCompile Include="..\DriftGameServer\OilRegistry.cpp" />
     <ClCompile Include="..\DriftGameServer\MatchController.cpp" />
     <ClCompile Include="..\DriftGameServer\MatchRoom.cpp" />
+    <ClCompile Include="..\DriftGameServer\CheckpointTracker.cpp" />
     <ClCompile Include="..\DriftGameServer\ProgressTrail.cpp" />
     <ClCompile Include="..\DriftGameServer\ReliableLinks.cpp" />
     <ClCompile Include="..\DriftGameServer\RoomDirectory.cpp" />

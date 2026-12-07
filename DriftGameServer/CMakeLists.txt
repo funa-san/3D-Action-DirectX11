@@ -16,6 +16,7 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 add_executable(DriftGameServer
+    CheckpointTracker.cpp
     ClientIdAllocator.cpp
     ClientSessions.cpp
     ClockRateMonitor.cpp

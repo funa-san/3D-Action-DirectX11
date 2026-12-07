@@ -137,8 +137,23 @@ void UdpRelay::RelayCarUpdate(const TcpSession& sender, const char* data, size_t
     }
 
     // 進行度は未完走の順位付けと、ゴール報告の確認に使う（受信時刻も一緒に渡す）
-    const float raceProgress = DequantizeRaceProgress(update.state.raceProgress);
-    room->UpdateProgress(senderId, raceProgress, nowMs);
+    // 申告された進行度は、車の位置でコースを本当に走ったと確かめた分までしか認めない
+    const CarStateValues values = DequantizeCarState(update.state);
+    room->UpdatePosition(senderId, values.posX, values.posZ, nowMs);
+    const float raceProgress = room->UpdateProgress(senderId, values.raceProgress, nowMs);
+
+    if (raceProgress < values.raceProgress)
+    {
+        // 嘘の進行度を中継すると、ほかの人の画面で1位やゴール済みに見えてしまうので、認めた値に直して配る
+        update.state.raceProgress = QuantizeRaceProgress(raceProgress);
+        update.flags.isFinished = 0;
+
+        if (m_cheatLog.ShouldLog(nowMs))
+        {
+            std::cout << "[Anti-Cheat] Client " << static_cast<int>(senderId)
+                << " claimed more progress than the checkpoints it passed.\n";
+        }
+    }
 
     // アイテムの請求を確かめるため、「その状態を計算した時刻」と進行度を数秒分残す
     m_trail.Record(senderId, update.sendTimeMs, raceProgress, nowMs);
