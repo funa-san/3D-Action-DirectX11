@@ -55,7 +55,7 @@
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalOptions>/utf-8 /FS %(AdditionalOptions)</AdditionalOptions>
       <!-- サーバーのフォルダを先に置く（Packet.h など、サーバー専用の定義を優先する） -->
-      <AdditionalIncludeDirectories>$(VCInstallDir)Auxiliary\VS\UnitTest\include;$(ProjectDir);$(ProjectDir)..\DriftGameServer;$(ProjectDir)..\Shared;$(ProjectDir)..\DirectX113D;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(VCInstallDir)Auxiliary\VS\UnitTest\include;$(ProjectDir);$(ProjectDir)..\DriftGameServer;$(ProjectDir)..\Shared;$(ProjectDir)..\DirectX113D;$(ProjectDir)..\packages\nlohmann.json.3.12.0\build\native\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
@@ -101,6 +101,9 @@
     <ClCompile Include="RoomSelectorTests.cpp" />
     <ClCompile Include="EventQueueTests.cpp" />
     <ClCompile Include="TimeManagerTests.cpp" />
+    <ClCompile Include="CarPhysicsTests.cpp" />
+    <ClCompile Include="RemotePredictionTests.cpp" />
+    <ClCompile Include="RecordedDriveTests.cpp" />
   </ItemGroup>
   <ItemGroup Label="Code under test (server)">
     <ClCompile Include="..\DriftGameServer\ClockRateMonitor.cpp" />
@@ -122,9 +125,13 @@
     <ClCompile Include="..\DirectX113D\Engine\Core\TimeManager.cpp" />
     <ClCompile Include="..\DirectX113D\Game\Race\RaceManager.cpp" />
     <ClCompile Include="..\DirectX113D\Game\Race\RaceData.cpp" />
+    <ClCompile Include="..\DirectX113D\Domain\Car\CarPhysics.cpp" />
+    <ClCompile Include="..\DirectX113D\Domain\Car\RemotePrediction.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="TestHelpers.h" />
+    <ClInclude Include="CarTestData.h" />
+    <ClInclude Include="RecordedDrive.h" />
     <ClInclude Include="FakeRaceNetwork.h" />
     <ClInclude Include="FakeInputDevice.h" />
     <ClInclude Include="FakeClock.h" />
