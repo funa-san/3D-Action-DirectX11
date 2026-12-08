@@ -96,6 +96,7 @@
     <ClCompile Include="CarInputTests.cpp" />
     <ClCompile Include="MenuCursorInputTests.cpp" />
     <ClCompile Include="StartCountdownTests.cpp" />
+    <ClCompile Include="StartCameraWorkTests.cpp" />
     <ClCompile Include="RaceManagerTests.cpp" />
     <ClCompile Include="ProgressTrailTests.cpp" />
     <ClCompile Include="RoomSelectorTests.cpp" />
@@ -125,6 +126,7 @@
     <ClCompile Include="..\DirectX113D\Game\Car\ICarInput.cpp" />
     <ClCompile Include="..\DirectX113D\Engine\Input\MenuCursorInput.cpp" />
     <ClCompile Include="..\DirectX113D\Game\Race\StartCountdown.cpp" />
+    <ClCompile Include="..\DirectX113D\Game\Race\StartCameraWork.cpp" />
     <ClCompile Include="..\DirectX113D\Engine\Core\TimeManager.cpp" />
     <ClCompile Include="..\DirectX113D\Game\Race\RaceManager.cpp" />
     <ClCompile Include="..\DirectX113D\Game\Race\RaceData.cpp" />

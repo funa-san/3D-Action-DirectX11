@@ -15,7 +15,6 @@ struct CameraTuning
     float fovDeg = 45.0f;               ///< 画角（度）
     float lookHeightRatio = 0.3f;       ///< 注視点を車の上へずらす量（カメラの高さに対する割合）
     float yawSmoothTime = 0.35f;        ///< 車の真後ろへ追いつくまでのおおよその時間（秒。小さいほどぴったり付き、大きいほどゆったり）
-    float yawSmoothTimeCinematic = 1.0f; ///< スタートの演出中の回り込みの時間（秒）
 
     // ---- 加速（速さで後ろへ引く）----
     float pullbackMax = 300.0f;         ///< 最高速で後ろへ引く距離

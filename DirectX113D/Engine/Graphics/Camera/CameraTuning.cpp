@@ -19,7 +19,6 @@ bool CameraTuningFile::Load(const std::string& path, CameraTuning& outTuning, fl
     JsonRead::Float(JsonRead::Child(normal, "fov_deg"), outTuning.fovDeg);
     JsonRead::Float(JsonRead::Child(normal, "look_height_ratio"), outTuning.lookHeightRatio);
     JsonRead::Float(JsonRead::Child(normal, "yaw_smooth_time"), outTuning.yawSmoothTime);
-    JsonRead::Float(JsonRead::Child(normal, "yaw_smooth_time_cinematic"), outTuning.yawSmoothTimeCinematic);
     JsonRead::Float(JsonRead::Child(normal, "fov_follow"), outTuning.fovFollow);
 
     const json& speed = JsonRead::Child(j, "speed");
@@ -52,7 +51,6 @@ bool CameraTuningFile::Save(const std::string& path, const CameraTuning& tuning,
         {"fov_deg", tuning.fovDeg},
         {"look_height_ratio", tuning.lookHeightRatio},
         {"yaw_smooth_time", tuning.yawSmoothTime},
-        {"yaw_smooth_time_cinematic", tuning.yawSmoothTimeCinematic},
         {"fov_follow", tuning.fovFollow}
     };
     j["speed"] = {

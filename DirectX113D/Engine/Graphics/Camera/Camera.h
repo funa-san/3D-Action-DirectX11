@@ -40,8 +40,8 @@ private:
     DirectX::XMFLOAT3 m_prevFollowPos = { 0.0f, 0.0f, 0.0f };
     bool m_hasPrevFollowPos = false;
 
-    // 演出モードかどうかのフラグ
-    bool m_isCinematicMode = false;
+    // 演出で位置を決めている間か（この間は車を追わない）
+    bool m_isScripted = false;
 
     GameObject* m_followTarget = nullptr; ///< 追う GameObject（位置と向きを読む）
 
@@ -106,9 +106,15 @@ public:
     float GetHeight() const { return m_height; }
     void SetView(DirectX::XMMATRIX view) { m_view = view; }
 
-    // 演出モードの切り替え
-    void SetCinematicMode(bool enable) { m_isCinematicMode = enable; }
-    bool IsCinematicMode() const { return m_isCinematicMode; }
+    /**
+     * @brief 演出用に、位置と見る点を直接決める（EndScripted を呼ぶまで車を追わない）
+     * @param eye カメラの位置
+     * @param target 見る点
+     */
+    void SetScriptedPose(const DirectX::XMFLOAT3& eye, const DirectX::XMFLOAT3& target);
+
+    /// @brief 演出を終え、車の真後ろから追い始める
+    void EndScripted();
 
     // 動き方の調整値（開発用の ImGui がその場で書き換え、camera.json に保存する）
     CameraTuning& GetTuning() { return m_tuning; }

@@ -69,6 +69,15 @@ void GameScene::Init(ID3D11Device* device)
     m_raceFlow.Init(&m_raceManager, m_carController, m_camera.get(), &m_allOffset,
         &RaceNetwork(), &ConnectionStatus(), &SoundPlayer(), &InputDevice(), &Clock(), m_pDevice);
 
+    // スタート前のカメラは、先頭の車から自分の車まで並びに沿って流す（自分が先頭なら、自分の車の前から流す）
+    if (RaceNetwork().IsOnlineMode() && RaceNetwork().GetMyGridIndex() > 0)
+    {
+        DirectX::XMFLOAT3 leadPos{};
+        DirectX::XMFLOAT3 leadRot{};
+        m_stageManager.GetStartPosition(0, leadPos, leadRot);
+        m_raceFlow.SetLeadCarPosition(leadPos);
+    }
+
     // アイテムの箱はコースの中心線をもとに置く。自車を使うので、作った後に行う
     // アイテムは触れた・取ったを知らせるだけで、リプレイの記録は自分で受け取りを登録する（アイテムはリプレイを知らない）
     m_items.Init(m_pDevice, m_stageManager, RaceNetwork(), m_itemEvents, *m_carController, m_allOffset, InputDevice());
@@ -761,6 +770,9 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
         {
             m_gameUI->DrawResultSelect(m_raceFlow.GetResultCursorIndex());
         }
+
+        // スタートの演出は黒い画面から始める（ほかの UI の上から覆う）
+        m_gameUI->DrawFade(m_raceFlow.GetStartFadeAlpha());
     }
 
     // 結果の画面では、リプレイを見られることを知らせる

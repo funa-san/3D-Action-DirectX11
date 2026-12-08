@@ -69,7 +69,7 @@ void Camera::SetFollowTarget(GameObject* target)
 
 void Camera::Update(float dt)
 {
-    if (!m_followTarget) return;
+    if (!m_followTarget || m_isScripted) return;
 
     const DirectX::XMFLOAT3 pos = m_followTarget->GetPos();
 
@@ -84,8 +84,7 @@ void Camera::Update(float dt)
 
     // --- 回り込み（ヨー）：基本は車の真後ろに付く。ばねで動かし、向きが急に変わっても反動を出さない ---
     const float diff = WrapAngle(carYawRad - m_currentYaw);
-    const float yawSmoothTime = m_isCinematicMode ? m_tuning.yawSmoothTimeCinematic : m_tuning.yawSmoothTime;
-    m_currentYaw = SmoothDamp(m_currentYaw, m_currentYaw + diff, m_yawVelocity, yawSmoothTime, dt);
+    m_currentYaw = SmoothDamp(m_currentYaw, m_currentYaw + diff, m_yawVelocity, m_tuning.yawSmoothTime, dt);
 
     // 速さに応じた距離
     float speed = 0.0f;
@@ -190,6 +189,19 @@ void Camera::UpdateForEditor(const DirectX::XMFLOAT3& eye, const DirectX::XMFLOA
     DirectX::XMVECTOR vTarget = DirectX::XMLoadFloat3(&m_target);
     DirectX::XMVECTOR vUp = DirectX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
     m_view = DirectX::XMMatrixLookAtLH(vEye, vTarget, vUp);
+}
+
+void Camera::SetScriptedPose(const DirectX::XMFLOAT3& eye, const DirectX::XMFLOAT3& target)
+{
+    m_isScripted = true;
+    UpdateForEditor(eye, target);
+}
+
+void Camera::EndScripted()
+{
+    m_isScripted = false;
+    if (m_followTarget) m_currentYaw = m_followTarget->GetRot().y;
+    SnapToTarget();
 }
 
 void Camera::SnapToTarget()

@@ -9,6 +9,7 @@
 #include "Game/Race/RaceManager.h"
 #include "Engine/Input/MenuCursorInput.h"
 #include "Game/Race/StartCountdown.h"
+#include "Game/Race/StartCameraWork.h"
 
 #include <d3d11.h>
 #include <cstdint>
@@ -57,6 +58,15 @@ public:
         const IClock* clock,
         ID3D11Device* device);
 
+    /**
+     * @brief 先頭に並ぶ車の位置を渡す（スタート前のカメラを、その車から自分の車まで流す。自分が先頭なら呼ばない）
+     * @param pos 先頭のスタート位置
+     */
+    void SetLeadCarPosition(const DirectX::XMFLOAT3& pos) { m_leadCarPos = pos; }
+
+    /// @brief スタートの演出の、画面を覆う黒の濃さ（1 で真っ黒、0 で何も覆わない。UI用）
+    float GetStartFadeAlpha() const;
+
     /// @brief 現在の状態に応じて進行を更新する
     void Update(float dt);
 
@@ -98,7 +108,10 @@ private:
     const IInputDevice* m_input = nullptr; ///< 入力の窓口（持ち主は Application）
     ID3D11Device* m_pDevice = nullptr; ///< 次のシーンへ切り替える時に渡すデバイス
 
-    bool     m_isFirstFrame = true;       ///< 導入演出を1回だけ行う
+    const IClock* m_clock = nullptr;      ///< スタート前のカメラの進み具合を求める時計（持ち主は Application）
+    bool     m_isStartCameraPlaying = true; ///< スタート前のカメラを動かしている間か（3,2,1 が始まるまで）
+    float    m_startCameraSec = 0.0f;     ///< スタート前のカメラを始めてからの時間（明るくなる演出に使う）
+    std::optional<DirectX::XMFLOAT3> m_leadCarPos; ///< 先頭に並ぶ車の位置（自分が先頭なら空）
     StartCountdown m_countdown;           ///< いつ GO か・今どの段階かを決める（時計と通信だけを知るのでテストできる）
     float    m_localGoalTimer = -1.0f;    ///< GOAL演出の残り時間
     int      m_resultCursorIndex = 0;     ///< 0:タイトル 1:ロビー 2:再戦
@@ -106,10 +119,17 @@ private:
     bool     m_isReplayRequested = false; ///< 結果の画面でリプレイを頼まれたか
 
     /// @brief 導入→3,2,1→GO!! を、GOの時刻を基準に進める
-    void ProcessStartSequence();
+    /// @param dt フレームの経過時間
+    void ProcessStartSequence(float dt);
 
-    /// @brief 導入のカメラ演出を1回だけ始める
-    void PlayIntroCameraOnce();
+    /**
+     * @brief スタート前のカメラを動かす（GO の時刻から逆算するので、処理落ちしても 3,2,1 と同時に終わる）
+     * @param dt フレームの経過時間
+     */
+    void UpdateStartCamera(float dt);
+
+    /// @brief スタート前のカメラを終え、車を追うカメラに戻す
+    void EndStartCamera();
 
     /// @brief 自車の運転を AI に任せる（ゴールした時・結果が出ても未完走の時）
     void StartAutoDrive();

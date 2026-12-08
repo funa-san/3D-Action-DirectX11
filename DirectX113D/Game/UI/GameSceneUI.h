@@ -109,6 +109,16 @@ public:
      */
     void DrawGoal(float timer) { m_banner.DrawGoal(m_painter, m_layout, timer); }
 
+    /**
+     * @brief 画面全体を黒で覆う（スタートの演出で、黒い画面から明るくする）
+     * @param alpha 濃さ（1 で真っ黒）
+     */
+    void DrawFade(float alpha)
+    {
+        if (alpha <= 0.0f) return;
+        HudPainter::DrawTinted(m_painter.White(), 0.0f, 0.0f, 1280.0f / 8.0f, 720.0f / 8.0f, 0.0f, 0.0f, 0.0f, alpha);
+    }
+
     /// @brief リザルトの後の選択肢を描く
     void DrawResultSelect(int cursorIndex) { m_result.DrawSelect(m_painter, m_layout, cursorIndex); }
 

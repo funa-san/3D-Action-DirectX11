@@ -438,6 +438,9 @@
     <ClCompile Include="Game\Race\StartCountdown.cpp">
       <Filter>ソース ファイル\Game\Race</Filter>
     </ClCompile>
+    <ClCompile Include="Game\Race\StartCameraWork.cpp">
+      <Filter>ソース ファイル\Game\Race</Filter>
+    </ClCompile>
     <ClCompile Include="Game\RemoteCar\PredictionCompareDemo.cpp">
       <Filter>ソース ファイル\Game\RemoteCar</Filter>
     </ClCompile>
@@ -915,6 +918,9 @@
       <Filter>ヘッダー ファイル\Game\Race</Filter>
     </ClInclude>
     <ClInclude Include="Game\Race\StartCountdown.h">
+      <Filter>ヘッダー ファイル\Game\Race</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Race\StartCameraWork.h">
       <Filter>ヘッダー ファイル\Game\Race</Filter>
     </ClInclude>
     <ClInclude Include="Game\RemoteCar\PredictionCompareDemo.h">

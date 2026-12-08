@@ -38,6 +38,7 @@ void RaceFlowController::Init(RaceManager* raceManager,
     m_camera = camera;
     m_pAllOffset = allOffset;
     m_pDevice = device;
+    m_clock = clock;
 
     // スタートの時刻は、通信と時計から決める
     if (network && clock) m_countdown.Init(*network, *clock);
@@ -61,7 +62,7 @@ void RaceFlowController::Update(float dt)
     {
     case RaceState::WaitSync:
     case RaceState::Countdown:
-    case RaceState::Go:           ProcessStartSequence();     break;
+    case RaceState::Go:           ProcessStartSequence(dt);   break;
     case RaceState::Ranking:      ProcessRankingState();      break;
     case RaceState::ResultSelect: ProcessResultSelectState(); break;
     default: break;
@@ -75,10 +76,8 @@ void RaceFlowController::Update(float dt)
     }
 }
 
-void RaceFlowController::ProcessStartSequence()
+void RaceFlowController::ProcessStartSequence(float dt)
 {
-    PlayIntroCameraOnce();
-
     const RaceState current = m_pRaceManager->GetState();
     if (current == RaceState::WaitSync)
     {
@@ -96,7 +95,12 @@ void RaceFlowController::ProcessStartSequence()
         // 操作も、GOの時刻から始まる物理のステップから効かせる（フレームの区切りで決めない）
         m_carController->SetControlStartTime(*step.goResolvedMs);
     }
-    if (!step.hasGoTime) return;
+    if (!step.hasGoTime)
+    {
+        // ほかの人の読み込みを待つ間も、最初の構図で待つ
+        UpdateStartCamera(dt);
+        return;
+    }
 
     if (step.phase != current)
     {
@@ -109,17 +113,47 @@ void RaceFlowController::ProcessStartSequence()
     }
 
     m_pRaceManager->SetCountdownTimer(step.timer);
+    UpdateStartCamera(dt);
 }
-void RaceFlowController::PlayIntroCameraOnce()
-{
-    if (!m_isFirstFrame) return;
-    m_isFirstFrame = false;
 
-    // 真正面だと回り込む向きがブレるため、約170度ずらして始める
-    const float carYawRad = DirectX::XMConvertToRadians(m_pAllOffset->rotY);
-    m_camera->SetCurrentYaw(carYawRad + 3.0f);
-    m_camera->SnapToTarget();
-    m_camera->SetCinematicMode(true);
+void RaceFlowController::UpdateStartCamera(float dt)
+{
+    if (!m_isStartCameraPlaying || !m_camera || !m_clock) return;
+
+    // 読み込み直後の1フレームは dt がとても大きいので、そこで一気に明るくならないようにする
+    m_startCameraSec += (std::min)(dt, 1.0f / 30.0f);
+
+    float progress = 0.0f;
+    if (const std::optional<uint32_t> goMs = m_countdown.GetGoLocalTime())
+    {
+        const float secondsUntilGo = static_cast<float>(static_cast<int32_t>(*goMs - m_clock->NowMs())) / 1000.0f;
+        progress = StartCameraWork::ToProgress(secondsUntilGo, StartCountdown::COUNTDOWN_SEC);
+    }
+
+    StartCameraWork::Scene scene;
+    scene.carPos = { m_pAllOffset->posX, m_pAllOffset->posY, m_pAllOffset->posZ };
+    scene.carYawDeg = m_pAllOffset->rotY;
+    scene.hasLeadCar = m_leadCarPos.has_value();
+    scene.leadPos = m_leadCarPos.value_or(DirectX::XMFLOAT3{});
+    scene.chaseDistance = m_camera->GetDistance();
+    scene.chaseHeight = m_camera->GetHeight();
+    scene.chaseLookRatio = m_camera->GetTuning().lookHeightRatio;
+
+    const StartCameraPose pose = StartCameraWork::Evaluate(scene, progress);
+    m_camera->SetScriptedPose(pose.eye, pose.target);
+}
+
+void RaceFlowController::EndStartCamera()
+{
+    if (!m_isStartCameraPlaying) return;
+    m_isStartCameraPlaying = false;
+    m_camera->EndScripted();
+}
+
+float RaceFlowController::GetStartFadeAlpha() const
+{
+    if (!m_isStartCameraPlaying) return 0.0f;
+    return std::clamp(1.0f - m_startCameraSec / StartCameraWork::FADE_SEC, 0.0f, 1.0f);
 }
 
 void RaceFlowController::EnterStartPhase(RaceState current, RaceState next)
@@ -129,7 +163,7 @@ void RaceFlowController::EnterStartPhase(RaceState current, RaceState next)
     // 導入が終わったらカメラを通常に戻す
     if (current == RaceState::WaitSync)
     {
-        m_camera->SetCinematicMode(false);
+        EndStartCamera();
     }
 
     switch (next)

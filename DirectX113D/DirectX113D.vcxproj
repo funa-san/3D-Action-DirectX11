@@ -121,6 +121,7 @@
     <ClCompile Include="Game\Race\RaceData.cpp" />
     <ClCompile Include="Game\Scenes\RaceFlowController.cpp" />
     <ClCompile Include="Game\Race\StartCountdown.cpp" />
+    <ClCompile Include="Game\Race\StartCameraWork.cpp" />
     <ClCompile Include="Game\Race\RaceManager.cpp" />
     <ClCompile Include="Network\Sync\RemoteCarSync.cpp" />
     <ClCompile Include="Domain\Car\RemotePrediction.cpp" />
@@ -281,6 +282,7 @@
     <ClInclude Include="Game\Race\RaceData.h" />
     <ClInclude Include="Game\Scenes\RaceFlowController.h" />
     <ClInclude Include="Game\Race\StartCountdown.h" />
+    <ClInclude Include="Game\Race\StartCameraWork.h" />
     <ClInclude Include="Game\Race\RaceManager.h" />
     <ClInclude Include="Network\Sync\RemoteCarSync.h" />
     <ClInclude Include="Domain\Car\RemotePrediction.h" />

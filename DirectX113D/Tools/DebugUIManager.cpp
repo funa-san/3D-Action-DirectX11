@@ -354,7 +354,6 @@ void DebugUIManager::DrawCameraTuning()
     DrawInspectorFloat("画角（度）", &tuning.fovDeg, 20.0f, 100.0f);
     DrawInspectorFloat("注視点の高さ", &tuning.lookHeightRatio, 0.0f, 1.5f);
     DrawInspectorFloat("真後ろへの時間(秒)", &tuning.yawSmoothTime, 0.05f, 2.0f);
-    DrawInspectorFloat("演出の回り込み(秒)", &tuning.yawSmoothTimeCinematic, 0.1f, 4.0f);
     DrawInspectorFloat("画角の追従", &tuning.fovFollow, 0.005f, 1.0f);
 
     ImGui::SeparatorText("加速");
