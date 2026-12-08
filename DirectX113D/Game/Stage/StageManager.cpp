@@ -20,6 +20,12 @@ void StageManager::Init(ID3D11Device* device, const std::string& path, std::vect
         m_goalLineModel = std::make_unique<Model>();
         m_goalLineModel->CreatePlane(device, "Asset/Texture/goalline.jpg");
     }
+    if (!m_roadMarkDepthState)
+    {
+        CD3D11_DEPTH_STENCIL_DESC desc(D3D11_DEFAULT);
+        desc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+        device->CreateDepthStencilState(&desc, m_roadMarkDepthState.GetAddressOf());
+    }
     if (!m_spawnMarkerModel)
     {
         m_spawnMarkerModel = ModelFactory::Instance().GetType(device, "#Plane");
@@ -44,6 +50,9 @@ void StageManager::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, Di
         DirectX::XMMATRIX world = DirectX::XMMatrixIdentity();
         m_dynamicKerbModel->Draw(context, world, view, proj, { 1.0f, 1.0f });
     }
+
+    // ここからの印は深度を書かない（浮かせた分の高さで、後から描く車のタイヤを隠さないように）
+    context->OMSetDepthStencilState(m_roadMarkDepthState.Get(), 0);
 
     const std::vector<DirectX::XMFLOAT3>& pts =
         (pEditorCenterPoints && pEditorCenterPoints->size() > 1) ?
@@ -109,6 +118,8 @@ void StageManager::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, Di
             m_spawnMarkerModel->GetModelData()->Draw(context, lineWorld, view, proj, { 1.0f, 1.0f });
         }
     }
+
+    context->OMSetDepthStencilState(nullptr, 0);
 
     for (auto& t : m_tiles)
     {

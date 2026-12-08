@@ -9,6 +9,8 @@
 #include <memory>
 #include <string>
 #include <DirectXMath.h>
+#include <d3d11.h>
+#include <wrl/client.h>
 
 // スポーン地点を管理する構造体
 struct SpawnPoint
@@ -36,6 +38,9 @@ private:
 
     // 画像ファイル不要の `#Plane` を流用するためのポインタ
     ModelType* m_spawnMarkerModel = nullptr;
+
+    // 道に描いた印（ゴールライン・スポーンの印）用の深度。道より少し浮かせて描くが、深度は書かないのでタイヤを隠さない
+    Microsoft::WRL::ComPtr<ID3D11DepthStencilState> m_roadMarkDepthState;
 
 public:
     StageManager() = default;
