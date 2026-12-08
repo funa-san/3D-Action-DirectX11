@@ -89,7 +89,7 @@ void GameScene::Init(ID3D11Device* device)
     // アイテムの知らせは箱に触れた時だけ出るので、ログがあふれることはない
     m_itemEvents.SetTraceSink([](std::string_view name, size_t handlerCount)
     {
-        std::cout << "[ItemEvents] " << name << " -> 受け手 " << handlerCount << "\n";
+        std::cout << "[ItemEvents] " << name << " -> handlers: " << handlerCount << "\n";
     });
 #endif
 
