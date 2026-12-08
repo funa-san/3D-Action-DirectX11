@@ -11,6 +11,7 @@
 #include "Engine/Graphics/LightingManager.h"
 #include "Engine/Graphics/GraphicsConfig.h"
 #include "Engine/Graphics/Effect/ParticleSystem.h"
+#include "Engine/Graphics/Effect/GlowRenderer.h"
 #include "Engine/Graphics/Effect/TireMarkRenderer.h"
 #include "Engine/Input/Input.h"
 #include "Engine/Debug/LogConsole.h"
@@ -431,6 +432,12 @@ bool Application::Init(HINSTANCE hInst)
     if (!TireMarkRenderer::Instance().Init(m_pDevice.Get()))
     {
         std::cout << "[Render Error] Failed to initialize tire marks." << std::endl;
+    }
+
+    // ランプの光の初期化（失敗しても、光らないだけでゲームは続けられる）
+    if (!GlowRenderer::Instance().Init(m_pDevice.Get()))
+    {
+        std::cout << "[Render Error] Failed to initialize glow." << std::endl;
     }
 
     return true;

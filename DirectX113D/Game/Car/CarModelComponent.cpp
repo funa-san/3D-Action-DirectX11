@@ -1,4 +1,5 @@
 #include "Game/Car/CarModelComponent.h"
+#include "Engine/Graphics/Effect/GlowRenderer.h"
 #include "Engine/Object/GameObject.h"
 #include "Engine/Resource/ModelType.h"
 
@@ -26,6 +27,7 @@ void CarModelComponent::Update(float dt)
     const CarMotionState state = motion->GetMotionState();
     m_animator.Update(dt,
         state.velocityX, state.velocityZ, state.pose.rotY, state.steerDeg, state.isHandbrake);
+    m_brakeLamp.Update(dt, state.isHandbrake);
 
     // 描く姿勢を GameObject の位置と向きにも写す
     const TransformData& pose = state.pose;
@@ -42,7 +44,18 @@ void CarModelComponent::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX vie
     if (!motion) return;
 
     // 姿勢は描く直前に読む（動かす部品の Update がこの部品より後に呼ばれても、1フレーム遅れない）
-    DrawPose(context, view, proj, motion->GetMotionState().pose, m_alpha);
+    const TransformData pose = motion->GetMotionState().pose;
+    DrawPose(context, view, proj, pose, m_alpha);
+
+    // ランプの光（位置を見せるだけのゴーストは DrawPose で描くので、光らない）
+    DirectX::XMFLOAT3 cameraPos;
+    DirectX::XMStoreFloat3(&cameraPos, DirectX::XMMatrixInverse(nullptr, view).r[3]);
+    m_glows.clear();
+    m_brakeLamp.Emit(pose, m_parts.body.posY, cameraPos, m_alpha, m_glows);
+    for (const GlowQuad& glow : m_glows)
+    {
+        GlowRenderer::Instance().Add(glow);
+    }
 }
 
 void CarModelComponent::DrawPose(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj,

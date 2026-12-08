@@ -7,9 +7,12 @@
  */
 #pragma once
 #include "Engine/Object/Component.h"
+#include "Game/Car/BrakeLamp.h"
 #include "Game/Car/CarMotion.h"
 #include "Game/Car/CarPartsTransforms.h"
 #include "Game/Car/CarWheelAnimator.h"
+
+#include <vector>
 
 class ModelType;
 
@@ -20,6 +23,8 @@ private:
     ModelType* m_wheelModel = nullptr;          ///< タイヤのモデル（4つで共有）
     CarPartsTransforms m_parts;                 ///< 車体と各タイヤの、車の中での姿勢
     CarWheelAnimator m_animator;                ///< タイヤの回転とハンドルの角度
+    BrakeLamp m_brakeLamp;                      ///< サイドブレーキ中に光るランプ
+    std::vector<GlowQuad> m_glows;              ///< このフレームの光の板（毎フレーム使い回す）
     const ICarMotionSource* m_motion = nullptr; ///< 同じ GameObject に付いている、動かす部品
     float m_alpha = 1.0f;                       ///< 不透明度
 
@@ -47,7 +52,7 @@ public:
     /// @brief タイヤの回転とハンドルの角度を進め、描く姿勢を GameObject の位置と向きにも写す
     void Update(float dt) override;
 
-    /// @brief 動かす部品が決めた姿勢で描く
+    /// @brief 動かす部品が決めた姿勢で描く（ランプの光は GlowRenderer に足し、シーンが後でまとめて描く）
     void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj) override;
 
     /**

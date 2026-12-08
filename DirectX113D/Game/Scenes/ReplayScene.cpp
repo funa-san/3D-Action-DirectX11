@@ -1,4 +1,5 @@
 ﻿#include "Game/Scenes/ReplayScene.h"
+#include "Engine/Graphics/Effect/GlowRenderer.h"
 #include "Game/Config/GameConfig.h"
 #include "Engine/Scene/SceneManager.h"
 #include "Game/Scenes/LobbyScene.h"
@@ -357,4 +358,7 @@ void ReplayScene::Draw(ID3D11DeviceContext* context)
 
     // 比べる用：補間で描いた他車と、相手の画面に映っていた自車（どちらも半透明なので最後に描く）
     m_carStreams.DrawComparisons(context, m_view, m_proj);
+
+    // ランプの光（車を全部描いた後に足す）
+    GlowRenderer::Instance().Draw(context, m_view, m_proj);
 }

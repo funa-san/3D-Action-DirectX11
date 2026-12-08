@@ -14,6 +14,7 @@
 #include "Engine/Graphics/LightingManager.h"
 #include "Engine/Graphics/Effect/PostProcess.h"
 #include "Engine/Graphics/Effect/ParticleSystem.h"
+#include "Engine/Graphics/Effect/GlowRenderer.h"
 #include "Engine/Graphics/Effect/TireMarkRenderer.h"
 #include "Game/UI/NetworkNoticeUI.h"
 #include "Network/Diagnostics/NetworkDiagnostics.h"
@@ -727,6 +728,9 @@ void GameScene::Draw(ID3D11DeviceContext* context)
 
     // 見比べ中は、bot の本当の位置に薄い車を重ねる
     m_compareDemo.Draw(context, m_view, m_proj, m_remoteCars);
+
+    // ランプの光（車を全部描いた後に足す）
+    GlowRenderer::Instance().Draw(context, m_view, m_proj);
 
     // アイテムの箱と置かれたオイル（少し透けるので、不透明な物体の後に描く）
     m_items.Draw(context, m_view, m_proj, Clock().NowMs());

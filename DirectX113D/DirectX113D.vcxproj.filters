@@ -309,8 +309,14 @@
     <ClCompile Include="Engine\Graphics\Effect\ParticleSystem.cpp">
       <Filter>ソース ファイル\Engine\Graphics\Effect</Filter>
     </ClCompile>
+    <ClCompile Include="Engine\Graphics\Effect\GlowRenderer.cpp">
+      <Filter>ソース ファイル\Engine\Graphics\Effect</Filter>
+    </ClCompile>
     <ClCompile Include="Engine\Graphics\Effect\TireMarkRenderer.cpp">
       <Filter>ソース ファイル\Engine\Graphics\Effect</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Car\BrakeLamp.cpp">
+      <Filter>ソース ファイル\Game\Car</Filter>
     </ClCompile>
     <ClCompile Include="Game\Car\TireMarkEmitter.cpp">
       <Filter>ソース ファイル\Game\Car</Filter>
@@ -725,11 +731,20 @@
     <ClInclude Include="Engine\Graphics\Effect\ParticleSystem.h">
       <Filter>ヘッダー ファイル\Engine\Graphics\Effect</Filter>
     </ClInclude>
+    <ClInclude Include="Engine\Graphics\Effect\GlowRenderer.h">
+      <Filter>ヘッダー ファイル\Engine\Graphics\Effect</Filter>
+    </ClInclude>
     <ClInclude Include="Engine\Graphics\Effect\TireMarkRenderer.h">
+      <Filter>ヘッダー ファイル\Engine\Graphics\Effect</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Graphics\Effect\GlowQuad.h">
       <Filter>ヘッダー ファイル\Engine\Graphics\Effect</Filter>
     </ClInclude>
     <ClInclude Include="Engine\Graphics\Effect\TireMarkSegment.h">
       <Filter>ヘッダー ファイル\Engine\Graphics\Effect</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Car\BrakeLamp.h">
+      <Filter>ヘッダー ファイル\Game\Car</Filter>
     </ClInclude>
     <ClInclude Include="Game\Car\TireMarkEmitter.h">
       <Filter>ヘッダー ファイル\Game\Car</Filter>
