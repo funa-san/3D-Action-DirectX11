@@ -415,3 +415,6 @@ DirectX113D/Replay/
 
 # Doxygen の出力（doxygen Doxyfile で作り直せる）
 docs/doxygen/
+
+# ImGui がウィンドウの位置と大きさを自動で保存するファイル（PC ごとに違い、起動するたびに書き換わる）
+imgui.ini
