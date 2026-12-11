@@ -38,6 +38,11 @@ bool SceneManager::Update(float dt)
     // 新しいシーンを初期化する（外の窓口は ChangeScene で渡してある）
     m_pCurrentScene->Init(m_pNextDevice);
 
+    // このフレームはこのあと新しいシーンで描くので、経過時間 0 で一度更新しておく。
+    // 更新しないまま描くと、開発用パネルの幅（Update の中で決まる）が 0 のままでゲーム画面が一瞬広がったり、
+    // UI の位置が決まる前の形が1フレームだけ映ったりして、切り替えの瞬間にちらつく
+    m_pCurrentScene->Update(0.0f);
+
     // m_pNextScene は move によって空になっているので、デバイスだけクリアする
     m_pNextDevice = nullptr;
     return true;
