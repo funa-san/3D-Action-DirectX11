@@ -311,11 +311,10 @@ void MultiplayerManager::UpdateLobby()
 
 #if defined(_DEBUG) || defined(DRIFT_DEV_TOOLS)
     // 参加者リストが全クライアントで一致しているかの確認用
-    static size_t s_lastSize = 0;
     const std::vector<uint8_t>& players = m_room.GetPlayers();
-    if (players.size() != s_lastSize)
+    if (players.size() != m_loggedRoomSize)
     {
-        s_lastSize = players.size();
+        m_loggedRoomSize = players.size();
         std::cout << "[Lobby] Me=" << static_cast<int>(GetMyClientId()) << " Room=[";
         for (uint8_t id : players) std::cout << static_cast<int>(id) << " ";
         std::cout << "]" << std::endl;

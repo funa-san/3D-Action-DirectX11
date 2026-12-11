@@ -263,6 +263,7 @@ private:
     uint32_t m_lastReceiveMs = 0;     ///< 前回 UDP を受信した時刻（帯域を、実際に経った時間で割るため。0 はまだ受信していない）
     NetworkConfig m_config;           ///< 接続先と人数の設定
     LobbyRoom m_room;                 ///< 部屋の参加者・準備状態・レースの並び順（サーバーの通知の写し）
+    size_t m_loggedRoomSize = 0;      ///< 参加者の一覧をログに出した時の人数（変わった時だけ出す。開発ビルドだけで使う）
     RemoteCarSync m_remoteCars;       ///< 他車の受信（古いものを除いて、ゲームの型に直す）
     std::vector<RemoteCarState> m_arrivedCarStates; ///< このフレームに届いた他車の状態
     std::vector<CapturedCarPacket> m_capturedCarPackets; ///< このフレームに届いた他車のパケット（悪い回線の再現を掛ける前）
