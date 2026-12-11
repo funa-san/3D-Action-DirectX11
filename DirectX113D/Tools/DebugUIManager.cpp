@@ -3,6 +3,7 @@
 #include "Engine/Graphics/Camera/Camera.h"
 #include "Network/Session/MultiplayerManager.h"
 #include "Game/RemoteCar/RemoteCarManager.h"
+#include "Game/RemoteCar/RemoteCarCollision.h"
 #include "Game/Config/GameConfig.h"
 #include "Engine/Scene/SceneManager.h"
 #include "Tools/StageEditorScene.h"
@@ -335,6 +336,15 @@ void DebugUIManager::DrawPlayerTab()
     if (m_carController && ImGui::CollapsingHeader("車の挙動", ImGuiTreeNodeFlags_DefaultOpen))
     {
         m_carController->DrawDebugGUI();
+
+        // 車同士の弾かれ方（他車に触れた時だけ効く。保存はせず、良い値が見つかったら RemoteCarCollision.h の初期値に書く）
+        RemoteCarCollision::Tuning& knock = RemoteCarCollision::GetTuning();
+        ImGui::SeparatorText("車同士の弾かれ方");
+        ImGui::TextDisabled("横の弾きが 5 を超えると、滑りながら離れていく");
+        ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.55f);
+        ImGui::SliderFloat("近づく速さの倍率", &knock.restitution, 0.0f, 4.0f);
+        ImGui::SliderFloat("いつも足す弾き", &knock.baseKnock, 0.0f, 20.0f);
+        ImGui::PopItemWidth();
     }
 }
 

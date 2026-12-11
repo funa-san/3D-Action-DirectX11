@@ -2,14 +2,21 @@
 #include "Engine/Utility/CollisionDetector.h"
 #include "Game/Car/CarController.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace
 {
-    constexpr float RESTITUTION_COEF = 1.2f;   ///< 反発の強さ
     constexpr float INVINCIBLE_SEC = 0.25f;    ///< 多段ヒットを防ぐ無敵時間
     constexpr float SEPARATION_SPEED = 6.0f;   ///< めり込みを押し戻す速さ（1/60秒あたり）
     constexpr float REMOTE_BOX_MARGIN = 10.0f; ///< 他車の判定を少し大きくする量（予測の誤差を吸収する）
+    constexpr float MAX_KNOCK = 60.0f;         ///< 弾きの上限（1/60秒あたり）。ダッシュ同士の正面衝突でも、サーバーの速さの検証（最高速の3倍）を超えないように
+}
+
+RemoteCarCollision::Tuning& RemoteCarCollision::GetTuning()
+{
+    static Tuning s_tuning;
+    return s_tuning;
 }
 
 void RemoteCarCollision::Resolve(CarController& localCar, const TransformData& localPose,
@@ -66,7 +73,10 @@ void RemoteCarCollision::Resolve(CarController& localCar, const TransformData& l
 
         // 自車だけを弾き、相手への通知は送らない
         // 通知を待つ方式は、回線の遅れの分だけ弾かれるのが遅れ、ロスすると弾かれない
-        const float impulse = impactSpeed * RESTITUTION_COEF;
+        // 近づく速さに比例する分だけだと、並んで軽く触れた時は弾きが小さく、横のグリップですぐ消えてしまう
+        // 決まった量を足して、横に滑り出す（SLIDE_THRESHOLD を超える）くらいまで弾く
+        const Tuning& tuning = GetTuning();
+        const float impulse = (std::min)(impactSpeed * tuning.restitution + tuning.baseKnock, MAX_KNOCK);
         localCar.AddKnockback(normalX * impulse, normalZ * impulse);
         localCar.SetInvincibleTimer(INVINCIBLE_SEC);
     }
