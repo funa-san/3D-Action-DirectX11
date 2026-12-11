@@ -27,6 +27,7 @@
     <ClCompile Include="..\imgui\imgui_tables.cpp" />
     <ClCompile Include="..\imgui\imgui_widgets.cpp" />
     <ClCompile Include="App\Application.cpp" />
+    <ClCompile Include="App\LocalServerLauncher.cpp" />
     <ClCompile Include="Game\Car\CarModelComponent.cpp" />
     <ClCompile Include="Domain\Car\CarPhysics.cpp" />
     <ClCompile Include="Network\Sync\CarSendScheduler.cpp" />
@@ -163,6 +164,7 @@
     <ClInclude Include="..\Shared\NetworkPacket.h" />
     <ClInclude Include="..\Shared\RaceRules.h" />
     <ClInclude Include="App\Application.h" />
+    <ClInclude Include="App\LocalServerLauncher.h" />
     <ClInclude Include="Game\Car\CarModelComponent.h" />
     <ClInclude Include="Game\Car\CarMotion.h" />
     <ClInclude Include="Game\Car\CarPartsTransforms.h" />

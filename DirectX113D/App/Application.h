@@ -11,6 +11,7 @@
 #include "Engine/Graphics/Effect/PostProcess.h"
 #include "Engine/Core/TimeManager.h"
 #include "Game/Bot/LocalBotManager.h"
+#include "App/LocalServerLauncher.h"
 #include <d3d11.h> 
 #include <wrl/client.h>
 
@@ -41,6 +42,9 @@ private:
 
     // ゲームの中で走る bot。ロビーとレースをまたいで生きるので、シーンではなくアプリが持ち、シーンへは SceneServices で渡す
     LocalBotManager m_localBots;
+
+    // exe をダブルクリックした時に一緒に起動したゲームサーバー（ゲームを閉じると一緒に終わる）
+    LocalServerLauncher m_localServer;
 
     // 終了処理で「初期化できた分だけ」を戻すための記録
     bool m_isComInitialized = false; ///< COM を初期化したか

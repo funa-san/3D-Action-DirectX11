@@ -20,6 +20,8 @@
 #include "Tools/LobbyDevPanel.h"
 #include "Tools/ReplayDevPanel.h"
 #include "Engine/Utility/StringUtility.h"
+#include "Network/Session/NetworkConfig.h"
+#include "Domain/Car/CarPhysics.h"
 
 #include <timeapi.h>
 #pragma comment(lib, "winmm.lib")
@@ -367,6 +369,20 @@ bool Application::Init(HINSTANCE hInst)
     // サウンドシステム初期化（失敗しても音が出ないだけで、ゲームは続ける）
     Sound::Instance().Init();
 
+    // この PC のサーバーにつなぐ設定なら、同じフォルダーのゲームサーバーも起動する（exe をダブルクリックするだけで遊べるように）
+    // 車の性能のハッシュも渡し、同じ性能の人だけが入れるようにする。開発ビルドではサーバーのログを見られるよう、最小化したコンソールを出す
+    {
+        const NetworkConfig netConfig = NetworkConfig::LoadOrDefault("Asset/Config/network.json");
+        CarPhysicsParams carParams;
+        CarPhysics::LoadParams(CarPhysics::CONFIG_PATH, carParams);
+#if defined(_DEBUG)
+        constexpr bool showServerWindow = true;
+#else
+        constexpr bool showServerWindow = false;
+#endif
+        m_localServer.StartIfNeeded(netConfig.serverIp, netConfig.serverPort, CarPhysics::HashParams(carParams), showServerWindow);
+    }
+
     // シーンが使う窓口を組み立てる（どの具体的なクラスを使うかを決めるのは、ここだけ）
     // 通信は MultiplayerManager 1つが、レース用とロビー用の両方の窓口になる。音は Sound、入力は Input
     MultiplayerManager& network = MultiplayerManager::Instance();
@@ -482,6 +498,9 @@ void Application::Terminate()
 
     // サウンドシステム解放（初期化に失敗していても安全に呼べる）
     Sound::Instance().Uninit();
+
+    // 一緒に起動したゲームサーバーを終わらせる（起動していなければ何もしない。落ちた時はジョブが閉じて同じように終わる）
+    m_localServer.Stop();
 
     m_window.Terminate();
 

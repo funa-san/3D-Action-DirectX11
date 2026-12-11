@@ -276,6 +276,9 @@
     <ClCompile Include="App\Application.cpp">
       <Filter>ソース ファイル\App</Filter>
     </ClCompile>
+    <ClCompile Include="App\LocalServerLauncher.cpp">
+      <Filter>ソース ファイル\App</Filter>
+    </ClCompile>
     <ClCompile Include="App\main.cpp">
       <Filter>ソース ファイル\App</Filter>
     </ClCompile>
@@ -678,6 +681,9 @@
       <Filter>ヘッダー ファイル\Shared</Filter>
     </ClInclude>
     <ClInclude Include="App\Application.h">
+      <Filter>ヘッダー ファイル\App</Filter>
+    </ClInclude>
+    <ClInclude Include="App\LocalServerLauncher.h">
       <Filter>ヘッダー ファイル\App</Filter>
     </ClInclude>
     <ClInclude Include="Domain\Car\CarInputState.h">
