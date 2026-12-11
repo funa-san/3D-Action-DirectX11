@@ -90,8 +90,10 @@ void LobbyScene::Init(ID3D11Device* device)
         auto showcaseComp = m_titleCar->GetComponent<TurntableComponent>();
         if (showcaseComp)
         {
-            // 元の速度に戻す
-            showcaseComp->SetSpinSpeed(TurntableComponent::DEFAULT_SPIN_SPEED);
+            // 元の速さへ、少しずつ戻す（タイトルの決定の演出で速く回っていても、急に止まらない）
+            constexpr float SPIN_SETTLE_RESPONSE = 1.5f; // 1/秒。約 2 秒で元の速さに落ち着く
+            showcaseComp->ClearOffset();
+            showcaseComp->SetTargetSpinSpeed(TurntableComponent::DEFAULT_SPIN_SPEED, SPIN_SETTLE_RESPONSE);
         }
     }
 
