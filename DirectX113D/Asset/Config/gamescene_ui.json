@@ -14,18 +14,18 @@
         "scale": 0.5
     },
     "lap": {
-        "maxOffsetX": 150.0,
+        "maxOffsetX": 140.0,
         "maxOffsetY": 0.0,
-        "posX": 1108.0,
-        "posY": 24.0,
-        "scale": 0.41999998688697815,
-        "slashOffsetX": 80.0,
+        "posX": 1162.0,
+        "posY": 149.0,
+        "scale": 0.4,
+        "slashOffsetX": 74.0,
         "slashOffsetY": 0.0
     },
     "rank": {
-        "posX": 1118.0,
-        "posY": 268.0,
-        "scale": 0.44999998807907104
+        "posX": 1110.0,
+        "posY": 21.0,
+        "scale": 0.46
     },
     "result": {
         "barScale": 0.7200000286102295,
@@ -103,23 +103,23 @@
         "itemTextScale": 0.41999998688697815,
         "labelScale": 0.5,
         "lapLabelPos": [
-            1012.0,
-            31.0
+            1064.0,
+            155.0
         ],
         "lapPlatePos": [
-            1024.0,
-            22.0
+            1086.0,
+            144.0
         ],
         "lapPlateScale": [
-            0.46000000834465027,
-            0.6000000238418579
+            0.38,
+            0.24
         ],
-        "meterDigitAdvance": 0.699999988079071,
+        "meterDigitAdvance": 0.84,
         "meterDigitOffset": [
             0.0,
             65.5
         ],
-        "meterDigitScale": 0.8600000143051147,
+        "meterDigitScale": 0.8,
         "meterNeedleSmoothSec": 0.05999999865889549,
         "meterPos": [
             1124.0,
@@ -133,12 +133,12 @@
         "meterUnitScale": 0.3199999928474426,
         "plateAlpha": 0.699999988079071,
         "rankPlatePos": [
-            1090.0,
-            262.0
+            1075.0,
+            18.0
         ],
         "rankPlateScale": [
-            0.3700000047683716,
-            0.46000000834465027
+            0.4,
+            0.46
         ],
         "resultDimAlpha": 0.550000011920929,
         "resultYouOffset": [
@@ -146,7 +146,7 @@
             22.0
         ],
         "standingsChipScale": 0.5,
-        "standingsDigitScale": 0.30000001192092896,
+        "standingsDigitScale": 0.32,
         "standingsLinkX": 114.0,
         "standingsPlateScale": [
             0.5600000023841858,
