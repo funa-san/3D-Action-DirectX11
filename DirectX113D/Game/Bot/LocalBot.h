@@ -130,6 +130,7 @@ private:
     static constexpr float MAX_TRUE_POSE_AHEAD_MS = 50.0f; ///< 本当の位置を、最後のステップより先へ速度で延ばしてよい上限
     static constexpr uint32_t MIN_ITEM_USE_DELAY_MS = 800;  ///< アイテムを取ってから使うまでの時間（bot ごとに少し変える）
     static constexpr uint32_t MAX_ITEM_USE_DELAY_MS = 2500;
+    static constexpr uint32_t DASH_RECHECK_MS = 100;        ///< ダッシュを使うとまずい所（カーブの手前）で待つ時に、次に確かめるまでの時間
     static constexpr uint32_t ITEM_CLAIM_TIMEOUT_MS = 2000; ///< 請求の結果がこれだけ来なければあきらめる（自分の画面の ItemSlot と同じ）
     static constexpr float FAR_CAR_DISTANCE = 1.0e9f;      ///< 送る判断に使う「他車までの距離」（bot は他車を見ないので遠いことにする）
 
@@ -201,7 +202,8 @@ private:
     void ResetItems();                                         ///< 持ち物とオイルを消す（レースの始め）
     void TryClaimBox(float progressBefore, uint32_t stepIndex); ///< 真ん中の列の箱を通り過ぎたら、触ったとして請求する
     void CheckOilHit(uint32_t stepIndex);                       ///< オイルを踏んだら滑り、サーバーに知らせる
-    void UseItemIfDue(uint32_t nowMs);                          ///< 使う時刻が来たら、持っているアイテムを使う
+    void UseItemIfDue(uint32_t nowMs, const BotCourseLine& course); ///< 使う時刻が来たら、持っているアイテムを使う（ダッシュは、道から出ずに走り切れる時だけ）
+    float CurrentSpeedScale() const;                            ///< 出していい最高速の割合（ゴールした後はゆっくり流す）
     void OnItemResult(const PacketItemResult& result, uint32_t nowMs); ///< 請求の結果（取れたら持つ）
 
     // ---- 送信 ----

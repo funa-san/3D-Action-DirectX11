@@ -136,12 +136,32 @@ float BotCourseLine::GetLateralOffset(float x, float z, int index) const
 {
     if (!IsValid()) return 0.0f;
 
-    // 進む向きの左（ItemBoxField と同じ向き：前が +Z なら左は −X）
-    const DirectX::XMFLOAT2 dir = DirectionAt(index);
-    const DirectX::XMFLOAT3& a = PointAt(index);
-    const float leftX = -dir.y;
-    const float leftZ = dir.x;
-    return (x - a.x) * leftX + (z - a.z) * leftZ;
+    // 一番近い点の前後の2区間へ垂線を下ろし、近い方の区間からの距離にする。
+    // 大きさは StageManager::IsOnRoad と同じ物差し（区間までの距離）なので、「道の端まであとどれだけか」をそのまま比べられる。
+    // （点の向きだけで測ると、カーブの外側で、点の手前にいる時に端までの距離を短く見積もる）
+    float bestDistance = 1.0e30f;
+    float bestSigned = 0.0f;
+    for (int segment = index - 1; segment <= index; ++segment)
+    {
+        const DirectX::XMFLOAT3& a = PointAt(segment);
+        const DirectX::XMFLOAT3& b = PointAt(segment + 1);
+        const float dx = b.x - a.x;
+        const float dz = b.z - a.z;
+        const float lengthSq = dx * dx + dz * dz;
+        if (lengthSq < 0.0001f) continue;
+
+        const float t = std::clamp(((x - a.x) * dx + (z - a.z) * dz) / lengthSq, 0.0f, 1.0f);
+        const float px = a.x + dx * t;
+        const float pz = a.z + dz * t;
+        const float distance = std::hypot(x - px, z - pz);
+        if (distance >= bestDistance) continue;
+
+        // 進む向きの左が正（ItemBoxField と同じ向き：前が +Z なら左は −X）
+        const float side = (x - a.x) * (-dz) + (z - a.z) * dx;
+        bestDistance = distance;
+        bestSigned = (side >= 0.0f) ? distance : -distance;
+    }
+    return bestSigned;
 }
 
 void BotCourseLine::WalkAhead(int index, float distance, int& outSegment, float& outT) const

@@ -71,8 +71,9 @@ public:
 
     /**
      * @brief 中心線から左へのずれ（左が正）
+     * @details 大きさは、近くの区間までの距離（StageManager::IsOnRoad と同じ物差し。道の半分の幅＋縁石 = 2150 を超えるとダート）
      * @param x, z 位置
-     * @param index 近くの点
+     * @param index 近くの点（FindClosestIndex の結果）
      */
     float GetLateralOffset(float x, float z, int index) const;
 

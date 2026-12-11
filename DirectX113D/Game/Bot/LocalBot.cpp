@@ -344,7 +344,7 @@ void LocalBot::UpdateRace(uint32_t nowMs, const BotCourseLine& course)
     }
 
     // 取ってから少し待って、持っているアイテムを使う。消える時刻が来たオイルは消す
-    UseItemIfDue(nowMs);
+    UseItemIfDue(nowMs, course);
     m_oils.RemoveExpired(nowMs);
 
     if (m_stepIndex > 0) m_stateTimeMs = StepEndMs(m_stepIndex);
@@ -372,15 +372,25 @@ uint32_t LocalBot::StepEndMs(uint32_t stepIndex) const
     return m_goLocalMs + static_cast<uint32_t>(static_cast<uint64_t>(stepIndex) * 1000u / STEPS_PER_SEC);
 }
 
-void LocalBot::StepCar(const BotCourseLine& course, uint32_t stepIndex)
+float LocalBot::CurrentSpeedScale() const
 {
     // ゴールした後は、ゆっくり流す
     const float speedScale = m_settings.speedPercent / 100.0f;
-    m_input = m_driver.Decide(course, m_car, (m_phase == Phase::Racing) ? speedScale : (std::min)(speedScale, AFTER_FINISH_SPEED_SCALE));
+    return (m_phase == Phase::Racing) ? speedScale : (std::min)(speedScale, AFTER_FINISH_SPEED_SCALE);
+}
+
+void LocalBot::StepCar(const BotCourseLine& course, uint32_t stepIndex)
+{
+    // ダッシュがあと何ステップ続くか（ダッシュ中はアクセルが全開に固定されるので、運転はそれを前提に先読みする）
+    const uint32_t stepTimeMs = StepEndMs(stepIndex + 1);
+    const int32_t boostLeftMs = m_boostEndMs ? static_cast<int32_t>(*m_boostEndMs - stepTimeMs) : 0;
+    const int boostSteps = (boostLeftMs > 0) ? static_cast<int>(static_cast<uint32_t>(boostLeftMs) * STEPS_PER_SEC / 1000u) + 1 : 0;
+
+    // ゴールした後は、ゆっくり流す
+    m_input = m_driver.Decide(course, m_car, CurrentSpeedScale(), boostSteps);
 
     // ダッシュとスピンは、自分の画面の車と同じく操作として入れる（受け手も同じ式で先読みする）
-    const uint32_t stepTimeMs = StepEndMs(stepIndex + 1);
-    m_input.boost = m_boostEndMs && static_cast<int32_t>(stepTimeMs - *m_boostEndMs) < 0;
+    m_input.boost = (boostLeftMs > 0);
     if (m_spinEndMs && static_cast<int32_t>(stepTimeMs - *m_spinEndMs) < 0)
     {
         m_input = CarInputState();
@@ -599,7 +609,7 @@ void LocalBot::OnItemResult(const PacketItemResult& result, uint32_t nowMs)
     m_useItemAtMs = nowMs + std::uniform_int_distribution<uint32_t>(MIN_ITEM_USE_DELAY_MS, MAX_ITEM_USE_DELAY_MS)(m_random);
 }
 
-void LocalBot::UseItemIfDue(uint32_t nowMs)
+void LocalBot::UseItemIfDue(uint32_t nowMs, const BotCourseLine& course)
 {
     // 結果がいつまでも来ない請求はあきらめる
     if (m_claimedBox && static_cast<int32_t>(nowMs - m_claimSentMs) >= static_cast<int32_t>(ITEM_CLAIM_TIMEOUT_MS))
@@ -611,13 +621,21 @@ void LocalBot::UseItemIfDue(uint32_t nowMs)
     if (m_spinEndMs && static_cast<int32_t>(nowMs - *m_spinEndMs) < 0) return; // スピン中は使えない
 
     const ItemKind kind = *m_heldItem;
-    m_heldItem.reset();
 
     if (kind == ItemKind::Dash)
     {
+        // ダッシュ中はアクセルが全開に固定され、ブレーキが効かない。カーブの手前で使うと曲がり切れずにダートへ出るので、
+        // 全開のまま走り切れると分かるまで（直線に入るまで）持っておく
+        if (!m_driver.IsBoostSafe(course, m_car, CurrentSpeedScale()))
+        {
+            m_useItemAtMs = nowMs + DASH_RECHECK_MS;
+            return;
+        }
+        m_heldItem.reset();
         m_boostEndMs = nowMs + BOOST_DURATION_MS;
         return;
     }
+    m_heldItem.reset();
 
     // オイルは車の真後ろに置く（自分の画面の車と同じ。進む向きは向き＋180° なので、後ろは +(sin, cos) の側）
     // この bot の画面にはすぐ出し、サーバーに伝える

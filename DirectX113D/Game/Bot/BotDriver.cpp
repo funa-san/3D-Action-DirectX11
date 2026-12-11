@@ -1,5 +1,6 @@
 #include "Game/Bot/BotDriver.h"
 #include "Engine/Core/FixedStepTimer.h"
+#include "ItemRules.h"
 
 #include <algorithm>
 #include <cmath>
@@ -11,6 +12,9 @@ namespace
 
     /// @brief 目標の速さとの差を、1ステップでどれだけ埋めにいくか
     constexpr float SPEED_GAIN = 0.5f;
+
+    /// @brief ダッシュが何ステップ続くか（BOOST_DURATION_MS を物理のステップに直す）
+    constexpr int BOOST_STEPS = static_cast<int>(BOOST_DURATION_MS * 60u / 1000u);
 
     /// @brief 道のりの差を、1周の半分で折り返す（ゴールラインをまたいでも、進んだ分を正しく出す）
     float WrapDistance(float delta, float lapLength)
@@ -34,10 +38,13 @@ void BotDriver::Reset(const BotCourseLine& course, float x, float z)
     UpdateProgress(course, x, z);
 }
 
-CarInputState BotDriver::Decide(const BotCourseLine& course, const CarPhysicsState& car, float speedScale)
+CarInputState BotDriver::Decide(const BotCourseLine& course, const CarPhysicsState& car, float speedScale, int boostSteps)
 {
     // 選び直すまでは、同じ操作を続ける（速さに合わせたアクセルの量だけは毎ステップ求め直す）
-    if (m_hasPlan && m_stepsUntilReplan > 0)
+    // ダッシュが始まった時は、全開になる前提で選び直す（ダッシュを知らずに選んだ操作のままだと、曲がり切れない）
+    const bool boostStarted = (boostSteps > 0) && !m_wasBoosting;
+    m_wasBoosting = (boostSteps > 0);
+    if (m_hasPlan && m_stepsUntilReplan > 0 && !boostStarted)
     {
         --m_stepsUntilReplan;
         return ToInput(m_plan, car, speedScale);
@@ -46,9 +53,14 @@ CarInputState BotDriver::Decide(const BotCourseLine& course, const CarPhysicsSta
     // スピンの後などで止まりかけているか
     const bool isStalled = std::hypot(car.velX, car.velZ) < STALL_SPEED;
 
-    // 30 通りを試して、一番点の高い操作を選ぶ
-    Candidate best;
-    float bestScore = -1.0e30f;
+    // 今、道の端の内側にいるか。内側なら、端を越える操作は選ばない（壁）。
+    // 押し出されて外にいる時は壁を外す（どの操作も越えたままになり、選べなくなるため）。外にいる分への罰で戻ってくる
+    m_closestIndex = course.FindClosestIndex(car.posX, car.posZ, m_closestIndex, CLOSEST_SEARCH_RANGE);
+    const bool startsInside = std::abs(course.GetLateralOffset(car.posX, car.posZ, m_closestIndex)) <= ROAD_EDGE_LIMIT;
+
+    // 30 通りを 0.6 秒ずつ試して点を付ける
+    std::array<Trial, TURNS.size() * 2 * 3> trials;
+    size_t trialCount = 0;
     for (float turn : TURNS)
     {
         for (bool handbrake : { false, true })
@@ -58,19 +70,41 @@ CarInputState BotDriver::Decide(const BotCourseLine& course, const CarPhysicsSta
                 // 止まりかけの時は、アクセルを踏む操作だけから選ぶ（止まったままでは、いつまでも前へ進めない）
                 if (isStalled && throttle != Throttle::Gas) continue;
 
-                const Candidate candidate{ turn, handbrake, throttle };
-                float score = Evaluate(course, car, candidate, speedScale);
-                if (m_hasPlan && !(candidate == m_plan)) score -= CHANGE_COST;
-                if (handbrake) score -= HANDBRAKE_COST;
-
-                if (score > bestScore)
-                {
-                    bestScore = score;
-                    best = candidate;
-                }
+                Trial& trial = trials[trialCount++];
+                trial.candidate = Candidate{ turn, handbrake, throttle };
+                Evaluate(course, car, trial, speedScale, boostSteps);
+                if (m_hasPlan && !(trial.candidate == m_plan)) trial.score -= CHANGE_COST;
+                if (handbrake) trial.score -= HANDBRAKE_COST;
             }
         }
     }
+
+    // 点の高い順に、その後も立て直せるか（端を越えないか）を確かめ、最初に通った操作を選ぶ。
+    // 立て直しの確かめは点を下げることしかしないので、通った操作より下を確かめても、それより良くはならない（ほとんど1〜2個で済む）
+    std::sort(trials.begin(), trials.begin() + trialCount, [](const Trial& a, const Trial& b) { return a.score > b.score; });
+    const Trial* chosen = &trials[0];
+    float bestPenalized = -1.0e30f;
+    for (size_t i = 0; i < trialCount; ++i)
+    {
+        Trial& trial = trials[i];
+        if (!startsInside) break; // 外にいる時は壁を使わない（0.6 秒の点だけで選ぶ）
+
+        const float worstEdge = (std::max)(trial.worstEdge, RecoveryWorstEdge(course, trial, speedScale, boostSteps));
+        if (worstEdge <= 0.0f)
+        {
+            chosen = &trial;
+            break;
+        }
+
+        // どれも越える時（押される・スピンの直後など）は、越える量が一番少ない操作を選ぶ
+        const float penalized = trial.score - EDGE_BARRIER - OFF_ROAD_WEIGHT * worstEdge * static_cast<float>(HORIZON_STEPS);
+        if (penalized > bestPenalized)
+        {
+            bestPenalized = penalized;
+            chosen = &trial;
+        }
+    }
+    const Candidate best = chosen->candidate;
 
     m_plan = best;
     m_hasPlan = true;
@@ -106,7 +140,7 @@ CarInputState BotDriver::ToInput(const Candidate& candidate, const CarPhysicsSta
     return input;
 }
 
-float BotDriver::Evaluate(const BotCourseLine& course, const CarPhysicsState& car, const Candidate& candidate, float speedScale) const
+void BotDriver::Evaluate(const BotCourseLine& course, const CarPhysicsState& car, Trial& trial, float speedScale, int boostSteps) const
 {
     CarPhysicsState state = car;
     int index = m_closestIndex;
@@ -119,10 +153,14 @@ float BotDriver::Evaluate(const BotCourseLine& course, const CarPhysicsState& ca
     const float laneWeight = LANE_WEIGHT * slowRate;
 
     float score = 0.0f;
+    float worstEdge = -1.0e30f; // 端を一番越えた量（負なら越えていない）
     for (int step = 0; step < HORIZON_STEPS; ++step)
     {
         // 自分の車と同じ式で進める（bot は道の上を走っていることにしているので、ここも道の上として試す）
-        state = CarPhysics::Step(m_params, state, ToInput(candidate, state, speedScale), true, FixedStepTimer::STEP_SEC);
+        // ダッシュ中はアクセルが全開に固定される（CarPhysics::Step が boost を見る）ので、それも同じように試す
+        CarInputState input = ToInput(trial.candidate, state, speedScale);
+        input.boost = (step < boostSteps);
+        state = CarPhysics::Step(m_params, state, input, true, FixedStepTimer::STEP_SEC);
         index = course.FindClosestIndex(state.posX, state.posZ, index, CLOSEST_SEARCH_RANGE);
 
         // 道の端に近づいたら大きく減点、走る線から離れたら少し減点
@@ -130,6 +168,7 @@ float BotDriver::Evaluate(const BotCourseLine& course, const CarPhysicsState& ca
         const float overEdge = std::abs(lateral) - ROAD_SAFE_HALF_WIDTH;
         if (overEdge > 0.0f) score -= offRoadWeight * overEdge;
         score -= laneWeight * std::abs(lateral - m_laneOffset);
+        worstEdge = (std::max)(worstEdge, std::abs(lateral) - ROAD_EDGE_LIMIT);
     }
 
     // どれだけ先へ進めたか（道のり）
@@ -157,7 +196,81 @@ float BotDriver::Evaluate(const BotCourseLine& course, const CarPhysicsState& ca
     const DirectX::XMFLOAT2 courseDir = course.FindDirectionAhead(index, (std::max)(speed, 1.0f) * 10.0f);
     const float dot = std::clamp(travelDir.x * courseDir.x + travelDir.y * courseDir.y, -1.0f, 1.0f);
     score -= HEADING_WEIGHT * std::acos(dot);
-    return score;
+
+    trial.score = score;
+    trial.worstEdge = worstEdge;
+    trial.endState = state;
+    trial.endIndex = index;
+    trial.endCornerSpeed = cornerSpeed;
+}
+
+float BotDriver::RecoveryWorstEdge(const BotCourseLine& course, const Trial& trial, float speedScale, int boostSteps) const
+{
+    // 試した後の状態から、立て直しの運転で走らせる（その先で曲がり切れない操作を選ばないため）
+    CarPhysicsState state = trial.endState;
+    int index = trial.endIndex;
+    float cornerSpeed = trial.endCornerSpeed;
+    float worstEdge = -1.0e30f;
+    for (int step = 0; step < RECOVERY_STEPS; ++step)
+    {
+        if (step > 0 && step % CORNER_SPEED_REFRESH_STEPS == 0) cornerSpeed = CornerSpeedAhead(course, index, speedScale);
+        CarInputState input = RecoveryInput(course, state, index, speedScale, cornerSpeed);
+        input.boost = (HORIZON_STEPS + step < boostSteps);
+        state = CarPhysics::Step(m_params, state, input, true, FixedStepTimer::STEP_SEC);
+        index = course.FindClosestIndex(state.posX, state.posZ, index, CLOSEST_SEARCH_RANGE);
+        worstEdge = (std::max)(worstEdge, std::abs(course.GetLateralOffset(state.posX, state.posZ, index)) - ROAD_EDGE_LIMIT);
+    }
+    return worstEdge;
+}
+
+CarInputState BotDriver::RecoveryInput(const BotCourseLine& course, const CarPhysicsState& car, int index, float speedScale, float cornerSpeed) const
+{
+    // 少し先の、走る線の上の点を目指す（速いほど遠くを見る）
+    const float speed = std::hypot(car.velX, car.velZ);
+    const float lookahead = (std::max)(speed * RECOVERY_LOOKAHEAD_FRAMES, RECOVERY_MIN_LOOKAHEAD);
+    const DirectX::XMFLOAT2 target = course.FindPointAhead(index, lookahead, m_laneOffset);
+    float toX = target.x - car.posX;
+    float toZ = target.y - car.posZ;
+    const float toLength = std::hypot(toX, toZ);
+    if (toLength > 0.0001f) { toX /= toLength; toZ /= toLength; }
+
+    // 車の前（向き＋180°）と、目指す向きのずれ（左が正。turn も +1 が左）
+    const float yawRad = DirectX::XMConvertToRadians(car.yawDeg);
+    const float forwardX = -std::sin(yawRad);
+    const float forwardZ = -std::cos(yawRad);
+    const float cross = forwardX * toZ - forwardZ * toX;
+    const float dot = forwardX * toX + forwardZ * toZ;
+    const float angle = std::atan2(cross, dot);
+
+    CarInputState input;
+    input.turn = std::clamp(angle / RECOVERY_FULL_TURN_RAD, -1.0f, 1.0f);
+    input.handbrake = (std::abs(angle) > RECOVERY_HANDBRAKE_RAD) && (speed > STALL_SPEED);
+
+    // 次のカーブに入れる速さを超えていればブレーキ、そうでなければ出していい速さを保つ
+    Candidate hold;
+    hold.throttle = (speed > cornerSpeed) ? Throttle::Brake : Throttle::Gas;
+    input.accel = ToInput(hold, car, speedScale).accel;
+    return input;
+}
+
+bool BotDriver::IsBoostSafe(const BotCourseLine& course, const CarPhysicsState& car, float speedScale) const
+{
+    // ダッシュの間（全開）と、その後の立て直しを、立て直しの運転のハンドルで走らせる
+    CarPhysicsState state = car;
+    int index = course.FindClosestIndex(car.posX, car.posZ, m_closestIndex, CLOSEST_SEARCH_RANGE);
+    float cornerSpeed = CornerSpeedAhead(course, index, speedScale);
+    for (int step = 0; step < BOOST_STEPS + RECOVERY_STEPS; ++step)
+    {
+        if (step > 0 && step % CORNER_SPEED_REFRESH_STEPS == 0) cornerSpeed = CornerSpeedAhead(course, index, speedScale);
+        CarInputState input = RecoveryInput(course, state, index, speedScale, cornerSpeed);
+        input.boost = (step < BOOST_STEPS);
+        state = CarPhysics::Step(m_params, state, input, true, FixedStepTimer::STEP_SEC);
+        index = course.FindClosestIndex(state.posX, state.posZ, index, CLOSEST_SEARCH_RANGE);
+
+        // 道の端まで余裕を残せない時は使わない（ダッシュ中は先読みでもブレーキが効かないので、普段より広く余裕を取る）
+        if (std::abs(course.GetLateralOffset(state.posX, state.posZ, index)) > ROAD_SAFE_HALF_WIDTH) return false;
+    }
+    return true;
 }
 
 float BotDriver::CornerSpeedAhead(const BotCourseLine& course, int index, float speedScale) const
