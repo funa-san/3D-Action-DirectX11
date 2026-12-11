@@ -24,7 +24,7 @@ void GameSceneUI::Update(float dt)
     m_speedMeter.Update(dt, m_layout);
 }
 
-void GameSceneUI::UpdateStandings(const std::array<StandingRow, 4>& rowsInOrder, int count, int localSlot)
+void GameSceneUI::UpdateStandings(const std::array<StandingRow, MAX_RACE_PLAYERS>& rowsInOrder, int count, int localSlot)
 {
     m_standings.SetRows(rowsInOrder, count);
     m_result.SetLocalSlot(localSlot);

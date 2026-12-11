@@ -4,6 +4,7 @@
 #include "Game/Stage/RoadMeshGenerator.h"
 #include "Engine/Graphics/Model/Model.h"
 #include "Game/Race/IRaceCourse.h"
+#include "RaceRules.h"
 
 #include <vector>
 #include <memory>
@@ -33,8 +34,8 @@ private:
     int m_goalLineIndex = 0; // コース上のどの位置かを示す番号
     std::unique_ptr<Model> m_goalLineModel; // ゴールラインのメッシュ
 
-    // 4人分のスタート地点を保持する配列
-    SpawnPoint m_spawnPoints[4];
+    // 定員分のスタート地点を保持する配列
+    SpawnPoint m_spawnPoints[MAX_RACE_PLAYERS];
 
     // 画像ファイル不要の `#Plane` を流用するためのポインタ
     ModelType* m_spawnMarkerModel = nullptr;

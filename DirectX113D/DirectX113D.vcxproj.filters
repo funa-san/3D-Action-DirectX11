@@ -321,6 +321,9 @@
     <ClCompile Include="Game\Car\TireMarkEmitter.cpp">
       <Filter>ソース ファイル\Game\Car</Filter>
     </ClCompile>
+    <ClCompile Include="Game\Car\CarEffects.cpp">
+      <Filter>ソース ファイル\Game\Car</Filter>
+    </ClCompile>
     <ClCompile Include="Engine\Graphics\Effect\PostProcess.cpp">
       <Filter>ソース ファイル\Engine\Graphics\Effect</Filter>
     </ClCompile>
@@ -558,6 +561,9 @@
     <ClCompile Include="Game\UI\StandingsHud.cpp">
       <Filter>ソース ファイル\Game\UI</Filter>
     </ClCompile>
+    <ClCompile Include="Game\UI\RaceStandings.cpp">
+      <Filter>ソース ファイル\Game\UI</Filter>
+    </ClCompile>
     <ClCompile Include="Game\UI\UI2Text.cpp">
       <Filter>ソース ファイル\Game\UI</Filter>
     </ClCompile>
@@ -747,6 +753,9 @@
       <Filter>ヘッダー ファイル\Game\Car</Filter>
     </ClInclude>
     <ClInclude Include="Game\Car\TireMarkEmitter.h">
+      <Filter>ヘッダー ファイル\Game\Car</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Car\CarEffects.h">
       <Filter>ヘッダー ファイル\Game\Car</Filter>
     </ClInclude>
     <ClInclude Include="Engine\Graphics\Effect\PostProcess.h">
@@ -1056,6 +1065,9 @@
       <Filter>ヘッダー ファイル\Game\UI</Filter>
     </ClInclude>
     <ClInclude Include="Game\UI\StandingsHud.h">
+      <Filter>ヘッダー ファイル\Game\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\UI\RaceStandings.h">
       <Filter>ヘッダー ファイル\Game\UI</Filter>
     </ClInclude>
     <ClInclude Include="Game\UI\UI2Text.h">

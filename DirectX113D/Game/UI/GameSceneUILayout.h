@@ -9,6 +9,7 @@
 #pragma once
 #include <DirectXMath.h>
 #include <string>
+#include "RaceRules.h"
 
 struct GameSceneUILayout
 {
@@ -44,21 +45,21 @@ struct GameSceneUILayout
     DirectX::XMFLOAT2 goalOffset = { 0.0f, 0.0f }; ///< FINISH の中心をずらす量
 
     // --- リザルトのランキング表示（1位〜4位） ---
-    DirectX::XMFLOAT2 resultRankPos[4] = {
+    DirectX::XMFLOAT2 resultRankPos[MAX_RACE_PLAYERS] = {
         { 640.0f, 220.0f }, { 640.0f, 340.0f }, { 640.0f, 460.0f }, { 640.0f, 580.0f }
     };
     float resultBarScale = 1.0f;
 
-    DirectX::XMFLOAT2 resultPlayerOffset[4] = {
+    DirectX::XMFLOAT2 resultPlayerOffset[MAX_RACE_PLAYERS] = {
         { -170.0f, 0.0f }, { -170.0f, 0.0f }, { -170.0f, 0.0f }, { -170.0f, 0.0f }
     };
-    float resultPlayerScale[4] = { 0.7f, 0.7f, 0.7f, 0.7f };
+    float resultPlayerScale[MAX_RACE_PLAYERS] = { 0.7f, 0.7f, 0.7f, 0.7f };
 
-    DirectX::XMFLOAT2 resultTimeOffset[4] = {
+    DirectX::XMFLOAT2 resultTimeOffset[MAX_RACE_PLAYERS] = {
         { 30.0f, 0.0f }, { 30.0f, 0.0f }, { 30.0f, 0.0f }, { 30.0f, 0.0f }
     };
-    float resultTimeScale[4] = { 0.5f, 0.5f, 0.5f, 0.5f };
-    float resultTimeSpacing[4] = { 35.0f, 35.0f, 35.0f, 35.0f };
+    float resultTimeScale[MAX_RACE_PLAYERS] = { 0.5f, 0.5f, 0.5f, 0.5f };
+    float resultTimeSpacing[MAX_RACE_PLAYERS] = { 35.0f, 35.0f, 35.0f, 35.0f };
 
     // --- リザルトの選択UI ---
     DirectX::XMFLOAT2 selectBasePos = { 640.0f, 400.0f }; ///< 真ん中の選択肢の中心

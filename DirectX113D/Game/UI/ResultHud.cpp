@@ -63,8 +63,8 @@ void ResultHud::DrawPreview(HudPainter& painter, const GameSceneUILayout& layout
     if (!m_isPreview) return;
 
     // ダミーのランキングデータとタイムを作成
-    const std::array<int, 4> dummyRank = { 0, 1, 2, 3 }; // 1P, 2P, 3P, 4P
-    const std::array<float, 4> dummyTime = { 65.21f, 72.45f, 85.99f, -1.0f };
+    const std::array<int, MAX_RACE_PLAYERS> dummyRank = { 0, 1, 2, 3 }; // 1P, 2P, 3P, 4P
+    const std::array<float, MAX_RACE_PLAYERS> dummyTime = { 65.21f, 72.45f, 85.99f, -1.0f };
     DrawRanking(painter, layout, dummyRank, dummyTime);
 }
 
@@ -127,7 +127,7 @@ void ResultHud::SetTimeUV(Sprite2D* sprite, char character)
 }
 
 void ResultHud::DrawRanking(HudPainter& painter, const GameSceneUILayout& layout,
-    const std::array<int, 4>& finalRanking, const std::array<float, 4>& finalTimes)
+    const std::array<int, MAX_RACE_PLAYERS>& finalRanking, const std::array<float, MAX_RACE_PLAYERS>& finalTimes)
 {
     Sprite2D* chips = painter.PlayerChips();
     if (!m_rankingBar || !chips || !m_timeDigits) return;
@@ -206,7 +206,7 @@ void ResultHud::DrawRanking(HudPainter& painter, const GameSceneUILayout& layout
         }
 
         // 名前（自分は YOU、bot は BOT 1 など。ほかの PC の人は P の札だけ）
-        const PlayerName& name = m_names[std::clamp(playerIndex, 0, 3)];
+        const PlayerName& name = m_names[std::clamp(playerIndex, 0, MAX_RACE_PLAYERS - 1)];
         if (playerIndex == m_localSlot || name.isBot)
         {
             constexpr float NAME_S = 0.55f;

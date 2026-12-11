@@ -24,7 +24,7 @@ constexpr uint8_t PROTOCOL_VERSION = 19; // 18：accelInput の向きを +1 が�
 constexpr uint32_t NO_SESSION_TOKEN = 0;
 
 /// @brief リザルトに載せる最大人数（部屋の定員と同じ）
-constexpr int MAX_RESULT_ENTRIES = 4;
+constexpr int MAX_RESULT_ENTRIES = MAX_RACE_PLAYERS;
 
 /// @brief サーバーにある部屋の数（決まった数だけ用意し、作ったり消したりしない）
 constexpr int ROOM_COUNT = 4;

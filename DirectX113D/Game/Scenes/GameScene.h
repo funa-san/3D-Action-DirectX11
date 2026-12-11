@@ -24,7 +24,7 @@
 #include "Engine/Core/FixedStepTimer.h"
 #include "Game/Replay/ReplayRecorder.h"
 #include "Game/Item/RaceItemController.h"
-#include "Game/Car/TireMarkEmitter.h"
+#include "Game/Car/CarEffects.h"
 
 #include <vector>
 #include <map>
@@ -102,21 +102,18 @@ private:
     RaceFlowController m_raceFlow;       ///< カウントダウン・ゴール演出・リザルト選択
     std::unique_ptr<GameSceneUI> m_gameUI; ///< HUD（速度・周回・順位・アイテム）
 
-    float m_smokeEmitAccumulator = 0.0f; ///< スモークの発生量をフレームレートに依存させないための蓄積値
-    bool  m_smokeEmitLeft = true;        ///< 次にスモークを出すのが左後輪か
-
-    // ---- タイヤ痕 ----
-    TireMarkEmitter m_localTireMarks; ///< 自車のタイヤ痕
-    std::unordered_map<uint8_t, TireMarkEmitter> m_remoteTireMarks; ///< 他車のタイヤ痕（IDごと）
-    std::vector<TireMarkSegment> m_newTireMarks; ///< このフレームに付いた痕（毎フレーム使い回す）
+    // ---- ドリフトの演出 ----
+    CarEffects m_carEffects; ///< 後輪のタイヤスモークと、道に残るタイヤ痕（いつ・どこに出すかを決める）
+    std::vector<OtherCarEffectSource> m_otherCarEffects; ///< 演出に渡す他車の姿勢（毎フレーム使い回す）
 
     // ---- リプレイ ----
     ReplayRecorder m_replayRecorder; ///< 自車の物理の結果と、届いた他車のパケットを集める
     bool m_isReplaySaved = false;    ///< このレースの記録をファイルに書いたか（2回書かないように）
     bool m_isShowMode = false;       ///< 見せるモード（F2）。開発用の窓とパネルを全部隠す（審査やデモ用）
+    uint32_t m_frameNowMs = 0;       ///< このフレームの時刻（Update で1回だけ読み、Draw と DrawUI でも使う）
     PredictionCompareDemo m_compareDemo; ///< 先読みの見比べ（F3。bot の本当の位置を薄い車で重ね、1〜4 で方式を切り替える）
 
-    /// @brief 左上の順位表に渡す並び（自分と他車を進行度の順に並べる。RaceManager::CalculateRank と同じ決め方）
+    /// @brief 左上の順位表とリザルトの名前を UI に渡す（集めて並べるのは RaceStandings）
     void UpdateStandingsUI();
 
     // ---- アイテムとオイル ----
@@ -190,22 +187,9 @@ private:
     void UpdateCameraAndUI(float dt);
 
     /**
-     * @brief ドリフト中に後輪からスモークを出す
+     * @brief ドリフト中の車から、タイヤスモークとタイヤ痕を出す（描く姿勢が決まった後）
+     * @details 出し方は CarEffects が決める。このシーンは他車を姿勢と速さの形にして渡すだけ
      * @param dt フレームの経過時間
      */
-    void UpdateTireSmoke(float dt);
-
-    /**
-     * @brief ドリフト中の自車と他車の後輪から、道にタイヤ痕を付ける
-     * @param dt フレームの経過時間
-     */
-    void UpdateTireMarks(float dt);
-
-    /**
-      * @brief パーツのワールド座標を求める
-      * @param localTransform パーツのローカル姿勢
-      * @param carPose 車全体の姿勢（表示用の姿勢を渡す）
-      * @return ワールド座標
-      */
-    DirectX::XMFLOAT3 GetPartWorldPos(const TransformData& localTransform, const TransformData& carPose) const;
+    void UpdateCarEffects(float dt);
 };

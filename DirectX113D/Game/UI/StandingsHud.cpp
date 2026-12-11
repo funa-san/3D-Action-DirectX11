@@ -12,7 +12,7 @@ namespace
     constexpr float LOSS_BAD_PERCENT = 10.0f; ///< ロスがこれ以上なら赤（未満は黄）
 }
 
-void StandingsHud::SetRows(const std::array<StandingRow, 4>& rowsInOrder, int count)
+void StandingsHud::SetRows(const std::array<StandingRow, MAX_RACE_PLAYERS>& rowsInOrder, int count)
 {
     m_rows = rowsInOrder;
     m_count = std::clamp(count, 0, 4);

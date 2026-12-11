@@ -99,7 +99,7 @@ void StageManager::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, Di
 
     if (m_spawnMarkerModel && m_spawnMarkerModel->GetModelData())
     {
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < MAX_RACE_PLAYERS; ++i)
         {
             const auto& sp = m_spawnPoints[i];
 
@@ -177,7 +177,7 @@ void StageManager::Save(const std::vector<DirectX::XMFLOAT3>& roadPoints)
 
     // ★追加：スポーン地点の保存
     json spawnArray = json::array();
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < MAX_RACE_PLAYERS; ++i)
     {
         json p;
         p["posX"] = m_spawnPoints[i].pos.x;
@@ -302,7 +302,7 @@ void StageManager::Load(ID3D11Device* device, std::vector<DirectX::XMFLOAT3>* ou
 
 void StageManager::GetStartPosition(int playerId, DirectX::XMFLOAT3& outPos, DirectX::XMFLOAT3& outRot) const
 {
-    int safeId = std::clamp(playerId, 0, 3);
+    int safeId = std::clamp(playerId, 0, MAX_RACE_PLAYERS - 1);
     outPos = m_spawnPoints[safeId].pos;
     outRot = { 0.0f, m_spawnPoints[safeId].rotY, 0.0f };
 }
@@ -328,7 +328,7 @@ StageObject* StageManager::GetTile(int index)
 SpawnPoint& StageManager::GetSpawnPointRef(int index)
 {
     // 範囲外を渡されても必ず有効な参照を返す
-    const int safeIndex = std::clamp(index, 0, 3);
+    const int safeIndex = std::clamp(index, 0, MAX_RACE_PLAYERS - 1);
     return m_spawnPoints[safeIndex];
 }
 

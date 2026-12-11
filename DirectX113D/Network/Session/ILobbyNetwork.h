@@ -24,7 +24,7 @@ struct RoomSummary
 class ILobbyNetwork
 {
 public:
-    static constexpr int ROOM_CAPACITY = 4; ///< 1部屋の定員（サーバーの MatchRoom::MAX_MEMBERS と同じ）
+    static constexpr int ROOM_CAPACITY = MAX_RACE_PLAYERS; ///< 1部屋の定員（サーバーの MatchRoom::MAX_MEMBERS と同じ値を RaceRules.h から読む）
 
     virtual ~ILobbyNetwork() = default;
 

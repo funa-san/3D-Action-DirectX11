@@ -86,7 +86,7 @@ public:
     /// @param config 閾値（測定用。ふだんは引数なしで作る）
     explicit ItemArbiter(const ItemArbiterConfig& config) : m_config(config) {}
 
-    static constexpr int MAX_CLAIMS_PER_BOX = 4; ///< 1つの窓に入る請求の上限（部屋の定員と同じ）
+    static constexpr int MAX_CLAIMS_PER_BOX = MAX_RACE_PLAYERS; ///< 1つの窓に入る請求の上限（部屋の定員と同じ）
 
     /**
      * @brief 申告した時刻の座標が届くのを待つ上限

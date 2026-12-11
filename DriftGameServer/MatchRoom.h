@@ -21,7 +21,7 @@ enum class MatchPhase : uint8_t
 class MatchRoom
 {
 public:
-    static constexpr size_t MAX_MEMBERS = 4;                ///< 定員
+    static constexpr size_t MAX_MEMBERS = MAX_RACE_PLAYERS;                ///< 定員
     static constexpr size_t MIN_MEMBERS_TO_START = 1;       ///< 開始に必要な人数
     static constexpr uint64_t LOAD_TIMEOUT_MS = 8000;       ///< 読み込み待ちの上限（切断判定の10秒より短く）
     static constexpr uint64_t RACE_START_DELAY_MS = 6000;   ///< カウントダウン開始からGOまで（導入3秒 + 3,2,1 の3秒）

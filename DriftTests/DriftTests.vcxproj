@@ -108,6 +108,7 @@
     <ClCompile Include="CheckpointTests.cpp" />
     <ClCompile Include="TireMarkTests.cpp" />
     <ClCompile Include="BrakeLampTests.cpp" />
+    <ClCompile Include="RaceStandingsTests.cpp" />
   </ItemGroup>
   <ItemGroup Label="Code under test (server)">
     <ClCompile Include="..\DriftGameServer\ClockRateMonitor.cpp" />

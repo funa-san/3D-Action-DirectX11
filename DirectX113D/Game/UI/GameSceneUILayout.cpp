@@ -65,7 +65,7 @@ GameSceneUILayout GameSceneUILayout::LoadOrDefault(const std::string& path)
 
     if (j.contains("result"))
     {
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < MAX_RACE_PLAYERS; ++i)
         {
             const std::string suffix = std::to_string(i + 1);
 
@@ -171,7 +171,7 @@ bool GameSceneUILayout::Save(const std::string& path) const
     j["goal"]["offsetX"] = goalOffset.x;
     j["goal"]["offsetY"] = goalOffset.y;
 
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < MAX_RACE_PLAYERS; ++i)
     {
         const std::string suffix = std::to_string(i + 1);
 

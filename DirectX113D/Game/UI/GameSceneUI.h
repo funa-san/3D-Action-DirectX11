@@ -71,7 +71,7 @@ public:
      * @param count 人数（1人なら順位表を出さない）
      * @param localSlot 自分が何Pか（-1 なら分からない。リザルトの「YOU」に使う）
      */
-    void UpdateStandings(const std::array<StandingRow, 4>& rowsInOrder, int count, int localSlot);
+    void UpdateStandings(const std::array<StandingRow, MAX_RACE_PLAYERS>& rowsInOrder, int count, int localSlot);
 
     /**
      * @brief 左下のアイテムの枠と、その上のお知らせを更新する（毎フレーム呼ぶ）
@@ -85,7 +85,7 @@ public:
     }
 
     /// @brief 1P〜4P の名前を更新する（リザルトの行に YOU / BOT 1 などを出す）
-    void UpdatePlayerNames(const std::array<PlayerName, 4>& names) { m_result.SetPlayerNames(names); }
+    void UpdatePlayerNames(const std::array<PlayerName, MAX_RACE_PLAYERS>& names) { m_result.SetPlayerNames(names); }
 
     /// @brief 先読みの見比べに出すもの（見比べ中でなければ何も描かない）
     void UpdateCompare(const PredictionCompareView& view) { m_compare.SetView(view); }
@@ -127,7 +127,7 @@ public:
      * @param finalRanking 1位〜4位のプレイヤーインデックス(0〜3)の配列
      * @param finalTimes   1位〜4位のゴールタイムの配列
      */
-    void DrawRanking(const std::array<int, 4>& finalRanking, const std::array<float, 4>& finalTimes)
+    void DrawRanking(const std::array<int, MAX_RACE_PLAYERS>& finalRanking, const std::array<float, MAX_RACE_PLAYERS>& finalTimes)
     {
         m_result.DrawRanking(m_painter, m_layout, finalRanking, finalTimes);
     }

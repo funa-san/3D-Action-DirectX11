@@ -6,18 +6,12 @@
 #pragma once
 #include "Game/UI/HudPainter.h"
 #include "Game/UI/GameSceneUILayout.h"
+#include "Game/UI/RaceStandings.h"
 
 #include <array>
 #include <memory>
 
 class ISoundPlayer;
-
-/// @brief その人（1P〜4P）の名前の出し方（自分は YOU、bot は BOT 1 など）
-struct PlayerName
-{
-    bool isBot = false; ///< ゲームの中の bot か
-    int botNumber = 0;  ///< bot の番号（BOT の後ろに出す）
-};
 
 class ResultHud
 {
@@ -32,7 +26,7 @@ public:
     void SetLocalSlot(int localSlot) { m_localSlot = localSlot; }
 
     /// @brief 1P〜4P の名前
-    void SetPlayerNames(const std::array<PlayerName, 4>& names) { m_names = names; }
+    void SetPlayerNames(const std::array<PlayerName, MAX_RACE_PLAYERS>& names) { m_names = names; }
 
     /**
      * @brief 順位のバーとタイムを描く
@@ -42,7 +36,7 @@ public:
      * @param finalTimes   1位〜4位のゴールタイムの配列（未完走は -1）
      */
     void DrawRanking(HudPainter& painter, const GameSceneUILayout& layout,
-        const std::array<int, 4>& finalRanking, const std::array<float, 4>& finalTimes);
+        const std::array<int, MAX_RACE_PLAYERS>& finalRanking, const std::array<float, MAX_RACE_PLAYERS>& finalTimes);
 
     /// @brief リザルトの後の選択肢（タイトル・ロビー・再戦）を描く
     void DrawSelect(HudPainter& painter, const GameSceneUILayout& layout, int cursorIndex);
@@ -61,11 +55,11 @@ private:
 
     float m_animTimer = 0.0f;
     bool m_wasRanking = false;
-    std::array<bool, 4> m_sePlayed{}; ///< 各順位のバーのSEを鳴らしたか（ランキングに入るたびに戻す）
+    std::array<bool, MAX_RACE_PLAYERS> m_sePlayed{}; ///< 各順位のバーのSEを鳴らしたか（ランキングに入るたびに戻す）
     bool m_isPreview = false;
 
     int m_localSlot = -1;                ///< 「YOU」を出す行（自分が何Pか）
-    std::array<PlayerName, 4> m_names{}; ///< 1P〜4P の名前
+    std::array<PlayerName, MAX_RACE_PLAYERS> m_names{}; ///< 1P〜4P の名前
 
     /// @brief ランキングバー(1位〜4位)の1つを切り出す
     static void SetRankingBarUV(Sprite2D* sprite, int rankIndex);

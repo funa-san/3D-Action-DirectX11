@@ -13,6 +13,8 @@
 #include <utility>
 #include <vector>
 
+#include "RaceRules.h"
+
 /// @brief スタート位置と向き
 struct BotStartPose
 {
@@ -32,7 +34,7 @@ public:
      * @param goalIndex ゴールラインの点
      * @param starts スタート位置（StageManager::GetStartPosition の 0〜3）
      */
-    BotCourseLine(std::vector<DirectX::XMFLOAT3> points, int goalIndex, const std::array<BotStartPose, 4>& starts);
+    BotCourseLine(std::vector<DirectX::XMFLOAT3> points, int goalIndex, const std::array<BotStartPose, MAX_RACE_PLAYERS>& starts);
 
     /// @brief 走れるだけの中心線があるか
     bool IsValid() const { return m_points.size() >= 2; }

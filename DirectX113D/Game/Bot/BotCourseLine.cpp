@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-BotCourseLine::BotCourseLine(std::vector<DirectX::XMFLOAT3> points, int goalIndex, const std::array<BotStartPose, 4>& starts)
+BotCourseLine::BotCourseLine(std::vector<DirectX::XMFLOAT3> points, int goalIndex, const std::array<BotStartPose, MAX_RACE_PLAYERS>& starts)
     : m_points(std::move(points)), m_goalIndex(goalIndex), m_starts(starts)
 {
     // 点 0 から各点までの道のり（最後の点から点 0 へ戻る区間も入れて、1周にする）

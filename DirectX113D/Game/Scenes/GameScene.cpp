@@ -22,6 +22,7 @@
 #include "Engine/Utility/MathUtility.h"
 #include "Game/Scenes/ReplayScene.h"
 #include "Game/Bot/LocalBotManager.h"
+#include "Game/UI/RaceStandings.h"
 
 #include <imgui.h>
 #include <fstream>
@@ -109,6 +110,7 @@ void GameScene::Update(float dt)
 
     // このフレームの時刻は1回だけ読む（物理のステップの時刻と、表示の時刻を同じ基準で決める）
     const uint32_t frameNowMs = Clock().NowMs();
+    m_frameNowMs = frameNowMs; // 描画でも同じ時刻を使う（Draw・DrawUI で時計を読み直さない）
 
     // 1フレームの流れ
     // ・受信は物理の前：衝突判定で他車の最新の状態を使う
@@ -125,8 +127,7 @@ void GameScene::Update(float dt)
     m_itemEvents.Dispatch();
     UpdateVisuals(dt, frameNowMs);
     UpdateCameraAndUI(dt);
-    UpdateTireSmoke(dt);
-    UpdateTireMarks(dt);
+    UpdateCarEffects(dt);
     ParticleSystem::Instance().Update(dt);
 }
 
@@ -481,18 +482,18 @@ void GameScene::UpdateCameraAndUI(float dt)
         m_gameUI->UpdateRankingTimer(dt, isRanking);
     }
 
-    // ダッシュ中はカメラの距離・高さ・画角を変える（量は camera.json）
-    if (m_camera && m_carController)
-    {
-        m_camera->SetBoosting(m_carController->IsBoosting());
-    }
-
-    m_camera->Update(dt);
-    m_view = m_camera->GetView();
-    m_proj = m_camera->GetProj();
-
+    // カメラは Init で必ず作るが、確認は1か所にまとめる（使う所ごとに確認したり、しなかったりしない）
     if (m_camera)
     {
+        // ダッシュ中はカメラの距離・高さ・画角を変える（量は camera.json）
+        if (m_carController)
+        {
+            m_camera->SetBoosting(m_carController->IsBoosting());
+        }
+
+        m_camera->Update(dt);
+        m_view = m_camera->GetView();
+        m_proj = m_camera->GetProj();
         LightingManager::Instance().SetCameraPos(m_camera->GetEye());
     }
 
@@ -517,6 +518,9 @@ void GameScene::UpdateCameraAndUI(float dt)
     // F3 で先読みの見比べ（見比べ中は 1〜4 で方式を切り替える）。見せるモードと一緒に使う想定
     m_compareDemo.HandleInput(InputDevice(), m_remoteCars);
 
+    // 開発用の窓は、DrawUI ではなくここ（Update の中）で出す。
+    // Application は Update の直後に右のパネルの幅を聞いて画面の割り付けを決めるので、それより前に窓を出しておく必要がある
+    // （DrawUI で出すと、幅が1フレーム遅れて伝わり、シーンを切り替えた瞬間にゲーム画面が一瞬広がる）
     if (m_debugOverlay && !m_isShowMode)
     {
         m_debugOverlay->Draw();
@@ -527,178 +531,26 @@ void GameScene::UpdateStandingsUI()
 {
     if (!m_gameUI || !m_carController) return;
 
-    // 1行ずつ、何Pか・進行度・ID・回線の様子を集める。オンラインでなければ自分だけ（順位表は出ない）
-    struct Entry { StandingRow row; float progress; uint8_t id; };
-    std::vector<Entry> entries;
+    // 自分と他車を進行度の順に並べる（オンラインでなければ自分だけなので、順位表は出ない）
+    const StandingsView standings = RaceStandings::Collect(RaceNetwork(), m_remoteCars, m_carController->GetRaceProgress());
+    m_gameUI->UpdateStandings(standings.rows, standings.count, standings.localSlot);
 
-    IRaceNetwork& net = RaceNetwork();
-    const bool isOnline = net.IsOnlineMode();
-    const uint8_t myId = net.GetMyClientId();
-    const int mySlot = isOnline ? net.GetMyGridIndex() : 0;
-
-    StandingRow me;
-    me.slot = mySlot;
-    me.isMe = true;
-    entries.push_back({ me, m_carController->GetRaceProgress(), myId });
-
-    if (isOnline)
-    {
-        for (const auto& [id, car] : m_remoteCars.GetCars())
-        {
-            const int slot = net.GetRaceSlot(id);
-            if (slot < 0 || !car.drive) continue;
-
-            // 相手の回線の様子は、届いたパケットから受け手が測った値（遅れとロス）
-            StandingRow other;
-            other.slot = slot;
-            other.link = net.GetPeerLinkStats(id);
-            other.isTimeout = car.drive->IsTimeout();
-            entries.push_back({ other, car.drive->GetRaceProgress(), id });
-        }
-    }
-
-    // 進んでいる順。同じなら ID の小さい方を前（RaceManager::CalculateRank と同じ）
-    std::sort(entries.begin(), entries.end(), [](const Entry& a, const Entry& b)
-        {
-            if (a.progress != b.progress) return a.progress > b.progress;
-            return a.id < b.id;
-        });
-
-    std::array<StandingRow, 4> rows{};
-    const int count = static_cast<int>((std::min)(entries.size(), rows.size()));
-    for (int i = 0; i < count; ++i) rows[i] = entries[i].row;
-
-    m_gameUI->UpdateStandings(rows, count, mySlot);
-
-    // リザルトに出す名前（自分は YOU、bot は BOT 1 など）。部屋にいる人から、bot かどうかを調べる
-    std::array<PlayerName, 4> names{};
-    if (isOnline)
-    {
-        for (uint8_t id : net.GetPlayersInRoom())
-        {
-            const int slot = net.GetRaceSlot(id);
-            if (slot < 0 || slot >= 4) continue;
-            if (const LocalBot* bot = LocalBots().FindByClientId(id))
-            {
-                names[slot].isBot = true;
-                names[slot].botNumber = bot->GetNumber();
-            }
-        }
-    }
-    m_gameUI->UpdatePlayerNames(names);
+    // リザルトに出す名前（自分は YOU、bot は BOT 1 など）
+    m_gameUI->UpdatePlayerNames(RaceStandings::CollectPlayerNames(RaceNetwork(), LocalBots()));
 }
 
-DirectX::XMFLOAT3 GameScene::GetPartWorldPos(const TransformData& localTransform, const TransformData& carPose) const
+void GameScene::UpdateCarEffects(float dt)
 {
-    // 見た目の部品（CarModelComponent）と同じ合成順・同じ表示用の姿勢にして、見えているタイヤ位置と一致させる
-    const DirectX::XMMATRIX mLocal =
-        DirectX::XMMatrixTranslation(localTransform.posX, localTransform.posY, localTransform.posZ);
-
-    const DirectX::XMMATRIX mAll =
-        DirectX::XMMatrixScaling(carPose.scale, carPose.scale, carPose.scale) *
-        DirectX::XMMatrixRotationRollPitchYaw(
-            DirectX::XMConvertToRadians(carPose.rotX),
-            DirectX::XMConvertToRadians(carPose.rotY),
-            DirectX::XMConvertToRadians(carPose.rotZ)) *
-        DirectX::XMMatrixTranslation(carPose.posX, carPose.posY, carPose.posZ);
-
-    DirectX::XMFLOAT3 result;
-    DirectX::XMStoreFloat3(&result, (mLocal * mAll).r[3]);
-    return result;
-}
-
-void GameScene::UpdateTireSmoke(float dt)
-{
-    if (!m_carController || !m_carController->IsDrifting()) return;
-
-    // 滑りの強さを 0.0〜1.0 に正規化する（閾値ちょうどでは薄く、大きく滑るほど濃く）
-    const float lateral = std::abs(m_carController->GetLateralSpeed());
-    const float intensity = std::clamp((lateral - CarPhysics::SLIDE_THRESHOLD) / 15.0f, 0.15f, 1.0f);
-
-    const DirectX::XMFLOAT3 velocity = {
-        m_carController->GetVelocityX() * 60.0f, // 1/60秒あたりの速度を秒速へ変換
-        0.0f,
-        m_carController->GetVelocityZ() * 60.0f
-    };
-
-    const ParticleSystem::SmokeSettings& smoke = ParticleSystem::Instance().GetSmokeSettings();
-
-    // 1秒あたりの発生数を滑りの強さで変える（最大の量はデバッグUIで調整できる）
-    m_smokeEmitAccumulator += smoke.emitPerSec * intensity * dt;
-    if (m_smokeEmitAccumulator < 1.0f) return;
-
-    // 出す位置をずらす向きは、モデルの軸の向きに左右されないよう、物理の向きとワールドのタイヤ位置から作る
-    // 前: 物理と同じ向き（向き 0 度で +Z） / 外側: 後輪2つの中点から各タイヤへ向かう水平の向き
-    const TransformData carPose = m_carController->GetRenderPose();
-    const CarPartsTransforms parts = MakeCarPartsTransforms(m_objectTransforms);
-    const DirectX::XMFLOAT3 rearLeft = GetPartWorldPos(parts.wheelRL, carPose);
-    const DirectX::XMFLOAT3 rearRight = GetPartWorldPos(parts.wheelRR, carPose);
-
-    float sinYaw = 0.0f, cosYaw = 1.0f;
-    DirectX::XMScalarSinCos(&sinYaw, &cosYaw, DirectX::XMConvertToRadians(carPose.rotY));
-    const DirectX::XMVECTOR forward = DirectX::XMVectorSet(sinYaw, 0.0f, cosYaw, 0.0f);
-    const DirectX::XMVECTOR leftward = DirectX::XMVector3Normalize(DirectX::XMVectorSet(
-        rearLeft.x - rearRight.x, 0.0f, rearLeft.z - rearRight.z, 0.0f));
-
-    // 3方向のずらしをまとめた量（外側だけは左右で向きが変わるので、ループの中で足す）
-    const DirectX::XMVECTOR commonOffset = DirectX::XMVectorAdd(
-        DirectX::XMVectorScale(forward, smoke.offsetForward),
-        DirectX::XMVectorSet(0.0f, smoke.offsetUp, 0.0f, 0.0f));
-
-    while (m_smokeEmitAccumulator >= 1.0f)
+    // 他車は、描いている姿勢と速さだけを渡す（演出の側は他車の部品を知らない）
+    m_otherCarEffects.clear();
+    for (const auto& [id, car] : m_remoteCars.GetCars())
     {
-        m_smokeEmitAccumulator -= 1.0f;
-
-        // 後輪2つから交互に出す
-        const bool isLeft = m_smokeEmitLeft;
-        m_smokeEmitLeft = !m_smokeEmitLeft;
-
-        const DirectX::XMFLOAT3& wheelPos = isLeft ? rearLeft : rearRight;
-        const DirectX::XMVECTOR outward = isLeft ? leftward : DirectX::XMVectorNegate(leftward);
-
-        DirectX::XMFLOAT3 emitPos;
-        DirectX::XMStoreFloat3(&emitPos, DirectX::XMVectorAdd(
-            DirectX::XMVectorAdd(DirectX::XMLoadFloat3(&wheelPos), commonOffset),
-            DirectX::XMVectorScale(outward, smoke.offsetOutward)));
-
-        ParticleSystem::Instance().EmitTireSmoke(emitPos, velocity, intensity);
-    }
-}
-
-void GameScene::UpdateTireMarks(float dt)
-{
-    TireMarkRenderer& renderer = TireMarkRenderer::Instance();
-    renderer.Update(dt);
-    if (!m_carController) return;
-
-    const CarPartsTransforms parts = MakeCarPartsTransforms(m_objectTransforms);
-    const float width = renderer.GetSettings().width;
-    m_newTireMarks.clear();
-
-    // 道の上にいる車だけ付ける（道かどうかはコースの点を順に調べるので、ドリフト中の車だけにする）
-    const auto canMark = [this](const CarMotionState& motion)
-        {
-            return TireMarkEmitter::GetDriftStrength(motion) > 0.0f
-                && m_stageManager.IsOnRoad({ motion.pose.posX, motion.pose.posY, motion.pose.posZ });
-        };
-
-    const CarMotionState local = m_carController->GetMotionState();
-    m_localTireMarks.Update(local, parts, canMark(local), width, m_newTireMarks);
-
-    // 他車も、描いている姿勢と速さから同じ計算で付ける（痕のための通信は要らない）
-    const RemoteCarManager::CarMap& cars = m_remoteCars.GetCars();
-    std::erase_if(m_remoteTireMarks, [&cars](const auto& entry) { return !cars.contains(entry.first); });
-    for (const auto& [id, car] : cars)
-    {
-        const CarMotionState motion = car.drive->GetMotionState();
-        const bool isVisible = !car.drive->IsTimeout();
-        m_remoteTireMarks[id].Update(motion, parts, isVisible && canMark(motion), width, m_newTireMarks);
+        if (!car.drive) continue;
+        m_otherCarEffects.push_back({ id, car.drive->GetMotionState(), !car.drive->IsTimeout() });
     }
 
-    for (const TireMarkSegment& segment : m_newTireMarks)
-    {
-        renderer.Add(segment);
-    }
+    m_carEffects.Update(dt, m_carController, m_otherCarEffects,
+        MakeCarPartsTransforms(m_objectTransforms), m_stageManager);
 }
 
 // --------------------------------------------------------
@@ -733,7 +585,7 @@ void GameScene::Draw(ID3D11DeviceContext* context)
     GlowRenderer::Instance().Draw(context, m_view, m_proj);
 
     // アイテムの箱と置かれたオイル（少し透けるので、不透明な物体の後に描く）
-    m_items.Draw(context, m_view, m_proj, Clock().NowMs());
+    m_items.Draw(context, m_view, m_proj, m_frameNowMs);
 
     // パーティクルは半透明なので、不透明な物体をすべて描いた後に重ねる
     ParticleSystem::Instance().Draw(context, m_view, m_proj);
@@ -748,7 +600,7 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
 
         // 走っている間は、持ち物と、スピン・取った人のお知らせを出す
         const bool isRacing = (state == RaceState::Go || state == RaceState::Racing);
-        m_gameUI->UpdateItemHud(m_items.GetHudState(isRacing, Clock().NowMs()));
+        m_gameUI->UpdateItemHud(m_items.GetHudState(isRacing, m_frameNowMs));
 
         // 見比べ中は、先読みの方式と本当の位置とのずれを上に出す
         m_gameUI->UpdateCompare(m_compareDemo.GetView(m_remoteCars.GetPredictionMode()));

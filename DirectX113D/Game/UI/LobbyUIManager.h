@@ -29,7 +29,7 @@ struct LobbyUILayout
     DirectX::XMFLOAT2 multiScale = { 0.5f, 0.5f };         ///< マルチのボタンの拡大率
 
     /// 1P〜4P の帯の止まる位置
-    std::array<DirectX::XMFLOAT2, 4> playerBarTargetPos = { {
+    std::array<DirectX::XMFLOAT2, MAX_RACE_PLAYERS> playerBarTargetPos = { {
         {640.0f, 150.0f},
         {640.0f, 300.0f},
         {640.0f, 450.0f},
@@ -38,16 +38,16 @@ struct LobbyUILayout
     DirectX::XMFLOAT2 playerBarScale = { 0.8f, 0.8f };     ///< 帯の拡大率（全員）
 
     /// 「待機中」の位置のずれと拡大率（1P〜4P）
-    std::array<DirectX::XMFLOAT2, 4> waitTextOffset = { {
+    std::array<DirectX::XMFLOAT2, MAX_RACE_PLAYERS> waitTextOffset = { {
         {250.0f, 0.0f}, {250.0f, 0.0f}, {250.0f, 0.0f}, {250.0f, 0.0f}
     } };
-    std::array<float, 4> waitTextScale = { 0.8f, 0.8f, 0.8f, 0.8f };
+    std::array<float, MAX_RACE_PLAYERS> waitTextScale = { 0.8f, 0.8f, 0.8f, 0.8f };
 
     /// 「準備完了」の位置のずれと拡大率（1P〜4P）
-    std::array<DirectX::XMFLOAT2, 4> readyTextOffset = { {
+    std::array<DirectX::XMFLOAT2, MAX_RACE_PLAYERS> readyTextOffset = { {
         {250.0f, 0.0f}, {250.0f, 0.0f}, {250.0f, 0.0f}, {250.0f, 0.0f}
     } };
-    std::array<float, 4> readyTextScale = { 0.8f, 0.8f, 0.8f, 0.8f };
+    std::array<float, MAX_RACE_PLAYERS> readyTextScale = { 0.8f, 0.8f, 0.8f, 0.8f };
 
     DirectX::XMFLOAT2 startPromptPos = { 640.0f, 600.0f }; ///< スタートの案内（ホスト）の位置
     DirectX::XMFLOAT2 startPromptScale = { 1.0f, 1.0f };   ///< スタートの案内（ホスト）の拡大率
@@ -88,7 +88,7 @@ private:
     DirectX::XMFLOAT2 m_multiCurrentPos;
 
     // 1P〜4Pのバーのアニメーション用現在座標
-    std::array<DirectX::XMFLOAT2, 4> m_playerBarCurrentPos;
+    std::array<DirectX::XMFLOAT2, MAX_RACE_PLAYERS> m_playerBarCurrentPos;
 
     // ゲームスタート案内UI
     std::unique_ptr<Sprite2D> m_startPromptUI; // LTRT.png

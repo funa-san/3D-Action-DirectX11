@@ -52,7 +52,7 @@ class RaceManager
 {
 public:
     static constexpr int TOTAL_LAPS = RACE_LAP_COUNT; ///< 周回数（サーバーと同じ値を使う）
-    static constexpr size_t MAX_OTHER_CARS = 3;       ///< 他車の最大数（1部屋4人）
+    static constexpr size_t MAX_OTHER_CARS = MAX_RACE_PLAYERS - 1; ///< 他車の最大数（定員から自分を除いた数）
 
     /// @brief クライアントIDから、開始時点の並びで何P（0始まり）かを求める関数（並びにいなければ -1）
     using RaceSlotFinder = std::function<int(uint8_t clientId)>;
@@ -107,8 +107,8 @@ public:
     bool ConsumeGoalEvent();
 
     uint32_t GetLocalFinishTimeMs() const { return m_localFinishTimeMs; }         ///< 自車のゴールタイム(ms)
-    const std::array<int, 4>& GetFinalRanking() const { return m_finalRanking; } ///< 1位から順の何P（いなければ -1）
-    const std::array<float, 4>& GetFinalTimes() const { return m_finalTimes; }   ///< 1位から順のタイム（未完走は -1）
+    const std::array<int, MAX_RACE_PLAYERS>& GetFinalRanking() const { return m_finalRanking; } ///< 1位から順の何P（いなければ -1）
+    const std::array<float, MAX_RACE_PLAYERS>& GetFinalTimes() const { return m_finalTimes; }   ///< 1位から順のタイム（未完走は -1）
 
 private:
     static constexpr float FINISH_DISPLAY_SEC = 3.0f;   ///< ソロでゴールしてから結果を出すまで
@@ -128,8 +128,8 @@ private:
     uint32_t m_localFinishTimeMs = 0; ///< 自車のゴールタイム
     bool m_hasGoalEvent = false;      ///< ゴールをまだ演出側に伝えていない
 
-    std::array<float, 4> m_finalTimes = { -1.0f, -1.0f, -1.0f, -1.0f }; ///< 着順ごとのタイム（秒。完走していなければ -1）
-    std::array<int, 4> m_finalRanking = { -1, -1, -1, -1 };             ///< 着順ごとの何P（0始まり。いなければ -1）
+    std::array<float, MAX_RACE_PLAYERS> m_finalTimes = { -1.0f, -1.0f, -1.0f, -1.0f }; ///< 着順ごとのタイム（秒。完走していなければ -1）
+    std::array<int, MAX_RACE_PLAYERS> m_finalRanking = { -1, -1, -1, -1 };             ///< 着順ごとの何P（0始まり。いなければ -1）
 
     /**
      * @brief ゴールラインを0とした、今の周の進行度を求める

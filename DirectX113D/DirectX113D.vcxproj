@@ -52,6 +52,7 @@
     <ClCompile Include="Game\UI\HudPainter.cpp" />
     <ClCompile Include="Game\UI\SpeedMeterHud.cpp" />
     <ClCompile Include="Game\UI\StandingsHud.cpp" />
+    <ClCompile Include="Game\UI\RaceStandings.cpp" />
     <ClCompile Include="Game\UI\ItemHud.cpp" />
     <ClCompile Include="Game\UI\CompareHud.cpp" />
     <ClCompile Include="Game\UI\LapRankHud.cpp" />
@@ -117,6 +118,7 @@
     <ClCompile Include="Engine\Graphics\Effect\TireMarkRenderer.cpp" />
     <ClCompile Include="Engine\Graphics\Effect\GlowRenderer.cpp" />
     <ClCompile Include="Game\Car\TireMarkEmitter.cpp" />
+    <ClCompile Include="Game\Car\CarEffects.cpp" />
     <ClCompile Include="Game\Car\BrakeLamp.cpp" />
     <ClCompile Include="Engine\Graphics\Effect\PostProcess.cpp" />
     <ClCompile Include="Game\RemoteCar\PredictionErrorMeter.cpp" />
@@ -196,6 +198,7 @@
     <ClInclude Include="Game\UI\HudPainter.h" />
     <ClInclude Include="Game\UI\SpeedMeterHud.h" />
     <ClInclude Include="Game\UI\StandingsHud.h" />
+    <ClInclude Include="Game\UI\RaceStandings.h" />
     <ClInclude Include="Game\UI\ItemHud.h" />
     <ClInclude Include="Game\UI\CompareHud.h" />
     <ClInclude Include="Game\UI\LapRankHud.h" />
@@ -281,6 +284,7 @@
     <ClInclude Include="Engine\Graphics\Effect\TireMarkSegment.h" />
     <ClInclude Include="Engine\Graphics\Effect\GlowQuad.h" />
     <ClInclude Include="Game\Car\TireMarkEmitter.h" />
+    <ClInclude Include="Game\Car\CarEffects.h" />
     <ClInclude Include="Game\Car\BrakeLamp.h" />
     <ClInclude Include="Engine\Graphics\Effect\PostProcess.h" />
     <ClInclude Include="Game\RemoteCar\PredictionErrorMeter.h" />
