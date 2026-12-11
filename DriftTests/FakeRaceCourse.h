@@ -56,6 +56,7 @@ public:
     float GetRaceProgress() const override { return data.GetTotalProgress(); }
     uint8_t GetId() const override { return id; }
     bool IsFinished() const override { return data.IsFinished(); }
+    uint32_t GetFinishTimeMs() const override { return data.GetFinishTimeMs(); }
 
     // ---- IRaceCar ----
     RaceData& GetRaceData() override { return data; }

@@ -6,7 +6,7 @@
 
 namespace RaceStandings
 {
-    StandingsView Collect(const IRaceNetwork& net, const RemoteCarManager& remoteCars, float localProgress)
+    StandingsView Collect(const IRaceNetwork& net, const RemoteCarManager& remoteCars, const IRaceVehicle& localCar)
     {
         const bool isOnline = net.IsOnlineMode();
         const uint8_t myId = net.GetMyClientId();
@@ -14,15 +14,15 @@ namespace RaceStandings
         StandingsView view;
         view.localSlot = isOnline ? net.GetMyGridIndex() : 0;
 
-        // 1行ずつ、何Pか・進行度・ID・回線の様子を集める
+        // 1行ずつ、何Pか・並びを決める値・回線の様子を集める
         std::vector<StandingsEntry> entries;
         entries.reserve(MAX_RACE_PLAYERS);
 
         StandingsEntry me;
         me.row.slot = view.localSlot;
         me.row.isMe = true;
-        me.progress = localProgress;
-        me.clientId = myId;
+        me.order = RaceOrder::MakeKey(localCar);
+        me.order.id = myId; // オフラインの時も、通信の窓口の ID にそろえる
         entries.push_back(me);
 
         if (isOnline)
@@ -37,8 +37,8 @@ namespace RaceStandings
                 other.row.slot = slot;
                 other.row.link = net.GetPeerLinkStats(id);
                 other.row.isTimeout = car.drive->IsTimeout();
-                other.progress = car.drive->GetRaceProgress();
-                other.clientId = id;
+                other.order = RaceOrder::MakeKey(*car.drive);
+                other.order.id = id;
                 entries.push_back(other);
             }
         }

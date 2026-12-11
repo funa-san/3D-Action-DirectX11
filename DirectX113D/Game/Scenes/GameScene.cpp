@@ -531,8 +531,8 @@ void GameScene::UpdateStandingsUI()
 {
     if (!m_gameUI || !m_carController) return;
 
-    // 自分と他車を進行度の順に並べる（オンラインでなければ自分だけなので、順位表は出ない）
-    const StandingsView standings = RaceStandings::Collect(RaceNetwork(), m_remoteCars, m_carController->GetRaceProgress());
+    // 自分と他車を順位の順に並べる（ゴールした車はゴールした順）（オンラインでなければ自分だけなので、順位表は出ない）
+    const StandingsView standings = RaceStandings::Collect(RaceNetwork(), m_remoteCars, *m_carController);
     m_gameUI->UpdateStandings(standings.rows, standings.count, standings.localSlot);
 
     // リザルトに出す名前（自分は YOU、bot は BOT 1 など）

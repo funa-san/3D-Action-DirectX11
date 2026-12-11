@@ -41,8 +41,8 @@ public:
     bool IsFinished() const { return m_isFinished; }             ///< 完走したか
     void SetFinished(bool finished) { m_isFinished = finished; } ///< 完走を設定する
 
-    bool IsRankLocked() const { return m_isRankLocked; }         ///< 順位を固定したか
-    void SetRankLocked(bool locked) { m_isRankLocked = locked; } ///< 順位の固定を設定する
+    uint32_t GetFinishTimeMs() const { return m_finishTimeMs; }   ///< ゴールした時刻（物理の時計）
+    void SetFinishTimeMs(uint32_t timeMs) { m_finishTimeMs = timeMs; } ///< ゴールした時刻を設定する
 
 private:
     int m_currentLap = 0;             ///< 表示用の周回数
@@ -56,6 +56,6 @@ private:
     int m_currentPointIndex = 0;      ///< 今いるポイント
     int m_currentRank = 1;            ///< 今の順位
     bool m_isFinished = false;        ///< 完走したか
-    bool m_isRankLocked = false;      ///< 順位を固定したか
+    uint32_t m_finishTimeMs = 0;      ///< ゴールした時刻（物理の時計。順位の並びに使う）
     bool m_isInitializedProg = false; ///< スタート位置の補正を済ませたか
 };

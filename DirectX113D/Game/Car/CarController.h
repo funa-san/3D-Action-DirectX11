@@ -166,6 +166,7 @@ public:
     float GetRaceProgress() const override { return m_raceData.GetTotalProgress(); } ///< スタートからの進行度
     uint8_t GetId() const override { return m_clientId; }                            ///< 自分のID
     bool IsFinished() const override { return m_raceData.IsFinished(); }             ///< 完走したか
+    uint32_t GetFinishTimeMs() const override { return m_raceData.GetFinishTimeMs(); } ///< ゴールした時刻
 
     // --- 外部取得用ゲッター ---
     float GetForwardSpeed() const { return m_physics ? m_physics->GetForwardSpeed() : 0.0f; } ///< 車体の向きに沿った速さ（バック中は負）

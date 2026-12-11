@@ -185,13 +185,17 @@ namespace RaceManagerTests
     class FakeVehicle : public IRaceVehicle
     {
     public:
-        FakeVehicle(uint8_t id, float progress) : m_id(id), m_progress(progress) {}
+        FakeVehicle(uint8_t id, float progress, bool isFinished = false, uint32_t finishTimeMs = 0)
+            : m_id(id), m_progress(progress), m_isFinished(isFinished), m_finishTimeMs(finishTimeMs) {}
         float GetRaceProgress() const override { return m_progress; }
         uint8_t GetId() const override { return m_id; }
-        bool IsFinished() const override { return false; }
+        bool IsFinished() const override { return m_isFinished; }
+        uint32_t GetFinishTimeMs() const override { return m_finishTimeMs; }
     private:
         uint8_t m_id;
         float m_progress;
+        bool m_isFinished;
+        uint32_t m_finishTimeMs;
     };
 
     TEST_CLASS(RankAndCourseTests)
@@ -217,6 +221,30 @@ namespace RaceManagerTests
             const std::array<const IRaceVehicle*, 1> larger = { &sameLarger };
             Assert::AreEqual(2, RaceManager::CalculateRank(me, smaller), L"同じ進行度なら ID の小さい方が前");
             Assert::AreEqual(1, RaceManager::CalculateRank(me, larger));
+        }
+
+        TEST_METHOD(FinishedCarStaysAheadAfterTheGoal)
+        {
+            // ゴールした車は、その後ゆっくり走って進行度で抜かれても前のまま
+            const FakeVehicle me(2, 3.4f);
+            const FakeVehicle finishedSlow(3, 3.05f, true, 1000);
+            const std::array<const IRaceVehicle*, 1> others = { &finishedSlow };
+            Assert::AreEqual(2, RaceManager::CalculateRank(me, others), L"ゴールしていない車は、ゴールした車より後ろ");
+
+            // ゴールした車どうしは、ゴールした時刻の早い方が前（進行度は見ない）
+            const FakeVehicle meFinished(2, 3.01f, true, 1200);
+            const FakeVehicle laterButFurther(4, 3.9f, true, 1500);
+            const std::array<const IRaceVehicle*, 2> finishedOthers = { &finishedSlow, &laterButFurther };
+            Assert::AreEqual(2, RaceManager::CalculateRank(meFinished, finishedOthers), L"1000ms の人の次、1500ms の人の前");
+        }
+
+        TEST_METHOD(FinishOrderSurvivesClockWrap)
+        {
+            // 時計が32bitで一周する直前と直後にゴールしても、先にゴールした方が前
+            const FakeVehicle me(2, 3.0f, true, 5);
+            const FakeVehicle beforeWrap(3, 3.0f, true, 0xFFFFFFF0u);
+            const std::array<const IRaceVehicle*, 1> others = { &beforeWrap };
+            Assert::AreEqual(2, RaceManager::CalculateRank(me, others));
         }
 
         TEST_METHOD(AutoDriveAimsAheadOnTheCourse)

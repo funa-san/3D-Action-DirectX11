@@ -127,6 +127,7 @@ void RaceManager::DetectLocalFinish(bool isCrossingForward, float oldProg, float
     }
 
     raceData.SetFinished(true);
+    raceData.SetFinishTimeMs(crossMs);
     m_localFinishTimeMs = static_cast<uint32_t>(std::max(0, static_cast<int32_t>(crossMs - m_raceStartMs)));
     m_hasGoalEvent = true;
 }
@@ -149,14 +150,6 @@ void RaceManager::CalculateRankings(std::span<const IRaceVehicle* const> others)
 {
     RaceData& raceData = m_car->GetRaceData();
 
-    // ゴールしたら順位を固定する
-    if (raceData.IsRankLocked()) return;
-    if (raceData.IsFinished())
-    {
-        raceData.SetRankLocked(true);
-        return;
-    }
-
     raceData.SetCurrentRank(CalculateRank(*m_car, others));
 }
 
@@ -164,14 +157,13 @@ int RaceManager::CalculateRank(const IRaceVehicle& self, std::span<const IRaceVe
 {
     // 各車が自分で計算した進行度で比べる
     // 他車の位置から毎フレーム推測するより軽く、端末ごとの食い違いも起きにくい
-    const float myProgress = self.GetRaceProgress();
-    const uint8_t myId = self.GetId();
+    // ゴールした車は進行度ではなくゴールした順で比べる（左の順位表と同じ RaceOrder::IsAhead）
+    const RaceOrderKey me = RaceOrder::MakeKey(self);
     int rank = 1;
 
     for (const IRaceVehicle* other : others)
     {
-        const float otherProgress = other->GetRaceProgress();
-        if (otherProgress > myProgress || (otherProgress == myProgress && other->GetId() < myId))
+        if (RaceOrder::IsAhead(RaceOrder::MakeKey(*other), me))
         {
             ++rank;
         }

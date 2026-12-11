@@ -68,6 +68,12 @@ void RemoteCarDrive::ApplyState(const RemoteCarState& state, uint32_t nowLocalMs
     // 前輪の角度は、自車と同じ換算で操作から作る
     m_steerAngle = CarWheelAnimator::ToSteerDeg(received.input.turn);
     m_isHandbrake = received.input.handbrake;
+    // ゴールした知らせが初めて届いたら、送り手がゴールした時刻を、このPCの時計で覚える
+    // （届いた時刻ではなく、遅れの分だけ戻した「その状態が作られた時刻」。回線の遅い人が後ろに並ばないように）
+    if (state.isFinished && !m_isFinished)
+    {
+        m_finishTimeMs = nowLocalMs - state.ageMs;
+    }
     m_isFinished = state.isFinished;
     m_secondsSinceReceive = 0.0f;
 

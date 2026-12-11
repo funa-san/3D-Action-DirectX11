@@ -8,6 +8,7 @@
  */
 #pragma once
 #include "Domain/Car/RemoteCarState.h"
+#include "Game/Race/IRaceVehicle.h"
 #include "RaceRules.h"
 
 #include <algorithm>
@@ -39,8 +40,7 @@ struct PlayerName
 struct StandingsEntry
 {
     StandingRow row;       ///< 順位表に出す中身
-    float progress = 0.0f; ///< 進行度（周回 + 周の中の割合）
-    uint8_t clientId = 0;  ///< 進行度が同じ時に並びを決める
+    RaceOrderKey order;    ///< 並びを決める値（進行度・ゴールしたか・ゴールした時刻・ID）
 };
 
 /// @brief 順位表に渡すもの一式
@@ -54,7 +54,7 @@ struct StandingsView
 namespace RaceStandings
 {
     /**
-     * @brief 進んでいる順に並べて rows に入れる（進行度が同じなら ID の小さい方が前。RaceManager::CalculateRank と同じ決め方）
+     * @brief 前の順位から並べて rows に入れる（ゴールした車はゴールした順で前。決め方は RaceManager::CalculateRank と同じ RaceOrder::IsAhead）
      * @param entries 並べる人（並べ替える）
      * @param rows 入れる先（定員より多い人は入れない）
      * @return 入れた行の数
@@ -63,8 +63,7 @@ namespace RaceStandings
     {
         std::sort(entries.begin(), entries.end(), [](const StandingsEntry& a, const StandingsEntry& b)
             {
-                if (a.progress != b.progress) return a.progress > b.progress;
-                return a.clientId < b.clientId;
+                return RaceOrder::IsAhead(a.order, b.order);
             });
 
         const int count = static_cast<int>((std::min)(entries.size(), rows.size()));
@@ -76,10 +75,10 @@ namespace RaceStandings
      * @brief 自分と他車を集めて並べる（オンラインでなければ自分だけ）
      * @param net 通信の窓口（何Pか・回線の様子）
      * @param remoteCars 他車（進行度・途絶えているか）
-     * @param localProgress 自車の進行度
+     * @param localCar 自車（進行度・ゴールしたか・ゴールした時刻）
      * @return 順位表に渡すもの
      */
-    StandingsView Collect(const IRaceNetwork& net, const RemoteCarManager& remoteCars, float localProgress);
+    StandingsView Collect(const IRaceNetwork& net, const RemoteCarManager& remoteCars, const IRaceVehicle& localCar);
 
     /**
      * @brief リザルトに出す名前を、部屋にいる人から集める（bot かどうかを調べる）

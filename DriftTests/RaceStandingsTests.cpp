@@ -1,6 +1,6 @@
 /**
  * @file RaceStandingsTests.cpp
- * @brief 順位表の並べ方（RaceStandings::SortInto）のテスト：進行度の順・同じ時は ID の順・定員より多い人
+ * @brief 順位表の並べ方（RaceStandings::SortInto）のテスト：進行度の順・同じ時は ID の順・定員より多い人・ゴールした車の並び
  */
 #include <CppUnitTest.h>
 
@@ -19,8 +19,17 @@ namespace RaceStandingsTests
         StandingsEntry entry;
         entry.row.slot = slot;
         entry.row.isMe = isMe;
-        entry.progress = progress;
-        entry.clientId = clientId;
+        entry.order.progress = progress;
+        entry.order.id = clientId;
+        return entry;
+    }
+
+    /// @brief ゴールした1人（finishTimeMs にゴールした）
+    StandingsEntry MakeFinished(int slot, float progress, uint8_t clientId, uint32_t finishTimeMs)
+    {
+        StandingsEntry entry = MakeEntry(slot, progress, clientId);
+        entry.order.isFinished = true;
+        entry.order.finishTimeMs = finishTimeMs;
         return entry;
     }
 
@@ -85,6 +94,25 @@ namespace RaceStandingsTests
 
             Assert::AreEqual(1, RaceStandings::SortInto(entries, rows), L"1人なら1行（順位表は2人以上の時だけ出る）");
             Assert::IsTrue(rows[0].isMe);
+        }
+
+        TEST_METHOD(FinishedCarsKeepTheirFinishOrder)
+        {
+            // ゴールした後も車は走り続けるので、進行度は「後からゴールした人」や「まだ走っている人」の方が大きいことがある
+            std::vector<StandingsEntry> entries = {
+                MakeEntry(0, 3.6f, 1, true),        // まだゴールしていない（進行度は一番大きい）
+                MakeFinished(1, 3.1f, 2, 2000),     // 2番目にゴール
+                MakeFinished(2, 3.02f, 3, 1000),    // 最初にゴール（その後ゆっくり）
+                MakeEntry(3, 2.5f, 4),
+            };
+            std::array<StandingRow, MAX_RACE_PLAYERS> rows{};
+
+            RaceStandings::SortInto(entries, rows);
+
+            Assert::AreEqual(2, rows[0].slot, L"最初にゴールした人が1位");
+            Assert::AreEqual(1, rows[1].slot, L"次にゴールした人が2位");
+            Assert::AreEqual(0, rows[2].slot, L"ゴールしていない人は、進行度が大きくても後ろ");
+            Assert::AreEqual(3, rows[3].slot);
         }
     };
 }

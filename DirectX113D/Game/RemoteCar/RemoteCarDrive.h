@@ -99,6 +99,7 @@ public:
     float GetRaceProgress() const override { return m_renderProgress; } ///< 表示中の進行度（先読み済み）
     uint8_t GetId() const override { return m_clientId; }               ///< 持ち主のID
     bool IsFinished() const override { return m_isFinished; }           ///< 完走したか
+    uint32_t GetFinishTimeMs() const override { return m_finishTimeMs; } ///< ゴールした時刻（このPCの時計で、送り手がゴールしたと推定した時刻）
 
 private:
     static constexpr float BLEND_SEC = 0.1f;        ///< 新しい状態へ寄せきるまでの時間
@@ -135,6 +136,7 @@ private:
     float m_steerAngle = 0.0f;        ///< 前輪の目標の角度（度）
     bool m_isHandbrake = false;       ///< サイドブレーキ中か
     bool m_isFinished = false;        ///< 完走したか
+    uint32_t m_finishTimeMs = 0;      ///< ゴールした時刻（このPCの時計）
     bool m_hasReceivedPacket = false; ///< 1回でも届いたか
     float m_secondsSinceReceive = 0.0f;
 
