@@ -51,6 +51,12 @@ private:
     // 演出用の変数
     bool m_isTransitioning = false;  // 演出中かどうか
     float m_transitionUiSpeed = 0.0f; // UIが左へ飛んでいくスピード（px/秒）
+    float m_transitionTime = 0.0f;    ///< 決定してからの時間（秒）
+
+    // 車の演出（登場でドリフトしながら滑り込む → 回転台で回る → 決定で空転して速く回る）
+    float m_carIntroTime = 0.0f;      ///< 登場の演出の時間（秒）。決定が登場の途中なら速く進める
+    bool m_carIntroDone = false;      ///< 登場が終わって、回転台が回り始めたか
+    bool m_carDonutStarted = false;   ///< 決定の後、回転台を速く回し始めたか
 
     const std::string m_titleConfigPath = "Asset/Config/title_config.json"; // 保存先
 
@@ -60,6 +66,9 @@ private:
     // 設定の保存と読み込み関数
     void SaveConfig();
     void LoadConfig();
+
+    /// @brief 展示の車の動き（登場・待機・決定）を計算して、回転台に重ねる
+    void UpdateCarShow(float dt);
 
 public:
     void Init(ID3D11Device* device) override;

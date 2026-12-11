@@ -12,10 +12,74 @@
 #include "Engine/Utility/JsonRead.h"
 
 #include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <iomanip>
 #include <nlohmann/json.hpp>
 using json = nlohmann::json;
+
+namespace
+{
+    // 長さの目安：車は前後のタイヤの間が約 230、全長が約 300（transform.json の大きさで）
+
+    // --- 登場（後ろからドリフトしながら滑り込み、まっすぐに戻って止まる） ---
+    constexpr float INTRO_SEC = 1.5f;              ///< 滑り込んで止まるまでの時間
+    constexpr float INTRO_DISTANCE = 1400.0f;      ///< 走り出す位置（置き場所から、車の後ろへ）。画面の外から来る
+    constexpr float INTRO_DRIFT_DEG = 38.0f;       ///< 走り出す時の車体の横向きの角度（ドリフトの角度）
+    constexpr float INTRO_ROLL_DEG = 3.0f;         ///< ドリフト中に車体が外へ傾く角度
+    constexpr float INTRO_MAX_STEER_DEG = 30.0f;   ///< カウンターを当てる前輪の角度の上限
+    constexpr float BRAKE_DIVE_DEG = 2.2f;         ///< 止まる時に前が沈む角度
+    constexpr float BRAKE_DIVE_FROM = 0.55f;       ///< 登場のどこから前が沈み始めるか（0〜1）
+    constexpr float SETTLE_DAMP = 5.0f;            ///< 止まった後の揺れが収まる速さ（1/秒）
+    constexpr float SETTLE_FREQ = 13.0f;           ///< その揺れの速さ（ラジアン/秒）
+    constexpr float SKIP_INTRO_SPEED = 4.0f;       ///< 登場の途中で決定したら、残りを何倍速で進めるか
+
+    // --- 待機（回転台でゆっくり回り始める。細かい揺れは付けない：回りながらだとガタついて見える） ---
+    constexpr float IDLE_SPIN_RESPONSE = 1.0f;     ///< 回転台が普段の速さになるまでの速さ（1/秒）
+
+    // --- 決定（お尻を沈めてタイヤを空転 → 前輪を切って、回転台が速く回る） ---
+    constexpr float REV_SEC = 0.3f;                ///< 空転してから回り出すまで
+    constexpr float SQUAT_DEG = 2.5f;              ///< 空転の間、後ろが沈んで前が上がる角度
+    constexpr float SQUAT_IN_SEC = 0.08f;          ///< その角度になるまでの時間
+    constexpr float SQUAT_OUT_DAMP = 8.0f;         ///< 回り出した後、その角度が戻る速さ（1/秒）
+    constexpr float BURNOUT_WHEEL_SPEED = 12.0f;   ///< 空転するタイヤの速さ（1/60秒あたりの移動量に換算した値）。速すぎるとホイールがコマ送りのように見える
+    constexpr float DONUT_STEER_DEG = 32.0f;       ///< 回る時の前輪の角度
+    constexpr float DONUT_SPIN = 300.0f;           ///< 回転台を回す速さ（度/秒）。速すぎると1コマごとの角度が大きく、カクついて見える
+    constexpr float DONUT_RESPONSE = 4.0f;         ///< その速さまで上がる速さ（1/秒）
+
+    float Clamp01(float t) { return std::clamp(t, 0.0f, 1.0f); }
+
+    /// @brief 速く動き出して、ゆっくり止まる（t=0 で 0、t=1 で 1）
+    float EaseOutCubic(float t)
+    {
+        const float u = 1.0f - t;
+        return 1.0f - u * u * u;
+    }
+
+    /// @brief 少し行き過ぎてから戻る（t=0 で 0、t=1 で 1。途中で 1 を少し超える）
+    float EaseOutBack(float t)
+    {
+        constexpr float c1 = 1.70158f;
+        constexpr float c3 = c1 + 1.0f;
+        const float u = t - 1.0f;
+        return 1.0f + c3 * u * u * u + c1 * u * u;
+    }
+
+    /// @brief a から b の間で、なめらかに 0 から 1 になる
+    float SmoothStep(float a, float b, float x)
+    {
+        const float t = Clamp01((x - a) / (b - a));
+        return t * t * (3.0f - 2.0f * t);
+    }
+
+    /// @brief 車の向き（度）から、車の前の向き（XZ）を返す。車のモデルは yaw の向き (sin, cos) に後ろを向けている
+    void CarForward(float yawDeg, float& outX, float& outZ)
+    {
+        const float rad = DirectX::XMConvertToRadians(yawDeg);
+        outX = -std::sin(rad);
+        outZ = -std::cos(rad);
+    }
+}
 
 void TitleScene::Init(ID3D11Device* device)
 {
@@ -37,6 +101,12 @@ void TitleScene::Init(ID3D11Device* device)
     auto titleCar = CarFactory::CreateShowroomCar(device, m_allOffset, m_objectTransforms);
     m_titleCar = titleCar.get();
     m_gameObjects.push_back(std::move(titleCar));
+
+    // 登場の間は回転台を止めておく（止まってから回り始める）
+    if (auto* turntable = m_titleCar->GetComponent<TurntableComponent>())
+    {
+        turntable->SetSpinSpeed(0.0f);
+    }
 
     m_camera = std::make_unique<Camera>(1280.0f, 720.0f);
 
@@ -113,14 +183,8 @@ void TitleScene::Update(float dt)
         m_logoPos.x -= m_transitionUiSpeed * dt;   // 左へ動かす
         m_buttonPos.x -= m_transitionUiSpeed * dt; // 左へ動かす
 
-        // 車を回転させる
-        auto showcaseComp = m_titleCar->GetComponent<TurntableComponent>();
-        if (showcaseComp)
-        {
-            float currentSpeed = showcaseComp->GetSpinSpeed() + 1080.0f * dt;
-            if (currentSpeed > 720.0f) currentSpeed = 360.0f;
-            showcaseComp->SetSpinSpeed(currentSpeed);
-        }
+        // 車の動き（空転して回り出す）は UpdateCarShow で、決定してからの時間をもとに決める
+        m_transitionTime += dt;
 
         // UIが画面左端へ完全に消えたらシーン遷移
         if (m_logoPos.x < -1000.0f) // マイナスの彼方へ消えたら遷移
@@ -177,6 +241,9 @@ void TitleScene::Update(float dt)
     m_camera->UpdateForEditor(m_camera->GetEye(), m_camera->GetTarget());
     // スペキュラの計算に視点座標が必要なので毎フレーム渡す
     LightingManager::Instance().SetCameraPos(m_camera->GetEye());
+
+    // 車の演出のずれを回転台に入れてから、車を更新する
+    UpdateCarShow(dt);
     for (auto& obj : m_gameObjects)
     {
         obj->Update(dt);
@@ -252,4 +319,89 @@ void TitleScene::LoadConfig()
     const json& button = JsonRead::Child(j, "button");
     JsonRead::Float2(JsonRead::Child(button, "pos"), m_buttonPos);
     JsonRead::Float2(JsonRead::Child(button, "scale"), m_buttonScale);
+}
+// 展示の車の動き。どれも時間だけで決まる（乱数なし）ので、毎回同じ動きになる
+void TitleScene::UpdateCarShow(float dt)
+{
+    TurntableComponent* turntable = m_titleCar ? m_titleCar->GetComponent<TurntableComponent>() : nullptr;
+    if (!turntable) return;
+
+    // 登場の途中で決定したら、残りを速く進めて、ロビーへ移る前に止まり終える
+    m_carIntroTime += dt * (m_isTransitioning ? SKIP_INTRO_SPEED : 1.0f);
+
+    CarMotionState offset;
+
+    // --- 登場：後ろからドリフトしながら滑り込み、まっすぐに戻って止まる ---
+    const float u = Clamp01(m_carIntroTime / INTRO_SEC);
+    const float moved = EaseOutCubic(u); // 0（走り出し）→ 1（止まった）
+
+    // 走る向きは、止まった時の車の前（回転台は登場の間止まっているので、置き場所の向き）
+    float travelX = 0.0f, travelZ = 0.0f;
+    CarForward(m_allOffset.rotY, travelX, travelZ);
+    const float behind = INTRO_DISTANCE * (1.0f - moved);
+    offset.pose.posX = -travelX * behind;
+    offset.pose.posZ = -travelZ * behind;
+
+    // タイヤの回転用の速さ（1/60秒あたりの移動量）。位置の変わり方をそのまま使う
+    const float speedPerFrame = INTRO_DISTANCE * 3.0f * (1.0f - u) * (1.0f - u) / INTRO_SEC / 60.0f;
+    offset.velocityX = travelX * speedPerFrame;
+    offset.velocityZ = travelZ * speedPerFrame;
+
+    // 車体は走る向きから横を向いて滑り、止まる手前でまっすぐに戻る（少し行き過ぎてから戻る）
+    const float driftDeg = INTRO_DRIFT_DEG * (1.0f - EaseOutBack(u));
+    offset.pose.rotY = driftDeg;
+    // 前輪は走る向きを向く（車体が横を向いた分だけ逆に切る＝カウンター）
+    offset.steerDeg = std::clamp(-driftDeg, -INTRO_MAX_STEER_DEG, INTRO_MAX_STEER_DEG);
+    offset.pose.rotZ = INTRO_ROLL_DEG * (1.0f - moved);
+
+    // 止まる手前から前が沈み、止まった後は揺れながら戻る（rotX は前が上がる向きが正）
+    if (u < 1.0f)
+    {
+        offset.pose.rotX = -BRAKE_DIVE_DEG * SmoothStep(BRAKE_DIVE_FROM, 1.0f, u);
+    }
+    else
+    {
+        const float s = m_carIntroTime - INTRO_SEC;
+        offset.pose.rotX = -BRAKE_DIVE_DEG * std::exp(-SETTLE_DAMP * s) * std::cos(SETTLE_FREQ * s);
+    }
+
+    // --- 待機：止まったら回転台がゆっくり回り始める ---
+    if (u >= 1.0f && !m_carIntroDone)
+    {
+        m_carIntroDone = true;
+        if (!m_isTransitioning)
+        {
+            turntable->SetTargetSpinSpeed(TurntableComponent::DEFAULT_SPIN_SPEED, IDLE_SPIN_RESPONSE);
+        }
+    }
+
+    // --- 決定：お尻を沈めてタイヤを空転させ、前輪を切って回転台が速く回る ---
+    if (m_isTransitioning)
+    {
+        const float d = m_transitionTime;
+
+        // 後ろが沈んで前が上がる。回り出したら戻す
+        const float squat = (d < REV_SEC)
+            ? SmoothStep(0.0f, SQUAT_IN_SEC, d)
+            : std::exp(-SQUAT_OUT_DAMP * (d - REV_SEC));
+        offset.pose.rotX += SQUAT_DEG * squat;
+
+        // タイヤは前へ空転させる（車は進めない）。向きは今の車の前
+        float frontX = 0.0f, frontZ = 0.0f;
+        CarForward(m_allOffset.rotY + turntable->GetAngleDeg() + offset.pose.rotY, frontX, frontZ);
+        offset.velocityX = frontX * BURNOUT_WHEEL_SPEED;
+        offset.velocityZ = frontZ * BURNOUT_WHEEL_SPEED;
+
+        if (d >= REV_SEC)
+        {
+            offset.steerDeg = DONUT_STEER_DEG;
+            if (!m_carDonutStarted)
+            {
+                m_carDonutStarted = true;
+                turntable->SetTargetSpinSpeed(DONUT_SPIN, DONUT_RESPONSE);
+            }
+        }
+    }
+
+    turntable->SetOffset(offset);
 }
