@@ -51,6 +51,7 @@ private:
     // 演出用の変数
     bool m_isTransitioning = false;  // 演出中かどうか
     float m_transitionUiSpeed = 0.0f; // UIが左へ飛んでいくスピード（px/秒）
+    float m_transitionSlideX = 0.0f;  ///< UIを置き場所から左へずらしている量（px）。置き場所の値は変えない
     float m_transitionTime = 0.0f;    ///< 決定してからの時間（秒）
 
     // 車の演出（登場でドリフトしながら滑り込む → 回転台で回る → 決定で空転して速く回る）

@@ -179,15 +179,16 @@ void TitleScene::Update(float dt)
     if (m_isTransitioning)
     {
         // UIを左へ加速させながら移動する
+        // 置き場所（m_logoPos・m_buttonPos）は設定ファイルに保存する値なので書き換えず、ずらす量だけを持つ
+        // （書き換えると、遷移の途中で保存した時に画面の外の位置が残り、次に起動した時にロゴが出ない）
         m_transitionUiSpeed += 5400.0f * dt; // 加速度（px/秒^2）
-        m_logoPos.x -= m_transitionUiSpeed * dt;   // 左へ動かす
-        m_buttonPos.x -= m_transitionUiSpeed * dt; // 左へ動かす
+        m_transitionSlideX -= m_transitionUiSpeed * dt; // 左へ動かす
 
         // 車の動き（空転して回り出す）は UpdateCarShow で、決定してからの時間をもとに決める
         m_transitionTime += dt;
 
         // UIが画面左端へ完全に消えたらシーン遷移
-        if (m_logoPos.x < -1000.0f) // マイナスの彼方へ消えたら遷移
+        if (m_logoPos.x + m_transitionSlideX < -1000.0f) // マイナスの彼方へ消えたら遷移
         {
             // 引き継ぎ用のデータ箱（構造体）を作り、全部詰める
             TitleToLobbyData data;
@@ -229,12 +230,12 @@ void TitleScene::Update(float dt)
     // 現在のUI変数をスプライトに適用する
     if (m_titleLogo)
     {
-        m_titleLogo->SetPos(m_logoPos.x, m_logoPos.y);
+        m_titleLogo->SetPos(m_logoPos.x + m_transitionSlideX, m_logoPos.y);
         m_titleLogo->SetScale(m_logoScale.x, m_logoScale.y);
     }
     if (m_pressButton)
     {
-        m_pressButton->SetPos(m_buttonPos.x, m_buttonPos.y);
+        m_pressButton->SetPos(m_buttonPos.x + m_transitionSlideX, m_buttonPos.y);
         m_pressButton->SetScale(m_buttonScale.x, m_buttonScale.y);
     }
 
