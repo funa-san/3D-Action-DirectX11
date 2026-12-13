@@ -125,6 +125,12 @@ bool Application::GameLoop()
         m_window.ToggleFullscreen();
     }
 
+    // F5 で BGM のオンオフ（どの画面でも。シーンが変わっても続く。効果音の聞き比べや録画のため）
+    if (Input::Instance().GetKeyTrigger(VK_F5))
+    {
+        Sound::Instance().SetBgmEnabled(!Sound::Instance().IsBgmEnabled());
+    }
+
     // ウィンドウサイズの変化に追従する（全画面切り替え・手動リサイズの両方）
     UpdateBackBufferSize();
 

@@ -22,6 +22,7 @@ class CarController;
 class Camera;
 class MultiplayerManager;
 class RemoteCarManager;
+class RemoteCarSounds;
 class GameSceneUI;
 class LocalBotManager;
 
@@ -37,6 +38,7 @@ private:
     std::string m_savePath;
     MultiplayerManager* m_multiplayerManager = nullptr;
     RemoteCarManager* m_remoteCars = nullptr; ///< 他車（持ち主はシーン）
+    RemoteCarSounds* m_remoteCarSounds = nullptr; ///< 他車の音（持ち主はシーン）
     LocalBotManager* m_localBots = nullptr;   ///< ゲームの中の bot（持ち主は Application）
     TimeManager& m_time;                      ///< フレームレートの上限を変える時計（持ち主は Application）
 

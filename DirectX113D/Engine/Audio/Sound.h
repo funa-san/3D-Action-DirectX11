@@ -8,6 +8,7 @@
 #pragma once
 #include <xaudio2.h>
 #include <wrl/client.h>
+#include <unordered_map>
 #include <vector>
 #include "Engine/Audio/SoundData.h"
 #include "Engine/Audio/ISoundPlayer.h"
@@ -30,6 +31,21 @@ private:
     WAVEFORMATEXTENSIBLE m_wfx[LABEL_COUNT] = {};          ///< WAVフォーマット情報
     XAUDIO2_BUFFER m_buffer[LABEL_COUNT] = {};             ///< オーディオバッファ
     std::vector<BYTE> m_DataBuffer[LABEL_COUNT];           ///< 読み込んだ音声データ（空なら読み込めていない）
+
+    /// @brief 音源1つ（音のデータはラベルのものを共有し、ボイスだけを別に持つ）
+    struct Emitter
+    {
+        IXAudio2SourceVoice* voice = nullptr;
+        UINT32 sourceChannels = 1; ///< 音のデータのチャンネル数（左右の振り分けに使う）
+    };
+    std::unordered_map<SoundEmitterId, Emitter> m_emitters; ///< 今ある音源
+    SoundEmitterId m_nextEmitterId = 1;                     ///< 次に渡す番号（0 は「無い」なので使わない）
+    UINT32 m_outputChannels = 2;                            ///< 出力のチャンネル数（マスターボイスの入力）
+    bool m_isBgmEnabled = true;                             ///< BGM を鳴らすか（切った間は、BGM を音量 0 で鳴らし続ける）
+    float m_volume[LABEL_COUNT] = {};                       ///< 頼まれた音量（BGM を切っている間も覚えておき、戻した時に使う）
+
+    /// @brief BGM を切っていれば 0、そうでなければ頼まれた音量
+    float EffectiveVolume(int index) const;
 
     /**
      * @brief WAVファイルを1つ読み込み、再生用のバッファを用意する
@@ -111,4 +127,17 @@ public:
 
     /// @brief 音量を変更する（鳴らしていない音には何もしない）
     void SetVolume(SOUND_LABEL label, float volume) override;
+
+    /// @brief BGM を鳴らすか（切ると BGM を音量 0 にする。止めないので、戻すと続きから聞こえる）
+    void SetBgmEnabled(bool isEnabled) override;
+    bool IsBgmEnabled() const override { return m_isBgmEnabled; }
+
+    /// @brief 音源を作り、音量 0 で鳴らし始める（鳴らせなければ 0）
+    SoundEmitterId CreateEmitter(SOUND_LABEL label) override;
+
+    /// @brief 音源の大きさと左右を変える（左右は出力の前の左と右だけに振る）
+    void SetEmitter(SoundEmitterId id, float volume, float pan) override;
+
+    /// @brief 音源を止めて消す
+    void DestroyEmitter(SoundEmitterId id) override;
 };

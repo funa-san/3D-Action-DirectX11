@@ -32,6 +32,7 @@
     <ClCompile Include="Domain\Car\CarPhysics.cpp" />
     <ClCompile Include="Network\Sync\CarSendScheduler.cpp" />
     <ClCompile Include="Game\Car\CarSoundComponent.cpp" />
+    <ClCompile Include="Game\Car\CarSoundMix.cpp" />
     <ClCompile Include="Game\Car\CarWheelAnimator.cpp" />
     <ClCompile Include="Network\Session\ClockSync.cpp" />
     <ClCompile Include="Tools\DebugUIManager.cpp" />
@@ -100,6 +101,7 @@
     <ClCompile Include="Game\RemoteCar\RemoteCarCollision.cpp" />
     <ClCompile Include="Game\RemoteCar\RemoteCarDrive.cpp" />
     <ClCompile Include="Game\RemoteCar\RemoteCarManager.cpp" />
+    <ClCompile Include="Game\RemoteCar\RemoteCarSounds.cpp" />
     <ClCompile Include="Game\Replay\ReplayCarDrive.cpp" />
     <ClCompile Include="Game\Replay\ReplayCarStreams.cpp" />
     <ClCompile Include="Game\Replay\ReplayClock.cpp" />
@@ -180,6 +182,7 @@
     <ClInclude Include="Game\Debug\ReplayDebugOverlay.h" />
     <ClInclude Include="Network\Sync\CarSendScheduler.h" />
     <ClInclude Include="Game\Car\CarSoundComponent.h" />
+    <ClInclude Include="Game\Car\CarSoundMix.h" />
     <ClInclude Include="Game\Car\CarWheelAnimator.h" />
     <ClInclude Include="Network\Session\ClockSync.h" />
     <ClInclude Include="Tools\DebugUIManager.h" />
@@ -266,6 +269,7 @@
     <ClInclude Include="Game\RemoteCar\RemoteCarCollision.h" />
     <ClInclude Include="Game\RemoteCar\RemoteCarDrive.h" />
     <ClInclude Include="Game\RemoteCar\RemoteCarManager.h" />
+    <ClInclude Include="Game\RemoteCar\RemoteCarSounds.h" />
     <ClInclude Include="Domain\Car\RemoteCarState.h" />
     <ClInclude Include="Game\Replay\ReplayCarDrive.h" />
     <ClInclude Include="Game\Replay\ReplayCarStreams.h" />

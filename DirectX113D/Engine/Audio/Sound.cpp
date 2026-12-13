@@ -64,6 +64,11 @@ HRESULT Sound::Init()
         return hr;
     }
 
+    // 音源の左右の振り分けに使う、出力のチャンネル数
+    XAUDIO2_VOICE_DETAILS details = {};
+    m_pMasteringVoice->GetVoiceDetails(&details);
+    m_outputChannels = details.InputChannels;
+
     // 1つ読めなくても、他の音は鳴らせるようにする（ボイスは鳴らす時に作る）
     for (int i = 0; i < LABEL_COUNT; ++i)
     {
@@ -148,6 +153,13 @@ void Sound::Uninit(void)
         DestroySourceVoice(i);
     }
 
+    for (auto& [id, emitter] : m_emitters)
+    {
+        emitter.voice->Stop(0);
+        emitter.voice->DestroyVoice();
+    }
+    m_emitters.clear();
+
     if (m_pMasteringVoice)
     {
         m_pMasteringVoice->DestroyVoice();
@@ -184,6 +196,9 @@ void Sound::Play(SOUND_LABEL label)
         return;
     }
 
+    // 鳴らし直したら音量は 1 に戻る（BGM を切っていれば 0 で鳴らす）
+    m_volume[index] = 1.0f;
+    pSV->SetVolume(EffectiveVolume(index));
     pSV->Start(0);
 }
 
@@ -228,8 +243,102 @@ void Sound::SetVolume(SOUND_LABEL label, float volume)
 {
     if (IXAudio2SourceVoice* pSV = FindVoice(label))
     {
-        pSV->SetVolume(volume);
+        const int index = static_cast<int>(label);
+        m_volume[index] = volume;
+        pSV->SetVolume(EffectiveVolume(index));
     }
+}
+
+void Sound::SetBgmEnabled(bool isEnabled)
+{
+    m_isBgmEnabled = isEnabled;
+
+    // 鳴っている BGM の音量を、すぐに切り替える
+    for (int i = 0; i < LABEL_COUNT; ++i)
+    {
+        if (!g_SoundParamList[i].isBgm || m_pSourceVoice[i] == nullptr) continue;
+        m_pSourceVoice[i]->SetVolume(EffectiveVolume(i));
+    }
+}
+
+float Sound::EffectiveVolume(int index) const
+{
+    if (g_SoundParamList[index].isBgm && !m_isBgmEnabled) return 0.0f;
+    return m_volume[index];
+}
+
+//=============================================================================
+// 音源（同じ音を何か所でも鳴らす）
+//=============================================================================
+SoundEmitterId Sound::CreateEmitter(SOUND_LABEL label)
+{
+    const int index = static_cast<int>(label);
+    if (!CanPlay(index)) return 0;
+
+    IXAudio2SourceVoice* voice = nullptr;
+    if (FAILED(m_pXAudio2->CreateSourceVoice(&voice, &m_wfx[index].Format)))
+    {
+        return 0;
+    }
+
+    // 音のデータはラベルのものをそのまま使う（読み込み直さない。消えるのは Uninit の後）
+    if (FAILED(voice->SubmitSourceBuffer(&m_buffer[index])))
+    {
+        voice->DestroyVoice();
+        return 0;
+    }
+
+    // 聞こえない大きさで鳴らし始める（大きさは、毎フレーム SetEmitter で決める）
+    voice->SetVolume(0.0f);
+    voice->Start(0);
+
+    const SoundEmitterId id = m_nextEmitterId++;
+    if (m_nextEmitterId == 0) m_nextEmitterId = 1; // 一周しても 0 は使わない
+    m_emitters[id] = Emitter{ voice, (std::max)(1u, static_cast<UINT32>(m_wfx[index].Format.nChannels)) };
+    return id;
+}
+
+void Sound::SetEmitter(SoundEmitterId id, float volume, float pan)
+{
+    const auto it = m_emitters.find(id);
+    if (it == m_emitters.end()) return;
+    const Emitter& emitter = it->second;
+
+    emitter.voice->SetVolume((std::max)(0.0f, volume));
+
+    // 出力が1チャンネルなら、左右は無い
+    if (m_outputChannels < 2) return;
+
+    // 真ん中で左右とも 1（自車の音と同じ大きさ）。片方へ振るほど、反対の耳を小さくする
+    const float clamped = (std::clamp)(pan, -1.0f, 1.0f);
+    const float left = (std::min)(1.0f, 1.0f - clamped);
+    const float right = (std::min)(1.0f, 1.0f + clamped);
+
+    // 行列は [出力のチャンネル × 音のチャンネル]。前の左(0)と右(1)だけに振り、他（センターなど）には出さない
+    // 要素の位置は「音のチャンネル数 × 出力の番号 ＋ 音の番号」（XAudio2 の決まり）
+    const UINT32 src = emitter.sourceChannels;
+    std::vector<float> matrix(static_cast<size_t>(src) * m_outputChannels, 0.0f);
+    if (src == 1)
+    {
+        matrix[0] = left;  // 音 → 左
+        matrix[1] = right; // 音 → 右
+    }
+    else
+    {
+        matrix[0] = left;        // 音の左 → 左
+        matrix[src + 1] = right; // 音の右 → 右
+    }
+    emitter.voice->SetOutputMatrix(nullptr, src, m_outputChannels, matrix.data());
+}
+
+void Sound::DestroyEmitter(SoundEmitterId id)
+{
+    const auto it = m_emitters.find(id);
+    if (it == m_emitters.end()) return;
+
+    it->second.voice->Stop(0);
+    it->second.voice->DestroyVoice();
+    m_emitters.erase(it);
 }
 
 //=============================================================================

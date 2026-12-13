@@ -50,6 +50,10 @@ void GameScene::Init(ID3D11Device* device)
 {
     m_pDevice = device;
 
+    // 他車の音（開発用の画面からも切り替えるので、画面を作る InitUI より前に作る）
+    m_remoteCarSounds = std::make_unique<RemoteCarSounds>(SoundPlayer());
+    m_wasBgmEnabled = SoundPlayer().IsBgmEnabled();
+
     // 役割ごとに初期化する
     InitStage();
     InitPlayer();
@@ -128,6 +132,7 @@ void GameScene::Update(float dt)
     UpdateVisuals(dt, frameNowMs);
     UpdateCameraAndUI(dt);
     UpdateCarEffects(dt);
+    UpdateRemoteCarSounds(dt);
     ParticleSystem::Instance().Update(dt);
 }
 
@@ -205,6 +210,7 @@ void GameScene::InitUI()
     debugTargets.savePath = m_savePath;
     debugTargets.networkDevTools = NetworkDevTools();
     debugTargets.remoteCars = &m_remoteCars;
+    debugTargets.remoteCarSounds = m_remoteCarSounds.get();
     debugTargets.gameUI = m_gameUI.get();
     debugTargets.localBots = &LocalBots();
     m_debugOverlay = RaceDebugOverlay::Create(debugTargets);
@@ -298,6 +304,26 @@ namespace
 
         ImGui::Begin("##ReplayHint", nullptr, flags);
         ImGui::TextUnformatted("[R] / [Y] でリプレイを見る");
+        ImGui::End();
+    }
+
+    /// @brief 今の音の設定（他車の音の同期あり／なし・BGM）を、画面の右上に出す
+    void DrawSoundNotice(RemoteCarSounds::SyncMode mode, bool isBgmEnabled)
+    {
+        const ImGuiIO& io = ImGui::GetIO();
+        ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - 16.0f, 16.0f), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
+        ImGui::SetNextWindowBgAlpha(0.6f);
+
+        const ImGuiWindowFlags flags =
+            ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+            ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+            ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav;
+
+        ImGui::Begin("##SoundNotice", nullptr, flags);
+        const bool isSynced = (mode == RemoteCarSounds::SyncMode::Synced);
+        ImGui::TextColored(isSynced ? ImVec4(0.4f, 1.0f, 0.4f, 1.0f) : ImVec4(1.0f, 0.6f, 0.2f, 1.0f),
+            "他車の音: %s [F4]", RemoteCarSounds::ToName(mode));
+        ImGui::Text("BGM: %s [F5]", isBgmEnabled ? "オン" : "オフ");
         ImGui::End();
     }
 
@@ -547,6 +573,20 @@ void GameScene::UpdateCameraAndUI(float dt)
     // F3 で先読みの見比べ（見比べ中は 1〜4 で方式を切り替える）。見せるモードと一緒に使う想定
     m_compareDemo.HandleInput(InputDevice(), m_remoteCars);
 
+    // F4 で他車の音の同期あり／なし（見せるモードのまま録画で聞き比べられるように、キーでも切り替える）
+    if (m_remoteCarSounds && InputDevice().GetKeyTrigger(VK_F4))
+    {
+        const bool isSynced = (m_remoteCarSounds->GetSyncMode() == RemoteCarSounds::SyncMode::Synced);
+        m_remoteCarSounds->SetSyncMode(isSynced ? RemoteCarSounds::SyncMode::Raw : RemoteCarSounds::SyncMode::Synced);
+        m_soundNoticeSec = SOUND_NOTICE_SEC;
+    }
+
+    // BGM は F5（Application がどの画面でも切り替える）。変わったら、ここでも設定を画面に出す
+    const bool isBgmEnabled = SoundPlayer().IsBgmEnabled();
+    if (isBgmEnabled != m_wasBgmEnabled) m_soundNoticeSec = SOUND_NOTICE_SEC;
+    m_wasBgmEnabled = isBgmEnabled;
+    m_soundNoticeSec = (std::max)(0.0f, m_soundNoticeSec - dt);
+
     // 開発用の窓は、DrawUI ではなくここ（Update の中）で出す。
     // Application は Update の直後に右のパネルの幅を聞いて画面の割り付けを決めるので、それより前に窓を出しておく必要がある
     // （DrawUI で出すと、幅が1フレーム遅れて伝わり、シーンを切り替えた瞬間にゲーム画面が一瞬広がる）
@@ -580,6 +620,15 @@ void GameScene::UpdateCarEffects(float dt)
 
     m_carEffects.Update(dt, m_carController, m_otherCarEffects,
         MakeCarPartsTransforms(m_objectTransforms), m_stageManager);
+}
+
+void GameScene::UpdateRemoteCarSounds(float dt)
+{
+    if (!m_remoteCarSounds || !m_carController) return;
+
+    // 聞くのは自車（カメラは自車のすぐ後ろなので、自車の位置と向きで聞こえ方を決める）
+    const TransformData pose = m_carController->GetRenderPose();
+    m_remoteCarSounds->Update(m_remoteCars.GetCars(), { pose.posX, pose.posZ, pose.rotY }, dt);
 }
 
 // --------------------------------------------------------
@@ -664,6 +713,12 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
     if (m_raceFlow.CanRequestReplay())
     {
         DrawReplayHint();
+    }
+
+    // 音を切り替えた直後と、同期なしの間は、今の音の設定を出す（録画を見た人に、どちらの音か分かるように）
+    if (m_remoteCarSounds && (m_soundNoticeSec > 0.0f || m_remoteCarSounds->GetSyncMode() == RemoteCarSounds::SyncMode::Raw))
+    {
+        DrawSoundNotice(m_remoteCarSounds->GetSyncMode(), SoundPlayer().IsBgmEnabled());
     }
 
     // 自分の回線が切れた場合の通知

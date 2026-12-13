@@ -15,6 +15,7 @@
 #include "Game/RemoteCar/RemoteCarManager.h"
 #include "Game/RemoteCar/RemoteCarCollision.h"
 #include "Game/RemoteCar/PredictionCompareDemo.h"
+#include "Game/RemoteCar/RemoteCarSounds.h"
 #include "Engine/Utility/TransformData.h"
 #include "Game/Debug/RaceDebugOverlay.h"
 #include "Game/Race/RaceManager.h"
@@ -104,6 +105,10 @@ private:
     // ---- オブジェクト ----
     std::vector<std::unique_ptr<GameObject>> m_gameObjects; ///< 自車と背景（持ち主はこのシーン。Update と Draw を毎フレーム呼ぶ）
     RemoteCarManager m_remoteCars; ///< 他車（届いた状態を反映して描く。通信の層からはゲームの型だけを受け取る）
+    std::unique_ptr<RemoteCarSounds> m_remoteCarSounds; ///< 他車の走行音（届いている操作と描いている位置から、距離と左右で鳴らす）
+    static constexpr float SOUND_NOTICE_SEC = 3.0f;     ///< 音を切り替えた時に、設定を画面に出しておく時間
+    float m_soundNoticeSec = 0.0f;                      ///< 音の設定を画面に出しておく残りの時間
+    bool m_wasBgmEnabled = true;                        ///< 前のフレームの BGM の設定（F5 で変わったのを見つける）
     StageManager m_stageManager;   ///< コース（道路・縁石・中心線。周回の判定にも使う）
 
     DirectX::XMMATRIX m_view;          ///< このフレームのビュー行列
@@ -205,4 +210,10 @@ private:
      * @param dt フレームの経過時間
      */
     void UpdateCarEffects(float dt);
+
+    /**
+     * @brief 他車の走行音を、自車から見た距離と左右に合わせる（描く姿勢が決まった後）
+     * @param dt フレームの経過時間
+     */
+    void UpdateRemoteCarSounds(float dt);
 };

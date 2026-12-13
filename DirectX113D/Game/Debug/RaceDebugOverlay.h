@@ -22,6 +22,7 @@ class CarController;
 class Camera;
 class MultiplayerManager;
 class RemoteCarManager;
+class RemoteCarSounds;
 class GameSceneUI;
 class LocalBotManager;
 
@@ -36,6 +37,7 @@ struct RaceDebugTargets
     std::string savePath;                                            ///< 部品の位置の保存先
     MultiplayerManager* networkDevTools = nullptr;                   ///< 通信の中身（通信モニターが見せる）
     RemoteCarManager* remoteCars = nullptr;                          ///< 他車
+    RemoteCarSounds* remoteCarSounds = nullptr;                      ///< 他車の音（同期あり／なしと BGM の切り替え）
     GameSceneUI* gameUI = nullptr;                                   ///< ゲーム中の UI（配置の調整に使う）
     LocalBotManager* localBots = nullptr;                            ///< ゲームの中の bot（走っている途中でも回線を変えられる。持ち主は Application）
 };

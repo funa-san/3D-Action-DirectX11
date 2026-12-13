@@ -3,6 +3,7 @@
 #include "Engine/Graphics/Camera/Camera.h"
 #include "Network/Session/MultiplayerManager.h"
 #include "Game/RemoteCar/RemoteCarManager.h"
+#include "Game/RemoteCar/RemoteCarSounds.h"
 #include "Game/RemoteCar/RemoteCarCollision.h"
 #include "Game/Config/GameConfig.h"
 #include "Engine/Scene/SceneManager.h"
@@ -27,6 +28,7 @@ DebugUIManager::DebugUIManager(const RaceDebugTargets& targets, TimeManager& tim
     , m_savePath(targets.savePath)
     , m_multiplayerManager(targets.networkDevTools)
     , m_remoteCars(targets.remoteCars)
+    , m_remoteCarSounds(targets.remoteCarSounds)
     , m_gameUI(targets.gameUI)
     , m_localBots(targets.localBots)
     , m_time(time)
@@ -264,6 +266,12 @@ void DebugUIManager::DrawNetworkTab()
         if (m_remoteCars)
         {
             m_remoteCars->DrawDebugGUI();
+        }
+
+        // 他車の音（同期あり／なし）と BGM
+        if (m_remoteCarSounds)
+        {
+            m_remoteCarSounds->DrawDebugGUI();
         }
 
         ImGui::Spacing();

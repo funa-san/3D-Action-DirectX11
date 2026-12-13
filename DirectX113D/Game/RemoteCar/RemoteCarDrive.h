@@ -19,6 +19,7 @@
 #include "Engine/Utility/TransformData.h"
 #include "Domain/Car/RemotePrediction.h"
 #include "Domain/Car/CarPhysics.h"
+#include "Game/Car/CarSoundMix.h"
 
 class RemoteCarDrive : public Component, public ICarMotionSource, public IRaceVehicle
 {
@@ -93,6 +94,12 @@ public:
     float GetVelX() const { return m_render.velX / RemotePrediction::FRAMES_PER_SEC; }  ///< 速度X（1/60秒あたり）
     float GetVelZ() const { return m_render.velZ / RemotePrediction::FRAMES_PER_SEC; }  ///< 速度Z（1/60秒あたり）
     uint32_t GetLastPacketAgeMs() const { return m_latest.ageAtReceiveMs; }             ///< 最後のパケットが届いた時点の遅れ
+    const CarInputState& GetLatestInput() const { return m_latest.motion.input; }       ///< 最後に届いた操作（走行音に使う。先読みの間も続くとみなす）
+    const RemoteMotion& GetReceivedMotion() const { return m_latest.motion; }           ///< 届いたままの動き（遅れの分だけ後ろにある。速度は秒速）
+    float GetForwardSpeed() const                                                         ///< 表示中の、車体の向きに沿った速さ（1/60秒あたり）
+    {
+        return CarSoundMix::ForwardSpeed(GetVelX(), GetVelZ(), m_render.yawDeg);
+    }
     bool IsTimeout() const { return m_secondsSinceReceive > TIMEOUT_SEC; }              ///< 通信が途絶えているか
 
     // ---- IRaceVehicle ----

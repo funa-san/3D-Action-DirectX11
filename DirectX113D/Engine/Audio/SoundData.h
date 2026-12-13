@@ -39,6 +39,7 @@ struct SoundParam
 {
     LPCSTR filename;    ///< 音声ファイルまでのパス
     bool bLoop;         ///< trueでループ再生（BGMはtrue、SEはfalse）
+    bool isBgm = false; ///< BGM か（BGM を切った時は、これだけを無音にする）
 };
 
 /**
@@ -46,8 +47,8 @@ struct SoundParam
  */
 inline const SoundParam g_SoundParamList[static_cast<int>(SoundLabel::Max)] =
 {
-    { "Asset/Sound/BGM/TitleBGM.wav", true },
-    { "Asset/Sound/BGM/GameBGM.wav", true },
+    { "Asset/Sound/BGM/TitleBGM.wav", true, true },
+    { "Asset/Sound/BGM/GameBGM.wav", true, true },
     { "Asset/Sound/SE/DecisionSE.wav", false },
     { "Asset/Sound/SE/ReadySE.wav", false },
     { "Asset/Sound/SE/CancelSE.wav", false },
