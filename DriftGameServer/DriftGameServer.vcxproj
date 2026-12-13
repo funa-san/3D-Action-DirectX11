@@ -146,6 +146,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="CarMotionVerifier.cpp" />
+    <ClCompile Include="EffectLedger.cpp" />
     <ClCompile Include="ClientIdAllocator.cpp" />
     <ClCompile Include="ClientSessions.cpp" />
     <ClCompile Include="ClockRateMonitor.cpp" />
@@ -168,7 +169,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\Shared\CarPhysicsCore.h" />
+    <ClInclude Include="..\Shared\CourseRoad.h" />
     <ClInclude Include="CarMotionVerifier.h" />
+    <ClInclude Include="EffectLedger.h" />
     <ClInclude Include="ClientIdAllocator.h" />
     <ClInclude Include="ClientSessions.h" />
     <ClInclude Include="ClockRateMonitor.h" />

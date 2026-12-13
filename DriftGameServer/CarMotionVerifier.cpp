@@ -47,7 +47,7 @@ CarMotionVerifier::Result CarMotionVerifier::Observe(
     ClientRecord& record = m_clients[id];
 
     const CarPhysicsState reported = ToPhysicsState(packet);
-    const CarInputState input = ToInput(packet);
+    CarInputState input = ToInput(packet);
 
     Result result;
     const auto finish = [&record, &result](Outcome outcome)
@@ -62,15 +62,20 @@ CarMotionVerifier::Result CarMotionVerifier::Observe(
             return result;
         };
 
+    // 連番も時刻も 32bit で一周するので、引き算してから符号付きにして前後を決める
+    if (record.hasSample && static_cast<int32_t>(packet.sequence - record.sequence) <= 0) return finish(Outcome::OutOfOrder);
+
+    // ダッシュとスピンのフラグを、サーバーが知っているアイテムの結果と突き合わせる（届いた順に1回ずつ）。
+    // 持っていないダッシュは、ダッシュ無しで計算し直す（起点の操作にも、認めた値を残す）
+    const EffectLedger::Check effects = m_effects.Inspect(id, packet.sendTimeMs, input.boost, input.spin);
+    if (!effects.boostAllowed) input.boost = false;
+
     if (!record.hasSample)
     {
         SetAnchor(record, packet, reported, input);
         record.firstStateTimeMs = packet.sendTimeMs;
         return finish(Outcome::FirstSample);
     }
-
-    // 連番も時刻も 32bit で一周するので、引き算してから符号付きにして前後を決める
-    if (static_cast<int32_t>(packet.sequence - record.sequence) <= 0) return finish(Outcome::OutOfOrder);
 
     const int32_t elapsedMs = static_cast<int32_t>(packet.sendTimeMs - record.stateTimeMs);
     const int steps = static_cast<int>(std::lround(static_cast<float>(elapsedMs) / STEP_MS));
@@ -79,6 +84,7 @@ CarMotionVerifier::Result CarMotionVerifier::Observe(
     const CarPhysicsState anchor = record.state;
     const CarInputState anchorInput = record.input;
     const bool anchorOnRoad = record.isOnRoad;
+    const uint32_t anchorTimeMs = record.stateTimeMs;
 
     // ここから先は、比べても比べなくても起点を置き直す（次のパケットは、この状態から計算し直す）
     SetAnchor(record, packet, reported, input);
@@ -92,17 +98,28 @@ CarMotionVerifier::Result CarMotionVerifier::Observe(
     if (steps > MAX_COMPARE_STEPS) return finish(Outcome::Gap);
     if (IsNearOtherCar(id, packet.sendTimeMs, anchor, reported, roomMates)) return finish(Outcome::NearOtherCar);
 
+    // スピンの知らせ（RUDP）が、車の状態より遅れて届くことがある。確かめられないうちは比べない
+    // （スピンは遅くなるだけなので、嘘をついても得をしない。比べると、知らせが遅れた正直な人が疑われる）。
+    // 間のステップは起点の操作で計算するので、起点のスピンも今の時点で確かめ直す（その後に知らせが届いていればよい）
+    const bool anchorSpinConfirmed = !anchorInput.spin || m_effects.IsSpinConfirmed(id, anchorTimeMs);
+    if ((input.spin && !effects.spinConfirmed) || !anchorSpinConfirmed) return finish(Outcome::UnconfirmedSpin);
+
     // 間のステップは起点の操作のまま（送り手は、操作が大きく変わったらすぐ送るため）。
-    // 最後の1ステップだけは、届いた状態を計算した時の操作（パケットの操作はそのステップのもの）
+    // 最後の1ステップだけは、届いた状態を計算した時の操作（パケットの操作はそのステップのもの）。
+    // 道の上かは、そのステップを始める位置からサーバーが決める（境目の近くだけ申告を使う）
     CarPhysicsState simulated = anchor;
     for (int i = 0; i < steps; ++i)
     {
         const bool isLast = (i == steps - 1);
-        simulated = CarPhysicsCore::Step(*params, simulated,
-            isLast ? input : anchorInput,
-            isLast ? (packet.flags.isOnRoad == 1) : anchorOnRoad,
-            STEP_SEC);
+        const bool declaredOnRoad = isLast ? (packet.flags.isOnRoad == 1) : anchorOnRoad;
+        const bool onRoad = DecideOnRoad(simulated.posX, simulated.posZ, declaredOnRoad);
+        if (onRoad != declaredOnRoad) ++result.roadOverrides;
+
+        simulated = CarPhysicsCore::Step(*params, simulated, isLast ? input : anchorInput, onRoad, STEP_SEC);
     }
+    result.boostDenied = effects.boostDenied;
+    if (effects.boostDenied) ++record.boostDenied;
+    record.roadOverrides += result.roadOverrides;
 
     result.positionGap = std::hypot(simulated.posX - reported.posX, simulated.posZ - reported.posZ);
     result.velocityGap = std::hypot(simulated.velX - reported.velX, simulated.velZ - reported.velZ);
@@ -148,6 +165,16 @@ void CarMotionVerifier::UpdateSuspicion(ClientRecord& record, Result& result, ui
     }
 }
 
+bool CarMotionVerifier::DecideOnRoad(float posX, float posZ, bool declared) const
+{
+    if (m_centerLine == nullptr) return declared;
+
+    const float distance = CourseRoad::DistanceToCenterLine(*m_centerLine, posX, posZ);
+    if (distance >= CourseRoad::ON_ROAD_DISTANCE + ROAD_EDGE_MARGIN) return false; // はっきりダート
+    if (distance < CourseRoad::ON_ROAD_DISTANCE - ROAD_EDGE_MARGIN) return true;   // はっきり道の上
+    return declared;
+}
+
 bool CarMotionVerifier::IsNearOtherCar(uint8_t id, uint32_t stateTimeMs, const CarPhysicsState& before,
     const CarPhysicsState& after, std::span<const uint8_t> roomMates) const
 {
@@ -184,6 +211,7 @@ bool CarMotionVerifier::IsNearOtherCar(uint8_t id, uint32_t stateTimeMs, const C
 void CarMotionVerifier::ResetClient(uint8_t id)
 {
     m_clients[id] = ClientRecord{};
+    m_effects.ResetClient(id);
 }
 
 float CarMotionVerifier::Percentile(std::vector<float> values, float ratio)
@@ -206,6 +234,8 @@ CarMotionVerifier::Summary CarMotionVerifier::Summarize(uint8_t id) const
     summary.suspectedPackets = record.suspectedPackets;
     summary.firstSuspectedAfterMs = record.firstSuspectedAfterMs;
     summary.isLocked = record.isLocked;
+    summary.boostDenied = record.boostDenied;
+    summary.roadOverrides = record.roadOverrides;
     summary.positionP50 = Percentile(record.positionGaps, 0.50f);
     summary.positionP95 = Percentile(record.positionGaps, 0.95f);
     summary.positionP99 = Percentile(record.positionGaps, 0.99f);
@@ -242,6 +272,7 @@ const char* CarMotionVerifier::ToName(Outcome outcome)
     case Outcome::NearOtherCar:  return "near-car";
     case Outcome::Finished:      return "finished";
     case Outcome::UnknownParams: return "unknown-params";
+    case Outcome::UnconfirmedSpin: return "unconfirmed-spin";
     default:                     return "?";
     }
 }
@@ -276,5 +307,9 @@ std::string CarMotionVerifier::FormatSummary(uint8_t id, const Summary& summary)
     }
     if (summary.isLocked) line += ", locked for the race";
     line += ")";
+
+    std::snprintf(text, sizeof(text), " | boost without dash %d | road claims overridden %d steps",
+        summary.boostDenied, summary.roadOverrides);
+    line += text;
     return line;
 }

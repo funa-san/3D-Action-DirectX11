@@ -292,6 +292,18 @@ bool UdpRelay::ObserveMotion(const MatchRoom& room, const PacketCarUpdate& updat
         std::cout << text << "\n";
     }
 
+    // 申告を認めなかった分（持っていないダッシュ・道から離れているのに道の上）。計算し直しは認めた値で行ったので、嘘ならずれが貯まる
+    if ((result.boostDenied || result.roadOverrides > 0) && m_resimLog.ShouldLog(nowMs))
+    {
+        char text[200];
+        std::snprintf(text, sizeof(text), "[Resim] Client %d: %s%s (re-simulated with the server's values; gap pos %.1f vel %.2f)",
+            static_cast<int>(update.header.clientId),
+            result.boostDenied ? "boosting without a dash. " : "",
+            (result.roadOverrides > 0) ? "road state differs from the course. " : "",
+            result.positionGap, result.velocityGap);
+        std::cout << text << "\n";
+    }
+
     // 疑い始めた・やめた時は、間引かずに必ず出す（判定が変わるのは、境目に間を空けてあるので、たまにしか起きない）
     const char* format = nullptr;
     switch (result.transition)

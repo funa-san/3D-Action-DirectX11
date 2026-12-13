@@ -115,6 +115,7 @@
     <ClCompile Include="..\DriftGameServer\ClockRateMonitor.cpp" />
     <ClCompile Include="..\DriftGameServer\GameStateValidator.cpp" />
     <ClCompile Include="..\DriftGameServer\CarMotionVerifier.cpp" />
+    <ClCompile Include="..\DriftGameServer\EffectLedger.cpp" />
     <ClCompile Include="..\DriftGameServer\ItemArbiter.cpp" />
     <ClCompile Include="..\DriftGameServer\OilRegistry.cpp" />
     <ClCompile Include="..\DriftGameServer\MatchRoom.cpp" />

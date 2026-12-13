@@ -38,6 +38,8 @@ enum class BotCheat : int
     TopSpeed,     ///< 最高速と加速を 1.2 倍
     Acceleration, ///< 加速を 2 倍
     TurnSpeed,    ///< 曲がる速さを 2 倍
+    BoostAlways,  ///< ダッシュを持っていないのに、ずっとダッシュする
+    IgnoreDirt,   ///< 道を外れても道の上だと言い張り、ダートで減速しない
 };
 
 /// @brief ずるをした性能（None なら元のまま）
@@ -187,6 +189,7 @@ private:
     CarPhysicsState m_car;           ///< 車の状態（自分の車と同じ形）
     CarPhysicsState m_prevCar;       ///< 1つ前のステップの状態（本当の位置を、ステップの間の時刻で求めるため）
     float m_posY = 0.0f;             ///< 高さ（スタート位置の高さのまま）
+    bool m_isOnRoad = true;          ///< 最後のステップを道の上として進めたか（送る状態に載せる）
     CarInputState m_input;           ///< 最後に使った操作（送る判断と、受け手の先読みに使う）
     BotDriver m_driver;              ///< 運転（操作と進行度を決める）
     float m_raceProgress = 0.0f;     ///< 進行度（周）

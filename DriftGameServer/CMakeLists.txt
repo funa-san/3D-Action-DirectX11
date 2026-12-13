@@ -17,6 +17,7 @@ endif()
 
 add_executable(DriftGameServer
     CarMotionVerifier.cpp
+    EffectLedger.cpp
     CheckpointTracker.cpp
     ClientIdAllocator.cpp
     ClientSessions.cpp

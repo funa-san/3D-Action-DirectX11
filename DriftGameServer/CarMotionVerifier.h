@@ -14,6 +14,11 @@
  * 正直な走りでも大きなずれはたまに出る（本物のゲームで 9000件に1件ほど。ロスで間が空いた時）が、続けては出ない。
  * 改ざんした車は毎回のようにずれるので、すぐあふれる。
  * 一度疑ったら、そのレースの間は疑い続ける（SUSPECTED_TIMES_TO_LOCK）。
+ *
+ * 計算し直しに使う操作は、サーバーが確かめられた分だけにする（第4段階）。申告を信じない分は、嘘をつくと物理と合わなくなり、上の判定で見つかる。
+ * - 道の上か：位置から自分で決める（CourseRoad）。境目の近くは、ゲームの判定とフレームの分ずれるので申告を使う
+ * - ダッシュ：持っていたダッシュの分だけ認める（EffectLedger）
+ * - スピン：踏んだ知らせを受け付けた分だけ認める。まだ届いていない間は比べない
  * 疑っている間、中継するかどうかは呼ぶ側（UdpRelay）が決める。ここは疑っているかを返すだけ。
  * ソケットもパケットの送り先も知らない。時刻はパケットの値を使うので、テストで確かめられる
  */
@@ -24,6 +29,8 @@
 #include <string>
 #include <vector>
 #include "CarPhysicsCore.h"
+#include "CourseRoad.h"
+#include "EffectLedger.h"
 #include "Packet.h"
 
 class CarMotionVerifier
@@ -44,6 +51,11 @@ public:
     /// @details 加速の改ざんは、パケットの間（2ステップほど）では位置より速度に出る（加速 x2 で 1回 2 ほど）。
     /// 正直な bot は最大 1.13 だった（本物のゲーム。95% は 0.03 以下）
     static constexpr float LARGE_VELOCITY_GAP_TO_LOG = 1.5f;
+
+    /// @brief 道の境目からこれより近い所では、道の上かの申告を使う
+    /// @details ゲームは道の上かをフレームの初めの位置で決め、そのフレームのステップ全部に使う。
+    /// 1ステップで最高速 57（ダッシュで 75）進むので、フレームが詰まって5ステップ進んでも 400 には届かない
+    static constexpr float ROAD_EDGE_MARGIN = 400.0f;
 
     // ---- 疑う判定（漏れるバケツ） ----
     // 大きなずれ1件で 1 貯まり、比べるたびに 0.05 漏れる（30Hz なので 1秒に 1.5 ほど）。
@@ -81,6 +93,7 @@ public:
         NearOtherCar,  ///< 近くに他車がいた（ぶつかった動きは物理の外なので、起点だけ置き直す）
         Finished,      ///< ゴール後（自動で走るなど、操作の物理と違う動きをする）
         UnknownParams, ///< 部屋の車の性能が公式と違う（サーバーは同じ式を回せない）
+        UnconfirmedSpin, ///< スピン中と申告したが、踏んだ知らせがまだ届いていない（比べず、起点だけ置き直す）
         Count,
     };
 
@@ -106,6 +119,8 @@ public:
         float suspicion = 0.0f;     ///< この1件の後に貯まっている量
         bool isSuspected = false;   ///< この1件の後に疑っているか
         Transition transition = Transition::None; ///< 疑う判定が、この1件で変わったか
+        bool boostDenied = false;   ///< ダッシュのフラグが立っていたが、持っていないので、ダッシュ無しで計算し直した
+        int roadOverrides = 0;      ///< 道の上かの申告と違う値で計算し直したステップ数（道から十分離れていた）
 
         /// @brief 原因を調べるため、1件ずつログに出すほど大きくずれたか（疑う判定にも数える）
         bool IsLarge() const
@@ -128,7 +143,17 @@ public:
         int suspectedPackets = 0;     ///< 疑っている間に届いた件数（中継しなかった件数）
         int32_t firstSuspectedAfterMs = -1; ///< 最初の1件から、初めて疑うまでの時間（疑わなかったら -1）
         bool isLocked = false;        ///< このレースの間は疑い続けることになったか
+        int boostDenied = 0;          ///< 持っていないダッシュの分を認めなかった件数
+        int roadOverrides = 0;        ///< 道の上かの申告と違う値で計算し直したステップ数
     };
+
+    /**
+     * @param centerLine 道の中心線（ふだんは公式のコース）。nullptr なら道の上かの申告をそのまま使う
+     *        （テストで、コースと関係ない場所を走らせて物理だけを確かめる時）
+     */
+    explicit CarMotionVerifier(const std::vector<CourseRoad::RoadPoint>* centerLine = &CourseRoad::OfficialCenterLine())
+        : m_centerLine(centerLine) {
+    }
 
     /**
      * @brief 届いた状態を計算し直して比べる（GameStateValidator を通ったものを渡す）
@@ -144,6 +169,9 @@ public:
 
     /// @brief 今その人を疑っているか
     bool IsSuspected(uint8_t id) const { return m_clients[id].isSuspected; }
+
+    /// @brief ダッシュとスピンの台帳（アイテムの結果とオイルの判定を、MatchController が書き込む）
+    EffectLedger& Effects() { return m_effects; }
 
     /// @brief 1人分の集計
     Summary Summarize(uint8_t id) const;
@@ -179,7 +207,15 @@ private:
         int suspectedTimes = 0;
         int suspectedPackets = 0;
         int32_t firstSuspectedAfterMs = -1;
+        int boostDenied = 0;
+        int roadOverrides = 0;
     };
+
+    EffectLedger m_effects;
+    const std::vector<CourseRoad::RoadPoint>* m_centerLine; ///< 道の中心線（nullptr なら申告を使う）
+
+    /// @brief その位置で計算し直しに使う「道の上か」（境目から離れていればサーバーが決め、近ければ申告を使う）
+    bool DecideOnRoad(float posX, float posZ, bool declared) const;
 
     /// @brief 比べた1件の結果で、貯まる量と疑う判定を進める
     static void UpdateSuspicion(ClientRecord& record, Result& result, uint32_t stateTimeMs);

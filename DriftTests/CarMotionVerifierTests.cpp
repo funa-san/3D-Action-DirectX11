@@ -14,9 +14,12 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <random>
+#include <utility>
 #include <vector>
+#include <nlohmann/json.hpp>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
@@ -29,6 +32,16 @@ namespace CarMotionVerifierTests
     using Outcome = CarMotionVerifier::Outcome;
     using InputAt = std::function<CarInputState(int step)>;
 
+    /// @brief 道の判定をしない（コースと関係ない場所を走らせて、物理だけを確かめるテスト用。申告をそのまま使う）
+    const std::vector<CourseRoad::RoadPoint>* const NO_ROAD = nullptr;
+
+    /// @brief 送り手の「道の上か」の決め方
+    enum class RoadMode
+    {
+        AlwaysOnRoad, ///< いつも道の上として進め、そう申告する（コースの上なら正直。道を外れたら「ダートで減速しない」ずる）
+        Honest,       ///< 公式のコースで、進める前の位置から決める（ゲームと同じ）
+    };
+
     /// @brief ステップ番号の時刻（クライアントの固定 60Hz と同じく、ms に丸める）
     uint32_t TimeOfStep(int step)
     {
@@ -36,7 +49,8 @@ namespace CarMotionVerifierTests
     }
 
     /// @brief 車の状態と操作を、送るパケットにする
-    PacketCarUpdate MakePacket(uint8_t id, uint32_t sequence, int step, const CarPhysicsState& state, const CarInputState& input)
+    PacketCarUpdate MakePacket(uint8_t id, uint32_t sequence, int step, const CarPhysicsState& state, const CarInputState& input,
+        bool isOnRoad = true)
     {
         PacketCarUpdate packet = {};
         packet.header = MakeHeader<PacketCarUpdate>(PacketType::CarUpdate, id);
@@ -56,7 +70,7 @@ namespace CarMotionVerifierTests
         packet.flags.isHandbrake = input.handbrake ? 1 : 0;
         packet.flags.isBoosting = input.boost ? 1 : 0;
         packet.flags.isSpinning = input.spin ? 1 : 0;
-        packet.flags.isOnRoad = 1;
+        packet.flags.isOnRoad = isOnRoad ? 1 : 0;
         return packet;
     }
 
@@ -71,7 +85,7 @@ namespace CarMotionVerifierTests
     using ParamsAt = std::function<CarPhysicsParams(int step)>;
 
     std::vector<PacketCarUpdate> DriveWith(const ParamsAt& paramsAt, const InputAt& inputAt, int steps,
-        uint8_t id = CLIENT, CarPhysicsState state = {}, int stepsPerDecision = 1)
+        uint8_t id = CLIENT, CarPhysicsState state = {}, int stepsPerDecision = 1, RoadMode road = RoadMode::AlwaysOnRoad)
     {
         std::vector<PacketCarUpdate> sent;
         CarInputState lastSent;
@@ -82,7 +96,8 @@ namespace CarMotionVerifierTests
         for (int step = 1; step <= steps; ++step)
         {
             const CarInputState input = inputAt(step);
-            state = CarPhysicsCore::Step(paramsAt(step), state, input, true, CarMotionVerifier::STEP_SEC);
+            const bool onRoad = (road == RoadMode::AlwaysOnRoad) || CourseRoad::IsOnOfficialRoad(state.posX, state.posZ);
+            state = CarPhysicsCore::Step(paramsAt(step), state, input, onRoad, CarMotionVerifier::STEP_SEC);
             if (step % stepsPerDecision != 0) continue;
 
             const bool changed = input.handbrake != lastSent.handbrake || input.boost != lastSent.boost
@@ -93,7 +108,7 @@ namespace CarMotionVerifierTests
             if (changed || pendingResend || interval)
             {
                 pendingResend = changed;
-                sent.push_back(MakePacket(id, sequence++, step, state, input));
+                sent.push_back(MakePacket(id, sequence++, step, state, input, onRoad));
                 lastSent = input;
                 lastSentStep = step;
             }
@@ -102,9 +117,9 @@ namespace CarMotionVerifierTests
     }
 
     std::vector<PacketCarUpdate> Drive(const CarPhysicsParams& clientParams, const InputAt& inputAt, int steps,
-        uint8_t id = CLIENT, CarPhysicsState state = {}, int stepsPerDecision = 1)
+        uint8_t id = CLIENT, CarPhysicsState state = {}, int stepsPerDecision = 1, RoadMode road = RoadMode::AlwaysOnRoad)
     {
-        return DriveWith([&clientParams](int) { return clientParams; }, inputAt, steps, id, state, stepsPerDecision);
+        return DriveWith([&clientParams](int) { return clientParams; }, inputAt, steps, id, state, stepsPerDecision, road);
     }
 
     /// @brief 集計の数字を、失敗した時に読めるようにテストのログへ出す
@@ -124,7 +139,7 @@ namespace CarMotionVerifierTests
     /// @brief 全部を計算し直して、集計を返す
     CarMotionVerifier::Summary Verify(const std::vector<PacketCarUpdate>& packets)
     {
-        CarMotionVerifier verifier;
+        CarMotionVerifier verifier{ NO_ROAD };
         const uint8_t mates[] = { CLIENT };
         for (const PacketCarUpdate& packet : packets) verifier.Observe(packet, mates, &OFFICIAL_CAR_PARAMS);
         return verifier.Summarize(CLIENT);
@@ -297,7 +312,7 @@ namespace CarMotionVerifierTests
                         in.handbrake = ((step + 37 * static_cast<int>(run)) / 80) % 3 == 1;
                         return in;
                     };
-                CarMotionVerifier verifier;
+                CarMotionVerifier verifier{ NO_ROAD };
                 const auto packets = BadLink(Drive(OFFICIAL_CAR_PARAMS, input, LONG_RUN_STEPS, CLIENT, LongRunStart()), 0.10f, 100 + run);
                 Assert::AreEqual(-1, FirstSuspectedMs(packets, verifier), L"正直な走りは疑わない");
 
@@ -325,7 +340,7 @@ namespace CarMotionVerifierTests
             {
                 for (const float loss : { 0.0f, 0.10f })
                 {
-                    CarMotionVerifier verifier;
+                    CarMotionVerifier verifier{ NO_ROAD };
                     const auto packets = BadLink(Drive(cheat.params, Weaving, LONG_RUN_STEPS, CLIENT, LongRunStart()), loss, 7);
                     const int32_t foundMs = FirstSuspectedMs(packets, verifier);
                     const auto summary = verifier.Summarize(CLIENT);
@@ -345,7 +360,7 @@ namespace CarMotionVerifierTests
             // 途中の1件の位置を 20 ずらす
             packets[100].state.posX = static_cast<int16_t>(packets[100].state.posX + 20);
 
-            CarMotionVerifier verifier;
+            CarMotionVerifier verifier{ NO_ROAD };
             Assert::AreEqual(-1, FirstSuspectedMs(packets, verifier));
             Assert::IsTrue(verifier.Summarize(CLIENT).largeGaps >= 1);
         }
@@ -361,7 +376,7 @@ namespace CarMotionVerifierTests
                 };
             const auto packets = DriveWith(params, Weaving, LONG_RUN_STEPS, CLIENT, LongRunStart());
 
-            CarMotionVerifier verifier;
+            CarMotionVerifier verifier{ NO_ROAD };
             const uint8_t mates[] = { CLIENT };
             int32_t suspectedAt = -1, clearedAt = -1;
             for (const PacketCarUpdate& packet : packets)
@@ -401,7 +416,7 @@ namespace CarMotionVerifierTests
                 }
             }
 
-            CarMotionVerifier verifier;
+            CarMotionVerifier verifier{ NO_ROAD };
             const uint8_t mates[] = { CLIENT };
             std::wstring sequence;
             for (const PacketCarUpdate& packet : packets)
@@ -426,7 +441,7 @@ namespace CarMotionVerifierTests
 
         TEST_METHOD(ResetClearsTheSuspicion)
         {
-            CarMotionVerifier verifier;
+            CarMotionVerifier verifier{ NO_ROAD };
             Assert::IsTrue(FirstSuspectedMs(Drive(TopSpeedCheat(), Weaving, LONG_RUN_STEPS, CLIENT, LongRunStart()), verifier) >= 0);
             verifier.ResetClient(CLIENT);
             Assert::IsFalse(verifier.IsSuspected(CLIENT), L"次のレースは疑っていない状態から始める");
@@ -438,7 +453,7 @@ namespace CarMotionVerifierTests
     public:
         TEST_METHOD(FirstPacketOnlyBecomesTheAnchor)
         {
-            CarMotionVerifier verifier;
+            CarMotionVerifier verifier{ NO_ROAD };
             const uint8_t mates[] = { CLIENT };
             const auto result = verifier.Observe(MakePacket(CLIENT, 1, 1, {}, {}), mates, &OFFICIAL_CAR_PARAMS);
             Assert::IsTrue(result.outcome == Outcome::FirstSample);
@@ -447,7 +462,7 @@ namespace CarMotionVerifierTests
         TEST_METHOD(OlderPacketIsIgnored)
         {
             const auto packets = Drive(OFFICIAL_CAR_PARAMS, Weaving, 30);
-            CarMotionVerifier verifier;
+            CarMotionVerifier verifier{ NO_ROAD };
             const uint8_t mates[] = { CLIENT };
             verifier.Observe(packets[0], mates, &OFFICIAL_CAR_PARAMS);
             verifier.Observe(packets[2], mates, &OFFICIAL_CAR_PARAMS);
@@ -460,7 +475,7 @@ namespace CarMotionVerifierTests
         TEST_METHOD(LongGapIsNotComparedButReanchors)
         {
             const auto packets = Drive(OFFICIAL_CAR_PARAMS, Weaving, 120);
-            CarMotionVerifier verifier;
+            CarMotionVerifier verifier{ NO_ROAD };
             const uint8_t mates[] = { CLIENT };
             verifier.Observe(packets[0], mates, &OFFICIAL_CAR_PARAMS);
 
@@ -476,7 +491,7 @@ namespace CarMotionVerifierTests
 
         TEST_METHOD(NearOtherCarIsNotCompared)
         {
-            CarMotionVerifier verifier;
+            CarMotionVerifier verifier{ NO_ROAD };
             const uint8_t mates[] = { CLIENT, OTHER };
 
             const auto mine = Drive(OFFICIAL_CAR_PARAMS, Weaving, 30);
@@ -492,7 +507,7 @@ namespace CarMotionVerifierTests
         // 並んで走る車（ぶつからない距離）は比べ続ける。他車の位置は時刻をそろえてから比べる
         TEST_METHOD(SideBySideCarIsStillCompared)
         {
-            CarMotionVerifier verifier;
+            CarMotionVerifier verifier{ NO_ROAD };
             const uint8_t mates[] = { CLIENT, OTHER };
             const InputAt gas = [](int) { return CarInputState{ .accel = 1.0f }; };
 
@@ -514,7 +529,7 @@ namespace CarMotionVerifierTests
 
         TEST_METHOD(FarOtherCarDoesNotStopComparing)
         {
-            CarMotionVerifier verifier;
+            CarMotionVerifier verifier{ NO_ROAD };
             const uint8_t mates[] = { CLIENT, OTHER };
 
             const auto mine = Drive(OFFICIAL_CAR_PARAMS, Weaving, 30);
@@ -530,7 +545,7 @@ namespace CarMotionVerifierTests
         TEST_METHOD(UnknownParamsAreNotCompared)
         {
             const auto packets = Drive(OFFICIAL_CAR_PARAMS, Weaving, 30);
-            CarMotionVerifier verifier;
+            CarMotionVerifier verifier{ NO_ROAD };
             const uint8_t mates[] = { CLIENT };
             verifier.Observe(packets[0], mates, nullptr);
             Assert::IsTrue(verifier.Observe(packets[1], mates, nullptr).outcome == Outcome::UnknownParams);
@@ -539,7 +554,7 @@ namespace CarMotionVerifierTests
         TEST_METHOD(ResetForgetsTheAnchorAndCounts)
         {
             const auto packets = Drive(OFFICIAL_CAR_PARAMS, Weaving, 30);
-            CarMotionVerifier verifier;
+            CarMotionVerifier verifier{ NO_ROAD };
             const uint8_t mates[] = { CLIENT };
             verifier.Observe(packets[0], mates, &OFFICIAL_CAR_PARAMS);
             verifier.Observe(packets[1], mates, &OFFICIAL_CAR_PARAMS);
@@ -548,6 +563,206 @@ namespace CarMotionVerifierTests
             Assert::AreEqual(0, verifier.Summarize(CLIENT).counts[static_cast<size_t>(Outcome::Compared)]);
             Assert::IsTrue(verifier.Observe(packets[2], mates, &OFFICIAL_CAR_PARAMS).outcome == Outcome::FirstSample,
                 L"次のレースのスタート地点を、前のレースの続きとして比べない");
+        }
+    };
+
+    // ---- 申告を確かめる（第4段階） ----
+
+    /// @brief 下の直線の上（x 10000〜-5000、z -14500）。-X へ向いて止まっている
+    CarPhysicsState OnBottomStraight()
+    {
+        CarPhysicsState state;
+        state.posX = 9000.0f;
+        state.posZ = -14500.0f;
+        state.yawDeg = 90.0f; // 前は (-sin, -cos) なので -X
+        return state;
+    }
+
+    /// @brief コースの内側の芝生（どの道からも 7000 ほど離れている）。-X へ向いて止まっている
+    CarPhysicsState OnInfieldDirt()
+    {
+        CarPhysicsState state;
+        state.posX = 3000.0f;
+        state.posZ = -7000.0f;
+        state.yawDeg = 90.0f;
+        return state;
+    }
+
+    const InputAt FULL_GAS = [](int) { return CarInputState{ .accel = 1.0f }; };
+
+    /// @brief 公式のコースで確かめる verifier に全部を渡し、初めて疑った時刻（疑わなかったら -1）と集計を返す
+    std::pair<int32_t, CarMotionVerifier::Summary> VerifyOnCourse(const std::vector<PacketCarUpdate>& packets,
+        const std::function<void(CarMotionVerifier&)>& setup = {})
+    {
+        CarMotionVerifier verifier;
+        if (setup) setup(verifier);
+        const int32_t foundMs = FirstSuspectedMs(packets, verifier);
+        return { foundMs, verifier.Summarize(CLIENT) };
+    }
+
+    TEST_CLASS(CourseRoadTests)
+    {
+    public:
+        // サーバーは map.json を読まず、Shared の値で道を作る。コースを作り直したのに直し忘れると、ここで落ちる
+        TEST_METHOD(ControlPointsMatchMapJson)
+        {
+            const std::filesystem::path path =
+                std::filesystem::path(__FILEW__).parent_path() / ".." / "DirectX113D" / "Asset" / "Config" / "map.json";
+            std::ifstream file(path);
+            Assert::IsTrue(file.is_open(), L"map.json を読めること");
+            const nlohmann::json map = nlohmann::json::parse(file);
+            const auto& points = map.at("roadPoints");
+
+            Assert::AreEqual(CourseRoad::CONTROL_POINTS.size(), points.size(), L"制御点の数");
+            for (size_t i = 0; i < points.size(); ++i)
+            {
+                Assert::AreEqual(points[i][0].get<float>(), CourseRoad::CONTROL_POINTS[i].x, L"Shared/CourseRoad.h の CONTROL_POINTS を map.json に合わせる");
+                Assert::AreEqual(points[i][2].get<float>(), CourseRoad::CONTROL_POINTS[i].z, L"Shared/CourseRoad.h の CONTROL_POINTS を map.json に合わせる");
+            }
+        }
+
+        TEST_METHOD(CenterLineIsBuiltLikeTheGame)
+        {
+            // 11 区間 × 10 分割 ＋ 最後の点（RoadMeshGenerator と同じ数）
+            const auto& line = CourseRoad::OfficialCenterLine();
+            Assert::AreEqual(size_t{ 111 }, line.size());
+            Assert::AreEqual(CourseRoad::CONTROL_POINTS.front().x, line.front().x, 0.01f);
+            Assert::AreEqual(CourseRoad::CONTROL_POINTS.back().x, line.back().x, 0.01f);
+
+            // 上の直線（(-5132, 0) から (5000, 0)。中心線はほぼ z = 0、ふくらみは 130 ほど）
+            Assert::IsTrue(CourseRoad::IsOnOfficialRoad(0.0f, 0.0f), L"上の直線の真ん中");
+            Assert::IsTrue(CourseRoad::IsOnOfficialRoad(0.0f, 1900.0f), L"道の端の近く");
+            Assert::IsFalse(CourseRoad::IsOnOfficialRoad(0.0f, 2700.0f), L"縁石の外はダート");
+            Assert::IsTrue(CourseRoad::IsOnOfficialRoad(0.0f, -14500.0f), L"下の直線");
+            Assert::IsFalse(CourseRoad::IsOnOfficialRoad(3000.0f, -7000.0f), L"内側の芝生");
+        }
+    };
+
+    TEST_CLASS(EffectLedgerTests)
+    {
+    public:
+        TEST_METHOD(BoostNeedsADash)
+        {
+            EffectLedger ledger;
+            Assert::IsTrue(ledger.Inspect(CLIENT, 1000, true, false).boostDenied, L"持っていないダッシュは認めない");
+
+            ledger.GrantItem(CLIENT, ItemKind::Dash);
+            const auto start = ledger.Inspect(CLIENT, 2000, true, false);
+            Assert::IsTrue(start.boostAllowed && start.boostStarted);
+            Assert::IsFalse(ledger.HasDash(CLIENT), L"使ったら無くなる");
+
+            Assert::IsTrue(ledger.Inspect(CLIENT, 2000 + BOOST_DURATION_MS, true, false).boostAllowed, L"続いている間は認める");
+            Assert::IsTrue(ledger.Inspect(CLIENT, 2000 + BOOST_DURATION_MS + 500, true, false).boostDenied, L"長さを超えたら認めない");
+        }
+
+        TEST_METHOD(OilOverwritesAnUnusedDash)
+        {
+            EffectLedger ledger;
+            ledger.GrantItem(CLIENT, ItemKind::Dash);
+            ledger.GrantItem(CLIENT, ItemKind::Oil);
+            Assert::IsTrue(ledger.Inspect(CLIENT, 1000, true, false).boostDenied, L"持てるのは1つ。オイルで上書きされた");
+        }
+
+        TEST_METHOD(SpinIsConfirmedOnlyAroundTheHit)
+        {
+            EffectLedger ledger;
+            Assert::IsFalse(ledger.Inspect(CLIENT, 1000, false, true).spinConfirmed, L"踏んだ知らせがまだ無い");
+
+            ledger.ConfirmSpin(CLIENT, 5000);
+            Assert::IsTrue(ledger.Inspect(CLIENT, 5000, false, true).spinConfirmed);
+            Assert::IsTrue(ledger.Inspect(CLIENT, 5000 + OIL_SPIN_MS, false, true).spinConfirmed);
+            Assert::IsFalse(ledger.Inspect(CLIENT, 5000 + OIL_SPIN_MS + 500, false, true).spinConfirmed);
+            Assert::IsTrue(ledger.Inspect(CLIENT, 1000, false, false).spinConfirmed, L"スピンしていなければ確かめることは無い");
+        }
+    };
+
+    TEST_CLASS(ClaimTests)
+    {
+    public:
+        // 正直に道の上を走る人は、道の判定で計算を変えない
+        TEST_METHOD(HonestDriverOnTheRoadIsNotOverridden)
+        {
+            const auto [foundMs, summary] = VerifyOnCourse(Drive(OFFICIAL_CAR_PARAMS, FULL_GAS, 180, CLIENT, OnBottomStraight(), 1, RoadMode::Honest));
+            Assert::AreEqual(-1, foundMs);
+            Assert::AreEqual(0, summary.roadOverrides);
+            Assert::AreEqual(0, summary.largeGaps);
+        }
+
+        // 正直にダートを走る人（ダートと申告して、減速している）も疑わない
+        TEST_METHOD(HonestDriverOnDirtIsNotSuspected)
+        {
+            const auto [foundMs, summary] = VerifyOnCourse(Drive(OFFICIAL_CAR_PARAMS, FULL_GAS, 180, CLIENT, OnInfieldDirt(), 1, RoadMode::Honest));
+            Assert::AreEqual(-1, foundMs);
+            Assert::AreEqual(0, summary.roadOverrides);
+            Assert::AreEqual(0, summary.largeGaps);
+        }
+
+        // ダートでも道の上と言い張って減速しない人は、サーバーがダートとして計算し直すので、ずれが貯まる
+        TEST_METHOD(ClaimingRoadOnDirtIsFound)
+        {
+            const auto [foundMs, summary] = VerifyOnCourse(Drive(OFFICIAL_CAR_PARAMS, FULL_GAS, 180, CLIENT, OnInfieldDirt(), 1, RoadMode::AlwaysOnRoad));
+            Logger::WriteMessage((L"ignore dirt: found after " + std::to_wstring(foundMs) + L" ms, overridden steps "
+                + std::to_wstring(summary.roadOverrides)).c_str());
+            Assert::IsTrue(summary.roadOverrides > 0);
+            Assert::IsTrue(foundMs >= 0 && foundMs <= 2000, L"2秒以内に見つける");
+        }
+
+        // ダッシュを持っている人の、1回分のダッシュは認める
+        TEST_METHOD(DashThatWasGrantedIsAccepted)
+        {
+            const InputAt dashOnce = [](int step) { return CarInputState{ .accel = 1.0f, .boost = step > 30 && step <= 30 + 90 }; };
+            const auto [foundMs, summary] = VerifyOnCourse(Drive(OFFICIAL_CAR_PARAMS, dashOnce, 180, CLIENT, OnBottomStraight(), 1, RoadMode::Honest),
+                [](CarMotionVerifier& verifier) { verifier.Effects().GrantItem(CLIENT, ItemKind::Dash); });
+            Assert::AreEqual(-1, foundMs);
+            Assert::AreEqual(0, summary.boostDenied);
+            Assert::AreEqual(0, summary.largeGaps);
+        }
+
+        // ダッシュを持っていないのにダッシュし続ける人は、ダッシュ無しで計算し直すので、ずれが貯まる
+        TEST_METHOD(BoostingWithoutADashIsFound)
+        {
+            const InputAt alwaysBoost = [](int) { return CarInputState{ .accel = 1.0f, .boost = true }; };
+            const auto [foundMs, summary] = VerifyOnCourse(Drive(OFFICIAL_CAR_PARAMS, alwaysBoost, 180, CLIENT, OnBottomStraight(), 1, RoadMode::Honest));
+            Logger::WriteMessage((L"boost without dash: found after " + std::to_wstring(foundMs) + L" ms").c_str());
+            Assert::IsTrue(summary.boostDenied > 0);
+            Assert::IsTrue(foundMs >= 0 && foundMs <= 1000, L"1秒以内に見つける");
+        }
+
+        // 1つのダッシュで、2回目は使えない
+        TEST_METHOD(SecondDashNeedsAnotherBox)
+        {
+            const InputAt dashTwice = [](int step)
+                {
+                    const bool first = step > 10 && step <= 100;
+                    const bool second = step > 130 && step <= 220;
+                    return CarInputState{ .accel = 1.0f, .boost = first || second };
+                };
+            const auto [foundMs, summary] = VerifyOnCourse(Drive(OFFICIAL_CAR_PARAMS, dashTwice, 240, CLIENT, OnBottomStraight(), 1, RoadMode::Honest),
+                [](CarMotionVerifier& verifier) { verifier.Effects().GrantItem(CLIENT, ItemKind::Dash); });
+            Assert::IsTrue(summary.boostDenied > 0, L"2回目は認めない");
+        }
+
+        // 踏んだ知らせが届くまでのスピンは比べない（知らせは RUDP で遅れて届くことがある）
+        TEST_METHOD(SpinBeforeTheHitArrivesIsNotCompared)
+        {
+            const InputAt spin = [](int step)
+                {
+                    CarInputState in{ .accel = 1.0f };
+                    in.spin = step > 60 && step <= 120;
+                    return in;
+                };
+            const auto packets = Drive(OFFICIAL_CAR_PARAMS, spin, 180, CLIENT, OnBottomStraight(), 1, RoadMode::Honest);
+
+            const auto [foundMs, summary] = VerifyOnCourse(packets);
+            Assert::AreEqual(-1, foundMs);
+            Assert::IsTrue(summary.counts[static_cast<size_t>(Outcome::UnconfirmedSpin)] > 20, L"スピンの間は比べない");
+
+            // 知らせが届いていれば、スピンも計算し直して比べる
+            const auto [foundMs2, confirmed] = VerifyOnCourse(packets,
+                [](CarMotionVerifier& verifier) { verifier.Effects().ConfirmSpin(CLIENT, TimeOfStep(60)); });
+            Assert::AreEqual(-1, foundMs2);
+            Assert::IsTrue(confirmed.counts[static_cast<size_t>(Outcome::UnconfirmedSpin)] <= 2, L"知らせがあれば比べる");
+            Assert::AreEqual(0, confirmed.largeGaps);
         }
     };
 

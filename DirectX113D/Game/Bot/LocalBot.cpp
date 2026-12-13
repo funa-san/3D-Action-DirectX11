@@ -1,4 +1,5 @@
 #include "Game/Bot/LocalBot.h"
+#include "CourseRoad.h"
 #include "Engine/Core/FixedStepTimer.h"
 #include "Engine/Utility/MathUtility.h"
 #include "ItemRules.h"
@@ -425,7 +426,7 @@ void LocalBot::StepCar(const BotCourseLine& course, uint32_t stepIndex)
     m_input = m_driver.Decide(course, m_car, CurrentSpeedScale(), boostSteps);
 
     // ダッシュとスピンは、自分の画面の車と同じく操作として入れる（受け手も同じ式で先読みする）
-    m_input.boost = (boostLeftMs > 0);
+    m_input.boost = (boostLeftMs > 0) || (m_settings.cheat == BotCheat::BoostAlways);
     if (m_spinEndMs && static_cast<int32_t>(stepTimeMs - *m_spinEndMs) < 0)
     {
         m_input = CarInputState();
@@ -435,9 +436,12 @@ void LocalBot::StepCar(const BotCourseLine& course, uint32_t stepIndex)
     const float progressBefore = m_raceProgress;
     m_prevCar = m_car;
 
+    // 道の上かは、自分の車と同じく、進める前の位置で決める（外ならダートで減速する。サーバーも同じ道の形で確かめる）。
+    // 「ダートで減速しない」ずるは、道を外れても道の上だと言い張って、そのまま進める
+    m_isOnRoad = (m_settings.cheat == BotCheat::IgnoreDirt) || CourseRoad::IsOnOfficialRoad(m_car.posX, m_car.posZ);
+
     // 自分の車と同じ式で進める（受け手も同じ式で先読みするので、操作が届いていれば予想が当たる）
-    // bot は道の上から出ないように走るので、道路の上を走っていることにする
-    m_car = CarPhysics::Step(m_drivingParams, m_car, m_input, true, FixedStepTimer::STEP_SEC);
+    m_car = CarPhysics::Step(m_drivingParams, m_car, m_input, m_isOnRoad, FixedStepTimer::STEP_SEC);
     m_raceProgress = m_driver.UpdateProgress(course, m_car.posX, m_car.posZ);
 
     // 動いた後の位置で、箱とオイルを調べる（自分の画面の車と同じく、物理のステップごと）
@@ -513,7 +517,7 @@ PacketCarUpdate LocalBot::BuildCarUpdate() const
     packet.flags.isHandbrake = m_input.handbrake ? 1 : 0; // 受け手はこれで、ドリフトを同じ物理で先読みする
     packet.flags.isBoosting = m_input.boost ? 1 : 0;
     packet.flags.isSpinning = m_input.spin ? 1 : 0;
-    packet.flags.isOnRoad = 1;
+    packet.flags.isOnRoad = m_isOnRoad ? 1 : 0;
     packet.flags.isFinished = (m_phase == Phase::Finished || m_phase == Phase::Result) ? 1 : 0;
     return packet;
 }

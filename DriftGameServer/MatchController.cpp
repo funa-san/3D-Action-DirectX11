@@ -182,6 +182,9 @@ void MatchController::HandleOilHit(TcpSession& session, const std::vector<char>&
         << " (" << ageMs << " ms ago): " << ToString(status) << "\n";
     if (status != OilHitStatus::Accepted) return;
 
+    // 踏んだ時刻からのスピンを、計算し直しで認める
+    m_motion.Effects().ConfirmSpin(id, hit.hitServerMs);
+
     // 部屋の全員に知らせる（置いた人の画面に「○P がスピン！」を出す。スピンそのものは車の状態で届く）
     hit.header = MakeHeader<PacketOilHit>(PacketType::OilHit, id);
     BroadcastItemMessage(hit);
@@ -345,6 +348,9 @@ void MatchController::SendItemDecisions(uint64_t nowMs)
     {
         // 何が出るかは、ここで1回だけサイコロを振る（全員に同じ結果を配る）
         const ItemKind kind = m_oils.GiveItem(decision.winnerId);
+
+        // ダッシュを持っている人だけ、ダッシュ中の動きを計算し直しで認める
+        m_motion.Effects().GrantItem(decision.winnerId, kind);
 
         char text[192];
         std::snprintf(text, sizeof(text), "[Item] Box %d -> client %d (%d claim(s)): %s.%s\n",

@@ -161,6 +161,7 @@
     <ClInclude Include="..\imgui\imstb_textedit.h" />
     <ClInclude Include="..\imgui\imstb_truetype.h" />
     <ClInclude Include="..\Shared\CarPhysicsCore.h" />
+    <ClInclude Include="..\Shared\CourseRoad.h" />
     <ClInclude Include="..\Shared\ItemRules.h" />
     <ClInclude Include="..\Shared\NetworkPacket.h" />
     <ClInclude Include="..\Shared\RaceRules.h" />

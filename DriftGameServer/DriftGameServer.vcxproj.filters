@@ -72,6 +72,9 @@
     <ClCompile Include="GameStateValidator.cpp">
       <Filter>ソース ファイル\AntiCheat</Filter>
     </ClCompile>
+    <ClCompile Include="EffectLedger.cpp">
+      <Filter>ソース ファイル\AntiCheat</Filter>
+    </ClCompile>
     <ClCompile Include="CarMotionVerifier.cpp">
       <Filter>ソース ファイル\AntiCheat</Filter>
     </ClCompile>
@@ -138,6 +141,9 @@
       <Filter>ヘッダー ファイル\AntiCheat</Filter>
     </ClInclude>
     <ClInclude Include="GameStateValidator.h">
+      <Filter>ヘッダー ファイル\AntiCheat</Filter>
+    </ClInclude>
+    <ClInclude Include="EffectLedger.h">
       <Filter>ヘッダー ファイル\AntiCheat</Filter>
     </ClInclude>
     <ClInclude Include="CarMotionVerifier.h">
