@@ -25,8 +25,9 @@ public:
      * @param sessions 接続中の人の一覧（持ち主は GameServer）
      * @param trail 中継した座標の履歴（各部屋のアイテムの請求を確かめるのに読む。持ち主は GameServer）
      * @param reliable 各クライアントとの RUDP（アイテムの知らせの送り方も、入室許可で伝える。持ち主は GameServer）
+     * @param motion 車の動きの計算し直し（各部屋がレースごとに記録を消し、集計を出す。持ち主は GameServer）
      */
-    RoomDirectory(ClientSessions& sessions, const ProgressTrail& trail, ReliableLinks& reliable);
+    RoomDirectory(ClientSessions& sessions, const ProgressTrail& trail, ReliableLinks& reliable, CarMotionVerifier& motion);
 
     // 部屋ごとの担当がこのクラスの部屋を参照で持っているので、コピーしない
     RoomDirectory(const RoomDirectory&) = delete;

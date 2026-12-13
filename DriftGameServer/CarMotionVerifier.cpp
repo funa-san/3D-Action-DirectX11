@@ -1,0 +1,227 @@
+#include "CarMotionVerifier.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+CarPhysicsState CarMotionVerifier::ToPhysicsState(const PacketCarUpdate& packet)
+{
+    // 16bit の整数から戻すので、どんなバイト列が届いても有限の値になる
+    const CarStateValues values = DequantizeCarState(packet.state);
+
+    CarPhysicsState state;
+    state.posX = values.posX;
+    state.posZ = values.posZ;
+    state.yawDeg = values.rotY; // -180〜180 に畳まれているが、物理は sin・cos にしか使わないので同じ向きになる
+    state.velX = values.velX;   // パケットも物理も 1フレームあたり
+    state.velZ = values.velZ;
+    return state;
+}
+
+CarInputState CarMotionVerifier::ToInput(const PacketCarUpdate& packet)
+{
+    CarInputState input;
+    input.accel = DecodeInputAxis(packet.accelInput);
+    input.turn = DecodeInputAxis(packet.turnInput);
+    input.handbrake = packet.flags.isHandbrake == 1;
+    input.boost = packet.flags.isBoosting == 1;
+    input.spin = packet.flags.isSpinning == 1;
+    return input;
+}
+
+void CarMotionVerifier::SetAnchor(ClientRecord& record, const PacketCarUpdate& packet,
+    const CarPhysicsState& state, const CarInputState& input)
+{
+    record.hasSample = true;
+    record.sequence = packet.sequence;
+    record.stateTimeMs = packet.sendTimeMs;
+    record.state = state;
+    record.input = input;
+    record.isOnRoad = packet.flags.isOnRoad == 1;
+}
+
+CarMotionVerifier::Result CarMotionVerifier::Observe(
+    const PacketCarUpdate& packet, std::span<const uint8_t> roomMates, const CarPhysicsParams* params)
+{
+    const uint8_t id = packet.header.clientId;
+    ClientRecord& record = m_clients[id];
+
+    const CarPhysicsState reported = ToPhysicsState(packet);
+    const CarInputState input = ToInput(packet);
+
+    Result result;
+    const auto finish = [&record, &result](Outcome outcome)
+        {
+            result.outcome = outcome;
+            ++record.counts[static_cast<size_t>(outcome)];
+            return result;
+        };
+
+    if (!record.hasSample)
+    {
+        SetAnchor(record, packet, reported, input);
+        return finish(Outcome::FirstSample);
+    }
+
+    // 連番も時刻も 32bit で一周するので、引き算してから符号付きにして前後を決める
+    if (static_cast<int32_t>(packet.sequence - record.sequence) <= 0) return finish(Outcome::OutOfOrder);
+
+    const int32_t elapsedMs = static_cast<int32_t>(packet.sendTimeMs - record.stateTimeMs);
+    const int steps = static_cast<int>(std::lround(static_cast<float>(elapsedMs) / STEP_MS));
+    if (steps <= 0) return finish(Outcome::SameStep);
+
+    const CarPhysicsState anchor = record.state;
+    const CarInputState anchorInput = record.input;
+    const bool anchorOnRoad = record.isOnRoad;
+
+    // ここから先は、比べても比べなくても起点を置き直す（次のパケットは、この状態から計算し直す）
+    SetAnchor(record, packet, reported, input);
+    result.steps = steps;
+    result.elapsedMs = elapsedMs;
+    result.anchorInput = anchorInput;
+    result.anchorOnRoad = anchorOnRoad;
+
+    if (packet.flags.isFinished == 1) return finish(Outcome::Finished);
+    if (params == nullptr) return finish(Outcome::UnknownParams);
+    if (steps > MAX_COMPARE_STEPS) return finish(Outcome::Gap);
+    if (IsNearOtherCar(id, packet.sendTimeMs, anchor, reported, roomMates)) return finish(Outcome::NearOtherCar);
+
+    // 間のステップは起点の操作のまま（送り手は、操作が大きく変わったらすぐ送るため）。
+    // 最後の1ステップだけは、届いた状態を計算した時の操作（パケットの操作はそのステップのもの）
+    CarPhysicsState simulated = anchor;
+    for (int i = 0; i < steps; ++i)
+    {
+        const bool isLast = (i == steps - 1);
+        simulated = CarPhysicsCore::Step(*params, simulated,
+            isLast ? input : anchorInput,
+            isLast ? (packet.flags.isOnRoad == 1) : anchorOnRoad,
+            STEP_SEC);
+    }
+
+    result.positionGap = std::hypot(simulated.posX - reported.posX, simulated.posZ - reported.posZ);
+    result.velocityGap = std::hypot(simulated.velX - reported.velX, simulated.velZ - reported.velZ);
+    // 向きは送る時に -180〜180 に畳んでいるので、差も畳んでから大きさを見る
+    float yawDiff = std::fmod(simulated.yawDeg - reported.yawDeg, 360.0f);
+    if (yawDiff > 180.0f) yawDiff -= 360.0f;
+    else if (yawDiff < -180.0f) yawDiff += 360.0f;
+    result.yawGapDeg = std::abs(yawDiff);
+
+    record.positionGaps.push_back(result.positionGap);
+    record.velocityGaps.push_back(result.velocityGap);
+    record.yawGaps.push_back(result.yawGapDeg);
+    return finish(Outcome::Compared);
+}
+
+bool CarMotionVerifier::IsNearOtherCar(uint8_t id, uint32_t stateTimeMs, const CarPhysicsState& before,
+    const CarPhysicsState& after, std::span<const uint8_t> roomMates) const
+{
+    const float nearSq = NEAR_CAR_DISTANCE * NEAR_CAR_DISTANCE;
+    const auto isNear = [nearSq](const CarPhysicsState& a, const CarPhysicsState& b)
+        {
+            const float dx = a.posX - b.posX;
+            const float dz = a.posZ - b.posZ;
+            return dx * dx + dz * dz < nearSq;
+        };
+
+    for (const uint8_t mate : roomMates)
+    {
+        if (mate == id) continue;
+        const ClientRecord& other = m_clients[mate];
+        if (!other.hasSample) continue;
+
+        // 他車の最後の位置が、比べる区間と同じ頃のものでなければ使わない（止まっている人の古い位置で、いつまでも飛ばさない）
+        const int32_t ageMs = static_cast<int32_t>(stateTimeMs - other.stateTimeMs);
+        if (std::abs(ageMs) > NEIGHBOR_FRESH_MS) continue;
+
+        // 他車の位置を、比べる状態と同じ時刻まで速度で進める（並んで走る車は、時刻がずれると前後に離れて見える）
+        CarPhysicsState otherNow = other.state;
+        const float aheadSteps = static_cast<float>(ageMs) / STEP_MS;
+        otherNow.posX += other.state.velX * aheadSteps;
+        otherNow.posZ += other.state.velZ * aheadSteps;
+
+        // 区間の始まりと終わりのどちらかで近ければ、その間にぶつかったかもしれない
+        if (isNear(otherNow, before) || isNear(otherNow, after)) return true;
+    }
+    return false;
+}
+
+void CarMotionVerifier::ResetClient(uint8_t id)
+{
+    m_clients[id] = ClientRecord{};
+}
+
+float CarMotionVerifier::Percentile(std::vector<float> values, float ratio)
+{
+    if (values.empty()) return 0.0f;
+    const size_t index = (std::min)(values.size() - 1, static_cast<size_t>(ratio * static_cast<float>(values.size())));
+    std::nth_element(values.begin(), values.begin() + static_cast<std::ptrdiff_t>(index), values.end());
+    return values[index];
+}
+
+CarMotionVerifier::Summary CarMotionVerifier::Summarize(uint8_t id) const
+{
+    const ClientRecord& record = m_clients[id];
+
+    Summary summary;
+    summary.counts = record.counts;
+    summary.positionP50 = Percentile(record.positionGaps, 0.50f);
+    summary.positionP95 = Percentile(record.positionGaps, 0.95f);
+    summary.positionP99 = Percentile(record.positionGaps, 0.99f);
+    summary.velocityP95 = Percentile(record.velocityGaps, 0.95f);
+    summary.yawP50 = Percentile(record.yawGaps, 0.50f);
+    summary.yawP95 = Percentile(record.yawGaps, 0.95f);
+    for (const float gap : record.yawGaps) summary.yawMax = (std::max)(summary.yawMax, gap);
+
+    for (const float gap : record.positionGaps)
+    {
+        summary.positionMax = (std::max)(summary.positionMax, gap);
+
+        constexpr float BOUNDS[] = { 1.0f, 5.0f, 20.0f, 50.0f, 100.0f };
+        size_t bucket = 0;
+        while (bucket < std::size(BOUNDS) && gap >= BOUNDS[bucket]) ++bucket;
+        ++summary.positionBuckets[bucket];
+    }
+    for (const float gap : record.velocityGaps)
+    {
+        summary.velocityMax = (std::max)(summary.velocityMax, gap);
+    }
+    return summary;
+}
+
+const char* CarMotionVerifier::ToName(Outcome outcome)
+{
+    switch (outcome)
+    {
+    case Outcome::Compared:      return "compared";
+    case Outcome::FirstSample:   return "first";
+    case Outcome::OutOfOrder:    return "out-of-order";
+    case Outcome::SameStep:      return "same-step";
+    case Outcome::Gap:           return "gap";
+    case Outcome::NearOtherCar:  return "near-car";
+    case Outcome::Finished:      return "finished";
+    case Outcome::UnknownParams: return "unknown-params";
+    default:                     return "?";
+    }
+}
+
+std::string CarMotionVerifier::FormatSummary(uint8_t id, const Summary& summary)
+{
+    std::string line = "[Resim] Client " + std::to_string(id) + ":";
+    for (size_t i = 0; i < summary.counts.size(); ++i)
+    {
+        if (summary.counts[i] == 0) continue;
+        line += " " + std::string(ToName(static_cast<Outcome>(i))) + "=" + std::to_string(summary.counts[i]);
+    }
+
+    char text[320];
+    std::snprintf(text, sizeof(text),
+        " | pos p50 %.2f p95 %.2f p99 %.2f max %.1f | vel p95 %.3f max %.2f | yaw p50 %.3f p95 %.3f max %.2f deg"
+        " | pos <1:%d <5:%d <20:%d <50:%d <100:%d >=100:%d",
+        summary.positionP50, summary.positionP95, summary.positionP99, summary.positionMax,
+        summary.velocityP95, summary.velocityMax,
+        summary.yawP50, summary.yawP95, summary.yawMax,
+        summary.positionBuckets[0], summary.positionBuckets[1], summary.positionBuckets[2],
+        summary.positionBuckets[3], summary.positionBuckets[4], summary.positionBuckets[5]);
+    line += text;
+    return line;
+}

@@ -70,8 +70,9 @@ private:
     ClientSessions m_sessions;                                ///< 接続中の人の一覧
     ProgressTrail m_trail;                                     ///< 中継した座標の進行度の履歴（UdpRelay が書き、各部屋の MatchController が読む）
     ReliableLinks m_reliable;                                  ///< 各クライアントとの RUDP（部屋の担当が預け、UdpRelay が送る）
-    RoomDirectory m_rooms{ m_sessions, m_trail, m_reliable };              ///< 入室と部屋の案内（部屋ごとの試合も持つ）
-    UdpRelay m_udp{ m_sockets, m_sessions, m_rooms, m_trail, m_reliable }; ///< UDP の本人確認と、同じ部屋の人への中継
+    CarMotionVerifier m_motion;                                ///< 届いた車の状態を同じ物理で計算し直す（UdpRelay が渡し、各部屋の MatchController がレースごとに集計を出す）
+    RoomDirectory m_rooms{ m_sessions, m_trail, m_reliable, m_motion };              ///< 入室と部屋の案内（部屋ごとの試合も持つ）
+    UdpRelay m_udp{ m_sockets, m_sessions, m_rooms, m_trail, m_reliable, m_motion }; ///< UDP の本人確認と、同じ部屋の人への中継
 
     void PrintStartupInfo() const; ///< 起動時の設定を表示する
 

@@ -26,6 +26,7 @@
 #include "Game/Item/RaceItemController.h"
 #include "Game/Car/CarEffects.h"
 
+#include <array>
 #include <vector>
 #include <map>
 #include <memory>
@@ -87,6 +88,18 @@ private:
     std::map<std::string, TransformData> m_objectTransforms; ///< 車パーツの基準姿勢
     TransformData m_allOffset;         ///< 物理が動かす自車の姿勢（判定・通信はこちらを使う）
     FixedStepTimer m_fixedStep;        ///< 物理を固定間隔で回すタイマー
+
+    /// @brief このフレームで進めた物理の1ステップの結果（送るかどうかを、ステップごとに決めるため）
+    struct PhysicsStepResult
+    {
+        TransformData pose;      ///< 押し戻しまで終わった姿勢
+        uint32_t timeMs = 0;     ///< このステップの時刻
+        float velX = 0.0f;       ///< 速度X（1フレームあたり）
+        float velZ = 0.0f;       ///< 速度Z（1フレームあたり）
+        CarInputState input;     ///< このステップで使った操作
+    };
+    std::array<PhysicsStepResult, FixedStepTimer::MAX_STEPS_PER_FRAME> m_frameSteps{}; ///< このフレームのステップの結果
+    int m_frameStepCount = 0;                                                          ///< m_frameSteps に入っている数
 
     // ---- オブジェクト ----
     std::vector<std::unique_ptr<GameObject>> m_gameObjects; ///< 自車と背景（持ち主はこのシーン。Update と Draw を毎フレーム呼ぶ）

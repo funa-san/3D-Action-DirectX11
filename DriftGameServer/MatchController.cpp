@@ -281,6 +281,9 @@ void MatchController::SendCountdownIfReady(uint64_t nowMs)
     // 持ち物とオイルもレースごとに消す
     m_oils.Reset();
 
+    // 車の動きの計算し直しも、レースごとに起点と集計を消す（前のレースのゴール地点から、スタート地点へ飛んだと見ないように）
+    for (const MatchRoom::Member& member : m_room.GetMembers()) m_motion.ResetClient(member.id);
+
     // 残り時間ではなく「GO のサーバー時刻」を送る（届くまでの遅延に関係なく、全員が同じ瞬間に GO）
     Broadcast(PacketCountdown{
         MakeHeader<PacketCountdown>(PacketType::Countdown, 0),
@@ -302,6 +305,18 @@ void MatchController::SendResultIfReady(uint64_t nowMs)
     // レースが終わったので、アイテムの請求はもう受け付けない
     LogItemSummary();
     m_items.Stop();
+
+    LogMotionSummary();
+}
+
+void MatchController::LogMotionSummary() const
+{
+    std::cout << "[Resim] Room " << GetRoomNumber() << ": gaps between the reported car states and the server's re-simulation"
+        << " (record only; not used to reject yet)\n";
+    for (const MatchRoom::Member& member : m_room.GetMembers())
+    {
+        std::cout << CarMotionVerifier::FormatSummary(member.id, m_motion.Summarize(member.id)) << "\n";
+    }
 }
 
 void MatchController::SendItemDecisions(uint64_t nowMs)

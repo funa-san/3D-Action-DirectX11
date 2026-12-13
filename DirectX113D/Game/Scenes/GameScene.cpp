@@ -345,6 +345,7 @@ void GameScene::UpdatePhysics(float dt, uint32_t frameNowMs)
     if (!m_carController) return;
 
     const int stepCount = m_fixedStep.Advance(dt);
+    m_frameStepCount = 0;
 
     // GO の前は、GO の時刻にステップの刻みをそろえ続ける（どの端末も、ちょうど GO から始まるステップで動き出す）
     // カウントダウン中で車は止まっているので、刻みをずらしても見た目は変わらない。処理落ちしても次のフレームでそろい直す
@@ -372,6 +373,15 @@ void GameScene::UpdatePhysics(float dt, uint32_t frameNowMs)
         // 押し戻しまで終わった、このステップの結果を記録する（リプレイでは物理を回さず、これをなぞる）
         m_replayRecorder.RecordLocalStep(step.timeMs, m_allOffset,
             m_carController->GetVelocityX(), m_carController->GetVelocityZ(), m_carController->GetCurrentInput());
+
+        // 送るかどうかは、ステップごとの結果で決める（SendLocalCar）。
+        // フレームの最後の結果だけで決めると、1フレームで2ステップ以上進んだ時に、途中のステップで変わった操作
+        // （スピンの始まりなど）を送らずに飛ばしてしまい、受け手の先読みもサーバーの計算し直しも1ステップずれる
+        if (m_frameStepCount < static_cast<int>(m_frameSteps.size()))
+        {
+            m_frameSteps[m_frameStepCount++] = { m_allOffset, step.timeMs,
+                m_carController->GetVelocityX(), m_carController->GetVelocityZ(), m_carController->GetCurrentInput() };
+        }
     }
 }
 
@@ -410,23 +420,42 @@ void GameScene::SendLocalCar()
 
     // 自車の状態を1つにまとめてネットワーク層へ渡す（物理の直後なので、できたての状態）
     // 送るかどうか（決まった間隔か、操作が変わったか、受け手の画面で外れたか）はネットワーク層が決める
+    // 道の上か・ゴールしたか・進行度は、周回の判定が出したこのフレームの値を使う
     LocalCarSnapshot local;
-    local.transform = m_allOffset;
-    local.stateTimeMs = m_carController->GetPhysicsTimeMs();
-    local.velX = m_carController->GetVelocityX();
-    local.velZ = m_carController->GetVelocityZ();
-    local.input = m_carController->GetCurrentInput();
     local.isOnRoad = m_raceManager.GetIsOnRoad();
     local.isFinished = m_carController->GetRaceData().IsFinished();
     local.raceProgress = m_carController->GetRaceProgress();
 
-    // 近くに他車がいる時ほど、受け手の画面での外れを厳しく見る（当たり判定は各自の画面で行うため）
-    local.nearestCarDistance = m_remoteCars.GetNearestDistance(m_allOffset.posX, m_allOffset.posZ);
+    const auto send = [this, &local](const TransformData& pose, uint32_t timeMs, float velX, float velZ, const CarInputState& input)
+        {
+            local.transform = pose;
+            local.stateTimeMs = timeMs;
+            local.velX = velX;
+            local.velZ = velZ;
+            local.input = input;
 
-    RaceNetwork().SendLocalCar(local);
+            // 近くに他車がいる時ほど、受け手の画面での外れを厳しく見る（当たり判定は各自の画面で行うため）
+            local.nearestCarDistance = m_remoteCars.GetNearestDistance(pose.posX, pose.posZ);
 
-    // 送ったパケットも記録する（リプレイで「相手の画面での自車」を再現するため）
-    m_replayRecorder.RecordSentPackets(RaceNetwork().GetSentCarPackets());
+            RaceNetwork().SendLocalCar(local);
+
+            // 送ったパケットも記録する（リプレイで「相手の画面での自車」を再現するため）
+            m_replayRecorder.RecordSentPackets(RaceNetwork().GetSentCarPackets());
+        };
+
+    // このフレームで進めたステップを順に見て、ステップごとに送るかを決める（UpdatePhysics の説明）
+    for (int i = 0; i < m_frameStepCount; ++i)
+    {
+        const PhysicsStepResult& step = m_frameSteps[i];
+        send(step.pose, step.timeMs, step.velX, step.velZ, step.input);
+    }
+
+    // ステップが進まなかったフレームは、今の状態で決める（同じ時刻の状態は CarSendScheduler が2回送らない）
+    if (m_frameStepCount == 0)
+    {
+        send(m_allOffset, m_carController->GetPhysicsTimeMs(),
+            m_carController->GetVelocityX(), m_carController->GetVelocityZ(), m_carController->GetCurrentInput());
+    }
 }
 
 void GameScene::UpdateVisuals(float dt, uint32_t frameNowMs)

@@ -60,13 +60,13 @@ namespace
     }
 }
 
-RoomDirectory::RoomDirectory(ClientSessions& sessions, const ProgressTrail& trail, ReliableLinks& reliable)
+RoomDirectory::RoomDirectory(ClientSessions& sessions, const ProgressTrail& trail, ReliableLinks& reliable, CarMotionVerifier& motion)
     : m_sessions(sessions)
     , m_reliable(reliable)
 {
     for (size_t i = 0; i < m_rooms.size(); ++i)
     {
-        m_controllers[i] = std::make_unique<MatchController>(static_cast<uint8_t>(i), m_rooms[i], sessions, trail, reliable);
+        m_controllers[i] = std::make_unique<MatchController>(static_cast<uint8_t>(i), m_rooms[i], sessions, trail, reliable, motion);
     }
 }
 

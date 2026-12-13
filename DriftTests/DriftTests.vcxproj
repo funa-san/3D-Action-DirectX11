@@ -86,6 +86,7 @@
     <ClCompile Include="ClockRateMonitorTests.cpp" />
     <ClCompile Include="ClockSyncTests.cpp" />
     <ClCompile Include="GameStateValidatorTests.cpp" />
+    <ClCompile Include="CarMotionVerifierTests.cpp" />
     <ClCompile Include="ItemArbiterTests.cpp" />
     <ClCompile Include="ItemWindowSweepTests.cpp" />
     <ClCompile Include="MatchRoomTests.cpp" />
@@ -113,6 +114,7 @@
   <ItemGroup Label="Code under test (server)">
     <ClCompile Include="..\DriftGameServer\ClockRateMonitor.cpp" />
     <ClCompile Include="..\DriftGameServer\GameStateValidator.cpp" />
+    <ClCompile Include="..\DriftGameServer\CarMotionVerifier.cpp" />
     <ClCompile Include="..\DriftGameServer\ItemArbiter.cpp" />
     <ClCompile Include="..\DriftGameServer\OilRegistry.cpp" />
     <ClCompile Include="..\DriftGameServer\MatchRoom.cpp" />

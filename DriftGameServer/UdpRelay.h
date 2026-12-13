@@ -10,6 +10,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include "CarMotionVerifier.h"
 #include "ClientSessions.h"
 #include "ClockRateMonitor.h"
 #include "GameStateValidator.h"
@@ -27,9 +28,11 @@ public:
      * @param rooms 部屋の案内（届いた進行度を、送った人のいる部屋に渡す。持ち主は GameServer）
      * @param trail 中継した座標の履歴（アイテムの請求を確かめるのに使う。持ち主は GameServer）
      * @param reliable 各クライアントとの RUDP（届いた知らせの番号と確認・送り直し。持ち主は GameServer）
+     * @param motion 車の動きの計算し直し（検証を通った状態を渡す。集計は各部屋が出す。持ち主は GameServer）
      */
-    UdpRelay(ServerSockets& sockets, ClientSessions& sessions, RoomDirectory& rooms, ProgressTrail& trail, ReliableLinks& reliable)
-        : m_sockets(sockets), m_sessions(sessions), m_rooms(rooms), m_trail(trail), m_reliable(reliable) {
+    UdpRelay(ServerSockets& sockets, ClientSessions& sessions, RoomDirectory& rooms, ProgressTrail& trail, ReliableLinks& reliable,
+        CarMotionVerifier& motion)
+        : m_sockets(sockets), m_sessions(sessions), m_rooms(rooms), m_trail(trail), m_reliable(reliable), m_motion(motion) {
     }
 
     /**
@@ -60,6 +63,7 @@ private:
     static constexpr int MAX_DATAGRAMS_PER_TICK = 256;         ///< 1回で読む UDP の上限
     static constexpr uint64_t WARNING_LOG_INTERVAL_MS = 1000;  ///< 同じ警告を出す最短の間隔
     static constexpr uint64_t CLOCK_LOG_INTERVAL_MS = 10000;   ///< 時計の進む速さをログに出す間隔
+    static constexpr uint64_t RESIM_LOG_INTERVAL_MS = 100;     ///< 大きなずれを1件ずつ出す最短の間隔（正直な走りでは1レースに数件なので、原因を全部見られるよう短く）
 
     /// @brief 同じログを一定の間隔より短く出さない（同じ警告でログが溢れないように）
     class LogThrottle
@@ -85,6 +89,7 @@ private:
     RoomDirectory& m_rooms;
     ProgressTrail& m_trail;
     ReliableLinks& m_reliable;
+    CarMotionVerifier& m_motion;
     std::vector<ReliableLinks::Outgoing> m_reliableOut; ///< 送る RUDP のデータグラム（毎回使い回す）
 
     std::array<sockaddr_in, MAX_PLAYERS> m_endpoints{};   ///< UDP の送り先（ID が添字）
@@ -96,6 +101,10 @@ private:
     LogThrottle m_spoofLog{ WARNING_LOG_INTERVAL_MS }; ///< なりすましの警告
     LogThrottle m_cheatLog{ WARNING_LOG_INTERVAL_MS }; ///< ありえない動きの警告
     LogThrottle m_clockLog{ CLOCK_LOG_INTERVAL_MS };   ///< 時計の進む速さ
+    LogThrottle m_resimLog{ RESIM_LOG_INTERVAL_MS };   ///< 計算し直した動きとの大きなずれ（原因を調べるため）
+
+    /// @brief 検証を通った車の状態を、同じ物理で計算し直してずれを記録する（まだ中継は止めない）
+    void ObserveMotion(const MatchRoom& room, const PacketCarUpdate& update, uint64_t nowMs);
 
     /// @brief UDP を1件処理する（大きさ → 本人確認 → 種類ごとの処理）
     void HandleDatagram(const char* data, size_t size, const sockaddr_in& from, uint64_t nowMs);

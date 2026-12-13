@@ -112,7 +112,19 @@ void GameServer::PrintStartupInfo() const
     std::cout << " Car Settings: " << DescribeCarSettings(officialHash) << "\n";
     std::cout << " Course Check: " << (m_checksCourse ? "on" : "off") << "\n";
     std::cout << " Item Messages: " << ((m_reliable.GetItemTransport() == ItemTransport::Tcp) ? "TCP (for comparison)" : "RUDP") << "\n";
+
+    // 計算し直しに使う公式の性能（Shared/CarPhysicsCore.h）と同じハッシュの部屋だけ、車の動きを計算し直す
+    const uint32_t resimHash = CarPhysicsCore::HashParams(OFFICIAL_CAR_PARAMS);
+    char resimText[96];
+    std::snprintf(resimText, sizeof(resimText), " Re-simulation: rooms with car settings %08X (record only)", resimHash);
+    std::cout << resimText << "\n";
     std::cout << "=======================================\n\n";
+
+    if (officialHash && *officialHash != resimHash)
+    {
+        std::cout << "[Warning] The official car settings hash differs from OFFICIAL_CAR_PARAMS in Shared/CarPhysicsCore.h.\n"
+            "          Car motion will not be re-simulated. Update OFFICIAL_CAR_PARAMS to match car_physics.json.\n\n";
+    }
 
     // 公式の値が無いと、車の性能を書き換えた人が最初に入れば、その値が部屋の基準になってしまう
     if (!officialHash)

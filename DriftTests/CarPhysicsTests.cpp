@@ -9,7 +9,9 @@
 
 #include "CarTestData.h"
 #include "ItemRules.h"
+#include "NetworkPacket.h"
 
+#include <DirectXMath.h>
 #include <algorithm>
 #include <cmath>
 
@@ -181,6 +183,64 @@ namespace CarPhysicsTests
             half = CarPhysics::Step(PARAMS, half, {}, true, STEP * 0.5f);
 
             Assert::AreEqual(full.velZ, half.velZ, 0.001f);
+        }
+    };
+
+    // 物理の式を Shared に移した時、sin・cos を DirectXMath（多項式で近づける計算）から標準ライブラリに変えた。
+    // サーバー（Linux でも動く）と同じ式で確かめるため。変えたことで、操作感が変わっていないことを確かめる
+    TEST_CLASS(SinCosChangeTests)
+    {
+    public:
+        /// @brief 以前の sin・cos の求め方
+        struct DirectXSinCos
+        {
+            void operator()(float radians, float& s, float& c) const { DirectX::XMScalarSinCos(&s, &c, radians); }
+        };
+
+        /// @brief 標準と以前の求め方で同じ操作を続け、位置のずれの最大を返す
+        static float MaxPositionGap(const CarPhysicsState& start, const CarInputState& input, int steps)
+        {
+            CarPhysicsState now = start;
+            CarPhysicsState before = start;
+            float maxGap = 0.0f;
+            for (int i = 0; i < steps; ++i)
+            {
+                now = CarPhysicsCore::Step(PARAMS, now, input, true, STEP);
+                before = CarPhysicsCore::Step(PARAMS, before, input, true, STEP, DirectXSinCos{});
+                maxGap = (std::max)(maxGap, std::hypot(now.posX - before.posX, now.posZ - before.posZ));
+            }
+            return maxGap;
+        }
+
+        TEST_METHOD(SinCosDifferenceIsTiny)
+        {
+            float maxDiff = 0.0f;
+            for (int deg = -720; deg <= 720; ++deg)
+            {
+                const float rad = static_cast<float>(deg) * (CarPhysicsCore::PI / 180.0f);
+                float s1, c1, s2, c2;
+                CarPhysicsCore::StdSinCos{}(rad, s1, c1);
+                DirectXSinCos{}(rad, s2, c2);
+                maxDiff = (std::max)({ maxDiff, std::abs(s1 - s2), std::abs(c1 - c2) });
+            }
+            Assert::IsTrue(maxDiff < 1.0e-5f);
+        }
+
+        // サーバーが比べるのはパケットの間（数ステップ）。ここでのずれは、送る時の位置の目盛り（1）よりずっと小さいこと
+        TEST_METHOD(GapBetweenPacketsIsFarBelowQuantization)
+        {
+            const CarInputState drift = { .accel = 1.0f, .turn = 1.0f, .handbrake = true };
+            Assert::IsTrue(MaxPositionGap(MovingForward(50.0f), drift, 10) < CAR_POSITION_STEP * 0.01f);
+        }
+
+        // 長く走らせても、操作感が分かるほどはずれない（ドリフトし続けた 10秒で、位置の目盛り 1 未満）
+        TEST_METHOD(GapAfterTenSecondsOfDriftIsBelowQuantization)
+        {
+            const CarInputState drift = { .accel = 1.0f, .turn = 1.0f, .handbrake = true };
+            Assert::IsTrue(MaxPositionGap(MovingForward(50.0f), drift, 600) < CAR_POSITION_STEP);
+
+            const CarInputState sweep = { .accel = 1.0f, .turn = -0.6f };
+            Assert::IsTrue(MaxPositionGap({}, sweep, 600) < CAR_POSITION_STEP);
         }
     };
 

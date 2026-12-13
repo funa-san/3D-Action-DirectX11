@@ -136,6 +136,9 @@ void UdpRelay::RelayCarUpdate(const TcpSession& sender, const char* data, size_t
         return;
     }
 
+    // 同じ物理で計算し直して、ずれを記録する（今は測るだけ。正直に走った時の分布から、許す量を決める）
+    ObserveMotion(*room, update, nowMs);
+
     // 進行度は未完走の順位付けと、ゴール報告の確認に使う（受信時刻も一緒に渡す）
     // 申告された進行度は、車の位置でコースを本当に走ったと確かめた分までしか認めない
     const CarStateValues values = DequantizeCarState(update.state);
@@ -244,8 +247,48 @@ void UdpRelay::ForgetClient(uint8_t id)
     m_isEndpointActive[id] = false;
     m_reliable.Forget(id);
     m_stateValidator.ResetClient(id);
+    m_motion.ResetClient(id);
     m_clockMonitor.ResetClient(id);
     m_trail.Forget(id);
+}
+
+void UdpRelay::ObserveMotion(const MatchRoom& room, const PacketCarUpdate& update, uint64_t nowMs)
+{
+    // 公式の性能で走る部屋だけ計算し直す（公式の値を渡さずに起動した部屋は、最初に入った人の性能が基準で、サーバーはその数字を知らない）
+    static const uint32_t OFFICIAL_HASH = CarPhysicsCore::HashParams(OFFICIAL_CAR_PARAMS);
+    const std::optional<uint32_t> roomHash = room.GetRequiredCarParamsHash();
+    const CarPhysicsParams* params = (roomHash && *roomHash == OFFICIAL_HASH) ? &OFFICIAL_CAR_PARAMS : nullptr;
+
+    std::array<uint8_t, MatchRoom::MAX_MEMBERS> mateIds{};
+    size_t mateCount = 0;
+    for (const MatchRoom::Member& member : room.GetMembers())
+    {
+        if (mateCount < mateIds.size()) mateIds[mateCount++] = member.id;
+    }
+
+    const CarMotionVerifier::Result result =
+        m_motion.Observe(update, std::span<const uint8_t>(mateIds.data(), mateCount), params);
+
+    if (result.IsLarge() && m_resimLog.ShouldLog(nowMs))
+    {
+        // 間のステップは起点の操作で計算したので、起点の操作 → 届いた操作 を並べる（どこで変わったかで原因が分かる）
+        const CarInputState& from = result.anchorInput;
+        const int accelNow = static_cast<int>(update.accelInput);
+        const int turnNow = static_cast<int>(update.turnInput);
+        char text[320];
+        std::snprintf(text, sizeof(text),
+            "[Resim] Client %d: large gap pos %.1f yaw %.2f deg vel %.2f over %d steps (%d ms)."
+            " accel %d->%d turn %d->%d hb %d->%d boost %d->%d spin %d->%d road %d->%d",
+            static_cast<int>(update.header.clientId), result.positionGap, result.yawGapDeg, result.velocityGap,
+            result.steps, static_cast<int>(result.elapsedMs),
+            static_cast<int>(EncodeInputAxis(from.accel)), accelNow,
+            static_cast<int>(EncodeInputAxis(from.turn)), turnNow,
+            from.handbrake ? 1 : 0, static_cast<int>(update.flags.isHandbrake),
+            from.boost ? 1 : 0, static_cast<int>(update.flags.isBoosting),
+            from.spin ? 1 : 0, static_cast<int>(update.flags.isSpinning),
+            result.anchorOnRoad ? 1 : 0, static_cast<int>(update.flags.isOnRoad));
+        std::cout << text << "\n";
+    }
 }
 
 void UdpRelay::LogClockRates(uint64_t nowMs)

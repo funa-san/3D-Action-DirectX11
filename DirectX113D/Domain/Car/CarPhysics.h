@@ -1,6 +1,7 @@
 #pragma once
 #include "Engine/Utility/TransformData.h"
 #include "Domain/Car/CarInputState.h"
+#include "CarPhysicsCore.h"
 
 #include <DirectXMath.h>
 #include <cmath>
@@ -8,57 +9,25 @@
 #include <string>
 
 /**
- * @struct CarPhysicsParams
- * @brief 車の性能（car_physics.json の中身）
- * @details 全員が同じファイルを読むので、他車の先読みにも同じ値を使える
- */
-struct CarPhysicsParams
-{
-    float acceleration = 0.5f;       ///< アクセル全開での1フレームあたりの加速量
-    float maxSpeed = 50.0f;          ///< 最高速度（1フレームあたり）
-    float turnSpeed = 1.5f;          ///< ハンドル全開での1フレームあたりの旋回量（度）
-    float normalFriction = 0.95f;    ///< 横滑りの残り方（通常時）
-    float driftFriction = 0.98f;     ///< 横滑りの残り方（滑り出した後）
-    float handbrakeFriction = 0.90f; ///< 横滑りの残り方（サイドブレーキ中）
-    float driftOversteer = 1.2f;     ///< サイドブレーキ中の曲がりの倍率
-    float handbrakeDrag = 1.0f;      ///< 前への速さの残り方（サイドブレーキ中、1フレームあたり。1 なら減速しない）
-};
-
-/**
- * @struct CarPhysicsState
- * @brief 物理の1ステップが読み書きする車の状態
- * @details 次のステップに必要なのは位置・向き・速度だけ。
- * forwardSpeed と lateralSpeed は結果の記録で、次の計算には使わない
- */
-struct CarPhysicsState
-{
-    float posX = 0.0f;         ///< 位置X
-    float posZ = 0.0f;         ///< 位置Z
-    float yawDeg = 0.0f;       ///< 車の向き（度）
-    float velX = 0.0f;         ///< 速度X（1フレームあたり）
-    float velZ = 0.0f;         ///< 速度Z（1フレームあたり）
-    float forwardSpeed = 0.0f; ///< 前後方向の速さ（結果。前進で正、後退で負）
-    float lateralSpeed = 0.0f; ///< 横滑りの速さ（結果。右へ滑ると正）
-};
-
-/**
  * @class CarPhysics
  * @brief 車両の物理挙動（加速、摩擦、横滑り）を計算する
  * @details
  * 計算そのものは状態を持たない Step にまとめ、自車の更新と他車の先読み（通信の層）で同じ式を使う。
- * ゲームと通信の両方が使うので、どちらにも属さない Domain の層に置く。描画も入力も知らない
+ * 式の本体はサーバーも使うので Shared/CarPhysicsCore.h にあり、ここは JSON の読み書きや、
+ * 自車の速度を持つなど、クライアントだけが使う部分を受け持つ。描画も入力も知らない
  * （コンポーネントではない。自車では CarController が持つ）
  */
 class CarPhysics
 {
 public:
-    static constexpr float SLIDE_THRESHOLD = 5.0f; ///< この横滑り速度を超えたらドリフト状態とみなす
+    static constexpr float SLIDE_THRESHOLD = CarPhysicsCore::SLIDE_THRESHOLD; ///< この横滑り速度を超えたらドリフト状態とみなす
 
 	/// @brief 車の性能ファイル
 	static constexpr const char* CONFIG_PATH = "Asset/Config/car_physics.json";
 
     /**
      * @brief 車の状態を1ステップ進める（引数だけから結果を求める関数）
+     * @details 中身は CarPhysicsCore::Step（サーバーも同じものを使う）
      * @param params 車の性能
      * @param state 今の状態
      * @param input 操作
@@ -67,7 +36,10 @@ public:
      * @return 進めた後の状態
      */
     static CarPhysicsState Step(const CarPhysicsParams& params, const CarPhysicsState& state,
-        const CarInputState& input, bool isOnRoad, float dt);
+        const CarInputState& input, bool isOnRoad, float dt)
+    {
+        return CarPhysicsCore::Step(params, state, input, isOnRoad, dt);
+    }
 
     /**
      * @brief 車の性能をJSONから読む（書かれていない項目は元の値のまま）

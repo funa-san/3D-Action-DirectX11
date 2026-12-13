@@ -337,16 +337,21 @@ void LocalBot::UpdateRace(uint32_t nowMs, const BotCourseLine& course)
         m_stepIndex = targetStep - MAX_CATCH_UP_STEPS;
     }
 
+    // 送るかどうかはステップごとに決める（自分の車の GameScene::SendLocalCar と同じ）。
+    // まとめて進めた後の最後の状態だけで決めると、途中のステップで変わった操作（スピンの始まりなど）を送らずに飛ばしてしまう
     while (m_stepIndex < targetStep)
     {
         StepCar(course, m_stepIndex);
         ++m_stepIndex;
+        m_stateTimeMs = StepEndMs(m_stepIndex);
+        SendCarIfDue(nowMs);
     }
 
     // 取ってから少し待って、持っているアイテムを使う。消える時刻が来たオイルは消す
     UseItemIfDue(nowMs, course);
     m_oils.RemoveExpired(nowMs);
 
+    // ステップが進まなかったフレームも、今の状態で決める（同じ時刻の状態は CarSendScheduler が2回送らない）
     if (m_stepIndex > 0) m_stateTimeMs = StepEndMs(m_stepIndex);
     SendCarIfDue(nowMs);
 }
