@@ -103,8 +103,11 @@ private:
     LogThrottle m_clockLog{ CLOCK_LOG_INTERVAL_MS };   ///< 時計の進む速さ
     LogThrottle m_resimLog{ RESIM_LOG_INTERVAL_MS };   ///< 計算し直した動きとの大きなずれ（原因を調べるため）
 
-    /// @brief 検証を通った車の状態を、同じ物理で計算し直してずれを記録する（まだ中継は止めない）
-    void ObserveMotion(const MatchRoom& room, const PacketCarUpdate& update, uint64_t nowMs);
+    /**
+     * @brief 検証を通った車の状態を、同じ物理で計算し直してずれを記録する
+     * @return 中継してよければ true（大きなずれが続いて疑っている間は false）
+     */
+    bool ObserveMotion(const MatchRoom& room, const PacketCarUpdate& update, uint64_t nowMs);
 
     /// @brief UDP を1件処理する（大きさ → 本人確認 → 種類ごとの処理）
     void HandleDatagram(const char* data, size_t size, const sockaddr_in& from, uint64_t nowMs);

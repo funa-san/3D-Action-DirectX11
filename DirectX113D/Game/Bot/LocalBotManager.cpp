@@ -136,7 +136,8 @@ void LocalBotManager::DrawDebugGUI()
 
     ImGui::TextWrapped("PC1台で、自分を入れて最大4人で走るための bot です。"
         "bot は本物のクライアントと同じ通信で、自分のいる部屋に入ります。"
-        "遅延・揺れ・ロスは bot が送る座標に掛かります（bot ごとに違う回線の相手になります）。");
+        "遅延・揺れ・ロスは bot が送る座標に掛かります（bot ごとに違う回線の相手になります）。"
+        "「ずる」は入室した後に性能を書き換えた想定で、サーバーが見つけるとその bot の座標を中継しなくなります。");
     ImGui::Spacing();
 
     if (!IsMeInRoom())
@@ -219,6 +220,15 @@ bool LocalBotManager::DrawBot(LocalBot& bot)
     changed |= ImGui::SliderInt("揺れ", &settings.jitterMs, 0, 200, "%d ms");
     changed |= ImGui::SliderFloat("ロス", &settings.lossPercent, 0.0f, 50.0f, "%.0f %%");
     changed |= ImGui::SliderFloat("速さ", &settings.speedPercent, 30.0f, 100.0f, "%.0f %%");
+
+    // ずる（サーバーが計算し直して見つけるかを確かめる。見つかると、自分の画面でこの bot が止まって見える）
+    static const char* const CHEAT_NAMES[] = { "しない", "最高速と加速 x1.2", "加速 x2", "曲がる速さ x2" };
+    int cheat = static_cast<int>(settings.cheat);
+    if (ImGui::Combo("ずる", &cheat, CHEAT_NAMES, IM_ARRAYSIZE(CHEAT_NAMES)))
+    {
+        settings.cheat = static_cast<BotCheat>(cheat);
+        changed = true;
+    }
     ImGui::PopItemWidth();
     if (changed) bot.SetSettings(settings);
 

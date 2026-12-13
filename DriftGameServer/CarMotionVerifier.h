@@ -10,7 +10,11 @@
  * 次のステップでもう1回送る。なので「2つのパケットの間、操作はほとんど変わっていない」が成り立つ。
  * これは他車の先読み（RemotePrediction の物理モード）と同じ前提で、サーバーも同じ前提で計算し直す。
  *
- * 今は**測るだけ**で、中継は止めない（第2段階）。正直に走った時のずれの分布を取り、許す量はその数字から決める。
+ * 1パケットのずれでは疑わない。大きなずれ（位置 5・向き 1度以上）を「漏れるバケツ」に貯め、あふれたら疑う（第3段階）。
+ * 正直な走りでも大きなずれはたまに出る（本物のゲームで 9000件に1件ほど。ロスで間が空いた時）が、続けては出ない。
+ * 改ざんした車は毎回のようにずれるので、すぐあふれる。
+ * 一度疑ったら、そのレースの間は疑い続ける（SUSPECTED_TIMES_TO_LOCK）。
+ * 疑っている間、中継するかどうかは呼ぶ側（UdpRelay）が決める。ここは疑っているかを返すだけ。
  * ソケットもパケットの送り先も知らない。時刻はパケットの値を使うので、テストで確かめられる
  */
 #pragma once
@@ -36,6 +40,35 @@ public:
     static constexpr int32_t NEIGHBOR_FRESH_MS = 250;      ///< 他車の位置は、時刻の差がこれ以内のものだけ使う（30Hz で届くので、ふだんは 50ms 以内）
     static constexpr float LARGE_POSITION_GAP_TO_LOG = 5.0f; ///< 位置のずれがこれ以上なら、1件ずつログに出す（正直な走りの 99% は 1.1 以下だった）
     static constexpr float LARGE_YAW_GAP_TO_LOG = 1.0f;      ///< 向きのずれ（度）がこれ以上なら、1件ずつログに出す（正直な走りの 95% は 0.006 度以下だった）
+    /// @brief 速度のずれ（1フレームあたり）がこれ以上なら、大きなずれとして数える
+    /// @details 加速の改ざんは、パケットの間（2ステップほど）では位置より速度に出る（加速 x2 で 1回 2 ほど）。
+    /// 正直な bot は最大 1.13 だった（本物のゲーム。95% は 0.03 以下）
+    static constexpr float LARGE_VELOCITY_GAP_TO_LOG = 1.5f;
+
+    // ---- 疑う判定（漏れるバケツ） ----
+    // 大きなずれ1件で 1 貯まり、比べるたびに 0.05 漏れる（30Hz なので 1秒に 1.5 ほど）。
+    // 正直な走りの大きなずれは、悪い回線でも数千件に1件なので、貯まっても 1〜2 で消える。
+    // 改ざんは比べるたびのようにずれるので、数十件（1〜2秒）であふれる
+    static constexpr float SUSPICION_PER_LARGE_GAP = 1.0f;     ///< 大きなずれ1件で貯まる量
+    static constexpr float SUSPICION_LEAK_PER_COMPARE = 0.05f; ///< 比べるたびに漏れる量
+    static constexpr float SUSPICION_LIMIT = 8.0f;             ///< これ以上貯まったら疑う
+    static constexpr float SUSPICION_RELEASE = 4.0f;           ///< 疑った後、ここまで減ったら疑うのをやめる（境目で中継が点いたり消えたりしないよう、間を空ける）
+    static constexpr float SUSPICION_MAX = 10.0f;              ///< 貯まる上限（改ざんをやめた後、疑うのをやめるまでを 120件・4秒ほどに収める）
+    /// @brief 同じレースでこの回数疑ったら、そのレースの間は疑うのをやめない（1 なので、一度疑ったらそのレースは戻さない）
+    /// @details 加速の改ざんは加速している時だけずれ、最高速に届くとずれなくなる。戻せるようにしておくと、
+    /// 疑う → 直線で空になって戻す → カーブの後でまた疑う、を繰り返し、他の人の画面で車が消えては飛んで戻ってくる
+    /// （本物のゲームで、加速 x2 の bot が6回繰り返した）。ずるをした人がレースに戻れるのも良くない。
+    /// 正直な走りで貯まった量は、本物のゲームでもテストでも最大 1.0（線は 8）なので、一度で決めても誤って外す心配は小さい
+    static constexpr int SUSPECTED_TIMES_TO_LOCK = 1;
+
+    /// @brief 疑う判定が、この1件で変わったか
+    enum class Transition : uint8_t
+    {
+        None,      ///< 変わらない
+        Suspected, ///< 疑い始めた
+        Locked,    ///< 疑い始めた。同じレースで決まった回数に届いたので、このレースの間は疑い続ける
+        Cleared,   ///< 疑うのをやめた
+    };
 
     /// @brief 届いた状態をどう扱ったか
     enum class Outcome : uint8_t
@@ -51,6 +84,14 @@ public:
         Count,
     };
 
+    /// @brief 大きなずれか（位置・速度・向きのどれかが線を超えた）
+    static constexpr bool IsLargeGap(float positionGap, float velocityGap, float yawGapDeg)
+    {
+        return positionGap >= LARGE_POSITION_GAP_TO_LOG
+            || velocityGap >= LARGE_VELOCITY_GAP_TO_LOG
+            || yawGapDeg >= LARGE_YAW_GAP_TO_LOG;
+    }
+
     /// @brief 1件の結果
     struct Result
     {
@@ -62,12 +103,14 @@ public:
         int32_t elapsedMs = 0;      ///< 起点からの時間（ステップ数に丸める前）
         CarInputState anchorInput;  ///< 起点の操作（間のステップはこれで計算した。大きなずれの原因を調べる時に、届いた操作と並べる）
         bool anchorOnRoad = true;   ///< 起点の時に道の上だったか
+        float suspicion = 0.0f;     ///< この1件の後に貯まっている量
+        bool isSuspected = false;   ///< この1件の後に疑っているか
+        Transition transition = Transition::None; ///< 疑う判定が、この1件で変わったか
 
-        /// @brief 原因を調べるため、1件ずつログに出すほど大きくずれたか
+        /// @brief 原因を調べるため、1件ずつログに出すほど大きくずれたか（疑う判定にも数える）
         bool IsLarge() const
         {
-            return outcome == Outcome::Compared
-                && (positionGap >= LARGE_POSITION_GAP_TO_LOG || yawGapDeg >= LARGE_YAW_GAP_TO_LOG);
+            return outcome == Outcome::Compared && IsLargeGap(positionGap, velocityGap, yawGapDeg);
         }
     };
 
@@ -79,6 +122,12 @@ public:
         float velocityP95 = 0.0f, velocityMax = 0.0f;
         float yawP50 = 0.0f, yawP95 = 0.0f, yawMax = 0.0f;
         std::array<int, 6> positionBuckets{}; ///< 位置のずれの件数（<1・<5・<20・<50・<100・それ以上）
+        int largeGaps = 0;            ///< 大きなずれの件数
+        float suspicionMax = 0.0f;    ///< 貯まった量の最大
+        int suspectedTimes = 0;       ///< 疑い始めた回数
+        int suspectedPackets = 0;     ///< 疑っている間に届いた件数（中継しなかった件数）
+        int32_t firstSuspectedAfterMs = -1; ///< 最初の1件から、初めて疑うまでの時間（疑わなかったら -1）
+        bool isLocked = false;        ///< このレースの間は疑い続けることになったか
     };
 
     /**
@@ -92,6 +141,9 @@ public:
 
     /// @brief 1人分の記録と起点を消す（レースの始まり・切断の時）
     void ResetClient(uint8_t id);
+
+    /// @brief 今その人を疑っているか
+    bool IsSuspected(uint8_t id) const { return m_clients[id].isSuspected; }
 
     /// @brief 1人分の集計
     Summary Summarize(uint8_t id) const;
@@ -117,7 +169,20 @@ private:
         std::vector<float> positionGaps; ///< 比べた時の位置のずれ（レースの分）
         std::vector<float> velocityGaps; ///< 比べた時の速度のずれ（レースの分）
         std::vector<float> yawGaps;      ///< 比べた時の向きのずれ（レースの分）
+
+        uint32_t firstStateTimeMs = 0;   ///< 最初の1件の時刻（初めて疑うまでの時間を測るため）
+        float suspicion = 0.0f;          ///< 貯まっている量
+        bool isSuspected = false;        ///< 疑っているか
+        bool isLocked = false;           ///< このレースの間は疑い続けるか
+        int largeGaps = 0;
+        float suspicionMax = 0.0f;
+        int suspectedTimes = 0;
+        int suspectedPackets = 0;
+        int32_t firstSuspectedAfterMs = -1;
     };
+
+    /// @brief 比べた1件の結果で、貯まる量と疑う判定を進める
+    static void UpdateSuspicion(ClientRecord& record, Result& result, uint32_t stateTimeMs);
 
     std::array<ClientRecord, MAX_PLAYERS> m_clients;
 

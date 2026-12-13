@@ -27,6 +27,22 @@
 #include <random>
 #include <string>
 
+/**
+ * @brief bot のずる（サーバーの計算し直しが見つけられるかを確かめるため）
+ * @details 入室した後にメモリの性能値を書き換えた、という想定。入室の時に送る性能のハッシュは公式のまま
+ * （性能ファイルを書き換えるずるは、入室の時のハッシュの比較で止まる）。どれも今の検証（最高速の3倍まで）は通る
+ */
+enum class BotCheat : int
+{
+    None,         ///< ずるをしない
+    TopSpeed,     ///< 最高速と加速を 1.2 倍
+    Acceleration, ///< 加速を 2 倍
+    TurnSpeed,    ///< 曲がる速さを 2 倍
+};
+
+/// @brief ずるをした性能（None なら元のまま）
+CarPhysicsParams ApplyBotCheat(const CarPhysicsParams& params, BotCheat cheat);
+
 /// @brief bot ごとの設定（画面から変えられる）
 struct LocalBotSettings
 {
@@ -34,6 +50,7 @@ struct LocalBotSettings
     int jitterMs = 0;          ///< 遅れに足す揺れの最大
     float lossPercent = 0.0f;  ///< 送る座標を捨てる割合（%）
     float speedPercent = 100.0f; ///< 出していい最高速の割合（%）。bot ごとに変えて、並んだまま走らないようにする（カーブではこれより遅くなる）
+    BotCheat cheat = BotCheat::None; ///< ずる（レース中にも切り替えられる）
 };
 
 /// @brief 画面に出す bot の様子
@@ -137,7 +154,8 @@ private:
     const int m_number;
     const uint8_t m_roomId;
     LocalBotSettings m_settings;
-    const CarPhysicsParams m_carParams;
+    const CarPhysicsParams m_carParams;   ///< 公式の性能（入室の時のハッシュと、受け手の先読みの真似に使う）
+    CarPhysicsParams m_drivingParams;     ///< 実際に走る性能（ずるをしている時は書き換えた値）
     const NetworkConfig m_config;
 
     ServerConnection m_connection;        ///< 本物のクライアントと同じ通信

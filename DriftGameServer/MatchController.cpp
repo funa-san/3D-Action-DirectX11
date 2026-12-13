@@ -312,7 +312,7 @@ void MatchController::SendResultIfReady(uint64_t nowMs)
 void MatchController::LogMotionSummary() const
 {
     std::cout << "[Resim] Room " << GetRoomNumber() << ": gaps between the reported car states and the server's re-simulation"
-        << " (record only; not used to reject yet)\n";
+        << " (cars with repeated large gaps are not relayed)\n";
     for (const MatchRoom::Member& member : m_room.GetMembers())
     {
         std::cout << CarMotionVerifier::FormatSummary(member.id, m_motion.Summarize(member.id)) << "\n";

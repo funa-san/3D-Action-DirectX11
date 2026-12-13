@@ -54,12 +54,18 @@ CarMotionVerifier::Result CarMotionVerifier::Observe(
         {
             result.outcome = outcome;
             ++record.counts[static_cast<size_t>(outcome)];
+
+            // 比べなかった件（他車の近く・ロスなど）でも、疑っている間は中継しない。判定は比べた件だけで進める
+            result.suspicion = record.suspicion;
+            result.isSuspected = record.isSuspected;
+            if (record.isSuspected) ++record.suspectedPackets;
             return result;
         };
 
     if (!record.hasSample)
     {
         SetAnchor(record, packet, reported, input);
+        record.firstStateTimeMs = packet.sendTimeMs;
         return finish(Outcome::FirstSample);
     }
 
@@ -109,7 +115,37 @@ CarMotionVerifier::Result CarMotionVerifier::Observe(
     record.positionGaps.push_back(result.positionGap);
     record.velocityGaps.push_back(result.velocityGap);
     record.yawGaps.push_back(result.yawGapDeg);
+    UpdateSuspicion(record, result, packet.sendTimeMs);
     return finish(Outcome::Compared);
+}
+
+void CarMotionVerifier::UpdateSuspicion(ClientRecord& record, Result& result, uint32_t stateTimeMs)
+{
+    // 漏れてから足す（大きなずれが1件だけなら、次に比べた時から減っていく）
+    record.suspicion = (std::max)(0.0f, record.suspicion - SUSPICION_LEAK_PER_COMPARE);
+    if (IsLargeGap(result.positionGap, result.velocityGap, result.yawGapDeg))
+    {
+        record.suspicion = (std::min)(SUSPICION_MAX, record.suspicion + SUSPICION_PER_LARGE_GAP);
+        ++record.largeGaps;
+    }
+    record.suspicionMax = (std::max)(record.suspicionMax, record.suspicion);
+
+    if (!record.isSuspected && record.suspicion >= SUSPICION_LIMIT)
+    {
+        record.isSuspected = true;
+        ++record.suspectedTimes;
+        record.isLocked = (record.suspectedTimes >= SUSPECTED_TIMES_TO_LOCK);
+        result.transition = record.isLocked ? Transition::Locked : Transition::Suspected;
+        if (record.firstSuspectedAfterMs < 0)
+        {
+            record.firstSuspectedAfterMs = static_cast<int32_t>(stateTimeMs - record.firstStateTimeMs);
+        }
+    }
+    else if (record.isSuspected && !record.isLocked && record.suspicion <= SUSPICION_RELEASE)
+    {
+        record.isSuspected = false;
+        result.transition = Transition::Cleared;
+    }
 }
 
 bool CarMotionVerifier::IsNearOtherCar(uint8_t id, uint32_t stateTimeMs, const CarPhysicsState& before,
@@ -164,6 +200,12 @@ CarMotionVerifier::Summary CarMotionVerifier::Summarize(uint8_t id) const
 
     Summary summary;
     summary.counts = record.counts;
+    summary.largeGaps = record.largeGaps;
+    summary.suspicionMax = record.suspicionMax;
+    summary.suspectedTimes = record.suspectedTimes;
+    summary.suspectedPackets = record.suspectedPackets;
+    summary.firstSuspectedAfterMs = record.firstSuspectedAfterMs;
+    summary.isLocked = record.isLocked;
     summary.positionP50 = Percentile(record.positionGaps, 0.50f);
     summary.positionP95 = Percentile(record.positionGaps, 0.95f);
     summary.positionP99 = Percentile(record.positionGaps, 0.99f);
@@ -223,5 +265,16 @@ std::string CarMotionVerifier::FormatSummary(uint8_t id, const Summary& summary)
         summary.positionBuckets[0], summary.positionBuckets[1], summary.positionBuckets[2],
         summary.positionBuckets[3], summary.positionBuckets[4], summary.positionBuckets[5]);
     line += text;
+
+    std::snprintf(text, sizeof(text), " | large %d suspicion max %.1f suspected %d times (%d packets not relayed",
+        summary.largeGaps, summary.suspicionMax, summary.suspectedTimes, summary.suspectedPackets);
+    line += text;
+    if (summary.firstSuspectedAfterMs >= 0)
+    {
+        std::snprintf(text, sizeof(text), ", first after %.1f s", static_cast<float>(summary.firstSuspectedAfterMs) / 1000.0f);
+        line += text;
+    }
+    if (summary.isLocked) line += ", locked for the race";
+    line += ")";
     return line;
 }

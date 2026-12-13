@@ -21,6 +21,7 @@ LocalBot::LocalBot(int number, uint8_t roomId, const LocalBotSettings& settings,
     , m_roomId(roomId)
     , m_settings(settings)
     , m_carParams(carParams)
+    , m_drivingParams(ApplyBotCheat(carParams, settings.cheat))
     , m_config(config)
     , m_link(settings.lossPercent / 100.0f, static_cast<uint32_t>(settings.delayMs), static_cast<uint32_t>(settings.jitterMs),
         3000u + static_cast<uint32_t>(number))
@@ -29,8 +30,30 @@ LocalBot::LocalBot(int number, uint8_t roomId, const LocalBotSettings& settings,
     // 受け手と同じ性能で外挿して、受け手の画面での外れを測る（自分の車と同じ）
     m_senderDeadReckoning.SetCarParams(carParams);
 
-    // 曲がれる速さとブレーキの効きは、車の性能から求める
-    m_driver.SetCarParams(carParams);
+    // 曲がれる速さとブレーキの効きは、車の性能から求める（ずるをしたら、書き換えた性能で運転して本当に速く走る）
+    m_driver.SetCarParams(m_drivingParams);
+}
+
+CarPhysicsParams ApplyBotCheat(const CarPhysicsParams& params, BotCheat cheat)
+{
+    CarPhysicsParams result = params;
+    switch (cheat)
+    {
+    case BotCheat::TopSpeed:
+        result.maxSpeed *= 1.2f;
+        result.acceleration *= 1.2f;
+        break;
+    case BotCheat::Acceleration:
+        result.acceleration *= 2.0f;
+        break;
+    case BotCheat::TurnSpeed:
+        result.turnSpeed *= 2.0f;
+        break;
+    case BotCheat::None:
+    default:
+        break;
+    }
+    return result;
 }
 
 bool LocalBot::Start()
@@ -48,6 +71,13 @@ bool LocalBot::Start()
 
 void LocalBot::SetSettings(const LocalBotSettings& settings)
 {
+    // ずるは、次のステップから効く（レースの途中でメモリを書き換えた想定）
+    if (settings.cheat != m_settings.cheat)
+    {
+        m_drivingParams = ApplyBotCheat(m_carParams, settings.cheat);
+        m_driver.SetCarParams(m_drivingParams);
+    }
+
     m_settings = settings;
     m_link.SetConditions(settings.lossPercent / 100.0f, static_cast<uint32_t>(settings.delayMs), static_cast<uint32_t>(settings.jitterMs));
 }
@@ -407,7 +437,7 @@ void LocalBot::StepCar(const BotCourseLine& course, uint32_t stepIndex)
 
     // 自分の車と同じ式で進める（受け手も同じ式で先読みするので、操作が届いていれば予想が当たる）
     // bot は道の上から出ないように走るので、道路の上を走っていることにする
-    m_car = CarPhysics::Step(m_carParams, m_car, m_input, true, FixedStepTimer::STEP_SEC);
+    m_car = CarPhysics::Step(m_drivingParams, m_car, m_input, true, FixedStepTimer::STEP_SEC);
     m_raceProgress = m_driver.UpdateProgress(course, m_car.posX, m_car.posZ);
 
     // 動いた後の位置で、箱とオイルを調べる（自分の画面の車と同じく、物理のステップごと）

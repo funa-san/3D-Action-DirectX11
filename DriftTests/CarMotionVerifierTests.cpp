@@ -11,9 +11,11 @@
 #include "CarMotionVerifier.h"
 #include "Domain/Car/CarPhysics.h"
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <functional>
+#include <random>
 #include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -66,7 +68,9 @@ namespace CarMotionVerifierTests
      * @param stepsPerDecision 何ステップごとに送るかを決めるか。1 ならステップごと（今の作り）。
      *        2 は、以前の「1フレームで2ステップ進めてから、最後の状態だけで決める」作りを真似る
      */
-    std::vector<PacketCarUpdate> Drive(const CarPhysicsParams& clientParams, const InputAt& inputAt, int steps,
+    using ParamsAt = std::function<CarPhysicsParams(int step)>;
+
+    std::vector<PacketCarUpdate> DriveWith(const ParamsAt& paramsAt, const InputAt& inputAt, int steps,
         uint8_t id = CLIENT, CarPhysicsState state = {}, int stepsPerDecision = 1)
     {
         std::vector<PacketCarUpdate> sent;
@@ -78,7 +82,7 @@ namespace CarMotionVerifierTests
         for (int step = 1; step <= steps; ++step)
         {
             const CarInputState input = inputAt(step);
-            state = CarPhysicsCore::Step(clientParams, state, input, true, CarMotionVerifier::STEP_SEC);
+            state = CarPhysicsCore::Step(paramsAt(step), state, input, true, CarMotionVerifier::STEP_SEC);
             if (step % stepsPerDecision != 0) continue;
 
             const bool changed = input.handbrake != lastSent.handbrake || input.boost != lastSent.boost
@@ -95,6 +99,12 @@ namespace CarMotionVerifierTests
             }
         }
         return sent;
+    }
+
+    std::vector<PacketCarUpdate> Drive(const CarPhysicsParams& clientParams, const InputAt& inputAt, int steps,
+        uint8_t id = CLIENT, CarPhysicsState state = {}, int stepsPerDecision = 1)
+    {
+        return DriveWith([&clientParams](int) { return clientParams; }, inputAt, steps, id, state, stepsPerDecision);
     }
 
     /// @brief 集計の数字を、失敗した時に読めるようにテストのログへ出す
@@ -228,6 +238,198 @@ namespace CarMotionVerifierTests
 
             // パケットの間（2ステップほど）では位置はあまりずれない。曲がる速さの改ざんは向きに出る
             Assert::IsTrue(tampered.yawP95 > honest.yawMax * 2.0f);
+        }
+    };
+
+    // ---- 疑う判定（第3段階） ----
+
+    /// @brief 悪い回線を真似る：一定の割合で落とし、たまに隣どうしを入れ替える（同じ種なら毎回同じ）
+    std::vector<PacketCarUpdate> BadLink(const std::vector<PacketCarUpdate>& sent, float lossRatio, uint32_t seed)
+    {
+        std::mt19937 random(seed);
+        std::uniform_real_distribution<float> unit(0.0f, 1.0f);
+        std::vector<PacketCarUpdate> arrived;
+        for (const PacketCarUpdate& packet : sent)
+        {
+            if (unit(random) < lossRatio) continue;
+            arrived.push_back(packet);
+            if (arrived.size() >= 2 && unit(random) < 0.02f) std::swap(arrived[arrived.size() - 1], arrived[arrived.size() - 2]);
+        }
+        return arrived;
+    }
+
+    /// @brief bot のずると同じ書き換え（DirectX113D/Game/Bot/LocalBot.cpp の ApplyBotCheat）
+    CarPhysicsParams TopSpeedCheat() { auto p = OFFICIAL_CAR_PARAMS; p.maxSpeed *= 1.2f; p.acceleration *= 1.2f; return p; }
+    CarPhysicsParams AccelerationCheat() { auto p = OFFICIAL_CAR_PARAMS; p.acceleration *= 2.0f; return p; }
+    CarPhysicsParams TurnSpeedCheat() { auto p = OFFICIAL_CAR_PARAMS; p.turnSpeed *= 2.0f; return p; }
+
+    /// @brief 届いた順に計算し直して、初めて疑った時刻（最初の1件から。疑わなかったら -1）を返す
+    int32_t FirstSuspectedMs(const std::vector<PacketCarUpdate>& packets, CarMotionVerifier& verifier)
+    {
+        const uint8_t mates[] = { CLIENT };
+        for (const PacketCarUpdate& packet : packets)
+        {
+            if (verifier.Observe(packet, mates, &OFFICIAL_CAR_PARAMS).isSuspected)
+            {
+                return static_cast<int32_t>(packet.sendTimeMs - packets.front().sendTimeMs);
+            }
+        }
+        return -1;
+    }
+
+    TEST_CLASS(JudgementTests)
+    {
+    public:
+        // 正直な走りを、悪い回線（ロス 10%・たまに入れ替わる）で 8秒 × 20回（2分40秒）。一度も疑わない
+        TEST_METHOD(HonestDriverOnBadLinkIsNeverSuspected)
+        {
+            float worst = 0.0f;
+            int large = 0;
+            int compared = 0;
+            for (uint32_t run = 0; run < 20; ++run)
+            {
+                // 走り方も毎回少し変える（左右に切る周期とドリフトの位置）
+                const InputAt input = [run](int step)
+                    {
+                        CarInputState in;
+                        in.accel = 1.0f;
+                        in.turn = std::sin(step * 2.0f * 3.14159f / (90.0f + 10.0f * run));
+                        in.handbrake = ((step + 37 * static_cast<int>(run)) / 80) % 3 == 1;
+                        return in;
+                    };
+                CarMotionVerifier verifier;
+                const auto packets = BadLink(Drive(OFFICIAL_CAR_PARAMS, input, LONG_RUN_STEPS, CLIENT, LongRunStart()), 0.10f, 100 + run);
+                Assert::AreEqual(-1, FirstSuspectedMs(packets, verifier), L"正直な走りは疑わない");
+
+                const auto summary = verifier.Summarize(CLIENT);
+                worst = (std::max)(worst, summary.suspicionMax);
+                large += summary.largeGaps;
+                compared += summary.counts[static_cast<size_t>(Outcome::Compared)];
+            }
+            Logger::WriteMessage((L"honest x20 on 10% loss: compared " + std::to_wstring(compared)
+                + L" large " + std::to_wstring(large) + L" suspicion max " + std::to_wstring(worst)).c_str());
+            Assert::IsTrue(worst < CarMotionVerifier::SUSPICION_LIMIT / 2.0f, L"疑う線まで、半分以上の余裕がある");
+        }
+
+        // ずるは3つとも、悪い回線でも、止まった状態から走り出して数秒以内に見つける
+        // （最高速 x1.2 は、本当の最高速に届くまでは、ずれが小さい。届いてから 1〜2秒で見つける）
+        TEST_METHOD(EveryCheatIsFoundWithinSecondsEvenOnBadLink)
+        {
+            const struct { const wchar_t* name; CarPhysicsParams params; } cheats[] = {
+                { L"top speed x1.2", TopSpeedCheat() },
+                { L"acceleration x2", AccelerationCheat() },
+                { L"turn speed x2", TurnSpeedCheat() },
+            };
+            bool allFound = true;
+            for (const auto& cheat : cheats)
+            {
+                for (const float loss : { 0.0f, 0.10f })
+                {
+                    CarMotionVerifier verifier;
+                    const auto packets = BadLink(Drive(cheat.params, Weaving, LONG_RUN_STEPS, CLIENT, LongRunStart()), loss, 7);
+                    const int32_t foundMs = FirstSuspectedMs(packets, verifier);
+                    const auto summary = verifier.Summarize(CLIENT);
+                    Logger::WriteMessage((std::wstring(cheat.name) + L" loss " + std::to_wstring(static_cast<int>(loss * 100))
+                        + L"%: found after " + std::to_wstring(foundMs) + L" ms, large " + std::to_wstring(summary.largeGaps)
+                        + L" / compared " + std::to_wstring(summary.counts[static_cast<size_t>(Outcome::Compared)])).c_str());
+                    allFound &= (foundMs >= 0 && foundMs <= 5000);
+                }
+            }
+            Assert::IsTrue(allFound, L"どのずるも 5秒以内に見つける");
+        }
+
+        // 1件だけの大きなずれ（ロスで間が空いた時など）では疑わない
+        TEST_METHOD(SingleLargeGapIsNotEnough)
+        {
+            auto packets = Drive(OFFICIAL_CAR_PARAMS, Weaving, LONG_RUN_STEPS, CLIENT, LongRunStart());
+            // 途中の1件の位置を 20 ずらす
+            packets[100].state.posX = static_cast<int16_t>(packets[100].state.posX + 20);
+
+            CarMotionVerifier verifier;
+            Assert::AreEqual(-1, FirstSuspectedMs(packets, verifier));
+            Assert::IsTrue(verifier.Summarize(CLIENT).largeGaps >= 1);
+        }
+
+        // 途中からずるを始めたら見つけ、やめても、そのレースの間は疑い続ける（中継は戻らない）
+        TEST_METHOD(CheatingMidRaceIsFoundAndStaysSuspectedAfterStopping)
+        {
+            constexpr int CHEAT_FROM = 120;  // 2秒
+            constexpr int CHEAT_UNTIL = 240; // 4秒
+            const ParamsAt params = [](int step)
+                {
+                    return (step >= CHEAT_FROM && step < CHEAT_UNTIL) ? TopSpeedCheat() : OFFICIAL_CAR_PARAMS;
+                };
+            const auto packets = DriveWith(params, Weaving, LONG_RUN_STEPS, CLIENT, LongRunStart());
+
+            CarMotionVerifier verifier;
+            const uint8_t mates[] = { CLIENT };
+            int32_t suspectedAt = -1, clearedAt = -1;
+            for (const PacketCarUpdate& packet : packets)
+            {
+                const auto result = verifier.Observe(packet, mates, &OFFICIAL_CAR_PARAMS);
+                const int32_t ms = static_cast<int32_t>(packet.sendTimeMs - TimeOfStep(0));
+                const bool startsSuspecting = result.transition == CarMotionVerifier::Transition::Suspected
+                    || result.transition == CarMotionVerifier::Transition::Locked;
+                if (startsSuspecting && suspectedAt < 0) suspectedAt = ms;
+                if (result.transition == CarMotionVerifier::Transition::Cleared && clearedAt < 0) clearedAt = ms;
+            }
+            const int32_t cheatFromMs = static_cast<int32_t>(TimeOfStep(CHEAT_FROM) - TimeOfStep(0));
+            const int32_t cheatUntilMs = static_cast<int32_t>(TimeOfStep(CHEAT_UNTIL) - TimeOfStep(0));
+            Logger::WriteMessage((L"cheat from " + std::to_wstring(cheatFromMs) + L" to " + std::to_wstring(cheatUntilMs)
+                + L" ms: suspected at " + std::to_wstring(suspectedAt) + L" cleared at " + std::to_wstring(clearedAt)).c_str());
+
+            Assert::IsTrue(suspectedAt > cheatFromMs, L"ずるを始める前は疑わない");
+            Assert::IsTrue(suspectedAt < cheatFromMs + 2000, L"始めてから2秒以内に見つける");
+            Assert::AreEqual(-1, clearedAt, L"ずるをやめても、そのレースの間は戻さない");
+            Assert::IsTrue(verifier.IsSuspected(CLIENT));
+        }
+
+        // 加速の改ざんのように「ずれる時とずれない時を繰り返す」人も、一度疑ったら、そのレースの間は戻さない
+        // （本物のゲームで、加速 x2 の bot が 疑う → 戻す を6回繰り返し、他の人の画面で消えては飛んで戻ってきた）
+        TEST_METHOD(OnOffCheaterIsNotRelayedAgain)
+        {
+            // 止まった車（正直なら、ずれは 0）。ずれる時間と、ずれない時間を3回繰り返す（ずれない時間は、以前なら戻していた長さ）
+            constexpr size_t BURST = 30;  // ずれる件数（1件おきに位置を 20 ずらすので、比べるたびに大きくずれる）
+            constexpr size_t CALM = 150;  // ずれない件数（5秒。疑うのをやめるのに足りる）
+            auto packets = Drive(OFFICIAL_CAR_PARAMS, [](int) { return CarInputState{}; }, static_cast<int>((BURST + CALM) * 3 * 2 + 20));
+            for (size_t cycle = 0; cycle < 3; ++cycle)
+            {
+                const size_t from = 10 + cycle * (BURST + CALM);
+                for (size_t i = from; i < from + BURST; i += 2)
+                {
+                    packets[i].state.posX = static_cast<int16_t>(packets[i].state.posX + 20);
+                }
+            }
+
+            CarMotionVerifier verifier;
+            const uint8_t mates[] = { CLIENT };
+            std::wstring sequence;
+            for (const PacketCarUpdate& packet : packets)
+            {
+                switch (verifier.Observe(packet, mates, &OFFICIAL_CAR_PARAMS).transition)
+                {
+                case CarMotionVerifier::Transition::Suspected: sequence += L"S"; break;
+                case CarMotionVerifier::Transition::Locked:    sequence += L"L"; break;
+                case CarMotionVerifier::Transition::Cleared:   sequence += L"C"; break;
+                default: break;
+                }
+            }
+            Logger::WriteMessage((L"transitions: " + sequence).c_str());
+
+            Assert::AreEqual(std::wstring(L"L"), sequence, L"最初に疑った時に決め、ずれない時間があっても戻さない");
+            Assert::IsTrue(verifier.IsSuspected(CLIENT), L"最後まで疑い続ける");
+            Assert::IsTrue(verifier.Summarize(CLIENT).isLocked);
+
+            verifier.ResetClient(CLIENT);
+            Assert::IsFalse(verifier.IsSuspected(CLIENT), L"次のレースは、疑っていない状態から始める");
+        }
+
+        TEST_METHOD(ResetClearsTheSuspicion)
+        {
+            CarMotionVerifier verifier;
+            Assert::IsTrue(FirstSuspectedMs(Drive(TopSpeedCheat(), Weaving, LONG_RUN_STEPS, CLIENT, LongRunStart()), verifier) >= 0);
+            verifier.ResetClient(CLIENT);
+            Assert::IsFalse(verifier.IsSuspected(CLIENT), L"次のレースは疑っていない状態から始める");
         }
     };
 

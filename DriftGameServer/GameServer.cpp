@@ -115,8 +115,8 @@ void GameServer::PrintStartupInfo() const
 
     // 計算し直しに使う公式の性能（Shared/CarPhysicsCore.h）と同じハッシュの部屋だけ、車の動きを計算し直す
     const uint32_t resimHash = CarPhysicsCore::HashParams(OFFICIAL_CAR_PARAMS);
-    char resimText[96];
-    std::snprintf(resimText, sizeof(resimText), " Re-simulation: rooms with car settings %08X (record only)", resimHash);
+    char resimText[128];
+    std::snprintf(resimText, sizeof(resimText), " Re-simulation: rooms with car settings %08X (stops relaying cars that keep differing)", resimHash);
     std::cout << resimText << "\n";
     std::cout << "=======================================\n\n";
 

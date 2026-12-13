@@ -136,8 +136,10 @@ void UdpRelay::RelayCarUpdate(const TcpSession& sender, const char* data, size_t
         return;
     }
 
-    // 同じ物理で計算し直して、ずれを記録する（今は測るだけ。正直に走った時の分布から、許す量を決める）
-    ObserveMotion(*room, update, nowMs);
+    // 同じ物理で計算し直す。大きなずれが続いた人は、ずれが収まるまで中継しない
+    // （他の人の画面ではその車が止まって見え、進行度も進まないので、改ざんしても順位は上がらない）。
+    // 一度疑ったら、そのレースの間は戻さない（CarMotionVerifier::SUSPECTED_TIMES_TO_LOCK）
+    if (!ObserveMotion(*room, update, nowMs)) return;
 
     // 進行度は未完走の順位付けと、ゴール報告の確認に使う（受信時刻も一緒に渡す）
     // 申告された進行度は、車の位置でコースを本当に走ったと確かめた分までしか認めない
@@ -252,7 +254,7 @@ void UdpRelay::ForgetClient(uint8_t id)
     m_trail.Forget(id);
 }
 
-void UdpRelay::ObserveMotion(const MatchRoom& room, const PacketCarUpdate& update, uint64_t nowMs)
+bool UdpRelay::ObserveMotion(const MatchRoom& room, const PacketCarUpdate& update, uint64_t nowMs)
 {
     // 公式の性能で走る部屋だけ計算し直す（公式の値を渡さずに起動した部屋は、最初に入った人の性能が基準で、サーバーはその数字を知らない）
     static const uint32_t OFFICIAL_HASH = CarPhysicsCore::HashParams(OFFICIAL_CAR_PARAMS);
@@ -289,6 +291,30 @@ void UdpRelay::ObserveMotion(const MatchRoom& room, const PacketCarUpdate& updat
             result.anchorOnRoad ? 1 : 0, static_cast<int>(update.flags.isOnRoad));
         std::cout << text << "\n";
     }
+
+    // 疑い始めた・やめた時は、間引かずに必ず出す（判定が変わるのは、境目に間を空けてあるので、たまにしか起きない）
+    const char* format = nullptr;
+    switch (result.transition)
+    {
+    case CarMotionVerifier::Transition::Suspected:
+        format = "[Anti-Cheat] Client %d: car motion keeps differing from the car physics (suspicion %.1f). Not relaying its car until it matches again.";
+        break;
+    case CarMotionVerifier::Transition::Locked:
+        format = "[Anti-Cheat] Client %d: car motion keeps differing from the car physics (suspicion %.1f). Not relaying its car for the rest of the race.";
+        break;
+    case CarMotionVerifier::Transition::Cleared:
+        format = "[Anti-Cheat] Client %d: car motion matches the car physics again (suspicion %.1f). Relaying its car again.";
+        break;
+    default:
+        break;
+    }
+    if (format != nullptr)
+    {
+        char text[200];
+        std::snprintf(text, sizeof(text), format, static_cast<int>(update.header.clientId), result.suspicion);
+        std::cout << text << "\n";
+    }
+    return !result.isSuspected;
 }
 
 void UdpRelay::LogClockRates(uint64_t nowMs)
