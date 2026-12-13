@@ -32,6 +32,7 @@ private:
     std::unique_ptr<Model> m_dynamicKerbModel;
 
     int m_goalLineIndex = 0; // コース上のどの位置かを示す番号
+    uint32_t m_courseHash = 0; // 読み込んだ道の形のハッシュ（入室の時に送り、サーバーの道の形と同じかを確かめる）
     std::unique_ptr<Model> m_goalLineModel; // ゴールラインのメッシュ
 
     // 定員分のスタート地点を保持する配列
@@ -75,6 +76,9 @@ public:
     DirectX::XMFLOAT3 GetCenterPoint(int index) const override;
 
     int GetGoalLineIndex() const override { return m_goalLineIndex; }
+
+    /// @brief 読み込んだ道の形のハッシュ（制御点の x と z から CourseRoad::HashPoints で作る。サーバーの道の形と比べる）
+    uint32_t GetCourseHash() const { return m_courseHash; }
     int GetTotalPointsCount() const override { return static_cast<int>(m_roadGenerator.GetCenterPoints().size()); }
 
     // ---- IRaceCourse（周回とゴールの判定に使う形。探す範囲はいつもの既定値） ----

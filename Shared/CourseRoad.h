@@ -14,6 +14,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <vector>
 
 namespace CourseRoad
@@ -121,5 +123,39 @@ namespace CourseRoad
     inline bool IsOnOfficialRoad(float x, float z)
     {
         return DistanceToCenterLine(OfficialCenterLine(), x, z) < ON_ROAD_DISTANCE;
+    }
+
+    /**
+     * @brief 道の形のハッシュ（入室の時に送り、サーバーの道の形と同じかを確かめる）
+     * @details 制御点の x と z のビット列を、並び順どおりに FNV-1a でまとめる。
+     *          サーバーは公式の道の形で「道の上か」を決めるので、コースを変えた人は、ダートの判定がずれて疑われてしまう。入口で断る
+     * @param points 制御点
+     * @param count 制御点の数
+     */
+    inline uint32_t HashPoints(const RoadPoint* points, size_t count)
+    {
+        uint32_t hash = 2166136261u;
+        const auto mix = [&hash](float value)
+            {
+                uint32_t bits;
+                std::memcpy(&bits, &value, sizeof(bits));
+                for (int i = 0; i < 4; ++i)
+                {
+                    hash ^= (bits >> (i * 8)) & 0xFFu;
+                    hash *= 16777619u;
+                }
+            };
+        for (size_t i = 0; i < count; ++i)
+        {
+            mix(points[i].x);
+            mix(points[i].z);
+        }
+        return hash;
+    }
+
+    /// @brief 公式のコースのハッシュ
+    inline uint32_t OfficialHash()
+    {
+        return HashPoints(CONTROL_POINTS.data(), CONTROL_POINTS.size());
     }
 }

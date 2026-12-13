@@ -61,9 +61,10 @@ public:
     /**
      * @brief サーバーへ接続して入室を要求する
      * @param carParamsHash 車の性能のハッシュ（CarPhysics::HashParams。全員が同じ性能かをサーバーが確かめる）
+     * @param courseHash 道の形のハッシュ（StageManager::GetCourseHash。サーバーの道の形と同じかを確かめる）
      * @return 接続できたら true（入室の可否は後から届く）
      */
-    bool StartOnline(uint32_t carParamsHash) override;
+    bool StartOnline(uint32_t carParamsHash, uint32_t courseHash) override;
 
     /// @brief 切断してオフラインに戻す
     void LeaveOnline() override;

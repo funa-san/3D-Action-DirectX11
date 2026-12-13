@@ -291,8 +291,9 @@ void LobbyScene::ProcessModeSelectLogic()
             CarPhysicsParams carParams;
             CarPhysics::LoadParams(CarPhysics::CONFIG_PATH, carParams);
 
+            // 道の形も、レースで使う map.json から作ったハッシュを送る（サーバーはその形で「道の上か」を確かめる）
             // 接続できた場合のみ待機画面へ進む（入室の可否はこの後サーバーから届く）
-            if (LobbyNetwork().StartOnline(CarPhysics::HashParams(carParams)))
+            if (LobbyNetwork().StartOnline(CarPhysics::HashParams(carParams), m_stageManager->GetCourseHash()))
             {
                 m_isReady = true;
                 m_state = LobbyState::TransitionToMulti;

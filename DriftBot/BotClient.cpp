@@ -1,4 +1,5 @@
 #include "BotClient.h"
+#include "CourseRoad.h"
 #include "ItemRules.h"
 #include "Engine/Platform/NetworkClock.h"
 #include "Network/Session/NetworkConfig.h"
@@ -45,7 +46,8 @@ bool BotClient::Start()
     config.serverIp = m_options.serverIp;
     config.serverPort = m_options.serverPort;
 
-    if (!m_connection.Connect(config, m_options.carParamsHash))
+    // 円を走るのでコースは使わないが、サーバーは道の形が同じ人だけを入れるので、公式のハッシュを送る
+    if (!m_connection.Connect(config, m_options.carParamsHash, CourseRoad::OfficialHash()))
     {
         Fail("could not connect to the server");
         return false;

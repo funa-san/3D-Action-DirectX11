@@ -18,6 +18,7 @@ const char* NetworkNoticeUI::ToMessageText(ConnectionState state, JoinRejectReas
         case JoinRejectReason::RaceInProgress:      return "レース中のため入れません。終わるまでお待ちください。";
         case JoinRejectReason::VersionMismatch:     return "ゲームのバージョンがサーバーと合っていません。";
         case JoinRejectReason::CarSettingsMismatch: return "車の設定（car_physics.json）がこの部屋の設定と違うため入れません。";
+        case JoinRejectReason::CourseMismatch:      return "コース（map.json）がサーバーのコースと違うため入れません。";
         }
     }
 

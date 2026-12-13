@@ -136,10 +136,15 @@ namespace CarMotionVerifierTests
         Logger::WriteMessage(text.c_str());
     }
 
-    /// @brief 全部を計算し直して、集計を返す
-    CarMotionVerifier::Summary Verify(const std::vector<PacketCarUpdate>& packets)
+    /**
+     * @brief 全部を計算し直して、集計を返す
+     * @param setup 計算し直す前に verifier に教えること（ダッシュを渡した・オイルを踏んだ。サーバーが認めていないダッシュとスピンは、そのままでは計算に使わない）
+     */
+    CarMotionVerifier::Summary Verify(const std::vector<PacketCarUpdate>& packets,
+        const std::function<void(CarMotionVerifier&)>& setup = {})
     {
         CarMotionVerifier verifier{ NO_ROAD };
+        if (setup) setup(verifier);
         const uint8_t mates[] = { CLIENT };
         for (const PacketCarUpdate& packet : packets) verifier.Observe(packet, mates, &OFFICIAL_CAR_PARAMS);
         return verifier.Summarize(CLIENT);
@@ -189,7 +194,14 @@ namespace CarMotionVerifierTests
                     in.spin = step > 200 && step < 260;
                     return in;
                 };
-            Assert::IsTrue(Verify(Drive(OFFICIAL_CAR_PARAMS, input, 400)).positionMax < 3.0f);
+            // サーバーがダッシュを渡し、オイルを踏んだ知らせ（スピンの始まり）を受け付けた、という前提
+            const auto summary = Verify(Drive(OFFICIAL_CAR_PARAMS, input, 400), [](CarMotionVerifier& verifier)
+                {
+                    verifier.Effects().GrantItem(CLIENT, ItemKind::Dash);
+                    verifier.Effects().ConfirmSpin(CLIENT, TimeOfStep(200));
+                });
+            Assert::AreEqual(0, summary.counts[static_cast<size_t>(Outcome::UnconfirmedSpin)], L"スピンも比べている");
+            Assert::IsTrue(summary.positionMax < 3.0f);
         }
     };
 
@@ -207,16 +219,22 @@ namespace CarMotionVerifierTests
             return input;
         }
 
+        /// @brief オイルを踏んだ知らせを、スピンが始まる時刻で受け付けたことにする（確かめられないスピンは比べないため）
+        static void ConfirmSpinAtStep60(CarMotionVerifier& verifier)
+        {
+            verifier.Effects().ConfirmSpin(CLIENT, TimeOfStep(60));
+        }
+
         TEST_METHOD(DecidingOncePerTwoStepsMissesTheSpinStart)
         {
-            const auto summary = Verify(Drive(OFFICIAL_CAR_PARAMS, SpinOnOddStep, 200, CLIENT, {}, 2));
+            const auto summary = Verify(Drive(OFFICIAL_CAR_PARAMS, SpinOnOddStep, 200, CLIENT, {}, 2), ConfirmSpinAtStep60);
             LogSummary(L"decide every 2 steps", summary);
             Assert::IsTrue(summary.yawMax > 10.0f, L"スピンの始まりか終わりで、1ステップぶん（12度）ずれる");
         }
 
         TEST_METHOD(DecidingEveryStepKeepsTheGapSmall)
         {
-            const auto summary = Verify(Drive(OFFICIAL_CAR_PARAMS, SpinOnOddStep, 200, CLIENT, {}, 1));
+            const auto summary = Verify(Drive(OFFICIAL_CAR_PARAMS, SpinOnOddStep, 200, CLIENT, {}, 1), ConfirmSpinAtStep60);
             LogSummary(L"decide every step", summary);
             Assert::IsTrue(summary.yawMax < 0.5f);
             Assert::IsTrue(summary.positionMax < 3.0f);
@@ -614,11 +632,25 @@ namespace CarMotionVerifierTests
             const auto& points = map.at("roadPoints");
 
             Assert::AreEqual(CourseRoad::CONTROL_POINTS.size(), points.size(), L"制御点の数");
+            std::vector<CourseRoad::RoadPoint> fromMap;
             for (size_t i = 0; i < points.size(); ++i)
             {
                 Assert::AreEqual(points[i][0].get<float>(), CourseRoad::CONTROL_POINTS[i].x, L"Shared/CourseRoad.h の CONTROL_POINTS を map.json に合わせる");
                 Assert::AreEqual(points[i][2].get<float>(), CourseRoad::CONTROL_POINTS[i].z, L"Shared/CourseRoad.h の CONTROL_POINTS を map.json に合わせる");
+                fromMap.push_back({ points[i][0].get<float>(), points[i][2].get<float>() });
             }
+
+            // ゲームは map.json から読んだ点でハッシュを作って送る。公式のハッシュと同じでないと、誰も入室できない
+            Assert::AreEqual(CourseRoad::OfficialHash(), CourseRoad::HashPoints(fromMap.data(), fromMap.size()));
+        }
+
+        // 制御点を1つ少し動かしただけでも、点を減らしても、ハッシュが変わる（入口で断れる）
+        TEST_METHOD(EditedCourseHasAnotherHash)
+        {
+            auto moved = CourseRoad::CONTROL_POINTS;
+            moved[3].x += 1.0f;
+            Assert::AreNotEqual(CourseRoad::OfficialHash(), CourseRoad::HashPoints(moved.data(), moved.size()));
+            Assert::AreNotEqual(CourseRoad::OfficialHash(), CourseRoad::HashPoints(CourseRoad::CONTROL_POINTS.data(), CourseRoad::CONTROL_POINTS.size() - 1));
         }
 
         TEST_METHOD(CenterLineIsBuiltLikeTheGame)

@@ -1,4 +1,5 @@
 ﻿#include "RoomDirectory.h"
+#include "CourseRoad.h"
 
 #include <cstdio>
 #include <iostream>
@@ -31,6 +32,7 @@ namespace
         case JoinRejectReason::RaceInProgress:      return "race in progress";
         case JoinRejectReason::VersionMismatch:     return "protocol version mismatch";
         case JoinRejectReason::CarSettingsMismatch: return "car settings mismatch";
+        case JoinRejectReason::CourseMismatch:      return "course mismatch";
         }
         return "unknown";
     }
@@ -151,6 +153,17 @@ void RoomDirectory::HandleJoin(TcpSession& session, const std::vector<char>& pac
             *m_officialCarParamsHash, join.carParamsHash);
         std::cout << text;
         RejectJoin(session, JoinRejectReason::CarSettingsMismatch);
+        return;
+    }
+
+    // サーバーは公式の道の形で「道の上か」を決めて計算し直す。道の形が違う人は、正直に走っても疑われてしまうので、入口で断る
+    if (join.courseHash != CourseRoad::OfficialHash())
+    {
+        char text[96];
+        std::snprintf(text, sizeof(text), "[Match] Course differs (required: %08X, client: %08X).\n",
+            CourseRoad::OfficialHash(), join.courseHash);
+        std::cout << text;
+        RejectJoin(session, JoinRejectReason::CourseMismatch);
         return;
     }
 

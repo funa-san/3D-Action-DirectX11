@@ -18,7 +18,7 @@
 #include "ItemRules.h"
 
  /// @brief 通信仕様のバージョン（パケット定義を変えたら上げる）
-constexpr uint8_t PROTOCOL_VERSION = 19; // 18：accelInput の向きを +1 が前進にそろえた　19：進行度を測る位置を、後ろのバンパーから前のバンパーに直した
+constexpr uint8_t PROTOCOL_VERSION = 20; // 18：accelInput の向きを +1 が前進にそろえた　19：進行度を測る位置を、後ろのバンパーから前のバンパーに直した　20：Join に道の形のハッシュを足した
 
 /// @brief トークンがまだ無いことを表す値（サーバーは 0 を発行しない）
 constexpr uint32_t NO_SESSION_TOKEN = 0;
@@ -104,6 +104,7 @@ enum class JoinRejectReason : uint8_t
     RaceInProgress = 1,      ///< レース中
     VersionMismatch = 2,     ///< バージョン違い
     CarSettingsMismatch = 3, ///< 車の性能（car_physics.json）が部屋の基準と違う
+    CourseMismatch = 4,      ///< コースの道の形（map.json）がサーバーと違う
 };
 
 /**
@@ -157,6 +158,7 @@ struct PacketJoin
     PacketHeader header;
     uint8_t protocolVersion; ///< 通信仕様のバージョン
     uint32_t carParamsHash;  ///< 車の性能（car_physics.json の値）から作ったハッシュ。部屋の基準と違えば入れない
+    uint32_t courseHash;     ///< 道の形（map.json の制御点）から作ったハッシュ（CourseRoad::HashPoints）。サーバーと違えば入れない
 };
 
 /// @brief 部屋の一覧の1部屋分
@@ -382,7 +384,7 @@ constexpr size_t UDP_SESSION_TOKEN_OFFSET = sizeof(PacketHeader);
 
 static_assert(sizeof(PacketHeader) == 4, "PacketHeader size mismatch.");
 static_assert(sizeof(CarStateFlags) == 1, "CarStateFlags size mismatch.");
-static_assert(sizeof(PacketJoin) == 9, "PacketJoin size mismatch.");
+static_assert(sizeof(PacketJoin) == 13, "PacketJoin size mismatch.");
 static_assert(sizeof(PacketJoinRejected) == 5, "PacketJoinRejected size mismatch.");
 static_assert(sizeof(PacketJoinAccepted) == 9, "PacketJoinAccepted size mismatch.");
 static_assert(sizeof(PacketReady) == 5, "PacketReady size mismatch.");

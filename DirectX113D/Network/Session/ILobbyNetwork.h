@@ -33,7 +33,7 @@ public:
 
     // ---- 接続 ----
     /// @brief サーバーへ接続して入室を要求する（接続できたら true。入室の可否は後から届く）
-    virtual bool StartOnline(uint32_t carParamsHash) = 0;
+    virtual bool StartOnline(uint32_t carParamsHash, uint32_t courseHash) = 0;
     virtual void LeaveOnline() = 0;                         ///< 切断してオフラインに戻す
     virtual bool IsOnlineMode() const = 0;                  ///< 接続中か（切れた理由は IConnectionStatus で読む）
     virtual float GetCurrentPing() const = 0;               ///< 最新のRTT(ms)

@@ -62,7 +62,8 @@ bool LocalBot::Start()
     m_connection.GenerateClientId();
 
     // 車の性能のハッシュは自分と同じ（同じファイルを読んでいる）。違えばサーバーが入れない
-    if (!m_connection.Connect(m_config, CarPhysics::HashParams(m_carParams)))
+    // bot は公式のコースの形で道の上かを決めるので、公式のハッシュを送る
+    if (!m_connection.Connect(m_config, CarPhysics::HashParams(m_carParams), CourseRoad::OfficialHash()))
     {
         Fail("サーバーにつながりませんでした");
         return false;

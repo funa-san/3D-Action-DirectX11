@@ -2,6 +2,7 @@
 #include "Engine/Resource/ModelFactory.h"
 #include "Engine/Utility/MathUtility.h"
 #include "Engine/Utility/JsonRead.h"
+#include "CourseRoad.h"
 
 #include <fstream>
 #include <iomanip>
@@ -229,6 +230,12 @@ void StageManager::Load(ID3D11Device* device, std::vector<DirectX::XMFLOAT3>* ou
     {
         m_roadSpline.AddPoint(point);
     }
+
+    // 道の形のハッシュ（高さはサーバーが使わないので入れない）
+    std::vector<CourseRoad::RoadPoint> roadXZ;
+    roadXZ.reserve(points.size());
+    for (const DirectX::XMFLOAT3& point : points) roadXZ.push_back({ point.x, point.z });
+    m_courseHash = CourseRoad::HashPoints(roadXZ.data(), roadXZ.size());
 
     // ゴールラインの位置（無い・整数でない時は 0。道の点の数を超える値は、描画の時に丸める）
     m_goalLineIndex = 0;
