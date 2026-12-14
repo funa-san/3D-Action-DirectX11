@@ -120,7 +120,7 @@ void BotOptions::PrintUsage()
         "  --hash <hex>       Car settings hash for Join    (default 00000000)\n"
         "  --room <1-4>       Room to enter                 (default: any, the server picks)\n"
         "  --speed <u/s>      Driving speed                 (default 3000)\n"
-        "  --lap <units>      Lap length                    (default 68000)\n"
+        "  --lap <units>      Lap length                    (default 82000)\n"
         "  --send-hz <n>      CarUpdate send rate           (default 20)\n"
         "  --loss <0-0.9>     Drop this ratio of sent CarUpdates\n"
         "  --delay <ms>       Delay sent CarUpdates\n"

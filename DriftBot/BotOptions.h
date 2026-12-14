@@ -23,7 +23,7 @@ struct BotOptions
     uint8_t roomId = 0xFF;              ///< 入る部屋（0 から。0xFF = NO_ROOM ならおまかせ）
 
     float speedPerSec = 3000.0f;        ///< 走る速さ（サーバーが認める最高速 3450/秒 より少し遅い）
-    float lapLength = 68000.0f;         ///< 1周の長さ（今のコースとほぼ同じ。短くするとレースが早く終わる）
+    float lapLength = 82000.0f;         ///< 1周の長さ（今のコースとほぼ同じ。短くするとレースが早く終わる）
     float sendRateHz = 20.0f;           ///< 座標を送る回数（1秒あたり）
 
     float lossRate = 0.0f;              ///< 送る座標を捨てる割合（0〜1）

@@ -7,13 +7,14 @@
 #include "TestHelpers.h"
 #include "CheckpointTracker.h"
 #include "MatchRoom.h"
-#include "RecordedDrive.h"
+#include "CourseRoad.h"
 
 #include <algorithm>
 #include <cmath>
 #include <functional>
 #include <iterator>
 #include <limits>
+#include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 using TestHelpers::T0;
@@ -26,12 +27,17 @@ namespace CheckpointTests
 
     struct Point { float x, z; };
 
-    /// @brief 本物のコースの中心線（map.json の点。スタートの直線から、走る順）
-    constexpr Point COURSE[] = {
-        { -2400.0f, 0.0f }, { 5000.0f, 0.0f }, { 10000.0f, -1700.0f }, { 14000.0f, -5500.0f }, { 14000.0f, -10000.0f },
-        { 10000.0f, -14500.0f }, { -5000.0f, -14500.0f }, { -10000.0f, -10000.0f }, { -11018.0f, -5500.0f },
-        { -10934.0f, -2530.0f }, { -8494.0f, 0.0f }, { -5132.0f, 0.0f },
-    };
+    /// @brief 本物のコースの中心線（map.json と同じ制御点を順につなぐ。スタート位置 (-2400, 0) から、走る順）
+    std::vector<Point> MakeCourse()
+    {
+        std::vector<Point> course{ { -2400.0f, 0.0f } };
+        for (size_t i = 1; i < CourseRoad::CONTROL_POINTS.size(); ++i)
+        {
+            course.push_back({ CourseRoad::CONTROL_POINTS[i].x, CourseRoad::CONTROL_POINTS[i].z });
+        }
+        return course;
+    }
+    const std::vector<Point> COURSE = MakeCourse();
 
     /**
      * @brief コースを走り、座標を送る時刻ごとに呼ぶ
@@ -43,7 +49,7 @@ namespace CheckpointTests
      */
     uint64_t Drive(int laps, float speedPerSec, uint64_t goMs, const std::function<void(Point, uint64_t)>& onPacket)
     {
-        constexpr size_t COUNT = std::size(COURSE);
+        const size_t COUNT = COURSE.size();
         uint64_t nowMs = goMs;
         float walked = 0.0f; // 今の区間で進んだ距離
 
@@ -115,16 +121,14 @@ namespace CheckpointTests
         }
 
         // チェックポイントの置き場所が、実際に走る所に合っているか
-        TEST_METHOD(RecordedDriveGoesThroughEveryCheckpoint)
+        // （前は本人の走った記録 RecordedDrive で確かめていたが、記録は M字にする前のコースなので、今の道の中心線で確かめる）
+        TEST_METHOD(EveryCheckpointIsOnTheRoad)
         {
             for (const CourseCheckpoint& checkpoint : COURSE_CHECKPOINTS)
             {
-                float nearest = (std::numeric_limits<float>::max)();
-                for (const RecordedDrive::Truth& truth : RecordedDrive::TRUTH)
-                {
-                    nearest = (std::min)(nearest, std::hypot(truth.posX - checkpoint.posX, truth.posZ - checkpoint.posZ));
-                }
-                Assert::IsTrue(nearest < COURSE_CHECKPOINT_RADIUS);
+                const float distance = CourseRoad::DistanceToCenterLine(CourseRoad::OfficialCenterLine(), checkpoint.posX, checkpoint.posZ);
+                // 中心線からのずれ ＋ 道の半分の幅 が半径より小さければ、道のどこを（端でも）走っても半径の中を通る
+                Assert::IsTrue(distance + CourseRoad::ON_ROAD_DISTANCE < COURSE_CHECKPOINT_RADIUS, L"道の端を走っても通れる所に置く");
             }
         }
 
@@ -154,7 +158,7 @@ namespace CheckpointTests
             for (const uint64_t intervalMs : { 1000, 2000, 5000, 9000 })
             {
                 CheckpointTracker tracker = Started();
-                for (uint64_t ms = 0; ms < 300'000; ms += intervalMs) tracker.OnPosition(1000.0f, -7000.0f, T0 + ms);
+                for (uint64_t ms = 0; ms < 300'000; ms += intervalMs) tracker.OnPosition(0.0f, 3000.0f, T0 + ms);
 
                 Assert::IsTrue(tracker.LimitProgress(FINISH) < 1.0f);
             }

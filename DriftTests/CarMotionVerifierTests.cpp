@@ -586,22 +586,22 @@ namespace CarMotionVerifierTests
 
     // ---- 申告を確かめる（第4段階） ----
 
-    /// @brief 下の直線の上（x 10000〜-5000、z -14500）。-X へ向いて止まっている
-    CarPhysicsState OnBottomStraight()
+    /// @brief スタートの直線の上（x 8918〜-9050、z 0。いちばん長い直線）。-X へ向いて止まっている
+    CarPhysicsState OnStartStraight()
     {
         CarPhysicsState state;
-        state.posX = 9000.0f;
-        state.posZ = -14500.0f;
+        state.posX = 8500.0f;
+        state.posZ = 0.0f;
         state.yawDeg = 90.0f; // 前は (-sin, -cos) なので -X
         return state;
     }
 
-    /// @brief コースの内側の芝生（どの道からも 7000 ほど離れている）。-X へ向いて止まっている
+    /// @brief コースの内側の芝生（スタートの直線と真ん中の谷の間。どちらの道からも 3600 ほど離れている）。-X へ向いて止まっている
     CarPhysicsState OnInfieldDirt()
     {
         CarPhysicsState state;
         state.posX = 3000.0f;
-        state.posZ = -7000.0f;
+        state.posZ = 3650.0f;
         state.yawDeg = 90.0f;
         return state;
     }
@@ -655,18 +655,21 @@ namespace CarMotionVerifierTests
 
         TEST_METHOD(CenterLineIsBuiltLikeTheGame)
         {
-            // 11 区間 × 10 分割 ＋ 最後の点（RoadMeshGenerator と同じ数）
+            // 41 区間 × 10 分割 ＋ 最後の点（RoadMeshGenerator と同じ数）
             const auto& line = CourseRoad::OfficialCenterLine();
-            Assert::AreEqual(size_t{ 111 }, line.size());
+            Assert::AreEqual(size_t{ 411 }, line.size());
             Assert::AreEqual(CourseRoad::CONTROL_POINTS.front().x, line.front().x, 0.01f);
             Assert::AreEqual(CourseRoad::CONTROL_POINTS.back().x, line.back().x, 0.01f);
 
-            // 上の直線（(-5132, 0) から (5000, 0)。中心線はほぼ z = 0、ふくらみは 130 ほど）
-            Assert::IsTrue(CourseRoad::IsOnOfficialRoad(0.0f, 0.0f), L"上の直線の真ん中");
+            // スタートの直線（(-9050, 0) から (8918, 0)。前後の点も z = 0 なので、中心線は z = 0 のまっすぐ）
+            Assert::IsTrue(CourseRoad::IsOnOfficialRoad(0.0f, 0.0f), L"スタートの直線の真ん中");
             Assert::IsTrue(CourseRoad::IsOnOfficialRoad(0.0f, 1900.0f), L"道の端の近く");
             Assert::IsFalse(CourseRoad::IsOnOfficialRoad(0.0f, 2700.0f), L"縁石の外はダート");
-            Assert::IsTrue(CourseRoad::IsOnOfficialRoad(0.0f, -14500.0f), L"下の直線");
-            Assert::IsFalse(CourseRoad::IsOnOfficialRoad(3000.0f, -7000.0f), L"内側の芝生");
+            Assert::IsTrue(CourseRoad::IsOnOfficialRoad(13418.0f, 7500.0f), L"右の脚");
+            Assert::IsTrue(CourseRoad::IsOnOfficialRoad(-66.0f, 7319.0f), L"真ん中の谷の底");
+            Assert::IsTrue(CourseRoad::IsOnOfficialRoad(8489.0f, 14636.0f), L"右の山のてっぺん");
+            Assert::IsFalse(CourseRoad::IsOnOfficialRoad(3000.0f, 3650.0f), L"スタートの直線と谷の間の芝生");
+            Assert::IsFalse(CourseRoad::IsOnOfficialRoad(8500.0f, 8000.0f), L"右の山の内側の芝生");
         }
     };
 
@@ -714,7 +717,7 @@ namespace CarMotionVerifierTests
         // 正直に道の上を走る人は、道の判定で計算を変えない
         TEST_METHOD(HonestDriverOnTheRoadIsNotOverridden)
         {
-            const auto [foundMs, summary] = VerifyOnCourse(Drive(OFFICIAL_CAR_PARAMS, FULL_GAS, 180, CLIENT, OnBottomStraight(), 1, RoadMode::Honest));
+            const auto [foundMs, summary] = VerifyOnCourse(Drive(OFFICIAL_CAR_PARAMS, FULL_GAS, 180, CLIENT, OnStartStraight(), 1, RoadMode::Honest));
             Assert::AreEqual(-1, foundMs);
             Assert::AreEqual(0, summary.roadOverrides);
             Assert::AreEqual(0, summary.largeGaps);
@@ -743,7 +746,7 @@ namespace CarMotionVerifierTests
         TEST_METHOD(DashThatWasGrantedIsAccepted)
         {
             const InputAt dashOnce = [](int step) { return CarInputState{ .accel = 1.0f, .boost = step > 30 && step <= 30 + 90 }; };
-            const auto [foundMs, summary] = VerifyOnCourse(Drive(OFFICIAL_CAR_PARAMS, dashOnce, 180, CLIENT, OnBottomStraight(), 1, RoadMode::Honest),
+            const auto [foundMs, summary] = VerifyOnCourse(Drive(OFFICIAL_CAR_PARAMS, dashOnce, 180, CLIENT, OnStartStraight(), 1, RoadMode::Honest),
                 [](CarMotionVerifier& verifier) { verifier.Effects().GrantItem(CLIENT, ItemKind::Dash); });
             Assert::AreEqual(-1, foundMs);
             Assert::AreEqual(0, summary.boostDenied);
@@ -754,7 +757,7 @@ namespace CarMotionVerifierTests
         TEST_METHOD(BoostingWithoutADashIsFound)
         {
             const InputAt alwaysBoost = [](int) { return CarInputState{ .accel = 1.0f, .boost = true }; };
-            const auto [foundMs, summary] = VerifyOnCourse(Drive(OFFICIAL_CAR_PARAMS, alwaysBoost, 180, CLIENT, OnBottomStraight(), 1, RoadMode::Honest));
+            const auto [foundMs, summary] = VerifyOnCourse(Drive(OFFICIAL_CAR_PARAMS, alwaysBoost, 180, CLIENT, OnStartStraight(), 1, RoadMode::Honest));
             Logger::WriteMessage((L"boost without dash: found after " + std::to_wstring(foundMs) + L" ms").c_str());
             Assert::IsTrue(summary.boostDenied > 0);
             Assert::IsTrue(foundMs >= 0 && foundMs <= 1000, L"1秒以内に見つける");
@@ -769,7 +772,7 @@ namespace CarMotionVerifierTests
                     const bool second = step > 130 && step <= 220;
                     return CarInputState{ .accel = 1.0f, .boost = first || second };
                 };
-            const auto [foundMs, summary] = VerifyOnCourse(Drive(OFFICIAL_CAR_PARAMS, dashTwice, 240, CLIENT, OnBottomStraight(), 1, RoadMode::Honest),
+            const auto [foundMs, summary] = VerifyOnCourse(Drive(OFFICIAL_CAR_PARAMS, dashTwice, 240, CLIENT, OnStartStraight(), 1, RoadMode::Honest),
                 [](CarMotionVerifier& verifier) { verifier.Effects().GrantItem(CLIENT, ItemKind::Dash); });
             Assert::IsTrue(summary.boostDenied > 0, L"2回目は認めない");
         }
@@ -783,7 +786,7 @@ namespace CarMotionVerifierTests
                     in.spin = step > 60 && step <= 120;
                     return in;
                 };
-            const auto packets = Drive(OFFICIAL_CAR_PARAMS, spin, 180, CLIENT, OnBottomStraight(), 1, RoadMode::Honest);
+            const auto packets = Drive(OFFICIAL_CAR_PARAMS, spin, 180, CLIENT, OnStartStraight(), 1, RoadMode::Honest);
 
             const auto [foundMs, summary] = VerifyOnCourse(packets);
             Assert::AreEqual(-1, foundMs);

@@ -27,20 +27,30 @@ namespace CourseRoad
         float z;
     };
 
+    constexpr size_t CONTROL_POINT_COUNT = 42; ///< 制御点の数
+
     /// @brief 制御点（map.json の roadPoints の x と z。最後の点は最初の点と同じで、輪になる）
-    constexpr std::array<RoadPoint, 12> CONTROL_POINTS = { {
-        {  -5132.0f,      0.0f },
-        {   5000.0f,      0.0f },
-        {  10000.0f,  -1700.0f },
-        {  14000.0f,  -5500.0f },
-        {  14000.0f, -10000.0f },
-        {  10000.0f, -14500.0f },
-        {  -5000.0f, -14500.0f },
-        { -10000.0f, -10000.0f },
-        { -11018.0f,  -5500.0f },
-        { -10934.0f,  -2530.0f },
-        {  -8494.736328125f, 0.0f },
-        {  -5132.0f,      0.0f },
+    /// @details M字のコース。スタートの直線を +X へ走り、右の山・真ん中の谷・左の山を通って戻る（x = -66 を軸に左右対称）
+    constexpr std::array<RoadPoint, CONTROL_POINT_COUNT> CONTROL_POINTS = { {
+        // スタートの直線
+        {  -5132.0f,     0.0f }, {   5000.0f,     0.0f }, {   6959.0f,     0.0f }, {   8918.0f,     0.0f },
+        // ① 右下の角（左）と右の脚
+        {  10640.0f,   343.0f }, {  12100.0f,  1318.0f }, {  13076.0f,  2778.0f }, {  13418.0f,  4500.0f },
+        {  13418.0f,  6500.0f }, {  13418.0f,  8500.0f }, {  13418.0f, 10500.0f },
+        // ② 右の山のヘアピン（左）
+        {  13025.0f, 12275.0f }, {  11918.0f, 13717.0f }, {  10305.0f, 14557.0f }, {   8489.0f, 14636.0f },
+        {   6809.0f, 13940.0f }, {   5581.0f, 12600.0f }, {   4706.0f, 11084.0f }, {   3831.0f,  9569.0f },
+        // ③ 真ん中の谷（右）
+        {   2827.0f,  8372.0f }, {   1473.0f,  7590.0f }, {    -66.0f,  7319.0f }, {  -1605.0f,  7590.0f },
+        {  -2959.0f,  8372.0f },
+        // ④ 左の山のヘアピン（左）
+        {  -3963.0f,  9569.0f }, {  -4838.0f, 11084.0f }, {  -5713.0f, 12600.0f }, {  -6941.0f, 13940.0f },
+        {  -8621.0f, 14636.0f }, { -10437.0f, 14557.0f }, { -12050.0f, 13717.0f }, { -13157.0f, 12275.0f },
+        // 左の脚と ⑤ 左下の角（左）
+        { -13550.0f, 10500.0f }, { -13550.0f,  8500.0f }, { -13550.0f,  6500.0f }, { -13550.0f,  4500.0f },
+        { -13208.0f,  2778.0f }, { -12232.0f,  1318.0f }, { -10772.0f,   343.0f },
+        // スタートの直線へ戻る
+        {  -9050.0f,     0.0f }, {  -7091.0f,     0.0f }, {  -5132.0f,     0.0f },
     } };
 
     constexpr int SEGMENTS_PER_CURVE = 10;      ///< 制御点の間を何分割するか（ゲームの道の作り方と同じ）
@@ -52,7 +62,7 @@ namespace CourseRoad
      * @brief 中心線を作る（RoadMeshGenerator::Generate と同じ点の列）
      * @param controlPoints 制御点
      */
-    inline std::vector<RoadPoint> BuildCenterLine(const std::array<RoadPoint, 12>& controlPoints = CONTROL_POINTS)
+    inline std::vector<RoadPoint> BuildCenterLine(const std::array<RoadPoint, CONTROL_POINT_COUNT>& controlPoints = CONTROL_POINTS)
     {
         // 両端の点を1つずつ重ねる（端の区間も Catmull-Rom で描けるように）
         std::vector<RoadPoint> pts(controlPoints.begin(), controlPoints.end());
