@@ -30,10 +30,10 @@ void GameSceneUI::UpdateStandings(const std::array<StandingRow, MAX_RACE_PLAYERS
     m_result.SetLocalSlot(localSlot);
 }
 
-void GameSceneUI::Draw(int state)
+void GameSceneUI::Draw(int state, bool isLocalDriving)
 {
-    // スピードメーターはカウントダウン(1)～レース中(3)のみ表示（エディタのプレビュー中はいつでも）
-    const bool showSpeed = (state >= 1 && state <= 3) || m_speedMeter.IsPreviewActive();
+    // スピードメーターはカウントダウン(1)～レース中(3)と、誰かがゴールした後(4)でも自分がまだ走っている間に表示（エディタのプレビュー中はいつでも）
+    const bool showSpeed = (state >= 1 && state <= 3) || (state == 4 && isLocalDriving) || m_speedMeter.IsPreviewActive();
 
     // ラップと順位はカウントダウン(1)～ゴール直後(4)まで表示
     const bool showRankAndLap = (state >= 1 && state <= 4);

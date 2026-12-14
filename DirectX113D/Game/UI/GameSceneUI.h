@@ -92,9 +92,11 @@ public:
 
     /**
      * @brief レース中の UI をまとめて描く
+     * @param state レースの状態（RaceState を int にしたもの）
+     * @param isLocalDriving 自車がまだ走っているか（誰かがゴールした後も、自分がゴールするまではスピードメーターを出す）
      * @note シーンの DrawUI の中で呼ぶ（前後の Begin と End は SceneManager が呼ぶ）
      */
-    void Draw(int state);
+    void Draw(int state, bool isLocalDriving);
 
     /**
      * @brief カウントダウンのUIを描画する

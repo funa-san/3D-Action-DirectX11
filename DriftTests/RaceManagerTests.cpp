@@ -198,6 +198,41 @@ namespace RaceManagerTests
         uint32_t m_finishTimeMs;
     };
 
+    TEST_CLASS(OnlineFinishTests)
+    {
+    public:
+        // 再戦の時、前のレースの「ゴール済み」の座標が読み込み直後にまとめて届く。GO より前のゴールは数えない
+        TEST_METHOD(FinishFromBeforeGoDoesNotEndTheRace)
+        {
+            RaceRig rig;
+            rig.StartRace();
+
+            const FakeVehicle staleBot(2, 3.0f, true, T0 - 5000);
+            const std::array<const IRaceVehicle*, 1> others{ &staleBot };
+            rig.input.isOnline = true;
+            rig.input.otherCars = others;
+
+            rig.StepTo(START_X + STEP_X);
+
+            Assert::AreEqual(RaceState::Racing, rig.race.GetState(), L"前のレースのゴールでは、結果待ちにしない");
+        }
+
+        TEST_METHOD(FinishAfterGoWaitsForTheResult)
+        {
+            RaceRig rig;
+            rig.StartRace();
+
+            const FakeVehicle winner(2, 3.0f, true, T0 + 60'000);
+            const std::array<const IRaceVehicle*, 1> others{ &winner };
+            rig.input.isOnline = true;
+            rig.input.otherCars = others;
+
+            rig.StepTo(START_X + STEP_X);
+
+            Assert::AreEqual(RaceState::Finished, rig.race.GetState(), L"このレースで誰かがゴールしたら、結果待ち");
+        }
+    };
+
     TEST_CLASS(RankAndCourseTests)
     {
     public:

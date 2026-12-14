@@ -677,14 +677,17 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
         const RaceState state = m_raceManager.GetState();
 
         // 走っている間は、持ち物と、スピン・取った人のお知らせを出す
-        const bool isRacing = (state == RaceState::Go || state == RaceState::Racing);
+        // 誰かがゴールすると Finished になるが、自分がまだゴールしていなければ走り続けているので出したままにする
+        const bool isLocalFinished = m_carController && m_carController->GetRaceData().IsFinished();
+        const bool isRacing = (state == RaceState::Go || state == RaceState::Racing)
+            || (state == RaceState::Finished && !isLocalFinished);
         m_gameUI->UpdateItemHud(m_items.GetHudState(isRacing, m_frameNowMs));
 
         // 見比べ中は、先読みの方式と本当の位置とのずれを上に出す
         m_gameUI->UpdateCompare(m_compareDemo.GetView(m_remoteCars.GetPredictionMode()));
 
         // スピード・ラップ・順位・アイテム
-        m_gameUI->Draw(static_cast<int>(state));
+        m_gameUI->Draw(static_cast<int>(state), isRacing);
 
         // カウントダウン
         m_gameUI->DrawCountdown(static_cast<int>(state), m_raceManager.GetCountdownTimer());

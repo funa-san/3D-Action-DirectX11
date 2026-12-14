@@ -242,6 +242,15 @@ bool RaceManager::IsAnyoneFinished(std::span<const IRaceVehicle* const> others) 
 {
     if (m_car->IsFinished()) return true;
 
+    // 他車は、このレースの GO より後にゴールしたものだけ数える。
+    // 再戦の時、前のレースの結果画面で bot や相手が送っていた「ゴール済み」の座標が、ロビーにいる間は受け取られずに溜まり、
+    // 次のレースの読み込み直後にまとめて届く。それを数えると、GO した瞬間に「誰かがゴールした」になり、
+    // 自分はまだ走っているのにアイテムとスピードメーターが消えてしまう
+    if (!m_hasRaceStart) return false;
+    const uint32_t raceStartMs = m_raceStartMs;
     return std::any_of(others.begin(), others.end(),
-        [](const IRaceVehicle* car) { return car->IsFinished(); });
+        [raceStartMs](const IRaceVehicle* car)
+        {
+            return car->IsFinished() && static_cast<int32_t>(car->GetFinishTimeMs() - raceStartMs) > 0;
+        });
 }
