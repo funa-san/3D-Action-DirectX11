@@ -51,6 +51,9 @@ private:
     bool m_isTimerPeriodSet = false; ///< タイマーの精度を上げたか
     bool m_isTerminated = false;     ///< 終了処理を済ませたか（二重に呼ばれても1回だけ行う）
 
+    // 開発用の画面を出すか（Debug ビルドはいつも。Release は exe の隣に dev_tools.txt がある時だけ）
+    bool m_isDevTools = false;
+
     /**
      * @brief アプリケーションのメインループ（1フレームの処理）
      * @return bool 実行を継続する場合はtrue、終了要求があればfalse

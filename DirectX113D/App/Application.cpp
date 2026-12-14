@@ -39,6 +39,27 @@
 namespace
 {
     /**
+     * @brief 開発用の画面を出すかを決める
+     * @details
+     * Debug ビルドはいつも出す。Release ビルドは、exe の隣に dev_tools.txt がある時だけ出す。
+     * Debug ビルドはデバッグ用の C++ ランタイムを使い、Visual Studio の無い PC では起動できない（配ることもできない）。
+     * なので他の PC で開発用の画面を見せる時は、同じ Release の exe に dev_tools.txt を添えて渡す
+     */
+    bool IsDevToolsRequested()
+    {
+#if defined(_DEBUG)
+        return true;
+#else
+        wchar_t exePath[MAX_PATH] = {};
+        const DWORD length = GetModuleFileNameW(nullptr, exePath, MAX_PATH);
+        if (length == 0 || length >= MAX_PATH) return false;
+
+        std::error_code ec;
+        return std::filesystem::exists(std::filesystem::path(exePath).parent_path() / L"dev_tools.txt", ec);
+#endif
+    }
+
+    /**
      * @brief ImGui に日本語を表示できるフォントを読み込む
      * @details Windows に入っているフォントを上から順に探し、最初に見つかったものを使う
      *          （ImGui 1.92 は使う文字をその場で作るので、日本語の文字範囲を指定しなくてよい）
@@ -308,9 +329,11 @@ bool Application::CreateDeviceAndSwapChain()
 
 bool Application::Init(HINSTANCE hInst)
 {
+    m_isDevTools = IsDevToolsRequested();
+
 #if defined(_DEBUG) || defined(DRIFT_DEV_TOOLS)
     // std::cout のログを、ゲーム画面の下のコンソールにも出す（元のコンソールにもそのまま出る）
-    LogConsole::Instance().Install();
+    if (m_isDevTools) LogConsole::Instance().Install();
 #endif
 
     // COM はテクスチャの読み込み(WIC)と音(XAudio2)の両方が使うので、アプリが最初に1回だけ初期化する
@@ -381,11 +404,7 @@ bool Application::Init(HINSTANCE hInst)
         const NetworkConfig netConfig = NetworkConfig::LoadOrDefault("Asset/Config/network.json");
         CarPhysicsParams carParams;
         CarPhysics::LoadParams(CarPhysics::CONFIG_PATH, carParams);
-#if defined(_DEBUG)
-        constexpr bool showServerWindow = true;
-#else
-        constexpr bool showServerWindow = false;
-#endif
+        const bool showServerWindow = m_isDevTools;
         m_localServer.StartIfNeeded(netConfig.serverIp, netConfig.serverPort, CarPhysics::HashParams(carParams), showServerWindow);
     }
 
@@ -410,26 +429,29 @@ bool Application::Init(HINSTANCE hInst)
 
 #if defined(_DEBUG) || defined(DRIFT_DEV_TOOLS)
     // レース中の開発用画面の中身（開発ツールの層）を、ゲームの層に登録する。
-    // 開発ツールを入れないビルドでは登録しないので、ゲームの層は開発用の画面を出さない
-    // フレームレートの上限は、開発ツールの層が Application の TimeManager を直接触る（ゲームの層は知らなくてよい）
-    RaceDebugOverlay::SetFactory([this](const RaceDebugTargets& targets) -> std::unique_ptr<IRaceDebugOverlay>
+    // 開発ツールを入れないビルドと、dev_tools.txt の無い Release では登録しないので、ゲームの層は開発用の画面を出さない
+    if (m_isDevTools)
     {
-        return std::make_unique<DebugUIManager>(targets, m_time);
-    });
+        // フレームレートの上限は、開発ツールの層が Application の TimeManager を直接触る（ゲームの層は知らなくてよい）
+        RaceDebugOverlay::SetFactory([this](const RaceDebugTargets& targets) -> std::unique_ptr<IRaceDebugOverlay>
+        {
+            return std::make_unique<DebugUIManager>(targets, m_time);
+        });
 
-    // タイトル・ロビー・リプレイも同じ形（ゲームの層は窓口と、渡すものの型だけを知る）
-    TitleDebugOverlay::Set([](const TitleDebugTargets& targets) -> std::unique_ptr<IDevOverlay>
-    {
-        return std::make_unique<TitleDevPanel>(targets);
-    });
-    LobbyDebugOverlay::Set([](const LobbyDebugTargets& targets) -> std::unique_ptr<IDevOverlay>
-    {
-        return std::make_unique<LobbyDevPanel>(targets);
-    });
-    ReplayDebugOverlay::Set([](const ReplayDebugTargets& targets) -> std::unique_ptr<IDevOverlay>
-    {
-        return std::make_unique<ReplayDevPanel>(targets);
-    });
+        // タイトル・ロビー・リプレイも同じ形（ゲームの層は窓口と、渡すものの型だけを知る）
+        TitleDebugOverlay::Set([](const TitleDebugTargets& targets) -> std::unique_ptr<IDevOverlay>
+        {
+            return std::make_unique<TitleDevPanel>(targets);
+        });
+        LobbyDebugOverlay::Set([](const LobbyDebugTargets& targets) -> std::unique_ptr<IDevOverlay>
+        {
+            return std::make_unique<LobbyDevPanel>(targets);
+        });
+        ReplayDebugOverlay::Set([](const ReplayDebugTargets& targets) -> std::unique_ptr<IDevOverlay>
+        {
+            return std::make_unique<ReplayDevPanel>(targets);
+        });
+    }
 #endif
 
     // 初期シーンのロード開始
