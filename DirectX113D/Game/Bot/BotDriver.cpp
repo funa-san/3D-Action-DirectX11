@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace
 {
@@ -320,4 +321,40 @@ float BotDriver::UpdateProgress(const BotCourseLine& course, float x, float z)
     m_lapFraction = fraction;
     m_progress = static_cast<float>(m_lap) + fraction;
     return m_progress;
+}
+
+// ============================================================
+// 自分の車を bot と同じ運転で走らせる
+// ============================================================
+CourseDriveInput::CourseDriveInput(BotCourseLine course, const CarPhysicsParams& params, VelocityProvider velocity, float speedScale)
+    : m_course(std::move(course))
+    , m_velocity(std::move(velocity))
+    , m_speedScale(std::clamp(speedScale, 0.0f, 1.0f))
+{
+    m_driver.SetCarParams(params);
+}
+
+CarInputState CourseDriveInput::GetInput(const TransformData* carTransform)
+{
+    if (!carTransform || !m_course.IsValid()) return CarInputState{};
+
+    // 物理の状態に直す（向きは TransformData::rotY と CarPhysicsState::yawDeg が同じ度）
+    CarPhysicsState car;
+    car.posX = carTransform->posX;
+    car.posZ = carTransform->posZ;
+    car.yawDeg = carTransform->rotY;
+    if (m_velocity)
+    {
+        const DirectX::XMFLOAT2 velocity = m_velocity();
+        car.velX = velocity.x;
+        car.velZ = velocity.y;
+    }
+
+    // 走り始めた位置から、走る線と進行度を数え始める
+    if (!m_isReset)
+    {
+        m_driver.Reset(m_course, car.posX, car.posZ);
+        m_isReset = true;
+    }
+    return m_driver.Decide(m_course, car, m_speedScale);
 }

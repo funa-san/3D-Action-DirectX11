@@ -197,3 +197,35 @@ private:
      */
     float CornerSpeedAhead(const BotCourseLine& course, int index, float speedScale) const;
 };
+
+/**
+ * @class CourseDriveInput
+ * @brief bot と同じ運転（BotDriver）で、自分の車を走らせる操作の戦略（ゴールした後の自動運転に使う）
+ * @details
+ * 前は「中心線の数点先」へハンドルを向けるだけだったので、カーブの手前で速さを落とせず、
+ * 点の間が詰まっている急なカーブ（M字のコースのヘアピン）では曲がり切れずにダートへ出ていた。
+ * BotDriver は自分の車と同じ物理で先を試し、道の端を越える操作は選ばない
+ */
+class CourseDriveInput : public ICarInput
+{
+public:
+    /// @brief 車の今の速度（ワールドの x と z。1フレームあたり）を返す関数
+    using VelocityProvider = std::function<DirectX::XMFLOAT2()>;
+
+    /**
+     * @param course コース（値で持つ。シーンのコースを指さない）
+     * @param params 車の性能（先読みの物理に使う。自分の車と同じ値を渡す）
+     * @param velocity 車の今の速度を返す関数（GetInput のたびに呼ぶ）
+     * @param speedScale 出していい最高速の割合（0〜1）
+     */
+    CourseDriveInput(BotCourseLine course, const CarPhysicsParams& params, VelocityProvider velocity, float speedScale);
+
+    CarInputState GetInput(const TransformData* carTransform) override;
+
+private:
+    BotCourseLine m_course;
+    BotDriver m_driver;
+    VelocityProvider m_velocity;
+    float m_speedScale = 1.0f;
+    bool m_isReset = false; ///< 走る線と進行度を、今の位置から数え始めたか
+};

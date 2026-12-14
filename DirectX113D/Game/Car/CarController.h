@@ -173,6 +173,7 @@ public:
     float GetVelocityX() const { return m_physics ? m_physics->GetVelocityX() : 0.0f; }       ///< ワールドの x 方向の速度
     float GetVelocityZ() const { return m_physics ? m_physics->GetVelocityZ() : 0.0f; }       ///< ワールドの z 方向の速度
     float GetMaxSpeed() const { return m_physics ? m_physics->GetParams().maxSpeed : 0.0f; } ///< 最高速
+    CarPhysicsParams GetCarParams() const { return m_physics ? m_physics->GetParams() : CarPhysicsParams{}; } ///< 車の性能（自動運転の先読みに使う）
 
     /**
      * @brief 車体の向きに沿って前進している速さを返す（バック中・停止中は0）

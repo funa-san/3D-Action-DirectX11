@@ -107,6 +107,7 @@ public:
     bool ConsumeGoalEvent();
 
     uint32_t GetLocalFinishTimeMs() const { return m_localFinishTimeMs; }         ///< 自車のゴールタイム(ms)
+    const IRaceCourse* GetCourse() const { return m_course; }                     ///< コースの形（ゴール後の自動運転が走る線を作るのに使う）
     const std::array<int, MAX_RACE_PLAYERS>& GetFinalRanking() const { return m_finalRanking; } ///< 1位から順の何P（いなければ -1）
     const std::array<float, MAX_RACE_PLAYERS>& GetFinalTimes() const { return m_finalTimes; }   ///< 1位から順のタイム（未完走は -1）
 

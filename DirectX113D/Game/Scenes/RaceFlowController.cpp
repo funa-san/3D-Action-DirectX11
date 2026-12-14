@@ -15,8 +15,19 @@
 #include "Game/Scenes/LobbyScene.h"
 #include "Game/Scenes/GameScene.h"
 
+#include "Game/Bot/BotDriver.h"
+#include "Game/Race/IRaceCourse.h"
+
 #include <algorithm>
 #include <cmath>
+#include <memory>
+#include <utility>
+#include <vector>
+
+namespace
+{
+    constexpr float AUTO_DRIVE_SPEED_SCALE = 0.5f; ///< ゴールした後の自動運転で出す最高速の割合（bot のゴール後と同じ。ゆっくり流す）
+}
 
 void RaceFlowController::Init(RaceManager* raceManager,
     CarController* carController,
@@ -301,6 +312,32 @@ void RaceFlowController::ProcessRaceTransitionLogic(RaceState currentState)
 
 void RaceFlowController::StartAutoDrive()
 {
+    // bot と同じ運転で走らせる（自分の車と同じ物理で先を試し、道の端を越える操作は選ばない）
+    // 前の「中心線の数点先へハンドルを向けるだけ」の運転は、カーブの手前で減速できず、M字のコースのヘアピンでダートへ出ていた
+    if (const IRaceCourse* course = m_pRaceManager->GetCourse())
+    {
+        const int count = course->GetTotalPointsCount();
+        std::vector<DirectX::XMFLOAT3> points;
+        points.reserve(static_cast<size_t>((std::max)(count, 0)));
+        for (int i = 0; i < count; ++i)
+        {
+            points.push_back(course->GetCenterPoint(i));
+        }
+
+        // スタート位置は使わない（並べるのは bot だけ）
+        BotCourseLine line(std::move(points), course->GetGoalLineIndex(), {});
+        if (line.IsValid())
+        {
+            CarController* car = m_carController;
+            m_carController->SetInputStrategy(std::make_unique<CourseDriveInput>(
+                std::move(line), car->GetCarParams(),
+                [car]() { return DirectX::XMFLOAT2{ car->GetVelocityX(), car->GetVelocityZ() }; },
+                AUTO_DRIVE_SPEED_SCALE));
+            return;
+        }
+    }
+
+    // コースが無い時（作りかけのマップなど）は、前の運転で走らせる
     // 目指す地点はレースのルール側（コースと今いるポイントを知っている RaceManager）に毎回聞く
     // RaceManager も自車もシーンが持ち、レースの間ずっと生きている。AI が目標を聞くのは自車の更新の中だけで、
     // シーンを片付ける途中には呼ばれないので、指したままでよい
