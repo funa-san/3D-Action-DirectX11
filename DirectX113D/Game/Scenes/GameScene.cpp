@@ -307,9 +307,10 @@ namespace
         ImGui::End();
     }
 
-    /// @brief 今の音の設定（他車の音の同期あり／なし・BGM）を、画面の右上に出す
-    void DrawSoundNotice(RemoteCarSounds::SyncMode mode, bool isBgmEnabled)
+    /// @brief 今の音の設定（他車の音の同期あり／なし／本当の音・BGM）と、本当の音からのずれを、画面の右上に出す
+    void DrawSoundNotice(const RemoteCarSounds& sounds, bool isBgmEnabled)
     {
+        const RemoteCarSounds::SyncMode mode = sounds.GetSyncMode();
         const ImGuiIO& io = ImGui::GetIO();
         ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - 16.0f, 16.0f), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
         ImGui::SetNextWindowBgAlpha(0.6f);
@@ -320,10 +321,20 @@ namespace
             ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav;
 
         ImGui::Begin("##SoundNotice", nullptr, flags);
-        const bool isSynced = (mode == RemoteCarSounds::SyncMode::Synced);
-        ImGui::TextColored(isSynced ? ImVec4(0.4f, 1.0f, 0.4f, 1.0f) : ImVec4(1.0f, 0.6f, 0.2f, 1.0f),
-            "他車の音: %s [F4]", RemoteCarSounds::ToName(mode));
+        // 同期ありは緑、同期なしは橙、本当の音は水色（録画を見た人にも、どの音か分かるように）
+        const ImVec4 color =
+            (mode == RemoteCarSounds::SyncMode::Synced) ? ImVec4(0.4f, 1.0f, 0.4f, 1.0f) :
+            (mode == RemoteCarSounds::SyncMode::Raw)    ? ImVec4(1.0f, 0.6f, 0.2f, 1.0f) :
+                                                          ImVec4(0.5f, 0.85f, 1.0f, 1.0f);
+        ImGui::TextColored(color, "他車の音: %s [F4]", RemoteCarSounds::ToName(mode));
         ImGui::Text("BGM: %s [F5]", isBgmEnabled ? "オン" : "オフ");
+
+        // bot がいれば、本当の音からのずれを出す（耳で聞いた違いを、数字でも確かめられるように）
+        if (sounds.HasTruth())
+        {
+            ImGui::Separator();
+            sounds.DrawLagStats();
+        }
         ImGui::End();
     }
 
@@ -573,11 +584,19 @@ void GameScene::UpdateCameraAndUI(float dt)
     // F3 で先読みの見比べ（見比べ中は 1〜4 で方式を切り替える）。見せるモードと一緒に使う想定
     m_compareDemo.HandleInput(InputDevice(), m_remoteCars);
 
-    // F4 で他車の音の同期あり／なし（見せるモードのまま録画で聞き比べられるように、キーでも切り替える）
+    // F4 で他車の音を 同期あり → 同期なし → 本当の音 → 同期あり と切り替える（見せるモードのまま録画で聞き比べられるように、キーでも切り替える）
+    // 本当の音は bot がいる時だけ（人の相手は本当の操作が分からない）
     if (m_remoteCarSounds && InputDevice().GetKeyTrigger(VK_F4))
     {
-        const bool isSynced = (m_remoteCarSounds->GetSyncMode() == RemoteCarSounds::SyncMode::Synced);
-        m_remoteCarSounds->SetSyncMode(isSynced ? RemoteCarSounds::SyncMode::Raw : RemoteCarSounds::SyncMode::Synced);
+        using SyncMode = RemoteCarSounds::SyncMode;
+        SyncMode next = SyncMode::Synced;
+        switch (m_remoteCarSounds->GetSyncMode())
+        {
+        case SyncMode::Synced: next = SyncMode::Raw; break;
+        case SyncMode::Raw:    next = m_remoteCarSounds->HasTruth() ? SyncMode::Truth : SyncMode::Synced; break;
+        case SyncMode::Truth:  next = SyncMode::Synced; break;
+        }
+        m_remoteCarSounds->SetSyncMode(next);
         m_soundNoticeSec = SOUND_NOTICE_SEC;
     }
 
@@ -628,7 +647,22 @@ void GameScene::UpdateRemoteCarSounds(float dt)
 
     // 聞くのは自車（カメラは自車のすぐ後ろなので、自車の位置と向きで聞こえ方を決める）
     const TransformData pose = m_carController->GetRenderPose();
-    m_remoteCarSounds->Update(m_remoteCars.GetCars(), { pose.posX, pose.posZ, pose.rotY }, dt);
+
+    // bot は同じ PC で動いているので、通信を通らない本当の操作が分かる（本当の音を鳴らし、ずれを測るのに使う）。
+    // 画面の他車と同じ時刻の操作を聞く（時刻がずれると、その分までずれに入ってしまう）
+    const uint32_t displayMs = m_remoteCars.GetDisplayMs();
+    const LocalBotManager& bots = LocalBots();
+    const RemoteCarSounds::TruthSource truth = [&bots, displayMs](uint8_t carId) -> std::optional<RemoteCarSounds::TrueDrive>
+    {
+        const LocalBot* bot = bots.FindByClientId(carId);
+        if (!bot) return std::nullopt;
+
+        const std::optional<BotTrueDrive> drive = bot->GetTrueDriveAt(displayMs);
+        if (!drive) return std::nullopt;
+        return RemoteCarSounds::TrueDrive{ drive->input, drive->forwardSpeed, drive->posX, drive->posZ, drive->isRacing };
+    };
+
+    m_remoteCarSounds->Update(m_remoteCars.GetCars(), { pose.posX, pose.posZ, pose.rotY }, dt, m_frameNowMs, truth);
 }
 
 // --------------------------------------------------------
@@ -718,10 +752,12 @@ void GameScene::DrawUI(ID3D11DeviceContext* context)
         DrawReplayHint();
     }
 
-    // 音を切り替えた直後と、同期なしの間は、今の音の設定を出す（録画を見た人に、どちらの音か分かるように）
-    if (m_remoteCarSounds && (m_soundNoticeSec > 0.0f || m_remoteCarSounds->GetSyncMode() == RemoteCarSounds::SyncMode::Raw))
+    // 音を切り替えた直後と、同期あり以外の間と、先読みの見比べ（F3）の間は、今の音の設定とずれを出す
+    // （録画を見た人にどの音か分かるように。聞き比べている間は、数字も見続けられるように）
+    if (m_remoteCarSounds &&
+        (m_soundNoticeSec > 0.0f || m_remoteCarSounds->GetSyncMode() != RemoteCarSounds::SyncMode::Synced || m_compareDemo.IsEnabled()))
     {
-        DrawSoundNotice(m_remoteCarSounds->GetSyncMode(), SoundPlayer().IsBgmEnabled());
+        DrawSoundNotice(*m_remoteCarSounds, SoundPlayer().IsBgmEnabled());
     }
 
     // 自分の回線が切れた場合の通知

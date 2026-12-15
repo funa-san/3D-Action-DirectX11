@@ -307,6 +307,7 @@ void LocalBot::OnRaceStarted(uint32_t nowMs)
     m_stepIndex = 0;
     m_stateTimeMs = 0;
     m_input = CarInputState{};
+    m_stepHistory.clear();
     ResetItems();
 
     // 前のレースの送信の記録と、預かっていた座標を捨てる
@@ -444,6 +445,10 @@ void LocalBot::StepCar(const BotCourseLine& course, uint32_t stepIndex)
     // 自分の車と同じ式で進める（受け手も同じ式で先読みするので、操作が届いていれば予想が当たる）
     m_car = CarPhysics::Step(m_drivingParams, m_car, m_input, m_isOnRoad, FixedStepTimer::STEP_SEC);
     m_raceProgress = m_driver.UpdateProgress(course, m_car.posX, m_car.posZ);
+
+    // 本当の音を鳴らすために、このステップで使った操作を残す（画面の車は少し前の時刻なので、その時刻の操作を引けるように）
+    m_stepHistory.push_back({ stepTimeMs, m_input, m_car.forwardSpeed });
+    if (m_stepHistory.size() > STEP_HISTORY_COUNT) m_stepHistory.pop_front();
 
     // 動いた後の位置で、箱とオイルを調べる（自分の画面の車と同じく、物理のステップごと）
     TryClaimBox(progressBefore, stepIndex);
@@ -597,6 +602,30 @@ std::optional<BotTruePose> LocalBot::GetTruePoseAt(uint32_t localMs) const
     pose.posZ = m_car.posZ + m_car.velZ * aheadSteps;
     pose.yawDeg = m_car.yawDeg;
     return pose;
+}
+
+std::optional<BotTrueDrive> LocalBot::GetTrueDriveAt(uint32_t localMs) const
+{
+    const std::optional<BotTruePose> pose = GetTruePoseAt(localMs);
+    if (!pose) return std::nullopt;
+
+    BotTrueDrive drive;
+    drive.posX = pose->posX;
+    drive.posZ = pose->posZ;
+
+    // GO の前は止まっていて、操作も無い
+    if (m_phase == Phase::Countdown || m_stepHistory.empty()) return drive;
+
+    // その時刻を含むステップの操作（ステップの操作は、進め終わった時刻までの 1 ステップのあいだ使っていた）。
+    // 最後のステップより後を聞かれたら、最後の操作のまま
+    const auto it = std::find_if(m_stepHistory.begin(), m_stepHistory.end(),
+        [localMs](const StepRecord& record) { return static_cast<int32_t>(record.endMs - localMs) >= 0; });
+    const StepRecord& record = (it != m_stepHistory.end()) ? *it : m_stepHistory.back();
+
+    drive.input = record.input;
+    drive.forwardSpeed = record.forwardSpeed;
+    drive.isRacing = (m_phase == Phase::Racing);
+    return drive;
 }
 
 // ============================================================

@@ -23,6 +23,7 @@
 #include "Network/Diagnostics/SimulatedLink.h"
 
 #include <cstdint>
+#include <deque>
 #include <optional>
 #include <random>
 #include <string>
@@ -77,6 +78,15 @@ struct BotTruePose
     float yawDeg = 0.0f;
 };
 
+/// @brief bot の本当の操作と走り（届いた操作で鳴らした音と比べるため）
+struct BotTrueDrive
+{
+    CarInputState input;       ///< その時刻に使っていた操作
+    float forwardSpeed = 0.0f; ///< 車体の向きに沿った速さ（1フレームあたり。ドリフト音を鳴らすかに使う）
+    float posX = 0.0f, posZ = 0.0f; ///< 位置
+    bool isRacing = false;     ///< 走っているか（GO の前とゴールした後は false。他車の音も、その間は消していく）
+};
+
 class LocalBot
 {
 public:
@@ -124,7 +134,24 @@ public:
      */
     std::optional<BotTruePose> GetTruePoseAt(uint32_t localMs) const;
 
+    /**
+     * @brief 指定した時刻の、本当の操作と走り
+     * @details 通信を通らない「正解」の音を鳴らし、届いた操作で鳴らした音がどれだけ遅れたかを測るのに使う
+     * @param localMs 知りたい時刻（他車を描いた時刻を渡すと、画面の車と同じ時刻どうしで比べられる）
+     * @return スタート位置に並んでから走り終わるまでの間だけ値がある
+     */
+    std::optional<BotTrueDrive> GetTrueDriveAt(uint32_t localMs) const;
+
 private:
+    /// @brief 1ステップぶんの操作の記録（本当の音を、画面の車と同じ時刻で鳴らすため）
+    struct StepRecord
+    {
+        uint32_t endMs = 0;        ///< そのステップを進め終わった時刻（操作はその前の 1 ステップのあいだ使っていた）
+        CarInputState input;
+        float forwardSpeed = 0.0f;
+    };
+    static constexpr size_t STEP_HISTORY_COUNT = 30; ///< 何ステップぶん覚えておくか（画面の車は「今 − 1ステップ」なので、0.5 秒あれば足りる）
+
     /// @brief 試合の流れのどこにいるか
     enum class Phase
     {
@@ -191,6 +218,7 @@ private:
     float m_posY = 0.0f;             ///< 高さ（スタート位置の高さのまま）
     bool m_isOnRoad = true;          ///< 最後のステップを道の上として進めたか（送る状態に載せる）
     CarInputState m_input;           ///< 最後に使った操作（送る判断と、受け手の先読みに使う）
+    std::deque<StepRecord> m_stepHistory; ///< 直近のステップの操作（古い順）
     BotDriver m_driver;              ///< 運転（操作と進行度を決める）
     float m_raceProgress = 0.0f;     ///< 進行度（周）
 

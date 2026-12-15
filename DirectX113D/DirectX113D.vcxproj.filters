@@ -471,6 +471,9 @@
     <ClCompile Include="Game\RemoteCar\RemoteCarSounds.cpp">
       <Filter>ソース ファイル\Game\RemoteCar</Filter>
     </ClCompile>
+    <ClCompile Include="Game\RemoteCar\SoundLagMeter.cpp">
+      <Filter>ソース ファイル\Game\RemoteCar</Filter>
+    </ClCompile>
     <ClCompile Include="Game\RemoteCar\RemoteCarManager.cpp">
       <Filter>ソース ファイル\Game\RemoteCar</Filter>
     </ClCompile>
@@ -984,6 +987,9 @@
       <Filter>ヘッダー ファイル\Game\RemoteCar</Filter>
     </ClInclude>
     <ClInclude Include="Game\RemoteCar\RemoteCarSounds.h">
+      <Filter>ヘッダー ファイル\Game\RemoteCar</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\RemoteCar\SoundLagMeter.h">
       <Filter>ヘッダー ファイル\Game\RemoteCar</Filter>
     </ClInclude>
     <ClInclude Include="Game\RemoteCar\RemoteCarManager.h">
