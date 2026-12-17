@@ -258,6 +258,9 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Game\Bot\BotViewSet.cpp">
+      <Filter>ソース ファイル\Game\Bot</Filter>
+    </ClCompile>
     <ClCompile Include="Game\Debug\CollisionBoxOverlay.cpp">
       <Filter>ソース ファイル\Game\Debug</Filter>
     </ClCompile>
@@ -719,6 +722,9 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Game\Bot\BotViewSet.h">
+      <Filter>ヘッダー ファイル\Game\Bot</Filter>
+    </ClInclude>
     <ClInclude Include="Game\Debug\CollisionBoxOverlay.h">
       <Filter>ヘッダー ファイル\Game\Debug</Filter>
     </ClInclude>

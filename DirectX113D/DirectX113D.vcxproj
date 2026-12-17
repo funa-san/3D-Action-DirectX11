@@ -19,6 +19,7 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Game\Bot\BotViewSet.cpp" />
     <ClCompile Include="Game\Debug\CollisionBoxOverlay.cpp" />
     <ClCompile Include="Game\Item\OtherCarTouchTracker.cpp" />
     <ClCompile Include="Game\UI\NameTagHudLayout.cpp" />
@@ -174,6 +175,7 @@
     <ClCompile Include="Network\Transport\WinsockScope.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Game\Bot\BotViewSet.h" />
     <ClInclude Include="Game\Debug\CollisionBoxOverlay.h" />
     <ClInclude Include="Game\Item\OtherCarTouchTracker.h" />
     <ClInclude Include="..\imgui\backends\imgui_impl_dx11.h" />

@@ -7,7 +7,8 @@
  * 上には自分の画面と同じ UI（スピードメーター・周回・順位・順位表・アイテム・他車の札）を、bot の値で出す。
  * 音の同期の確認の間は、音を出している bot のウィンドウの下の真ん中に、bot が本当に踏んでいる操作をランプで出す。
  * 聞こえた音と見比べると、音が遅れていないかが分かる。
- * 1つのウィンドウは1台の bot を映し続ける（シーンが最大3つまで開き、全部の bot を同時に見られる）。
+ * 1つのウィンドウは1台の bot を映し続ける（BotViewSet が最大3つまで開き、全部の bot を同時に見られる）。
+ * ウィンドウはロビーとレースをまたいで開いたまま。レースの外では待っている表示を出す。
  * その bot の車は本当の位置に描くので、ブレーキランプも本当の操作で光らせる（自分の画面の他車は、届いた操作で光る）。
  *
  * コースや車を描くのはシーン（持っている物を知っているため）。ここはカメラと UI と、描く先のウィンドウだけを持つ。
@@ -25,6 +26,7 @@
 #include <d3d11.h>
 #include <DirectXMath.h>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -39,20 +41,35 @@ public:
     /// @brief UI を描く関数（2D の描き始めと終わりは、このクラスが呼ぶ）
     using DrawHud = std::function<void(GameSceneUI& ui)>;
 
-    /**
-     * @param playerCamera 自分の画面のカメラ（距離・高さ・動き方の設定を写す）
-     * @param botNumber 映す bot の番号（BOT 1 の 1）
-     */
-    BotViewWindow(const Camera& playerCamera, int botNumber);
+    /// @param botNumber 映す bot の番号（BOT 1 の 1）
+    explicit BotViewWindow(int botNumber);
 
     /**
-     * @brief ウィンドウを開き、UI の画像を読み込む
+     * @brief ウィンドウを開く（ロビーで開いた時は、レースが始まるまで待っている表示）
      * @param device ゲームと同じデバイス
      * @param owner ゲームのウィンドウ
-     * @param sound UI が使う音の窓口（リザルトの音。bot のウィンドウでは鳴らさない）
      * @param tileIndex 何枚目のウィンドウか（重ならないように並べる）
      */
-    bool Open(ID3D11Device* device, HWND owner, ISoundPlayer& sound, int tileIndex);
+    bool Open(ID3D11Device* device, HWND owner, int tileIndex);
+
+    /**
+     * @brief レース用にする（カメラの動き方を写し、UI を作り直す。レースの画面の初期化で呼ぶ）
+     * @details ウィンドウはレースをまたいで開いたままなので、前のレースの結果の表示を残さないよう UI は毎回作る
+     * @param device ゲームと同じデバイス
+     * @param sound UI が使う音の窓口（リザルトの音。bot のウィンドウでは鳴らさない）
+     * @param playerCamera 自分の画面のカメラ（距離・高さ・動き方の設定を写す）
+     */
+    void BeginRace(ID3D11Device* device, ISoundPlayer& sound, const Camera& playerCamera);
+
+    /**
+     * @brief レースの外（ロビーなど）で、待っている表示にする（毎フレーム呼ぶ）
+     * @param bot 映す bot（外されていれば nullptr）
+     * @param dt フレームの経過時間
+     */
+    void ShowWaiting(const LocalBot* bot, float dt);
+
+    /// @brief このフレームに描いたかを返し、印を消す（レースの画面が描かなかったウィンドウを、待っている表示で出すため）
+    bool ConsumeRendered();
 
     /// @brief 閉じるボタンが押されたか
     bool IsCloseRequested() const { return m_window.IsCloseRequested(); }
@@ -88,8 +105,11 @@ public:
     /// @brief bot の視点のカメラ（他車の札の位置を求めるのに使う）
     const Camera& GetCamera() const { return m_camera; }
 
-    /// @brief bot の画面の UI（シーンが毎フレーム値を入れる）
-    GameSceneUI& GetUI() { return m_ui; }
+    /// @brief bot の画面の UI（シーンが毎フレーム値を入れる。BeginRace の後だけ使える）
+    GameSceneUI& GetUI() { return *m_ui; }
+
+    /// @brief レース用の UI があるか（BeginRace の後）
+    bool HasRaceUI() const { return m_ui != nullptr; }
 
     /// @brief 描いて表示する（ゲームの画面を表示した後に呼ぶ）
     void Render(ID3D11DeviceContext* context, const DrawWorld& drawWorld, const DrawHud& drawHud);
@@ -102,7 +122,8 @@ private:
     RenderTexture m_scene;   ///< ポストプロセスの前の絵（ゲームの画面と同じ 1280x720）
     Camera m_camera;
     GameObject m_followPoint; ///< カメラが追う印（bot の本当の位置に毎フレーム置く。何も描かない）
-    GameSceneUI m_ui;         ///< 自分の画面と同じ UI（値は bot のもの）
+    std::unique_ptr<GameSceneUI> m_ui; ///< 自分の画面と同じ UI（値は bot のもの。レースごとに作る）
+    bool m_isRendered = false; ///< このフレームに描いたか
 
     const int m_botNumber;   ///< 映す bot の番号
     std::optional<uint8_t> m_botClientId; ///< 映す bot の ID（最後に見つけた時の値）

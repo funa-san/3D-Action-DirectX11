@@ -8,21 +8,54 @@
 #include <d3d11_1.h>
 #include <string>
 
-BotViewWindow::BotViewWindow(const Camera& playerCamera, int botNumber)
+BotViewWindow::BotViewWindow(int botNumber)
     : m_camera(ScreenLayout::VIRTUAL_WIDTH, ScreenLayout::VIRTUAL_HEIGHT)
     , m_botNumber(botNumber)
+{
+    m_camera.SetFollowTarget(&m_followPoint);
+}
+
+bool BotViewWindow::Open(ID3D11Device* device, HWND owner, int tileIndex)
+{
+    return m_scene.Init(device, static_cast<UINT>(ScreenLayout::VIRTUAL_WIDTH), static_cast<UINT>(ScreenLayout::VIRTUAL_HEIGHT), 4)
+        && m_window.Create(device, owner, WINDOW_WIDTH, WINDOW_HEIGHT, tileIndex);
+}
+
+void BotViewWindow::BeginRace(ID3D11Device* device, ISoundPlayer& sound, const Camera& playerCamera)
 {
     m_camera.GetDistance() = playerCamera.GetDistance();
     m_camera.GetHeight() = playerCamera.GetHeight();
     m_camera.GetTuning() = playerCamera.GetTuning();
-    m_camera.SetFollowTarget(&m_followPoint);
+
+    // 走り出した時にカメラを真後ろへ移すよう、見えていない状態から始める
+    m_pose.reset();
+    m_hud = BotHudInfo{};
+
+    m_ui = std::make_unique<GameSceneUI>();
+    m_ui->Init(device, sound);
 }
 
-bool BotViewWindow::Open(ID3D11Device* device, HWND owner, ISoundPlayer& sound, int tileIndex)
+void BotViewWindow::ShowWaiting(const LocalBot* bot, float dt)
 {
-    m_ui.Init(device, sound);
-    return m_scene.Init(device, static_cast<UINT>(ScreenLayout::VIRTUAL_WIDTH), static_cast<UINT>(ScreenLayout::VIRTUAL_HEIGHT), 4)
-        && m_window.Create(device, owner, WINDOW_WIDTH, WINDOW_HEIGHT, tileIndex);
+    m_pose.reset();
+    m_hud = BotHudInfo{};
+    m_showLamps = false;
+    m_isAccel = false;
+    m_isDrift = false;
+    m_brakeLamp.Update(dt, false);
+
+    // レースの外では UI を出さない（次のレースで作り直す）
+    m_ui.reset();
+
+    const std::wstring name = L"BOT " + std::to_wstring(m_botNumber);
+    m_window.SetTitle(name + (bot ? L" の視点（部屋で待っています）" : L" の視点（この bot はもういません）"));
+}
+
+bool BotViewWindow::ConsumeRendered()
+{
+    const bool wasRendered = m_isRendered;
+    m_isRendered = false;
+    return wasRendered;
 }
 
 void BotViewWindow::Update(const LocalBot* bot, uint32_t displayMs, float dt, bool showLamps)
@@ -70,6 +103,7 @@ void BotViewWindow::Update(const LocalBot* bot, uint32_t displayMs, float dt, bo
 
 void BotViewWindow::Render(ID3D11DeviceContext* context, const DrawWorld& drawWorld, const DrawHud& drawHud)
 {
+    m_isRendered = true;
     ID3D11RenderTargetView* target = m_window.BeginFrame(context);
     if (!target) return;
 
@@ -77,7 +111,7 @@ void BotViewWindow::Render(ID3D11DeviceContext* context, const DrawWorld& drawWo
     context->ClearRenderTargetView(target, BLACK);
 
     PostProcess* postProcess = PostProcessAccess::Get();
-    if (m_pose && postProcess)
+    if (m_pose && postProcess && drawWorld)
     {
         m_scene.Begin(context, BLACK);
 
@@ -109,7 +143,7 @@ void BotViewWindow::Render(ID3D11DeviceContext* context, const DrawWorld& drawWo
 
 void BotViewWindow::RenderHud(ID3D11DeviceContext* context, ID3D11RenderTargetView* target, const DrawHud& drawHud)
 {
-    if (!drawHud) return;
+    if (!drawHud || !m_ui) return;
 
     // このウィンドウいっぱいに描く（2D の座標は 1280x720 のまま。黒帯の分はずらして縮める）
     context->OMSetRenderTargets(1, &target, nullptr);
@@ -124,7 +158,7 @@ void BotViewWindow::RenderHud(ID3D11DeviceContext* context, ID3D11RenderTargetVi
     const ScreenLayout mainLayout = sprites.GetScreenLayout();
     sprites.SetScreenLayout(ScreenLayout::Calculate(m_window.GetWidth(), m_window.GetHeight()));
     sprites.Begin();
-    drawHud(m_ui);
+    drawHud(*m_ui);
     sprites.End();
     sprites.SetScreenLayout(mainLayout);
 }
