@@ -23,6 +23,8 @@
 #include "Game/Scenes/ReplayScene.h"
 #include "Game/Bot/LocalBotManager.h"
 #include "Game/UI/RaceStandings.h"
+#include "Game/Debug/CollisionBoxOverlay.h"
+#include "Engine/Graphics/Sprite/SpriteManager.h"
 
 #include <imgui.h>
 #include <fstream>
@@ -230,6 +232,9 @@ void GameScene::InitCamera()
     // 動き方の調整値（無ければ既定値のまま。距離と高さもあれば transform.json より優先する）
     CameraTuningFile::Load(CameraTuningFile::DEFAULT_PATH, m_camera->GetTuning(),
         m_camera->GetDistance(), m_camera->GetHeight());
+
+    // 車同士の弾かれ方と当たり判定の箱の大きさ（無ければ RemoteCarCollision.h の初期値のまま）
+    RemoteCarCollision::LoadTuning();
 
     // カメラは自車の GameObject を追う（見た目の部品が、補間した表示用の姿勢を書き込んでいる）
     if (m_playerCarObject != nullptr)
@@ -829,6 +834,9 @@ void GameScene::UpdateRemoteCarSounds(float dt)
 void GameScene::Draw(ID3D11DeviceContext* context)
 {
     DrawWorld(context, m_view, m_proj, nullptr);
+
+    // 開発用：車同士の当たり判定の箱（オンの時だけ。ImGui の背景に描く）
+    CollisionBoxOverlay::Draw(m_view, m_proj, SpriteManager::Instance().GetScreenLayout(), m_frameNowMs);
 }
 
 void GameScene::DrawSubWindows(ID3D11DeviceContext* context)

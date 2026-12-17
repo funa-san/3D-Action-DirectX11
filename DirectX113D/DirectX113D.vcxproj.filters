@@ -1,6 +1,9 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <Filter Include="ソース ファイル\Game\Debug">
+      <UniqueIdentifier>{dc006a5e-de73-4383-8c9c-dc412d82d849}</UniqueIdentifier>
+    </Filter>
     <Filter Include="ソース ファイル\Shared">
       <UniqueIdentifier>{f2a55442-9ddd-4275-bbdb-8b00cdf1d198}</UniqueIdentifier>
     </Filter>
@@ -255,6 +258,9 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Game\Debug\CollisionBoxOverlay.cpp">
+      <Filter>ソース ファイル\Game\Debug</Filter>
+    </ClCompile>
     <ClCompile Include="Game\Item\OtherCarTouchTracker.cpp">
       <Filter>ソース ファイル\Game\Item</Filter>
     </ClCompile>
@@ -713,6 +719,9 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Game\Debug\CollisionBoxOverlay.h">
+      <Filter>ヘッダー ファイル\Game\Debug</Filter>
+    </ClInclude>
     <ClInclude Include="Game\Item\OtherCarTouchTracker.h">
       <Filter>ヘッダー ファイル\Game\Item</Filter>
     </ClInclude>

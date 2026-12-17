@@ -36,6 +36,7 @@ private:
     TransformData* m_pAllOffset = nullptr;
     std::map<std::string, TransformData>* m_pObjectTransforms = nullptr;
     std::string m_savePath;
+    std::string m_collisionSaveResult; ///< 当たり判定の設定を保存した結果（押した後だけ出す）
     MultiplayerManager* m_multiplayerManager = nullptr;
     RemoteCarManager* m_remoteCars = nullptr; ///< 他車（持ち主はシーン）
     RemoteCarSounds* m_remoteCarSounds = nullptr; ///< 他車の音（持ち主はシーン）

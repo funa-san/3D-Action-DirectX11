@@ -188,6 +188,7 @@ void DebugUIManager::Draw()
                 m_camera->GetDistance(), m_camera->GetHeight());
         }
         if (m_carController) m_carController->SaveConfig();
+        RemoteCarCollision::SaveTuning();
     }
 
     bool changeToStageEditor = false;
@@ -345,7 +346,7 @@ void DebugUIManager::DrawPlayerTab()
     {
         m_carController->DrawDebugGUI();
 
-        // 車同士の弾かれ方（他車に触れた時だけ効く。保存はせず、良い値が見つかったら RemoteCarCollision.h の初期値に書く）
+        // 車同士の弾かれ方（他車に触れた時だけ効く。下の保存ボタンか「姿勢と車の設定を保存」で car_collision.json に書く）
         RemoteCarCollision::Tuning& knock = RemoteCarCollision::GetTuning();
         ImGui::SeparatorText("車同士の弾かれ方");
         ImGui::TextDisabled("横の弾きが 5 を超えると、滑りながら離れていく");
@@ -353,6 +354,32 @@ void DebugUIManager::DrawPlayerTab()
         ImGui::SliderFloat("近づく速さの倍率", &knock.restitution, 0.0f, 4.0f);
         ImGui::SliderFloat("いつも足す弾き", &knock.baseKnock, 0.0f, 20.0f);
         ImGui::PopItemWidth();
+
+        // 当たり判定の箱（自分の画面の判定にだけ効く）
+        ImGui::SeparatorText("車同士の当たり判定");
+        ImGui::Checkbox("判定の箱を表示", &knock.isBoxVisible);
+        ImGui::TextDisabled("緑：自車　水色：他車　赤：当たった");
+        ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.55f);
+        ImGui::SliderFloat("前後の半分", &knock.halfLength, 20.0f, 300.0f);
+        ImGui::SliderFloat("左右の半分", &knock.halfWidth, 20.0f, 200.0f);
+        ImGui::SliderFloat("他車の余白", &knock.remoteMargin, -50.0f, 100.0f);
+        ImGui::PopItemWidth();
+        if (ImGui::Button("大きさを初期値に戻す##CarBox"))
+        {
+            const RemoteCarCollision::Tuning defaults;
+            knock.halfLength = defaults.halfLength;
+            knock.halfWidth = defaults.halfWidth;
+            knock.remoteMargin = defaults.remoteMargin;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("弾かれ方と大きさを保存##CarBox"))
+        {
+            m_collisionSaveResult = RemoteCarCollision::SaveTuning() ? "保存しました" : "保存できませんでした";
+        }
+        if (!m_collisionSaveResult.empty())
+        {
+            ImGui::TextDisabled("%s（%s）", m_collisionSaveResult.c_str(), RemoteCarCollision::TUNING_PATH);
+        }
     }
 }
 
