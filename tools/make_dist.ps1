@@ -61,7 +61,8 @@ if ($wsl) {
     $toWsl = { param($p) "/mnt/" + $p.Substring(0, 1).ToLower() + ($p.Substring(2) -replace '\\', '/') }
     $src = & $toWsl (Join-Path $root "DriftGameServer")
     $dst = & $toWsl (Join-Path $linuxServer "DriftGameServer")
-    wsl.exe -e bash -c "cd '$src' && g++ -std=c++20 -O2 -I. -I../Shared *.cpp -static-libstdc++ -static-libgcc -o '$dst'"
+    # サーバーのファイルはフォルダーに分けてあるので、下のフォルダーの .cpp も全部入れる
+    wsl.exe -e bash -c "cd '$src' && g++ -std=c++20 -O2 -I. -I../Shared `$(find . -name '*.cpp') ../Shared/*.cpp -static-libstdc++ -static-libgcc -o '$dst'"
     if ($LASTEXITCODE -ne 0) { Write-Warning "Linux 用のサーバーをビルドできませんでした（WSL に g++ が要ります）" }
 } else {
     Write-Warning "WSL が無いので、Linux 用のサーバーは作りませんでした（Linux の上で DriftGameServer\CMakeLists.txt からビルドできます）"

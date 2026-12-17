@@ -100,3 +100,8 @@ float UI2Text::DrawNumberInline(const std::string& text, float x, float wordTop,
     const float centerY = wordTop + WORD_ROW_HEIGHT * wordScale * 0.5f;
     return DrawNumber(text, x, centerY - DIGIT_CELL_HEIGHT * digitScale * 0.5f, digitScale, color);
 }
+
+float UI2Text::GetNumberInlineWidth(const std::string& text, float wordScale, float sizeRatio) const
+{
+    return GetNumberWidth(text, wordScale * sizeRatio);
+}

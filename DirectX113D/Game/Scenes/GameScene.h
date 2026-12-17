@@ -18,6 +18,7 @@
 #include "Game/RemoteCar/RemoteCarSounds.h"
 #include "Game/RemoteCar/SoundCheckPanel.h"
 #include "Game/Bot/BotViewWindow.h"
+#include "Game/Bot/BotViewSet.h"
 #include "Engine/Utility/TransformData.h"
 #include "Game/Debug/RaceDebugOverlay.h"
 #include "Game/Race/RaceManager.h"
@@ -116,8 +117,7 @@ private:
     float m_soundNoticeSec = 0.0f;                      ///< 音の設定を画面に出しておく残りの時間
     bool m_wasBgmEnabled = true;                        ///< 前のフレームの BGM の設定（F5 で変わったのを見つける）
     SoundCheckPanel m_soundCheck;                       ///< 音の同期の確認（F6。bot がその場で音を出し、音量を並べて見る）
-    static constexpr size_t MAX_BOT_VIEWS = 3;          ///< bot の視点のウィンドウの数の上限（bot は最大3台なので、全員を同時に見られる）
-    std::vector<std::unique_ptr<BotViewWindow>> m_botViews; ///< bot の視点のウィンドウ（F7 で1つずつ開く。1つに1台）
+    // bot の視点のウィンドウは BotViews()（持ち主は Application。部屋に bot を足した時から開いている）
     StageManager m_stageManager;   ///< コース（道路・縁石・中心線。周回の判定にも使う）
 
     DirectX::XMMATRIX m_view;          ///< このフレームのビュー行列
@@ -156,8 +156,6 @@ private:
     /// @brief bot の視点のウィンドウの UI に、その bot の速さ・周回・順位・順位表・アイテム・他車の札を入れる
     void UpdateBotViewUI(BotViewWindow& botView, float dt);
 
-    /// @brief F7：まだ映していない bot のウィンドウを開く（全員を映している・上限の時は、全部閉じる）
-    void ToggleBotViews();
 
     /// @brief 速さ（1フレームあたり）を、スピードメーターの km/h にする（自車と bot で同じ式を使う）
     static float ToMeterKmH(float speedPerFrame);
@@ -176,6 +174,7 @@ private:
     // 知らせる側（m_items）は入れ物より先に消える」ので、どちらも消えた相手を触らない。並びを入れ替えないこと
     ItemEventQueue m_itemEvents; ///< アイテムの知らせ（触れた・取った）。Update の決まった位置で1回配る
     RaceItemController m_items;  ///< 箱・持ち物・ダッシュ・オイル（呼ぶ順番だけこのシーンが決める）
+    std::vector<OtherCarSample> m_otherCarSamples; ///< 描いた他車の位置（箱を通ったかを調べるため。毎フレーム使い回す）
 
     // ---- 初期化 ----
     void InitStage();  ///< スカイボックスとコースを読み込む

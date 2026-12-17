@@ -86,3 +86,9 @@ void CarPhysics::SaveConfig(const std::string& filePath) const
     std::ofstream file(filePath);
     if (file.is_open()) file << std::setw(4) << j << std::endl;
 }
+
+CarPhysicsState CarPhysics::Step(const CarPhysicsParams& params, const CarPhysicsState& state,
+    const CarInputState& input, bool isOnRoad, float dt)
+{
+    return CarPhysicsCore::Step(params, state, input, isOnRoad, dt);
+}

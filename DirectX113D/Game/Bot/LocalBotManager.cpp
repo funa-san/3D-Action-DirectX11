@@ -167,7 +167,8 @@ void LocalBotManager::DrawDebugGUI()
         "bot は本物のクライアントと同じ通信で、自分のいる部屋に入ります。"
         "遅延・揺れ・ロスは bot が送る座標に掛かります（bot ごとに違う回線の相手になります）。"
         "「ずる」は入室した後に性能を書き換えた想定で、サーバーが見つけるとその bot の座標を中継しなくなります。");
-    ImGui::TextDisabled("レース中：F6 音の同期の確認　F7 bot の視点のウィンドウ　F8 見る bot を変える");
+    ImGui::TextDisabled("部屋で：X / X ボタン 1台足す　Y / Y ボタン 全部外す（開発用の画面が無くても使える）");
+    ImGui::TextDisabled("いつでも：F7 bot の視点のウィンドウ　レース中：F6 音の同期の確認　F8 見る bot を変える");
     ImGui::Spacing();
 
     if (!IsMeInRoom())
@@ -263,4 +264,9 @@ bool LocalBotManager::DrawBot(LocalBot& bot)
     if (changed) bot.SetSettings(settings);
 
     return ImGui::SmallButton("この bot を外す");
+}
+
+const LocalBot* LocalBotManager::GetBotAt(int index) const
+{
+    return (index >= 0 && index < GetBotCount()) ? m_bots[static_cast<size_t>(index)].get() : nullptr;
 }

@@ -48,11 +48,7 @@ public:
     static constexpr int HISTORY_SIZE = NetworkDiagnostics::HISTORY_SIZE; ///< グラフのサンプル数
 
     /// @brief インスタンスを取得する
-    static MultiplayerManager& Instance()
-    {
-        static MultiplayerManager instance;
-        return instance;
-    }
+    static MultiplayerManager& Instance();
 
     /// @brief 設定の読み込みとIDの生成（ロビーに入るたびに呼ぶ）
     void Init() override;

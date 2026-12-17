@@ -93,6 +93,9 @@ protected:
 	/// @brief ゲームの中で走る bot（持ち主は Application。Init より後で使う）
 	LocalBotManager& LocalBots() const { assert(m_services.localBots); return *m_services.localBots; }
 
+	/// @brief bot の視点のウィンドウ（持ち主は Application。Init より後で使う）
+	BotViewSet& BotViews() const { assert(m_services.botViews); return *m_services.botViews; }
+
 	/// @brief 開発用の画面に渡す、通信の中身（無ければ nullptr）
 	MultiplayerManager* NetworkDevTools() const { return m_services.networkDevTools; }
 

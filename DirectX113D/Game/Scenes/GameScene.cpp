@@ -23,6 +23,8 @@
 #include "Game/Scenes/ReplayScene.h"
 #include "Game/Bot/LocalBotManager.h"
 #include "Game/UI/RaceStandings.h"
+#include "Game/Debug/CollisionBoxOverlay.h"
+#include "Engine/Graphics/Sprite/SpriteManager.h"
 
 #include <imgui.h>
 #include <fstream>
@@ -38,6 +40,9 @@ GameScene::~GameScene()
 
     // 音の同期の確認をしたまま抜けても、bot と BGM を元に戻す（どちらもシーンより長く生きる）
     if (m_remoteCarSounds) m_soundCheck.SetEnabled(false, LocalBots(), *m_remoteCarSounds, SoundPlayer());
+
+    // bot の視点のウィンドウは開いたまま、レースの外の表示に戻す（カメラはこのシーンと一緒に消える）
+    BotViews().EndRace(m_camera.get());
 
     // リプレイを見なかったレースも、記録はファイルに残す（あとで同じ通信を流し直して確かめられるように）
     if (!m_isReplaySaved)
@@ -230,6 +235,12 @@ void GameScene::InitCamera()
     // 動き方の調整値（無ければ既定値のまま。距離と高さもあれば transform.json より優先する）
     CameraTuningFile::Load(CameraTuningFile::DEFAULT_PATH, m_camera->GetTuning(),
         m_camera->GetDistance(), m_camera->GetHeight());
+
+    // 車同士の弾かれ方と当たり判定の箱の大きさ（無ければ RemoteCarCollision.h の初期値のまま）
+    RemoteCarCollision::LoadTuning();
+
+    // 開いている bot の視点のウィンドウを、このレース用にする（カメラの動き方を写し、UI を作り直す）
+    BotViews().BeginRace(*m_camera);
 
     // カメラは自車の GameObject を追う（見た目の部品が、補間した表示用の姿勢を書き込んでいる）
     if (m_playerCarObject != nullptr)
@@ -510,13 +521,24 @@ void GameScene::UpdateVisuals(float dt, uint32_t frameNowMs)
     // 他車も自車と同じ時刻で描く（そろえないと、並んで走っていても他車だけ前に見える）
     m_remoteCars.UpdateDisplay(frameNowMs, dt);
 
+    // 描いた他車が箱を通ったら、サーバーの結果を待たずに見た目だけ先に隠す（他車は「今」の位置に描いているので、待つと通り過ぎてから消える）
+    m_otherCarSamples.clear();
+    for (const auto& [id, car] : m_remoteCars.GetCars())
+    {
+        const RemoteCarDrive& drive = *car.drive;
+        m_otherCarSamples.push_back(OtherCarSample{
+            id, { drive.GetPosX(), drive.GetPosZ() }, drive.GetLatestInput().boost,
+            !drive.IsFinished() && !drive.IsTimeout() });
+    }
+    m_items.UpdateOtherCars(m_otherCarSamples, frameNowMs);
+
     // 見比べ中は、描いた他車と同じ時刻の bot の本当の位置を求めて、ずれを測る
     m_compareDemo.Update(m_remoteCars, LocalBots(), frameNowMs);
 
     // bot の視点も、描いた他車と同じ時刻にそろえる
     // 操作のランプは、音の同期の確認で音を出している bot のウィンドウにだけ出す
     const LocalBot* soundTarget = m_soundCheck.IsEnabled() ? LocalBots().GetTarget() : nullptr;
-    for (const std::unique_ptr<BotViewWindow>& botView : m_botViews)
+    for (const std::unique_ptr<BotViewWindow>& botView : BotViews().GetViews())
     {
         const LocalBot* bot = LocalBots().FindByNumber(botView->GetBotNumber());
         botView->Update(bot, m_remoteCars.GetDisplayMs(), dt, bot && bot == soundTarget);
@@ -565,6 +587,9 @@ void GameScene::UpdateCameraAndUI(float dt)
         if (m_carController)
         {
             m_camera->SetBoosting(m_carController->IsBoosting());
+
+            // スピン中は車の向きを追わない（終わったら真後ろへ戻る）
+            m_camera->SetSpinning(m_carController->IsSpinning());
         }
 
         m_camera->Update(dt);
@@ -614,7 +639,10 @@ void GameScene::UpdateCameraAndUI(float dt)
 
     // 他車の上の札（カメラを動かした後に、同じ行列で位置を求める）
     if (m_gameUI && m_camera) m_gameUI->UpdateNameTags(BuildNameTags(*m_camera, std::nullopt));
-    for (const std::unique_ptr<BotViewWindow>& botView : m_botViews) UpdateBotViewUI(*botView, dt);
+    for (const std::unique_ptr<BotViewWindow>& botView : BotViews().GetViews())
+    {
+        if (botView->HasRaceUI()) UpdateBotViewUI(*botView, dt);
+    }
 
     // BGM は F5（Application がどの画面でも切り替える）。変わったら、ここでも設定を画面に出す
     const bool isBgmEnabled = SoundPlayer().IsBgmEnabled();
@@ -639,9 +667,7 @@ void GameScene::HandleBotKeys()
         m_soundCheck.SetEnabled(!m_soundCheck.IsEnabled(), LocalBots(), *m_remoteCarSounds, SoundPlayer());
     }
 
-    // F7 で bot の視点のウィンドウを1つずつ開く（全員を開いた後は、全部閉じる。ウィンドウの閉じるボタンでも1つずつ閉じる）
-    if (InputDevice().GetKeyTrigger(VK_F7)) ToggleBotViews();
-    std::erase_if(m_botViews, [](const std::unique_ptr<BotViewWindow>& botView) { return botView->IsCloseRequested(); });
+    // bot の視点のウィンドウは、bot を部屋に足した時から開いている（F7 で全部閉じる・開くのは Application）
 
     // F8 で、音の同期の確認で音を出す bot を変える
     if (InputDevice().GetKeyTrigger(VK_F8)) LocalBots().SelectNextTarget();
@@ -663,33 +689,6 @@ float GameScene::ToMeterKmH(float speedPerFrame)
 {
     const float kmh = MAX_SPEED_KMH * (1.0f - std::exp(-speedPerFrame * ACCELERATION_CURVE));
     return std::clamp(kmh, 0.0f, MAX_SPEED_KMH);
-}
-
-void GameScene::ToggleBotViews()
-{
-    // まだ映していない bot を、足した順に探す
-    const LocalBotManager& bots = LocalBots();
-    const LocalBot* next = nullptr;
-    for (int i = 0; i < bots.GetBotCount() && !next; ++i)
-    {
-        const LocalBot* bot = bots.GetBotAt(i);
-        const bool isShown = std::any_of(m_botViews.begin(), m_botViews.end(),
-            [bot](const std::unique_ptr<BotViewWindow>& botView) { return botView->GetBotNumber() == bot->GetNumber(); });
-        if (!isShown) next = bot;
-    }
-
-    if (!next || m_botViews.size() >= MAX_BOT_VIEWS || !m_camera)
-    {
-        m_botViews.clear();
-        return;
-    }
-
-    // キーが届いたので、今このスレッドで手前にあるのはゲームのウィンドウ。開いた順に、重ならないように並べる
-    auto botView = std::make_unique<BotViewWindow>(*m_camera, next->GetNumber());
-    if (botView->Open(m_pDevice, GetActiveWindow(), SoundPlayer(), static_cast<int>(m_botViews.size())))
-    {
-        m_botViews.push_back(std::move(botView));
-    }
 }
 
 void GameScene::UpdateBotViewUI(BotViewWindow& botView, float dt)
@@ -815,12 +814,17 @@ void GameScene::UpdateRemoteCarSounds(float dt)
 void GameScene::Draw(ID3D11DeviceContext* context)
 {
     DrawWorld(context, m_view, m_proj, nullptr);
+
+    // 開発用：車同士の当たり判定の箱（オンの時だけ。ImGui の背景に描く）
+    CollisionBoxOverlay::Draw(m_view, m_proj, SpriteManager::Instance().GetScreenLayout(), m_frameNowMs);
 }
 
 void GameScene::DrawSubWindows(ID3D11DeviceContext* context)
 {
-    for (const std::unique_ptr<BotViewWindow>& botView : m_botViews)
+    for (const std::unique_ptr<BotViewWindow>& botView : BotViews().GetViews())
     {
+        // レース用になっていないウィンドウ（この後に開いたもの）は、Application が待っている表示で出す
+        if (!botView->HasRaceUI()) continue;
         const BotViewWindow& window = *botView;
         botView->Render(context,
             [&](const DirectX::XMMATRIX& view, const DirectX::XMMATRIX& proj)

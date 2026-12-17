@@ -20,6 +20,7 @@ class IClock;
 class MultiplayerManager;
 class NetworkDiagnostics;
 class LocalBotManager;
+class BotViewSet;
 
 /**
  * @struct SceneServices
@@ -42,6 +43,9 @@ struct SceneServices
     /// ゲームの中で走る bot（ロビーとレースをまたいで生きるので、持ち主は Application）。
     /// シーンと同じゲームの層の物なので、インターフェースにはせず具体的なクラスを渡す
     LocalBotManager* localBots = nullptr;
+
+    /// bot の視点のウィンドウ（bot と同じく、ロビーとレースをまたいで開いたままなので、持ち主は Application）
+    BotViewSet* botViews = nullptr;
 
     /// 開発用の画面（通信モニター・Inspector）だけが使う、通信の中身。
     /// 中身を見せるための画面なので、インターフェースではなく具体的なクラスを渡す（ゲームの処理からは使わない）

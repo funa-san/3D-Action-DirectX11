@@ -70,3 +70,12 @@ void OilSpots::RemoveExpired(uint32_t nowLocalMs)
 {
     std::erase_if(m_spots, [nowLocalMs](const OilSpot& spot) { return IsAtOrAfter(nowLocalMs, spot.expireLocalMs); });
 }
+
+std::optional<uint8_t> OilSpots::FindOwner(uint16_t oilId) const
+{
+    for (const OilSpot& spot : m_spots)
+    {
+        if (spot.oilId && *spot.oilId == oilId) return spot.ownerId;
+    }
+    return std::nullopt;
+}

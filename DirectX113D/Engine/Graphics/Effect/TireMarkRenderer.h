@@ -27,11 +27,7 @@ public:
         float lifeSec = 15.0f; ///< 消えるまでの時間（秒）
     };
 
-    static TireMarkRenderer& Instance()
-    {
-        static TireMarkRenderer instance;
-        return instance;
-    }
+    static TireMarkRenderer& Instance();
 
     bool Init(ID3D11Device* device);
 

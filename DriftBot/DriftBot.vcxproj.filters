@@ -1,0 +1,126 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="ソース ファイル">
+      <UniqueIdentifier>{eb8291b0-84e2-42b6-a780-463431bb9b26}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\Course">
+      <UniqueIdentifier>{4c3af918-0761-4cbb-bffc-865644394943}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D">
+      <UniqueIdentifier>{9e2b15c0-c189-41b4-a5b3-a20435d3bcf3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D\Engine">
+      <UniqueIdentifier>{ee771a9d-dbf8-4f34-a1a9-e68242f7b0c8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D\Engine\Platform">
+      <UniqueIdentifier>{2eab58e7-e99a-4645-a60e-d4f2ae165085}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D\Network">
+      <UniqueIdentifier>{855900a6-1886-413b-8582-7f5808373b82}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D\Network\Session">
+      <UniqueIdentifier>{77ba53cf-3856-47b5-a10d-ec0446b8464d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D\Network\Transport">
+      <UniqueIdentifier>{5807b37c-fc11-401e-b82e-9280416eb736}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\Measurement">
+      <UniqueIdentifier>{546eb7e8-8717-4fc7-b2c5-081f52db112e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\Shared">
+      <UniqueIdentifier>{d1cec8ff-bacd-4f82-8869-ec27401f7915}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ヘッダー ファイル">
+      <UniqueIdentifier>{c57190b2-11bb-4e2e-96b5-608c10c4e294}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ヘッダー ファイル\Course">
+      <UniqueIdentifier>{790214d6-57ca-40f7-a80c-bdb8e5cbae8b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ヘッダー ファイル\DirectX113D">
+      <UniqueIdentifier>{ed87a7b8-c662-400b-b2f3-8765ccc0ee2d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ヘッダー ファイル\DirectX113D\Network">
+      <UniqueIdentifier>{b9e5b448-bf9c-4ca9-9bf5-e9bcdfc901ad}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ヘッダー ファイル\DirectX113D\Network\Diagnostics">
+      <UniqueIdentifier>{2fcffe43-c880-4222-bab0-62b2f268d4a5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ヘッダー ファイル\Measurement">
+      <UniqueIdentifier>{9af95b23-d0b7-49eb-bba2-485794a097d3}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="BotClient.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="BotOptions.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="main.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Course\BotCourse.cpp">
+      <Filter>ソース ファイル\Course</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Engine\Platform\NetworkClock.cpp">
+      <Filter>ソース ファイル\DirectX113D\Engine\Platform</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Network\Session\ClockSync.cpp">
+      <Filter>ソース ファイル\DirectX113D\Network\Session</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Network\Session\ServerConnection.cpp">
+      <Filter>ソース ファイル\DirectX113D\Network\Session</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Network\Transport\TcpConnection.cpp">
+      <Filter>ソース ファイル\DirectX113D\Network\Transport</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Network\Transport\UdpConnection.cpp">
+      <Filter>ソース ファイル\DirectX113D\Network\Transport</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Network\Transport\WinsockScope.cpp">
+      <Filter>ソース ファイル\DirectX113D\Network\Transport</Filter>
+    </ClCompile>
+    <ClCompile Include="Measurement\BotSummary.cpp">
+      <Filter>ソース ファイル\Measurement</Filter>
+    </ClCompile>
+    <ClCompile Include="Measurement\LatencySamples.cpp">
+      <Filter>ソース ファイル\Measurement</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\CarPhysicsCore.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\CourseRoad.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\ItemRules.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\NetworkPacket.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\ReliableChannel.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="BotClient.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="BotOptions.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Course\BotCourse.h">
+      <Filter>ヘッダー ファイル\Course</Filter>
+    </ClInclude>
+    <ClInclude Include="..\DirectX113D\Network\Diagnostics\SimulatedLink.h">
+      <Filter>ヘッダー ファイル\DirectX113D\Network\Diagnostics</Filter>
+    </ClInclude>
+    <ClInclude Include="Measurement\BotSummary.h">
+      <Filter>ヘッダー ファイル\Measurement</Filter>
+    </ClInclude>
+    <ClInclude Include="Measurement\LatencySamples.h">
+      <Filter>ヘッダー ファイル\Measurement</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>

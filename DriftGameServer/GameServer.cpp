@@ -129,8 +129,8 @@ void GameServer::PrintStartupInfo() const
     // 公式の値が無いと、車の性能を書き換えた人が最初に入れば、その値が部屋の基準になってしまう
     if (!officialHash)
     {
-        std::cout << "[Warning] No official car settings hash was given. The first player's settings become the room's.\n"
-            "          Start with: DriftGameServer.exe <port> <hash> (the client prints it as \"Car settings hash\").\n\n";
+        std::cout << "[Warning] Started with \"any\": the first player's car settings become the room's.\n"
+            "          Leave it out to use the official settings, or give the hash the client prints as \"Car settings hash\".\n\n";
     }
 }
 

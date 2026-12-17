@@ -54,9 +54,20 @@ void GameConfig::SaveTransformConfig(const std::string& savePath, const Camera* 
         };
     }
 
+    // 車全体の位置と向きは、ファイルにある値のまま残す（大きさだけ書く）
+    // レース中の allOffset は物理が動かす今の姿勢なので、そのまま書くと「最後にいた場所と向き」が残り、
+    // タイトルの展示の車（この向きを使う）が別の向きになって、登場の演出が手前から来てしまう
+    TransformData stored = allOffset;
+    {
+        json old;
+        if (JsonRead::LoadFile(savePath, old) && old.is_object())
+        {
+            ReadTransform(JsonRead::Child(old, "all_offset"), stored);
+        }
+    }
     j["all_offset"] = {
-        {"pos", {allOffset.posX, allOffset.posY, allOffset.posZ}},
-        {"rot", {allOffset.rotX, allOffset.rotY, allOffset.rotZ}},
+        {"pos", {stored.posX, stored.posY, stored.posZ}},
+        {"rot", {stored.rotX, stored.rotY, stored.rotZ}},
         {"scale", allOffset.scale}
     };
 

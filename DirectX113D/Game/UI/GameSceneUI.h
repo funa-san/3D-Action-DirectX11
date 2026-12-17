@@ -78,12 +78,7 @@ public:
      * @brief 左下のアイテムの枠と、その上のお知らせを更新する（毎フレーム呼ぶ）
      * @param hud 出す中身（RaceItemController::GetHudState が決める。UI は描くだけ）
      */
-    void UpdateItemHud(const ItemHudState& hud)
-    {
-        m_item.SetItem(hud.isVisible, hud.item);
-        m_item.SetItemNotice(hud.notice);
-        m_item.SetOilNotice(hud.oilNotice);
-    }
+    void UpdateItemHud(const ItemHudState& hud);
 
     /// @brief 1P〜4P の名前を更新する（リザルトの行に YOU / BOT 1 などを出す）
     void UpdatePlayerNames(const std::array<PlayerName, MAX_RACE_PLAYERS>& names) { m_result.SetPlayerNames(names); }
@@ -119,11 +114,7 @@ public:
      * @brief 画面全体を黒で覆う（スタートの演出で、黒い画面から明るくする）
      * @param alpha 濃さ（1 で真っ黒）
      */
-    void DrawFade(float alpha)
-    {
-        if (alpha <= 0.0f) return;
-        HudPainter::DrawTinted(m_painter.White(), 0.0f, 0.0f, 1280.0f / 8.0f, 720.0f / 8.0f, 0.0f, 0.0f, 0.0f, alpha);
-    }
+    void DrawFade(float alpha);
 
     /// @brief リザルトの後の選択肢を描く
     void DrawResultSelect(int cursorIndex) { m_result.DrawSelect(m_painter, m_layout, cursorIndex); }
@@ -133,10 +124,7 @@ public:
      * @param finalRanking 1位〜4位のプレイヤーインデックス(0〜3)の配列
      * @param finalTimes   1位〜4位のゴールタイムの配列
      */
-    void DrawRanking(const std::array<int, MAX_RACE_PLAYERS>& finalRanking, const std::array<float, MAX_RACE_PLAYERS>& finalTimes)
-    {
-        m_result.DrawRanking(m_painter, m_layout, finalRanking, finalTimes);
-    }
+    void DrawRanking(const std::array<int, MAX_RACE_PLAYERS>& finalRanking, const std::array<float, MAX_RACE_PLAYERS>& finalTimes);
 
     /// @brief レイアウト値への参照を取得する（エディタからの調整用）
     GameSceneUILayout& GetLayout() { return m_layout; }

@@ -93,10 +93,7 @@ private:
         bool handbrake = false;
         Throttle throttle = Throttle::Gas;
 
-        bool operator==(const Candidate& other) const
-        {
-            return turn == other.turn && handbrake == other.handbrake && throttle == other.throttle;
-        }
+        bool operator==(const Candidate& other) const;
     };
 
     // ---- 走る線 ----

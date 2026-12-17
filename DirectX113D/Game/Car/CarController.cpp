@@ -157,3 +157,14 @@ void CarController::DrawDebugGUI()
         m_physics->SaveConfig("Asset/Config/car_physics.json");
     }
 }
+
+DirectX::XMFLOAT3 CarController::GetPosition() const
+{
+    return m_pAllOffset ? DirectX::XMFLOAT3{ m_pAllOffset->posX, m_pAllOffset->posY, m_pAllOffset->posZ } : DirectX::XMFLOAT3{ 0.0f, 0.0f, 0.0f };
+}
+
+float CarController::GetForwardDriveSpeed() const
+{
+    const float driveSpeed = GetForwardSpeed();
+    return (driveSpeed > 0.0f) ? driveSpeed : 0.0f;
+}

@@ -83,29 +83,37 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup Label="Tests">
+    <ClCompile Include="..\DirectX113D\Engine\Platform\NetworkClock.cpp" />
+    <ClCompile Include="..\DriftBot\Course\BotCourse.cpp" />
+    <ClCompile Include="..\DriftGameServer\Connection\SocketPlatform.cpp" />
+    <ClCompile Include="..\Shared\CarPhysicsCore.cpp" />
+    <ClCompile Include="..\Shared\CourseRoad.cpp" />
+    <ClCompile Include="..\Shared\ItemRules.cpp" />
+    <ClCompile Include="..\Shared\NetworkPacket.cpp" />
+    <ClCompile Include="..\Shared\ReliableChannel.cpp" />
     <ClCompile Include="LoopbackRaceTests.cpp" />
   </ItemGroup>
   <ItemGroup Label="Server (everything except main.cpp)">
-    <ClCompile Include="..\DriftGameServer\ClientIdAllocator.cpp" />
-    <ClCompile Include="..\DriftGameServer\ClientSessions.cpp" />
-    <ClCompile Include="..\DriftGameServer\ClockRateMonitor.cpp" />
+    <ClCompile Include="..\DriftGameServer\Connection\ClientIdAllocator.cpp" />
+    <ClCompile Include="..\DriftGameServer\Connection\ClientSessions.cpp" />
+    <ClCompile Include="..\DriftGameServer\Validation\ClockRateMonitor.cpp" />
     <ClCompile Include="..\DriftGameServer\GameServer.cpp" />
-    <ClCompile Include="..\DriftGameServer\GameStateValidator.cpp" />
-    <ClCompile Include="..\DriftGameServer\CarMotionVerifier.cpp" />
-    <ClCompile Include="..\DriftGameServer\EffectLedger.cpp" />
-    <ClCompile Include="..\DriftGameServer\ItemArbiter.cpp" />
-    <ClCompile Include="..\DriftGameServer\OilRegistry.cpp" />
-    <ClCompile Include="..\DriftGameServer\MatchController.cpp" />
-    <ClCompile Include="..\DriftGameServer\MatchRoom.cpp" />
-    <ClCompile Include="..\DriftGameServer\CheckpointTracker.cpp" />
-    <ClCompile Include="..\DriftGameServer\ProgressTrail.cpp" />
-    <ClCompile Include="..\DriftGameServer\ReliableLinks.cpp" />
-    <ClCompile Include="..\DriftGameServer\RoomDirectory.cpp" />
-    <ClCompile Include="..\DriftGameServer\RoomSelector.cpp" />
-    <ClCompile Include="..\DriftGameServer\ServerLogTap.cpp" />
-    <ClCompile Include="..\DriftGameServer\ServerSockets.cpp" />
-    <ClCompile Include="..\DriftGameServer\TcpSession.cpp" />
-    <ClCompile Include="..\DriftGameServer\UdpRelay.cpp" />
+    <ClCompile Include="..\DriftGameServer\Validation\GameStateValidator.cpp" />
+    <ClCompile Include="..\DriftGameServer\Validation\CarMotionVerifier.cpp" />
+    <ClCompile Include="..\DriftGameServer\Validation\EffectLedger.cpp" />
+    <ClCompile Include="..\DriftGameServer\Item\ItemArbiter.cpp" />
+    <ClCompile Include="..\DriftGameServer\Item\OilRegistry.cpp" />
+    <ClCompile Include="..\DriftGameServer\Room\MatchController.cpp" />
+    <ClCompile Include="..\DriftGameServer\Room\MatchRoom.cpp" />
+    <ClCompile Include="..\DriftGameServer\Validation\CheckpointTracker.cpp" />
+    <ClCompile Include="..\DriftGameServer\Validation\ProgressTrail.cpp" />
+    <ClCompile Include="..\DriftGameServer\Connection\ReliableLinks.cpp" />
+    <ClCompile Include="..\DriftGameServer\Room\RoomDirectory.cpp" />
+    <ClCompile Include="..\DriftGameServer\Room\RoomSelector.cpp" />
+    <ClCompile Include="..\DriftGameServer\Connection\ServerLogTap.cpp" />
+    <ClCompile Include="..\DriftGameServer\Connection\ServerSockets.cpp" />
+    <ClCompile Include="..\DriftGameServer\Connection\TcpSession.cpp" />
+    <ClCompile Include="..\DriftGameServer\Connection\UdpRelay.cpp" />
   </ItemGroup>
   <ItemGroup Label="Bot and the network layer shared with the game client">
     <ClCompile Include="..\DriftBot\BotClient.cpp" />

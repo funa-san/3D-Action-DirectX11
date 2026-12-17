@@ -14,6 +14,7 @@
 #include "Engine/Graphics/LightingManager.h"
 #include "Game/UI/NetworkNoticeUI.h"
 #include "Game/UI/RoomListUI.h"
+#include "Game/Bot/LocalBotManager.h"
 
 #include <algorithm>
 #include <cmath>
@@ -186,6 +187,27 @@ bool LobbyScene::IsBackPressed() const
     return InputDevice().GetKeyTrigger(VK_ESCAPE) || InputDevice().GetButtonTrigger(XINPUT_B);
 }
 
+void LobbyScene::UpdateBotKeys()
+{
+    LocalBotManager& bots = LocalBots();
+
+    if (InputDevice().GetKeyTrigger(VK_X) || InputDevice().GetButtonTrigger(XINPUT_X))
+    {
+        // 満員・レース中などで足せない時は、断りの音だけ鳴らす
+        const bool canAdd = bots.CanAddBot();
+        SoundPlayer().Play(canAdd ? SOUND_LABEL::DecisionSE : SOUND_LABEL::CancelSE);
+        if (canAdd) bots.AddBot();
+    }
+
+    // 全部外す（レースが始まった後は外せない。外す bot がいない時は何もしない）
+    if ((InputDevice().GetKeyTrigger(VK_Y) || InputDevice().GetButtonTrigger(XINPUT_Y))
+        && bots.GetBotCount() > 0 && !LobbyNetwork().IsGameStarted())
+    {
+        SoundPlayer().Play(SOUND_LABEL::CancelSE);
+        bots.RemoveAll();
+    }
+}
+
 // 部屋の一覧で選んでいる時のロジック
 void LobbyScene::ProcessRoomSelectLogic()
 {
@@ -353,6 +375,9 @@ void LobbyScene::ProcessWaitingLogic()
 
             netManager.SendReadySignal();
         }
+
+        // bot：X で1台足す、Y で全部外す（開発用の画面が無いリリースでも、bot と遊べるように）
+        UpdateBotKeys();
 
         // 開始要求（ホストのみ）。実際に開始するかはサーバーが判定する
         if (netManager.IsHost() && isEveryoneReady)

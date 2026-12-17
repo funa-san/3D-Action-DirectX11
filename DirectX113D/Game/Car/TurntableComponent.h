@@ -30,11 +30,7 @@ public:
      * @param degPerSec 目標の速さ（度/秒）
      * @param response 近づく速さ（1/秒。大きいほど早く目標に着く）
      */
-    void SetTargetSpinSpeed(float degPerSec, float response)
-    {
-        m_targetSpinSpeed = degPerSec;
-        m_spinResponse = response;
-    }
+    void SetTargetSpinSpeed(float degPerSec, float response);
 
     /**
      * @brief 置き場所からのずれを重ねる（タイトルの演出用）

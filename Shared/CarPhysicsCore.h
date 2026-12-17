@@ -3,7 +3,8 @@
  * @brief 車の物理の1ステップ（クライアントとサーバーが同じ式を使う）
  * @details
  * 自車の更新・他車の先読み（クライアント）と、届いた状態の確かめ（サーバー）が、同じ式で車を進めるためにここに置く。
- * サーバーは WSL の g++ でも `*.cpp` だけでビルドするので、ヘッダーだけで完結させ、DirectXMath も使わない。
+ * 1ステップの Step は差し替えられる sin・cos を受け取るテンプレートなのでここに書き、それ以外の処理は CarPhysicsCore.cpp に置く。
+ * サーバーは Linux でもビルドするので、DirectXMath は使わない。
  * JSON の読み書き・開発用の調整画面など、クライアントだけが使うものは Domain/Car/CarPhysics に残す。
  */
 #pragma once
@@ -11,7 +12,6 @@
 
 #include <cmath>
 #include <cstdint>
-#include <cstring>
 
 /// @brief 車への操作（アクセル・ハンドル・サイドブレーキ・ダッシュ・スピン）
 struct CarInputState
@@ -88,36 +88,7 @@ namespace CarPhysicsCore
      * @param params 車の性能
      * @return 値が同じなら、どの PC でも同じになる数
      */
-    inline uint32_t HashParams(const CarPhysicsParams& params)
-    {
-        // 1バイトずつ混ぜて掛けるだけの軽いハッシュ。暗号用ではなく、設定の食い違いを見つけるためのもの
-        constexpr uint32_t FNV_OFFSET_BASIS = 2166136261u;
-        constexpr uint32_t FNV_PRIME = 16777619u;
-
-        uint32_t hash = FNV_OFFSET_BASIS;
-
-        // 構造体を丸ごと読むとパディングまで混ざりうるので、値を1つずつ決まった順に足す
-        const auto add = [&hash](float value)
-            {
-                uint32_t bits = 0;
-                std::memcpy(&bits, &value, sizeof(bits));
-                for (int i = 0; i < 4; ++i)
-                {
-                    hash ^= (bits >> (i * 8)) & 0xFFu;
-                    hash *= FNV_PRIME;
-                }
-            };
-
-        add(params.acceleration);
-        add(params.maxSpeed);
-        add(params.turnSpeed);
-        add(params.normalFriction);
-        add(params.driftFriction);
-        add(params.handbrakeFriction);
-        add(params.driftOversteer);
-        add(params.handbrakeDrag);
-        return hash;
-    }
+    uint32_t HashParams(const CarPhysicsParams& params);
 
     // 物理シミュレーション用の定数
     constexpr float AIR_RESISTANCE = 0.98f;
@@ -135,11 +106,7 @@ namespace CarPhysicsCore
      */
     struct StdSinCos
     {
-        void operator()(float radians, float& s, float& c) const
-        {
-            s = std::sin(radians);
-            c = std::cos(radians);
-        }
+        void operator()(float radians, float& s, float& c) const;
     };
 
     /**

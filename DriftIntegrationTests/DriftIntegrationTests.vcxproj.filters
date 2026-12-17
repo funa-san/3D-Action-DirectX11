@@ -1,0 +1,157 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="ソース ファイル">
+      <UniqueIdentifier>{823c82f6-771c-43d1-857e-ba507834c0b0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D">
+      <UniqueIdentifier>{318a44c6-ed16-4368-8bf2-44b372c9945c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D\Engine">
+      <UniqueIdentifier>{9f38f5b4-5d39-42ec-8df8-a9adaa029fa3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D\Engine\Platform">
+      <UniqueIdentifier>{d541320f-8830-4a30-9ca2-66f573ea9f33}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D\Network">
+      <UniqueIdentifier>{a8a39e3d-fa91-40c8-aa9b-7aad1615c7a4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D\Network\Session">
+      <UniqueIdentifier>{809da861-f1b3-4cc3-af36-baad27da7685}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D\Network\Transport">
+      <UniqueIdentifier>{d7bfc7ed-bc1a-4f19-9090-c5f510a1462a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DriftBot">
+      <UniqueIdentifier>{51fd9c99-407c-465b-a133-adbf85c48ba6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DriftBot\Course">
+      <UniqueIdentifier>{29bf8678-067a-4740-8da0-1debeae96b86}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DriftGameServer">
+      <UniqueIdentifier>{516ef784-38ed-4b73-876d-d44c5de5ba9b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DriftGameServer\Connection">
+      <UniqueIdentifier>{e72d9963-fbbc-4359-a6bb-a51c86fadc12}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DriftGameServer\Item">
+      <UniqueIdentifier>{856f2362-96d0-4a4d-ab3f-46527fb06264}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DriftGameServer\Room">
+      <UniqueIdentifier>{125a247c-88e6-4ef6-a9a9-6977524d374d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DriftGameServer\Validation">
+      <UniqueIdentifier>{3949cacc-658d-4187-97a9-10d0e9914e9e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\Shared">
+      <UniqueIdentifier>{75c87f9d-a26b-4135-bdec-87857b768596}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="LoopbackRaceTests.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Engine\Platform\NetworkClock.cpp">
+      <Filter>ソース ファイル\DirectX113D\Engine\Platform</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Network\Session\ClockSync.cpp">
+      <Filter>ソース ファイル\DirectX113D\Network\Session</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Network\Session\ServerConnection.cpp">
+      <Filter>ソース ファイル\DirectX113D\Network\Session</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Network\Transport\TcpConnection.cpp">
+      <Filter>ソース ファイル\DirectX113D\Network\Transport</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Network\Transport\UdpConnection.cpp">
+      <Filter>ソース ファイル\DirectX113D\Network\Transport</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Network\Transport\WinsockScope.cpp">
+      <Filter>ソース ファイル\DirectX113D\Network\Transport</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftBot\BotClient.cpp">
+      <Filter>ソース ファイル\DriftBot</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftBot\Course\BotCourse.cpp">
+      <Filter>ソース ファイル\DriftBot\Course</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\GameServer.cpp">
+      <Filter>ソース ファイル\DriftGameServer</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Connection\ClientIdAllocator.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Connection</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Connection\ClientSessions.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Connection</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Connection\ReliableLinks.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Connection</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Connection\ServerLogTap.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Connection</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Connection\ServerSockets.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Connection</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Connection\SocketPlatform.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Connection</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Connection\TcpSession.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Connection</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Connection\UdpRelay.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Connection</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Item\ItemArbiter.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Item</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Item\OilRegistry.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Item</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Room\MatchController.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Room</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Room\MatchRoom.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Room</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Room\RoomDirectory.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Room</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Room\RoomSelector.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Room</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Validation\CarMotionVerifier.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Validation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Validation\CheckpointTracker.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Validation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Validation\ClockRateMonitor.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Validation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Validation\EffectLedger.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Validation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Validation\GameStateValidator.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Validation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Validation\ProgressTrail.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Validation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\CarPhysicsCore.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\CourseRoad.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\ItemRules.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\NetworkPacket.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\ReliableChannel.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+  </ItemGroup>
+</Project>

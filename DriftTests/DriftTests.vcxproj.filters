@@ -1,0 +1,351 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="ソース ファイル">
+      <UniqueIdentifier>{7d90075e-8d6f-4bde-b4ea-09fa2d4b3b41}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\Car">
+      <UniqueIdentifier>{39278b2a-a4ee-4521-9e9a-df5a55c70b52}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D">
+      <UniqueIdentifier>{a0afd886-cceb-472a-8ed6-5edb4ab1f052}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D\Domain">
+      <UniqueIdentifier>{8ebec3ca-58f9-4c18-9dff-aa31d5cccc69}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D\Domain\Car">
+      <UniqueIdentifier>{9785f05c-8023-415b-b4bf-47e877120756}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D\Engine">
+      <UniqueIdentifier>{981b661b-5ce4-4b55-b41b-7048cce77a5e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D\Engine\Core">
+      <UniqueIdentifier>{9d081e80-cd8a-4617-b0c3-34c1ae7b640b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D\Engine\Input">
+      <UniqueIdentifier>{c89394eb-d5f0-400f-bda7-89a314aa2c1f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D\Engine\Utility">
+      <UniqueIdentifier>{45917559-2fbf-4b8f-937c-6c69396c3130}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D\Game">
+      <UniqueIdentifier>{6283c847-8610-4360-9a1c-321f7483fbc1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D\Game\Bot">
+      <UniqueIdentifier>{0b3f0adb-6093-4fac-a513-fc1989fc8389}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D\Game\Car">
+      <UniqueIdentifier>{bb5d3cb8-8ae8-4cdf-a13a-5ffc0794118c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D\Game\Item">
+      <UniqueIdentifier>{9851868a-b5bb-4c62-99fc-62deae20bf24}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D\Game\Race">
+      <UniqueIdentifier>{c654a4f6-d2f2-45a9-9932-4051459b7ecc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D\Game\RemoteCar">
+      <UniqueIdentifier>{583f0d61-6489-42a7-b2cd-f9d4e703c544}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D\Game\UI">
+      <UniqueIdentifier>{1047fae5-e2c2-44a3-879f-819e0d116d97}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D\Network">
+      <UniqueIdentifier>{1b0234ae-ca22-481b-a391-e781748fc78b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DirectX113D\Network\Session">
+      <UniqueIdentifier>{5d929a40-9253-4994-aef5-ee3ed382772e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DriftGameServer">
+      <UniqueIdentifier>{f1ff5409-9401-4429-a89a-3a5c03c3017b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DriftGameServer\Item">
+      <UniqueIdentifier>{18fef31f-6850-4270-80cb-4f0b86a8eaed}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DriftGameServer\Room">
+      <UniqueIdentifier>{3c351212-c3ec-4537-bb50-98aeeb315a0b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\DriftGameServer\Validation">
+      <UniqueIdentifier>{e5663996-d728-4d8d-853f-8320b0877274}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\Engine">
+      <UniqueIdentifier>{8a5c86e1-c94d-4b68-8264-21324625382e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\Item">
+      <UniqueIdentifier>{9a247df5-a0ee-45c6-ad81-b3a297ba76da}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\Network">
+      <UniqueIdentifier>{a826df02-4098-4bac-aba4-94a1e170441b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\Race">
+      <UniqueIdentifier>{9576e761-4fea-470c-ac66-b8bc8e851e97}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\Server">
+      <UniqueIdentifier>{4008746d-bc16-4cf4-a9b0-da4aa88575d6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\Shared">
+      <UniqueIdentifier>{31870701-3465-4417-aa58-de115f42d560}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\Sound">
+      <UniqueIdentifier>{42334894-ec79-47e8-a2fe-a9942b44b548}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\Support">
+      <UniqueIdentifier>{2dea72e1-83cb-414e-9957-6928578cb642}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\UI">
+      <UniqueIdentifier>{d55010ba-6c99-4b36-961e-d6c7d9d21da3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ヘッダー ファイル">
+      <UniqueIdentifier>{ee92a8c0-475f-48af-9f1c-35ae4f72fd45}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ヘッダー ファイル\Support">
+      <UniqueIdentifier>{da9e51db-a982-4a8d-8b33-5e74a5c07a82}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Car\BrakeLampTests.cpp">
+      <Filter>ソース ファイル\Car</Filter>
+    </ClCompile>
+    <ClCompile Include="Car\CarInputTests.cpp">
+      <Filter>ソース ファイル\Car</Filter>
+    </ClCompile>
+    <ClCompile Include="Car\CarPhysicsTests.cpp">
+      <Filter>ソース ファイル\Car</Filter>
+    </ClCompile>
+    <ClCompile Include="Car\RecordedDriveTests.cpp">
+      <Filter>ソース ファイル\Car</Filter>
+    </ClCompile>
+    <ClCompile Include="Car\RemotePredictionTests.cpp">
+      <Filter>ソース ファイル\Car</Filter>
+    </ClCompile>
+    <ClCompile Include="Car\TireMarkTests.cpp">
+      <Filter>ソース ファイル\Car</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Domain\Car\CarPhysics.cpp">
+      <Filter>ソース ファイル\DirectX113D\Domain\Car</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Domain\Car\RemotePrediction.cpp">
+      <Filter>ソース ファイル\DirectX113D\Domain\Car</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Engine\Core\TimeManager.cpp">
+      <Filter>ソース ファイル\DirectX113D\Engine\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Engine\Input\MenuCursorInput.cpp">
+      <Filter>ソース ファイル\DirectX113D\Engine\Input</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Engine\Utility\MathUtility.cpp">
+      <Filter>ソース ファイル\DirectX113D\Engine\Utility</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Game\Bot\SoundCheckDriver.cpp">
+      <Filter>ソース ファイル\DirectX113D\Game\Bot</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Game\Car\BrakeLamp.cpp">
+      <Filter>ソース ファイル\DirectX113D\Game\Car</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Game\Car\CarSoundMix.cpp">
+      <Filter>ソース ファイル\DirectX113D\Game\Car</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Game\Car\ICarInput.cpp">
+      <Filter>ソース ファイル\DirectX113D\Game\Car</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Game\Car\TireMarkEmitter.cpp">
+      <Filter>ソース ファイル\DirectX113D\Game\Car</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Game\Item\ItemPickup.cpp">
+      <Filter>ソース ファイル\DirectX113D\Game\Item</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Game\Item\ItemSlot.cpp">
+      <Filter>ソース ファイル\DirectX113D\Game\Item</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Game\Item\OilSpots.cpp">
+      <Filter>ソース ファイル\DirectX113D\Game\Item</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Game\Item\OtherCarTouchTracker.cpp">
+      <Filter>ソース ファイル\DirectX113D\Game\Item</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Game\Race\IRaceVehicle.cpp">
+      <Filter>ソース ファイル\DirectX113D\Game\Race</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Game\Race\RaceData.cpp">
+      <Filter>ソース ファイル\DirectX113D\Game\Race</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Game\Race\RaceManager.cpp">
+      <Filter>ソース ファイル\DirectX113D\Game\Race</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Game\Race\StartCameraWork.cpp">
+      <Filter>ソース ファイル\DirectX113D\Game\Race</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Game\Race\StartCountdown.cpp">
+      <Filter>ソース ファイル\DirectX113D\Game\Race</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Game\RemoteCar\SoundLagMeter.cpp">
+      <Filter>ソース ファイル\DirectX113D\Game\RemoteCar</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Game\UI\NameTagHudLayout.cpp">
+      <Filter>ソース ファイル\DirectX113D\Game\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Game\UI\RaceStandingsOrder.cpp">
+      <Filter>ソース ファイル\DirectX113D\Game\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectX113D\Network\Session\ClockSync.cpp">
+      <Filter>ソース ファイル\DirectX113D\Network\Session</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Item\ItemArbiter.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Item</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Item\OilRegistry.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Item</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Room\MatchRoom.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Room</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Room\RoomSelector.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Room</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Validation\CarMotionVerifier.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Validation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Validation\CheckpointTracker.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Validation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Validation\ClockRateMonitor.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Validation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Validation\EffectLedger.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Validation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Validation\GameStateValidator.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Validation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DriftGameServer\Validation\ProgressTrail.cpp">
+      <Filter>ソース ファイル\DriftGameServer\Validation</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\EventQueueTests.cpp">
+      <Filter>ソース ファイル\Engine</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\MenuCursorInputTests.cpp">
+      <Filter>ソース ファイル\Engine</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\TimeManagerTests.cpp">
+      <Filter>ソース ファイル\Engine</Filter>
+    </ClCompile>
+    <ClCompile Include="Item\ItemPickupTests.cpp">
+      <Filter>ソース ファイル\Item</Filter>
+    </ClCompile>
+    <ClCompile Include="Item\OilTests.cpp">
+      <Filter>ソース ファイル\Item</Filter>
+    </ClCompile>
+    <ClCompile Include="Item\OtherCarTouchTrackerTests.cpp">
+      <Filter>ソース ファイル\Item</Filter>
+    </ClCompile>
+    <ClCompile Include="Network\ClockSyncTests.cpp">
+      <Filter>ソース ファイル\Network</Filter>
+    </ClCompile>
+    <ClCompile Include="Network\PacketTests.cpp">
+      <Filter>ソース ファイル\Network</Filter>
+    </ClCompile>
+    <ClCompile Include="Network\ReliableChannelTests.cpp">
+      <Filter>ソース ファイル\Network</Filter>
+    </ClCompile>
+    <ClCompile Include="Race\RaceManagerTests.cpp">
+      <Filter>ソース ファイル\Race</Filter>
+    </ClCompile>
+    <ClCompile Include="Race\RaceStandingsTests.cpp">
+      <Filter>ソース ファイル\Race</Filter>
+    </ClCompile>
+    <ClCompile Include="Race\StartCameraWorkTests.cpp">
+      <Filter>ソース ファイル\Race</Filter>
+    </ClCompile>
+    <ClCompile Include="Race\StartCountdownTests.cpp">
+      <Filter>ソース ファイル\Race</Filter>
+    </ClCompile>
+    <ClCompile Include="Server\CarMotionVerifierTests.cpp">
+      <Filter>ソース ファイル\Server</Filter>
+    </ClCompile>
+    <ClCompile Include="Server\CheckpointTests.cpp">
+      <Filter>ソース ファイル\Server</Filter>
+    </ClCompile>
+    <ClCompile Include="Server\ClockRateMonitorTests.cpp">
+      <Filter>ソース ファイル\Server</Filter>
+    </ClCompile>
+    <ClCompile Include="Server\GameStateValidatorTests.cpp">
+      <Filter>ソース ファイル\Server</Filter>
+    </ClCompile>
+    <ClCompile Include="Server\ItemArbiterTests.cpp">
+      <Filter>ソース ファイル\Server</Filter>
+    </ClCompile>
+    <ClCompile Include="Server\ItemWindowSweepTests.cpp">
+      <Filter>ソース ファイル\Server</Filter>
+    </ClCompile>
+    <ClCompile Include="Server\MatchRoomTests.cpp">
+      <Filter>ソース ファイル\Server</Filter>
+    </ClCompile>
+    <ClCompile Include="Server\ProgressTrailTests.cpp">
+      <Filter>ソース ファイル\Server</Filter>
+    </ClCompile>
+    <ClCompile Include="Server\RoomSelectorTests.cpp">
+      <Filter>ソース ファイル\Server</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\CarPhysicsCore.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\CourseRoad.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\ItemRules.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\NetworkPacket.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\ReliableChannel.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="Sound\CarSoundMixTests.cpp">
+      <Filter>ソース ファイル\Sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Sound\SoundCheckDriverTests.cpp">
+      <Filter>ソース ファイル\Sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Sound\SoundLagMeterTests.cpp">
+      <Filter>ソース ファイル\Sound</Filter>
+    </ClCompile>
+    <ClCompile Include="Support\CarTestData.cpp">
+      <Filter>ソース ファイル\Support</Filter>
+    </ClCompile>
+    <ClCompile Include="Support\FakeRaceCourse.cpp">
+      <Filter>ソース ファイル\Support</Filter>
+    </ClCompile>
+    <ClCompile Include="Support\FakeRaceNetwork.cpp">
+      <Filter>ソース ファイル\Support</Filter>
+    </ClCompile>
+    <ClCompile Include="Support\TestHelpers.cpp">
+      <Filter>ソース ファイル\Support</Filter>
+    </ClCompile>
+    <ClCompile Include="UI\NameTagHudTests.cpp">
+      <Filter>ソース ファイル\UI</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Support\CarTestData.h">
+      <Filter>ヘッダー ファイル\Support</Filter>
+    </ClInclude>
+    <ClInclude Include="Support\FakeClock.h">
+      <Filter>ヘッダー ファイル\Support</Filter>
+    </ClInclude>
+    <ClInclude Include="Support\FakeInputDevice.h">
+      <Filter>ヘッダー ファイル\Support</Filter>
+    </ClInclude>
+    <ClInclude Include="Support\FakeRaceCourse.h">
+      <Filter>ヘッダー ファイル\Support</Filter>
+    </ClInclude>
+    <ClInclude Include="Support\FakeRaceNetwork.h">
+      <Filter>ヘッダー ファイル\Support</Filter>
+    </ClInclude>
+    <ClInclude Include="Support\RecordedDrive.h">
+      <Filter>ヘッダー ファイル\Support</Filter>
+    </ClInclude>
+    <ClInclude Include="Support\TestHelpers.h">
+      <Filter>ヘッダー ファイル\Support</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>

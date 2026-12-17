@@ -7,9 +7,9 @@
  * スレッドは使わない。main のループから Update を呼ぶだけなので、何人いても処理の順番が決まっていて追いやすい
  */
 #pragma once
-#include "BotCourse.h"
+#include "Course/BotCourse.h"
 #include "BotOptions.h"
-#include "LatencySamples.h"
+#include "Measurement/LatencySamples.h"
 #include "Network/Diagnostics/SimulatedLink.h"
 #include "Network/Session/ServerConnection.h"
 

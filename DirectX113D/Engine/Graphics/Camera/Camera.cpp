@@ -83,8 +83,17 @@ void Camera::Update(float dt)
     const float dz = hasMove ? pos.z - m_prevFollowPos.z : 0.0f;
 
     // --- 回り込み（ヨー）：基本は車の真後ろに付く。ばねで動かし、向きが急に変わっても反動を出さない ---
-    const float diff = WrapAngle(carYawRad - m_currentYaw);
-    m_currentYaw = SmoothDamp(m_currentYaw, m_currentYaw + diff, m_yawVelocity, m_tuning.yawSmoothTime, dt);
+    // スピン中は車の向きを追わない（くるくる回る向きを追うと、カメラが振り回される）。
+    // ばねの速度も止めておき、終わったら今の向きから車の真後ろへなめらかに回り込む
+    if (m_isSpinning)
+    {
+        m_yawVelocity = 0.0f;
+    }
+    else
+    {
+        const float diff = WrapAngle(carYawRad - m_currentYaw);
+        m_currentYaw = SmoothDamp(m_currentYaw, m_currentYaw + diff, m_yawVelocity, m_tuning.yawSmoothTime, dt);
+    }
 
     // 速さに応じた距離
     float speed = 0.0f;
@@ -102,7 +111,11 @@ void Camera::Update(float dt)
         // カメラから遠ざかる向きの速さだけを使う
         speed = -(dx * std::sin(m_currentYaw) + dz * std::cos(m_currentYaw)) / frames;
 
-        m_carYawRateDeg = DirectX::XMConvertToDegrees(WrapAngle(carYawRad - m_prevCarYaw)) / dt;
+        // スピン中の回る速さは曲がっているのではないので、斜めから見る振りには使わない
+        if (!m_isSpinning)
+        {
+            m_carYawRateDeg = DirectX::XMConvertToDegrees(WrapAngle(carYawRad - m_prevCarYaw)) / dt;
+        }
     }
 
     m_prevFollowPos = pos;

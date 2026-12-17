@@ -61,17 +61,7 @@ namespace RaceStandings
      * @param rows 入れる先（定員より多い人は入れない）
      * @return 入れた行の数
      */
-    inline int SortInto(std::vector<StandingsEntry>& entries, std::array<StandingRow, MAX_RACE_PLAYERS>& rows)
-    {
-        std::sort(entries.begin(), entries.end(), [](const StandingsEntry& a, const StandingsEntry& b)
-            {
-                return RaceOrder::IsAhead(a.order, b.order);
-            });
-
-        const int count = static_cast<int>((std::min)(entries.size(), rows.size()));
-        for (int i = 0; i < count; ++i) rows[i] = entries[i].row;
-        return count;
-    }
+    int SortInto(std::vector<StandingsEntry>& entries, std::array<StandingRow, MAX_RACE_PLAYERS>& rows);
 
     /**
      * @brief 自分と他車を集めて並べる（オンラインでなければ自分だけ）
@@ -88,28 +78,10 @@ namespace RaceStandings
      * @param viewerSlot 自分として見る人（何P。0〜3）
      * @param viewerBotNumber その bot の番号（自分の行に BOT 1 などと出す）
      */
-    inline StandingsView SeenBy(const StandingsView& view, int viewerSlot, int viewerBotNumber)
-    {
-        StandingsView seen = view;
-        seen.localSlot = viewerSlot;
-        for (int i = 0; i < seen.count; ++i)
-        {
-            StandingRow& row = seen.rows[i];
-            row.isMe = (row.slot == viewerSlot);
-            row.botNumber = row.isMe ? viewerBotNumber : 0;
-        }
-        return seen;
-    }
+    StandingsView SeenBy(const StandingsView& view, int viewerSlot, int viewerBotNumber);
 
     /// @brief その人（何P）が何位か（1始まり。並びにいなければ 0）
-    inline int RankOf(const StandingsView& view, int slot)
-    {
-        for (int i = 0; i < view.count; ++i)
-        {
-            if (view.rows[i].slot == slot) return i + 1;
-        }
-        return 0;
-    }
+    int RankOf(const StandingsView& view, int slot);
 
     /**
      * @brief リザルトに出す名前を、部屋にいる人から集める（bot かどうかを調べる）

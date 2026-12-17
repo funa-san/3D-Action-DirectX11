@@ -743,3 +743,9 @@ void MultiplayerManager::DebugSendCarUpdateWithWrongToken()
     std::cout << "[Debug] Sent a car update with a wrong session token." << std::endl;
 }
 #endif
+
+MultiplayerManager& MultiplayerManager::Instance()
+{
+    static MultiplayerManager instance;
+    return instance;
+}

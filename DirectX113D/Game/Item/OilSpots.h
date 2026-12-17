@@ -74,14 +74,7 @@ public:
     const std::vector<OilSpot>& GetSpots() const { return m_spots; } ///< 今あるオイル（描く側が読む）
 
     /// @brief そのオイルを置いた人（無ければ nullopt。滑った知らせが、自分のオイルかを見るのに使う）
-    std::optional<uint8_t> FindOwner(uint16_t oilId) const
-    {
-        for (const OilSpot& spot : m_spots)
-        {
-            if (spot.oilId && *spot.oilId == oilId) return spot.ownerId;
-        }
-        return std::nullopt;
-    }
+    std::optional<uint8_t> FindOwner(uint16_t oilId) const;
 
 private:
     std::vector<OilSpot> m_spots;

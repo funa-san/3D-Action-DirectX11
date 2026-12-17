@@ -69,65 +69,24 @@ public:
      * @brief UV座標 (0.0f ~ 1.0f) で画像の一部を切り取る
      * @details HPゲージの残量表現などに便利です。
      */
-    void SetUVRect(float u, float v, float uw, float vh)
-    {
-        m_srcRect.left = static_cast<long>(u * m_width);
-        m_srcRect.top = static_cast<long>(v * m_height);
-        m_srcRect.right = static_cast<long>((u + uw) * m_width);
-        m_srcRect.bottom = static_cast<long>((v + vh) * m_height);
-        m_useSrcRect = true;
-    }
+    void SetUVRect(float u, float v, float uw, float vh);
 
     /**
      * @brief ピクセル単位で画像の一部を切り取る
      */
-    void SetSourceRect(long x, long y, long width, long height)
-    {
-        m_srcRect.left = x;
-        m_srcRect.top = y;
-        m_srcRect.right = x + width;
-        m_srcRect.bottom = y + height;
-        m_useSrcRect = true;
-    }
+    void SetSourceRect(long x, long y, long width, long height);
 
     /**
      * @brief 切り取りを解除して、画像全体を描画するように戻す
      */
-    void ClearSourceRect()
-    {
-        m_useSrcRect = false;
-    }
+    void ClearSourceRect();
 
-    void SetUV(float uLeft, float vTop, float uRight, float vBottom)
-    {
-        m_srcRect.left = static_cast<long>(uLeft * m_width);
-        m_srcRect.top = static_cast<long>(vTop * m_height);
-        m_srcRect.right = static_cast<long>(uRight * m_width);
-        m_srcRect.bottom = static_cast<long>(vBottom * m_height);
-        m_useSrcRect = true;
-    }
+    void SetUV(float uLeft, float vTop, float uRight, float vBottom);
 
     /**
      * @brief 画像を縦に均等に分割し、指定したコマ（段）を表示する
      * @param currentFrame 表示したいコマ番号（1始まり）
      * @param maxFrames 縦の総分割数
      */
-    void SetVerticalFrame(int currentFrame, int maxFrames)
-    {
-        if (maxFrames <= 0) return;
-
-        // 1始まりの番号を 0始まりの配列インデックスに変換し、安全な範囲に収める
-        int index = currentFrame - 1;
-        if (index < 0) index = 0;
-        if (index >= maxFrames) index = maxFrames - 1;
-
-        // 1段分の高さを計算
-        float heightPerFrame = 1.0f / static_cast<float>(maxFrames);
-
-        float vTop = index * heightPerFrame;
-        float vBottom = vTop + heightPerFrame;
-
-        // 先ほど作ったSetUVを呼ぶ
-        SetUV(0.0f, vTop, 1.0f, vBottom);
-    }
+    void SetVerticalFrame(int currentFrame, int maxFrames);
 };

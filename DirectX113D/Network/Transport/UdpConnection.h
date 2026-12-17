@@ -34,14 +34,7 @@ struct ReceivedPackets
     size_t receivedBytes = 0;                ///< 届いたバイト数の合計（捨てたものも含む。帯域の計測用）
 
     /// @brief 確保済みの領域を残したまま空にする（毎フレーム使い回すため）
-    void Clear()
-    {
-        carUpdates.clear();
-        pings.clear();
-        reliable.clear();
-        datagramCount = 0;
-        receivedBytes = 0;
-    }
+    void Clear();
 };
 
 class UdpConnection

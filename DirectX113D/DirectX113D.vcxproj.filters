@@ -1,6 +1,12 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <Filter Include="ソース ファイル\Game\Debug">
+      <UniqueIdentifier>{dc006a5e-de73-4383-8c9c-dc412d82d849}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\Shared">
+      <UniqueIdentifier>{f2a55442-9ddd-4275-bbdb-8b00cdf1d198}</UniqueIdentifier>
+    </Filter>
     <Filter Include="ソース ファイル">
       <UniqueIdentifier>{248b5589-6079-4abc-8040-a62e99cc6fd4}</UniqueIdentifier>
       <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
@@ -252,6 +258,51 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Game\Bot\BotViewSet.cpp">
+      <Filter>ソース ファイル\Game\Bot</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Debug\CollisionBoxOverlay.cpp">
+      <Filter>ソース ファイル\Game\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Item\OtherCarTouchTracker.cpp">
+      <Filter>ソース ファイル\Game\Item</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\UI\NameTagHudLayout.cpp">
+      <Filter>ソース ファイル\Game\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\UI\RaceStandingsOrder.cpp">
+      <Filter>ソース ファイル\Game\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Utility\StringUtility.cpp">
+      <Filter>ソース ファイル\Engine\Utility</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Car\CarPartsTransforms.cpp">
+      <Filter>ソース ファイル\Game\Car</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Race\IRaceVehicle.cpp">
+      <Filter>ソース ファイル\Game\Race</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Utility\JsonRead.cpp">
+      <Filter>ソース ファイル\Engine\Utility</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Platform\NetworkClock.cpp">
+      <Filter>ソース ファイル\Engine\Platform</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\CarPhysicsCore.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\CourseRoad.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\ItemRules.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\NetworkPacket.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\ReliableChannel.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
     <ClCompile Include="..\imgui\backends\imgui_impl_dx11.cpp">
       <Filter>ソース ファイル\External\ImGui</Filter>
     </ClCompile>
@@ -671,6 +722,15 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Game\Bot\BotViewSet.h">
+      <Filter>ヘッダー ファイル\Game\Bot</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Debug\CollisionBoxOverlay.h">
+      <Filter>ヘッダー ファイル\Game\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Item\OtherCarTouchTracker.h">
+      <Filter>ヘッダー ファイル\Game\Item</Filter>
+    </ClInclude>
     <ClInclude Include="..\imgui\backends\imgui_impl_dx11.h">
       <Filter>ヘッダー ファイル\External\ImGui</Filter>
     </ClInclude>

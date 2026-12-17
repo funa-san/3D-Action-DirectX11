@@ -105,11 +105,7 @@ private:
     Particle* Allocate();
 
 public:
-    static ParticleSystem& Instance()
-    {
-        static ParticleSystem instance;
-        return instance;
-    }
+    static ParticleSystem& Instance();
 
     bool Init(ID3D11Device* device);
 

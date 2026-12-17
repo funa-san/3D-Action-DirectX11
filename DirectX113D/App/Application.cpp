@@ -140,6 +140,10 @@ bool Application::GameLoop()
     // ゲームの中の bot は、ロビーとレースをまたいで走るので、シーンの外で毎フレーム進める
     m_localBots.Update();
 
+    // bot の視点のウィンドウ：部屋に足された bot の分を開き、外された bot の分を閉じる。F7 で全部閉じる・開く（どの画面でも）
+    if (Input::Instance().GetKeyTrigger(VK_F7)) m_botViews.Toggle(m_localBots);
+    m_botViews.Sync(m_localBots);
+
     // F11でボーダーレス全画面を切り替える
     if (Input::Instance().GetKeyTrigger(VK_F11))
     {
@@ -196,6 +200,9 @@ bool Application::GameLoop()
 
     // 別のウィンドウ（bot の視点など）は、ゲームの画面を出し終えてから描く
     SceneManager::Instance().DrawSubWindows(m_pDeviceContext.Get());
+
+    // レースの画面が描かなかった bot の視点のウィンドウ（ロビーなど）は、待っている表示で出す
+    m_botViews.RenderWaiting(m_pDeviceContext.Get(), m_localBots, m_time.GetDeltaTime());
 
     return true;
 }
@@ -425,6 +432,8 @@ bool Application::Init(HINSTANCE hInst)
     static const SystemClock systemClock; // 本物の時計（アプリの間ずっと使う）
     services.clock = &systemClock;
     services.localBots = &m_localBots;
+    services.botViews = &m_botViews;
+    m_botViews.Init(m_pDevice.Get(), m_window.GetWindowHandle(), Sound::Instance());
     SceneManager::Instance().SetServices(services);
 
     // シーンの外で走る bot にも、ロビーの窓口を渡す
@@ -523,6 +532,9 @@ void Application::Terminate()
         }
         ImGui::DestroyContext();
     }
+
+    // bot の視点のウィンドウを閉じる（ゲームのウィンドウとデバイスより先に）
+    m_botViews.CloseAll();
 
     // 使い回していたテクスチャを手放す（デバイスより先に。まだ使っている物があれば、それが手放した時に消える）
     TextureLibrary::Instance().Clear();

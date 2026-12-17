@@ -70,3 +70,11 @@ void TimeManager::WaitForNextFrame()
     // 処理落ちしたフレームを取り戻そうとして暴走しないよう、常に現在時刻を基準にする
     m_frameStartTime = std::chrono::steady_clock::now();
 }
+
+void TimeManager::SetTargetFps(float fps)
+{
+    if (fps <= 0.0f) { m_targetFps = 0.0f; return; } // 無制限
+    if (fps < MIN_TARGET_FPS) fps = MIN_TARGET_FPS;
+    if (fps > MAX_TARGET_FPS) fps = MAX_TARGET_FPS;
+    m_targetFps = fps;
+}

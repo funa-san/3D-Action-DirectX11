@@ -2,173 +2,197 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="ソース ファイル">
-      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
-      <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+      <UniqueIdentifier>{d58b4f5c-5821-4688-9320-f609da42ca57}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\Connection">
+      <UniqueIdentifier>{cc56f157-ecc9-48ba-ba68-2679d4934721}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\Item">
+      <UniqueIdentifier>{30e45dca-48f9-4cdf-9775-61d9f0bbb876}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\Room">
+      <UniqueIdentifier>{5f7e0be2-d759-4d0a-8701-bfe7076a05e3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\Shared">
+      <UniqueIdentifier>{88c61f3c-f82a-48b0-8d59-9b508ee5be31}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ソース ファイル\Validation">
+      <UniqueIdentifier>{63025ff1-dba9-4dce-9540-1e335fdd4a96}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル">
-      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
-      <Extensions>h;hh;hpp;hxx;h++;hm;inl;inc;ipp;xsd</Extensions>
+      <UniqueIdentifier>{c9a74a3b-1882-45aa-9e98-6593c65b9a33}</UniqueIdentifier>
     </Filter>
-    <Filter Include="リソース ファイル">
-      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
-      <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
+    <Filter Include="ヘッダー ファイル\Connection">
+      <UniqueIdentifier>{9b4e23b3-df14-4934-b878-4024966a0721}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ソース ファイル\Core">
-      <UniqueIdentifier>{ad689e00-3255-4f7e-ae82-1e826d142019}</UniqueIdentifier>
+    <Filter Include="ヘッダー ファイル\Item">
+      <UniqueIdentifier>{054c1c29-7a2c-42fb-9163-d830fe299e65}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ヘッダー ファイル\Core">
-      <UniqueIdentifier>{eafd94e6-687c-4404-87a4-f8af2c855e07}</UniqueIdentifier>
+    <Filter Include="ヘッダー ファイル\Room">
+      <UniqueIdentifier>{53d1468c-0cc8-4767-ae3b-71153f121409}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ソース ファイル\Network">
-      <UniqueIdentifier>{243bffbd-0d0f-4ba3-be2d-a798d17e04ff}</UniqueIdentifier>
+    <Filter Include="ヘッダー ファイル\Shared">
+      <UniqueIdentifier>{99d21e6e-4746-4513-8542-9959d5845ed6}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ヘッダー ファイル\Network">
-      <UniqueIdentifier>{80e8c630-ff0d-4b92-83e9-6f647d2b9678}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ヘッダー ファイル\Match">
-      <UniqueIdentifier>{5412ce6e-6f11-41b5-a736-47ef5adfad73}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ソース ファイル\Match">
-      <UniqueIdentifier>{8586592c-0f60-419b-91d0-49bbf398608a}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ソース ファイル\AntiCheat">
-      <UniqueIdentifier>{0b4469b0-e681-4527-91dc-e6465ad89d97}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ヘッダー ファイル\AntiCheat">
-      <UniqueIdentifier>{f46109c4-6fb5-4150-8fc8-7267eb6b375a}</UniqueIdentifier>
+    <Filter Include="ヘッダー ファイル\Validation">
+      <UniqueIdentifier>{a73ebdbb-0914-4a1b-9fe3-2f0466cad560}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="main.cpp">
-      <Filter>ソース ファイル\Core</Filter>
-    </ClCompile>
     <ClCompile Include="GameServer.cpp">
-      <Filter>ソース ファイル\Core</Filter>
-    </ClCompile>
-    <ClCompile Include="UdpRelay.cpp">
-      <Filter>ソース ファイル\Network</Filter>
-    </ClCompile>
-    <ClCompile Include="ReliableLinks.cpp">
-      <Filter>ソース ファイル\Network</Filter>
-    </ClCompile>
-    <ClCompile Include="TcpSession.cpp">
-      <Filter>ソース ファイル\Network</Filter>
-    </ClCompile>
-    <ClCompile Include="ClientSessions.cpp">
-      <Filter>ソース ファイル\Network</Filter>
-    </ClCompile>
-    <ClCompile Include="ServerSockets.cpp">
-      <Filter>ソース ファイル\Network</Filter>
-    </ClCompile>
-    <ClCompile Include="ClientIdAllocator.cpp">
-      <Filter>ソース ファイル\Match</Filter>
-    </ClCompile>
-    <ClCompile Include="MatchController.cpp">
-      <Filter>ソース ファイル\Match</Filter>
-    </ClCompile>
-    <ClCompile Include="MatchRoom.cpp">
-      <Filter>ソース ファイル\Match</Filter>
-    </ClCompile>
-    <ClCompile Include="GameStateValidator.cpp">
-      <Filter>ソース ファイル\AntiCheat</Filter>
-    </ClCompile>
-    <ClCompile Include="EffectLedger.cpp">
-      <Filter>ソース ファイル\AntiCheat</Filter>
-    </ClCompile>
-    <ClCompile Include="CarMotionVerifier.cpp">
-      <Filter>ソース ファイル\AntiCheat</Filter>
-    </ClCompile>
-    <ClCompile Include="ClockRateMonitor.cpp">
-      <Filter>ソース ファイル\AntiCheat</Filter>
-    </ClCompile>
-    <ClCompile Include="ItemArbiter.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
-    <ClCompile Include="OilRegistry.cpp">
+    <ClCompile Include="main.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
-    <ClCompile Include="CheckpointTracker.cpp">
-      <Filter>ソース ファイル</Filter>
+    <ClCompile Include="Connection\ClientIdAllocator.cpp">
+      <Filter>ソース ファイル\Connection</Filter>
     </ClCompile>
-    <ClCompile Include="ProgressTrail.cpp">
-      <Filter>ソース ファイル</Filter>
+    <ClCompile Include="Connection\ClientSessions.cpp">
+      <Filter>ソース ファイル\Connection</Filter>
     </ClCompile>
-    <ClCompile Include="ServerLogTap.cpp">
-      <Filter>ソース ファイル</Filter>
+    <ClCompile Include="Connection\ReliableLinks.cpp">
+      <Filter>ソース ファイル\Connection</Filter>
     </ClCompile>
-    <ClCompile Include="RoomDirectory.cpp">
-      <Filter>ソース ファイル\Match</Filter>
+    <ClCompile Include="Connection\ServerLogTap.cpp">
+      <Filter>ソース ファイル\Connection</Filter>
     </ClCompile>
-    <ClCompile Include="RoomSelector.cpp">
-      <Filter>ソース ファイル\Match</Filter>
+    <ClCompile Include="Connection\ServerSockets.cpp">
+      <Filter>ソース ファイル\Connection</Filter>
+    </ClCompile>
+    <ClCompile Include="Connection\SocketPlatform.cpp">
+      <Filter>ソース ファイル\Connection</Filter>
+    </ClCompile>
+    <ClCompile Include="Connection\TcpSession.cpp">
+      <Filter>ソース ファイル\Connection</Filter>
+    </ClCompile>
+    <ClCompile Include="Connection\UdpRelay.cpp">
+      <Filter>ソース ファイル\Connection</Filter>
+    </ClCompile>
+    <ClCompile Include="Item\ItemArbiter.cpp">
+      <Filter>ソース ファイル\Item</Filter>
+    </ClCompile>
+    <ClCompile Include="Item\OilRegistry.cpp">
+      <Filter>ソース ファイル\Item</Filter>
+    </ClCompile>
+    <ClCompile Include="Room\MatchController.cpp">
+      <Filter>ソース ファイル\Room</Filter>
+    </ClCompile>
+    <ClCompile Include="Room\MatchRoom.cpp">
+      <Filter>ソース ファイル\Room</Filter>
+    </ClCompile>
+    <ClCompile Include="Room\RoomDirectory.cpp">
+      <Filter>ソース ファイル\Room</Filter>
+    </ClCompile>
+    <ClCompile Include="Room\RoomSelector.cpp">
+      <Filter>ソース ファイル\Room</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\CarPhysicsCore.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\CourseRoad.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\ItemRules.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\NetworkPacket.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\ReliableChannel.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="Validation\CarMotionVerifier.cpp">
+      <Filter>ソース ファイル\Validation</Filter>
+    </ClCompile>
+    <ClCompile Include="Validation\CheckpointTracker.cpp">
+      <Filter>ソース ファイル\Validation</Filter>
+    </ClCompile>
+    <ClCompile Include="Validation\ClockRateMonitor.cpp">
+      <Filter>ソース ファイル\Validation</Filter>
+    </ClCompile>
+    <ClCompile Include="Validation\EffectLedger.cpp">
+      <Filter>ソース ファイル\Validation</Filter>
+    </ClCompile>
+    <ClCompile Include="Validation\GameStateValidator.cpp">
+      <Filter>ソース ファイル\Validation</Filter>
+    </ClCompile>
+    <ClCompile Include="Validation\ProgressTrail.cpp">
+      <Filter>ソース ファイル\Validation</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="GameServer.h">
-      <Filter>ヘッダー ファイル\Core</Filter>
-    </ClInclude>
-    <ClInclude Include="Packet.h">
-      <Filter>ヘッダー ファイル\Core</Filter>
-    </ClInclude>
-    <ClInclude Include="ServerSockets.h">
-      <Filter>ヘッダー ファイル\Network</Filter>
-    </ClInclude>
-    <ClInclude Include="SocketPlatform.h">
-      <Filter>ヘッダー ファイル\Network</Filter>
-    </ClInclude>
-    <ClInclude Include="ClientSessions.h">
-      <Filter>ヘッダー ファイル\Network</Filter>
-    </ClInclude>
-    <ClInclude Include="TcpSession.h">
-      <Filter>ヘッダー ファイル\Network</Filter>
-    </ClInclude>
-    <ClInclude Include="UdpRelay.h">
-      <Filter>ヘッダー ファイル\Network</Filter>
-    </ClInclude>
-    <ClInclude Include="ReliableLinks.h">
-      <Filter>ヘッダー ファイル\Network</Filter>
-    </ClInclude>
-    <ClInclude Include="MatchController.h">
-      <Filter>ヘッダー ファイル\Match</Filter>
-    </ClInclude>
-    <ClInclude Include="MatchRoom.h">
-      <Filter>ヘッダー ファイル\Match</Filter>
-    </ClInclude>
-    <ClInclude Include="ClientIdAllocator.h">
-      <Filter>ヘッダー ファイル\Match</Filter>
-    </ClInclude>
-    <ClInclude Include="ClockRateMonitor.h">
-      <Filter>ヘッダー ファイル\AntiCheat</Filter>
-    </ClInclude>
-    <ClInclude Include="GameStateValidator.h">
-      <Filter>ヘッダー ファイル\AntiCheat</Filter>
-    </ClInclude>
-    <ClInclude Include="EffectLedger.h">
-      <Filter>ヘッダー ファイル\AntiCheat</Filter>
-    </ClInclude>
-    <ClInclude Include="CarMotionVerifier.h">
-      <Filter>ヘッダー ファイル\AntiCheat</Filter>
-    </ClInclude>
-    <ClInclude Include="ItemArbiter.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
-    <ClInclude Include="OilRegistry.h">
-      <Filter>ヘッダー ファイル</Filter>
+    <ClInclude Include="Connection\ClientIdAllocator.h">
+      <Filter>ヘッダー ファイル\Connection</Filter>
     </ClInclude>
-    <ClInclude Include="CheckpointTracker.h">
-      <Filter>ヘッダー ファイル</Filter>
+    <ClInclude Include="Connection\ClientSessions.h">
+      <Filter>ヘッダー ファイル\Connection</Filter>
     </ClInclude>
-    <ClInclude Include="ProgressTrail.h">
-      <Filter>ヘッダー ファイル</Filter>
+    <ClInclude Include="Connection\Packet.h">
+      <Filter>ヘッダー ファイル\Connection</Filter>
     </ClInclude>
-    <ClInclude Include="ServerLogTap.h">
-      <Filter>ヘッダー ファイル</Filter>
+    <ClInclude Include="Connection\ReliableLinks.h">
+      <Filter>ヘッダー ファイル\Connection</Filter>
     </ClInclude>
-    <ClInclude Include="RoomDirectory.h">
-      <Filter>ヘッダー ファイル\Match</Filter>
+    <ClInclude Include="Connection\ServerLogTap.h">
+      <Filter>ヘッダー ファイル\Connection</Filter>
     </ClInclude>
-    <ClInclude Include="RoomSelector.h">
-      <Filter>ヘッダー ファイル\Match</Filter>
+    <ClInclude Include="Connection\ServerSockets.h">
+      <Filter>ヘッダー ファイル\Connection</Filter>
+    </ClInclude>
+    <ClInclude Include="Connection\SocketPlatform.h">
+      <Filter>ヘッダー ファイル\Connection</Filter>
+    </ClInclude>
+    <ClInclude Include="Connection\TcpSession.h">
+      <Filter>ヘッダー ファイル\Connection</Filter>
+    </ClInclude>
+    <ClInclude Include="Connection\UdpRelay.h">
+      <Filter>ヘッダー ファイル\Connection</Filter>
+    </ClInclude>
+    <ClInclude Include="Item\ItemArbiter.h">
+      <Filter>ヘッダー ファイル\Item</Filter>
+    </ClInclude>
+    <ClInclude Include="Item\OilRegistry.h">
+      <Filter>ヘッダー ファイル\Item</Filter>
+    </ClInclude>
+    <ClInclude Include="Room\MatchController.h">
+      <Filter>ヘッダー ファイル\Room</Filter>
+    </ClInclude>
+    <ClInclude Include="Room\MatchRoom.h">
+      <Filter>ヘッダー ファイル\Room</Filter>
+    </ClInclude>
+    <ClInclude Include="Room\RoomDirectory.h">
+      <Filter>ヘッダー ファイル\Room</Filter>
+    </ClInclude>
+    <ClInclude Include="Room\RoomSelector.h">
+      <Filter>ヘッダー ファイル\Room</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Shared\CarPhysicsCore.h">
+      <Filter>ヘッダー ファイル\Shared</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Shared\CourseRoad.h">
+      <Filter>ヘッダー ファイル\Shared</Filter>
+    </ClInclude>
+    <ClInclude Include="Validation\CarMotionVerifier.h">
+      <Filter>ヘッダー ファイル\Validation</Filter>
+    </ClInclude>
+    <ClInclude Include="Validation\CheckpointTracker.h">
+      <Filter>ヘッダー ファイル\Validation</Filter>
+    </ClInclude>
+    <ClInclude Include="Validation\ClockRateMonitor.h">
+      <Filter>ヘッダー ファイル\Validation</Filter>
+    </ClInclude>
+    <ClInclude Include="Validation\EffectLedger.h">
+      <Filter>ヘッダー ファイル\Validation</Filter>
+    </ClInclude>
+    <ClInclude Include="Validation\GameStateValidator.h">
+      <Filter>ヘッダー ファイル\Validation</Filter>
+    </ClInclude>
+    <ClInclude Include="Validation\ProgressTrail.h">
+      <Filter>ヘッダー ファイル\Validation</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

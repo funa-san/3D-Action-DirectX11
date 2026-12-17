@@ -34,22 +34,14 @@ namespace CarSoundMix
     constexpr float PAN_WIDTH = 0.8f;              ///< 真横でも、反対の耳から少し聞こえる（1 なら片耳だけになる）
 
     /// @brief アクセル音を鳴らす操作か
-    inline bool IsAccelPressed(const CarInputState& input)
-    {
-        return input.accel > ACCEL_PRESSED;
-    }
+    bool IsAccelPressed(const CarInputState& input);
 
     /**
      * @brief ドリフト音を鳴らす走りか（サイドブレーキを引いて、ハンドルを切り、速さが出ている）
      * @param forwardSpeed 車体の向きに沿った速さ（1/60秒あたり。バック中は負）
      * @param input 操作
      */
-    inline bool IsDrifting(float forwardSpeed, const CarInputState& input)
-    {
-        return (forwardSpeed > DRIFT_MIN_SPEED || forwardSpeed < -DRIFT_MIN_SPEED)
-            && (input.turn > DRIFT_MIN_TURN || input.turn < -DRIFT_MIN_TURN)
-            && input.handbrake;
-    }
+    bool IsDrifting(float forwardSpeed, const CarInputState& input);
 
     /**
      * @brief 音量を、目標の側へ決まった速さで寄せる（0〜1 に収める）

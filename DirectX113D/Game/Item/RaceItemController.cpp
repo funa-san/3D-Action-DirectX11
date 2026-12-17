@@ -20,6 +20,7 @@ void RaceItemController::Init(ID3D11Device* device, const StageManager& stage, I
 
     // 取ったかを決める部品（ソロで何が出るかは、レースごとに違う乱数で決める）
     m_pickup.Init(network, std::random_device{}());
+    m_otherCars.Reset();
 
     // アイテムの箱は、コースの中心線をもとに置く（コースを読み込んだ後）
     m_itemBoxes.Init(device, stage);
@@ -77,6 +78,22 @@ void RaceItemController::OnPhysicsStep(const DirectX::XMFLOAT2& posBeforeStep, c
     CheckOilHit(step);
 }
 
+void RaceItemController::UpdateOtherCars(const std::vector<OtherCarSample>& cars, uint32_t frameNowMs)
+{
+    if (!IsEnabled() || !m_network->IsOnlineMode()) return;
+
+    m_otherCars.Update(cars, m_otherMoves);
+    for (const OtherCarMove& move : m_otherMoves)
+    {
+        // 時刻はサーバーに送らないので使わない（触れた箱が分かればいい）
+        const std::optional<ItemBoxTouch> touch = m_itemBoxes.FindTouch(move.from, move.to, frameNowMs, frameNowMs);
+        if (!touch) continue;
+
+        // 見た目だけ先に隠す。取ったかはサーバーが決め、結果が届けば戻る時刻まで隠し直す
+        m_itemBoxes.MarkHiddenByOther(touch->boxId, frameNowMs + OTHER_TOUCH_HIDE_MS);
+    }
+}
+
 void RaceItemController::PlaceOil(uint32_t nowLocalMs)
 {
     // 車の真後ろに置く。車のモデルは (sin(向き), cos(向き)) に後ろを向けているので、後ろは +(sin, cos) の側
@@ -115,6 +132,9 @@ void RaceItemController::ApplyOilUpdates(uint32_t nowLocalMs)
     for (const OilPlacement& placement : m_network->GetOilPlacements())
     {
         m_oils.Apply(placement, myId, nowLocalMs);
+
+        // 他車がオイルを置いた＝持っていたアイテムを使った（これからは箱を通れば取れる）
+        if (placement.ownerId != myId) m_otherCars.OnItemUsed(placement.ownerId);
     }
 
     // 自分のオイルで誰かが滑ったら知らせる（滑った車の動きそのものは、その人の車の状態で届く）
@@ -154,6 +174,13 @@ void RaceItemController::ApplyItemOutcome(const ItemOutcome& outcome, uint32_t n
 {
     // 持ち物とお知らせは ItemPickup が決める。箱は返ってきた指示どおりに隠す・出す
     const ItemBoxChange change = m_pickup.ApplyOutcome(outcome, nowLocalMs);
+
+    // 他車が取ったら、使うまでは箱を通っても取れない（その車の画面では箱が消えないので、こちらでも隠さない）
+    if (outcome.winnerId && *outcome.winnerId != m_network->GetMyClientId())
+    {
+        m_otherCars.OnItemWon(*outcome.winnerId);
+    }
+
     if (change.isTaken)
     {
         m_itemBoxes.MarkTaken(outcome.boxId, change.respawnLocalMs);

@@ -172,3 +172,10 @@ uint32_t RemoteCarSync::GetPacketAgeMs(const PacketCarUpdate& packet, const Cloc
     const uint32_t ageMs = nowServerMs - packet.sendTimeMs;
     return (ageMs <= MAX_TRUSTED_PACKET_AGE_MS) ? ageMs : 0;
 }
+
+bool RemoteCarSync::ReleasesLater::operator()(const DelayedCarUpdate& a, const DelayedCarUpdate& b) const
+{
+    const int32_t diffMs = static_cast<int32_t>(a.releaseLocalMs - b.releaseLocalMs);
+    if (diffMs != 0) return diffMs > 0;
+    return a.arrivalOrder > b.arrivalOrder;
+}

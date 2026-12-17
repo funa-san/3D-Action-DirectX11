@@ -582,6 +582,7 @@ BotHudInfo LocalBot::GetHudInfo() const
     info.isRacing = (m_phase == Phase::Racing);
     info.isFinished = (m_phase == Phase::Finished || m_phase == Phase::Result);
     info.isBoosting = info.isRacing && m_input.boost; // 最後のステップでダッシュしていたか
+    info.isSpinning = m_input.spin;                   // 最後のステップでスピンしていたか
     info.heldItem = m_heldItem;
     return info;
 }

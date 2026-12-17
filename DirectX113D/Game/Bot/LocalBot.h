@@ -106,6 +106,7 @@ struct BotHudInfo
     bool isRacing = false;       ///< 走っているか（GO の後、ゴールする前）
     bool isFinished = false;     ///< ゴールしたか
     bool isBoosting = false;     ///< ダッシュ中か
+    bool isSpinning = false;     ///< スピン中か（カメラが車の向きを追わない）
     std::optional<ItemKind> heldItem; ///< 持っているアイテム
 };
 

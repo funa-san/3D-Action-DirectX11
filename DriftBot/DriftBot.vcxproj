@@ -77,17 +77,25 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup Label="Bot">
+    <ClCompile Include="..\DirectX113D\Engine\Platform\NetworkClock.cpp" />
+    <ClCompile Include="Course\BotCourse.cpp" />
+    <ClCompile Include="Measurement\LatencySamples.cpp" />
+    <ClCompile Include="..\Shared\CarPhysicsCore.cpp" />
+    <ClCompile Include="..\Shared\CourseRoad.cpp" />
+    <ClCompile Include="..\Shared\ItemRules.cpp" />
+    <ClCompile Include="..\Shared\NetworkPacket.cpp" />
+    <ClCompile Include="..\Shared\ReliableChannel.cpp" />
     <ClCompile Include="BotClient.cpp" />
     <ClCompile Include="BotOptions.cpp" />
-    <ClCompile Include="BotSummary.cpp" />
+    <ClCompile Include="Measurement\BotSummary.cpp" />
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup Label="Bot headers">
     <ClInclude Include="BotClient.h" />
-    <ClInclude Include="BotCourse.h" />
+    <ClInclude Include="Course\BotCourse.h" />
     <ClInclude Include="BotOptions.h" />
-    <ClInclude Include="BotSummary.h" />
-    <ClInclude Include="LatencySamples.h" />
+    <ClInclude Include="Measurement\BotSummary.h" />
+    <ClInclude Include="Measurement\LatencySamples.h" />
     <ClInclude Include="..\DirectX113D\Network\Diagnostics\SimulatedLink.h" />
   </ItemGroup>
   <ItemGroup Label="Network layer shared with the game client">
