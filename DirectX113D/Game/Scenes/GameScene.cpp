@@ -510,6 +510,17 @@ void GameScene::UpdateVisuals(float dt, uint32_t frameNowMs)
     // 他車も自車と同じ時刻で描く（そろえないと、並んで走っていても他車だけ前に見える）
     m_remoteCars.UpdateDisplay(frameNowMs, dt);
 
+    // 描いた他車が箱を通ったら、サーバーの結果を待たずに見た目だけ先に隠す（他車は「今」の位置に描いているので、待つと通り過ぎてから消える）
+    m_otherCarSamples.clear();
+    for (const auto& [id, car] : m_remoteCars.GetCars())
+    {
+        const RemoteCarDrive& drive = *car.drive;
+        m_otherCarSamples.push_back(OtherCarSample{
+            id, { drive.GetPosX(), drive.GetPosZ() }, drive.GetLatestInput().boost,
+            !drive.IsFinished() && !drive.IsTimeout() });
+    }
+    m_items.UpdateOtherCars(m_otherCarSamples, frameNowMs);
+
     // 見比べ中は、描いた他車と同じ時刻の bot の本当の位置を求めて、ずれを測る
     m_compareDemo.Update(m_remoteCars, LocalBots(), frameNowMs);
 

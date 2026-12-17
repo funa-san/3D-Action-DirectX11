@@ -61,6 +61,15 @@ public:
     void MarkPending(uint8_t boxId);
 
     /**
+     * @brief 自分の画面で他車が通った。見た目だけ先に隠す（出ている箱だけ）
+     * @details 決めるのはサーバー。取った結果が届けば MarkTaken で確定し、届かないまま showAgainLocalMs が来たら出し直す
+     *          （他車の請求が断られた時、その知らせは本人にしか届かない）
+     * @param boxId 箱
+     * @param showAgainLocalMs 結果が届かなかった時に出し直すローカル時刻
+     */
+    void MarkHiddenByOther(uint8_t boxId, uint32_t showAgainLocalMs);
+
+    /**
      * @brief 誰かが取った。戻る時刻まで隠す
      * @param boxId 箱
      * @param respawnLocalMs 戻るローカル時刻（全員の画面で同じ時刻になるよう、サーバーが決めた時刻を直した値）
@@ -70,8 +79,11 @@ public:
     /// @brief 誰も取っていなかった（仮に隠していたのを戻す）
     void MarkAvailable(uint8_t boxId);
 
-    /// @brief 戻る時刻が来た箱を出す（毎フレーム、物理の前に呼ぶ）
+    /// @brief 戻る時刻が来た箱と、他車が通って隠したまま結果が来なかった箱を出す（毎フレーム、物理の前に呼ぶ）
     void Update(uint32_t nowLocalMs);
+
+    /// @brief 箱が出ているか（描いていて、触れられる）
+    bool IsAvailable(uint8_t boxId) const { return boxId < m_boxes.size() && m_boxes[boxId].state == BoxState::Available; }
 
     /**
      * @brief 出ている箱を描く
@@ -90,8 +102,9 @@ private:
     enum class BoxState : uint8_t
     {
         Available, ///< 出ている
-        Pending,   ///< 自分が触れて、結果を待っている（隠す）
-        Taken,     ///< 取られた（戻る時刻まで隠す）
+        Pending,       ///< 自分が触れて、結果を待っている（隠す）
+        HiddenByOther, ///< 他車が通った。結果を待つ間、見た目だけ隠す（自分も触れない）
+        Taken,         ///< 取られた（戻る時刻まで隠す）
     };
 
     /// @brief 箱1つ分
@@ -99,7 +112,7 @@ private:
     {
         DirectX::XMFLOAT3 pos = { 0.0f, 0.0f, 0.0f };
         BoxState state = BoxState::Available;
-        uint32_t respawnLocalMs = 0;
+        uint32_t respawnLocalMs = 0; ///< Taken：戻る時刻。HiddenByOther：結果が来なければ出し直す時刻
     };
 
     std::array<Box, ITEM_BOX_COUNT> m_boxes{};

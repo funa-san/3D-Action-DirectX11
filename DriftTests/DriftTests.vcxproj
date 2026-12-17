@@ -83,6 +83,8 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup Label="Tests">
+    <ClCompile Include="OtherCarTouchTrackerTests.cpp" />
+    <ClCompile Include="..\DirectX113D\Game\Item\OtherCarTouchTracker.cpp" />
     <ClCompile Include="..\DirectX113D\Game\UI\RaceStandingsOrder.cpp" />
     <ClCompile Include="..\DirectX113D\Game\UI\NameTagHudLayout.cpp" />
     <ClCompile Include="..\DirectX113D\Engine\Utility\MathUtility.cpp" />

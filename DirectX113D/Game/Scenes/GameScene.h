@@ -176,6 +176,7 @@ private:
     // 知らせる側（m_items）は入れ物より先に消える」ので、どちらも消えた相手を触らない。並びを入れ替えないこと
     ItemEventQueue m_itemEvents; ///< アイテムの知らせ（触れた・取った）。Update の決まった位置で1回配る
     RaceItemController m_items;  ///< 箱・持ち物・ダッシュ・オイル（呼ぶ順番だけこのシーンが決める）
+    std::vector<OtherCarSample> m_otherCarSamples; ///< 描いた他車の位置（箱を通ったかを調べるため。毎フレーム使い回す）
 
     // ---- 初期化 ----
     void InitStage();  ///< スカイボックスとコースを読み込む

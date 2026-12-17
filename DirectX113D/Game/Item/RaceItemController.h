@@ -18,6 +18,7 @@
 #include "Game/Item/OilRenderer.h"
 #include "Game/Item/ItemEvents.h"
 #include "Game/Item/ItemHudState.h"
+#include "Game/Item/OtherCarTouchTracker.h"
 #include "Domain/Item/ItemOutcome.h"
 #include "Engine/Object/Component.h"
 
@@ -25,6 +26,7 @@
 #include <DirectXMath.h>
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 class IRaceNetwork;
 class CarController;
@@ -64,6 +66,14 @@ public:
      */
     void OnPhysicsStep(const DirectX::XMFLOAT2& posBeforeStep, const FixedStepInfo& step);
 
+    /**
+     * @brief 他車が箱を通ったら、見た目だけ先に隠す（他車を描く位置を決めた後に毎フレーム呼ぶ。オンラインだけ）
+     * @details 取ったかを決めるのは今までどおりサーバー。結果が届けば確定し、届かなければ OTHER_TOUCH_HIDE_MS で出し直す
+     * @param cars 描いている他車の位置と様子
+     * @param frameNowMs このフレームの現在時刻
+     */
+    void UpdateOtherCars(const std::vector<OtherCarSample>& cars, uint32_t frameNowMs);
+
     /// @brief 箱と置かれたオイルを描く（どちらも少し透けるので、不透明な物を描いた後に呼ぶ）
     void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj, uint32_t nowMs);
 
@@ -78,6 +88,10 @@ public:
 private:
     static constexpr uint32_t OIL_NOTICE_SHOW_MS = 1500;  ///< 「スピン！」「○P がスピン！」を出しておく時間
 
+    /// 他車が通って隠した箱を、結果が届かないまま出し直すまでの時間
+    /// （サーバーが座標を待つ上限 500ms ＋ 取り合いの窓 100ms ＋ 往復の分。請求が断られた時は本人にしか知らせが来ない）
+    static constexpr uint32_t OTHER_TOUCH_HIDE_MS = 1000;
+
     IRaceNetwork* m_network = nullptr;
     ItemEventQueue* m_events = nullptr; ///< 触れた・取ったの知らせ先（持ち主は GameScene）
     CarController* m_car = nullptr;
@@ -89,6 +103,8 @@ private:
     OilSpots m_oils;           ///< コースに置かれたオイル（自分が置いたもの・届いたもの。踏んだかもここで調べる）
     OilRenderer m_oilRenderer; ///< オイルの見た目
     uint8_t m_oilPlaceSeq = 0; ///< 自分が置いたオイルに付ける番号（サーバーの返事と結び付ける）
+    OtherCarTouchTracker m_otherCars;        ///< 他車が動いた線分と、アイテムを持っているか
+    std::vector<OtherCarMove> m_otherMoves;  ///< このフレームの他車の線分（毎フレーム使い回す）
 
     /// @brief 「スピン！」「○P がスピン！」のお知らせ
     struct OilNotice

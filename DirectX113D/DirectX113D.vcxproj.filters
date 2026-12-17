@@ -255,6 +255,9 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Game\Item\OtherCarTouchTracker.cpp">
+      <Filter>ソース ファイル\Game\Item</Filter>
+    </ClCompile>
     <ClCompile Include="Game\UI\NameTagHudLayout.cpp">
       <Filter>ソース ファイル\Game\UI</Filter>
     </ClCompile>
@@ -710,6 +713,9 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Game\Item\OtherCarTouchTracker.h">
+      <Filter>ヘッダー ファイル\Game\Item</Filter>
+    </ClInclude>
     <ClInclude Include="..\imgui\backends\imgui_impl_dx11.h">
       <Filter>ヘッダー ファイル\External\ImGui</Filter>
     </ClInclude>

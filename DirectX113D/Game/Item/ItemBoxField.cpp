@@ -60,6 +60,13 @@ void ItemBoxField::MarkPending(uint8_t boxId)
     m_boxes[boxId].state = BoxState::Pending;
 }
 
+void ItemBoxField::MarkHiddenByOther(uint8_t boxId, uint32_t showAgainLocalMs)
+{
+    if (!IsAvailable(boxId)) return;
+    m_boxes[boxId].state = BoxState::HiddenByOther;
+    m_boxes[boxId].respawnLocalMs = showAgainLocalMs;
+}
+
 void ItemBoxField::MarkTaken(uint8_t boxId, uint32_t respawnLocalMs)
 {
     if (boxId >= m_boxes.size()) return;
@@ -80,7 +87,8 @@ void ItemBoxField::Update(uint32_t nowLocalMs)
     for (Box& box : m_boxes)
     {
         // 32bit の時刻は一周するので、引き算してから符号付きで比べる
-        if (box.state == BoxState::Taken && static_cast<int32_t>(nowLocalMs - box.respawnLocalMs) >= 0)
+        const bool isWaiting = (box.state == BoxState::Taken || box.state == BoxState::HiddenByOther);
+        if (isWaiting && static_cast<int32_t>(nowLocalMs - box.respawnLocalMs) >= 0)
         {
             box.state = BoxState::Available;
         }
