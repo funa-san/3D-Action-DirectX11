@@ -13,8 +13,8 @@
  * 時刻はどれもサーバー時計の下位 32bit（パケットと同じ）。差で比べるので、一周しても正しい
  */
 #pragma once
-#include <array>
 #include <cstdint>
+#include <vector>
 #include "ItemRules.h"
 #include "Connection/Packet.h"
 
@@ -69,7 +69,7 @@ private:
         uint32_t spinHitMs = 0;      ///< 最後に踏んだ時刻
     };
 
-    std::array<ClientEffects, MAX_PLAYERS> m_clients;
+    std::vector<ClientEffects> m_clients = std::vector<ClientEffects>(MAX_PLAYERS); ///< ID が添字（256人分なので、スタックに置かないよう vector にする）
 
     /// @brief 時刻 t が、start から [-before, length + after] の間か（32bit で一周するので差で比べる）
     static bool IsWithin(uint32_t t, uint32_t start, uint32_t length, uint32_t tolerance);

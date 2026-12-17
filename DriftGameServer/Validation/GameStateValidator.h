@@ -8,14 +8,14 @@
  * その前に、NaN などの壊れた値と、ありえない速度を弾きます。
  */
 #pragma once
-#include <array>
 #include <cstdint>
 #include <chrono>
+#include <vector>
 #include "Connection/Packet.h"
 
 class GameStateValidator {
 public:
-    GameStateValidator() { m_states.fill(ClientState{}); }
+    GameStateValidator() : m_states(MAX_PLAYERS) {}
 
     /**
      * @brief CarUpdateパケットが妥当かどうかを検証する
@@ -65,7 +65,7 @@ private:
     // （誤検知で永久に車が消え、他クライアントが待機画面から進めなくなるのを防ぐ）
     static constexpr int MAX_REJECT_STREAK = 30;
 
-    std::array<ClientState, MAX_PLAYERS> m_states;
+    std::vector<ClientState> m_states; ///< ID が添字（256人分なので、スタックに置かないよう vector にする）
 
     /**
      * @brief 速度が上限以内かを確かめる

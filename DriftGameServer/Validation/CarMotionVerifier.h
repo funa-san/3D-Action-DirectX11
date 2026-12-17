@@ -149,7 +149,7 @@ public:
      *        （テストで、コースと関係ない場所を走らせて物理だけを確かめる時）
      */
     explicit CarMotionVerifier(const std::vector<CourseRoad::RoadPoint>* centerLine = &CourseRoad::OfficialCenterLine())
-        : m_centerLine(centerLine) {
+        : m_centerLine(centerLine), m_clients(MAX_PLAYERS) {
     }
 
     /**
@@ -217,7 +217,7 @@ private:
     /// @brief 比べた1件の結果で、貯まる量と疑う判定を進める
     static void UpdateSuspicion(ClientRecord& record, Result& result, uint32_t stateTimeMs);
 
-    std::array<ClientRecord, MAX_PLAYERS> m_clients;
+    std::vector<ClientRecord> m_clients; ///< ID が添字（256人分で大きいので、スタックに置かないよう vector にする）
 
     /// @brief 起点を、届いた状態に置き直す
     static void SetAnchor(ClientRecord& record, const PacketCarUpdate& packet,

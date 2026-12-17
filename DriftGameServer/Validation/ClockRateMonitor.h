@@ -12,6 +12,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <vector>
 #include "Connection/Packet.h"
 
 class ClockRateMonitor
@@ -63,7 +64,7 @@ private:
         int recentNext = 0;                               ///< 次に書き込む位置
     };
 
-    std::array<ClientState, MAX_PLAYERS> m_states{}; ///< IDを添字にする（uint8_t なので範囲外にならない）
+    std::vector<ClientState> m_states = std::vector<ClientState>(MAX_PLAYERS); ///< IDを添字にする（uint8_t なので範囲外にならない。256人分なので、スタックに置かないよう vector にする）
 
     /**
      * @brief a の方が b より早く届いたか（遅れが小さいか）
