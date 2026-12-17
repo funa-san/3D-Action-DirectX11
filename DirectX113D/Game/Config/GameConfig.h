@@ -14,6 +14,11 @@
 class GameConfig
 {
 public:
+    /**
+     * @brief カメラ・車の部品の姿勢・車全体の大きさを保存する
+     * @details 車全体の位置と向き（all_offset の pos と rot）は、ファイルにある値のまま残す。
+     *          レース中の allOffset は今の姿勢なので、書くとタイトルの展示の車の向きが変わってしまう
+     */
     static void SaveTransformConfig(
         const std::string& savePath,
         const Camera* camera,
