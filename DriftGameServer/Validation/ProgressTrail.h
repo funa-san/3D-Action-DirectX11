@@ -26,14 +26,25 @@ public:
 
     ProgressTrail() : m_trails(MAX_PLAYERS) {}
 
+    /// @brief Record で残したか、残さなかった理由（残らないとアイテムの請求を確かめられないので、ログで原因を見る）
+    enum class RecordResult
+    {
+        Recorded,   ///< 残した
+        NotFinite,  ///< 進行度が数でない
+        TooOld,     ///< 状態の時刻が MAX_SAMPLE_AGE_MS より古い
+        TooFuture,  ///< 状態の時刻が MAX_FUTURE_MS より未来
+        OutOfOrder, ///< 最後に残したものより古い（順番が入れ替わって届いた）
+    };
+
     /**
      * @brief 中継した車の状態を1つ残す
      * @param clientId 送った人
      * @param stateServerMs その状態を計算した時刻（パケットの sendTimeMs。サーバー時計の下位32bit）
      * @param progress スタートからの進行度
      * @param nowMs 受け取ったサーバー時刻
+     * @return 残したか、残さなかった理由
      */
-    void Record(uint8_t clientId, uint32_t stateServerMs, float progress, uint64_t nowMs);
+    RecordResult Record(uint8_t clientId, uint32_t stateServerMs, float progress, uint64_t nowMs);
 
     /**
      * @brief ある時刻の進行度を、前後に残した2つの間を補間して求める

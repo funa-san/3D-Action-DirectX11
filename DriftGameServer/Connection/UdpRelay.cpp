@@ -134,8 +134,14 @@ void UdpRelay::RelayCarUpdate(const TcpSession& sender, const char* data, size_t
     PacketCarUpdate update;
     TryParsePacket(data, size, update);
 
+    CarFlow& flow = m_carFlows[senderId];
+    ++flow.received;
+    flow.lastAgeMs = static_cast<int32_t>(static_cast<uint32_t>(nowMs) - update.sendTimeMs);
+    LogCarFlows(nowMs);
+
     if (!m_stateValidator.ValidateCarUpdate(update, nowMs))
     {
+        ++flow.movementRejected;
         if (m_cheatLog.ShouldLog(nowMs))
         {
             std::cout << "[Anti-Cheat] Rejected suspicious CarUpdate from client " << static_cast<int>(senderId) << ".\n";
@@ -146,7 +152,11 @@ void UdpRelay::RelayCarUpdate(const TcpSession& sender, const char* data, size_t
     // 同じ物理で計算し直す。大きなずれが続いた人は、ずれが収まるまで中継しない
     // （他の人の画面ではその車が止まって見え、進行度も進まないので、改ざんしても順位は上がらない）。
     // 一度疑ったら、そのレースの間は戻さない（CarMotionVerifier::SUSPECTED_TIMES_TO_LOCK）
-    if (!ObserveMotion(*room, update, nowMs)) return;
+    if (!ObserveMotion(*room, update, nowMs))
+    {
+        ++flow.notRelayed;
+        return;
+    }
 
     // 進行度は未完走の順位付けと、ゴール報告の確認に使う（受信時刻も一緒に渡す）
     // 申告された進行度は、車の位置でコースを本当に走ったと確かめた分までしか認めない
@@ -168,7 +178,14 @@ void UdpRelay::RelayCarUpdate(const TcpSession& sender, const char* data, size_t
     }
 
     // アイテムの請求を確かめるため、「その状態を計算した時刻」と進行度を数秒分残す
-    m_trail.Record(senderId, update.sendTimeMs, raceProgress, nowMs);
+    switch (m_trail.Record(senderId, update.sendTimeMs, raceProgress, nowMs))
+    {
+    case ProgressTrail::RecordResult::Recorded:   ++flow.recorded;   break;
+    case ProgressTrail::RecordResult::TooOld:     ++flow.tooOld;     break;
+    case ProgressTrail::RecordResult::TooFuture:  ++flow.tooFuture;  break;
+    case ProgressTrail::RecordResult::OutOfOrder: ++flow.outOfOrder; break;
+    case ProgressTrail::RecordResult::NotFinite:  break;
+    }
 
     // トークンは本人とサーバーだけの秘密なので、消してから他の人へ中継する
     // （届いたバイト列をそのまま中継すると、他の人にトークンを配ってしまう）
@@ -251,9 +268,34 @@ size_t UdpRelay::GetExpectedSize(PacketType type)
 // ============================================================
 // 切断・ログ
 // ============================================================
+void UdpRelay::LogCarFlows(uint64_t nowMs)
+{
+    if (!m_carFlowLog.ShouldLog(nowMs)) return;
+
+    // 届いたのに履歴に残らなかった分がある人だけ出す（正直に走っていれば、順番の入れ替わりがたまにあるくらい）
+    for (size_t id = 0; id < m_carFlows.size(); ++id)
+    {
+        CarFlow& flow = m_carFlows[id];
+        const int lost = flow.received - flow.recorded;
+        if (flow.received > 0 && lost > flow.outOfOrder)
+        {
+            char text[320];
+            std::snprintf(text, sizeof(text),
+                "[Trail] Client %d (last ~1 s): received %d, recorded %d."
+                " movement check rejected %d, not relayed (suspected) %d, state too old %d, state too far ahead %d, out of order %d."
+                " last state age %d ms (negative = ahead of the server clock)",
+                static_cast<int>(id), flow.received, flow.recorded,
+                flow.movementRejected, flow.notRelayed, flow.tooOld, flow.tooFuture, flow.outOfOrder, static_cast<int>(flow.lastAgeMs));
+            std::cout << text << "\n";
+        }
+        flow = CarFlow{};
+    }
+}
+
 void UdpRelay::ForgetClient(uint8_t id)
 {
     m_isEndpointActive[id] = false;
+    m_carFlows[id] = CarFlow{};
     m_reliable.Forget(id);
     m_stateValidator.ResetClient(id);
     m_motion.ResetClient(id);

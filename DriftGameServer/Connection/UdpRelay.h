@@ -10,6 +10,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 #include "Validation/CarMotionVerifier.h"
 #include "Connection/ClientSessions.h"
 #include "Validation/ClockRateMonitor.h"
@@ -89,6 +90,24 @@ private:
 
     std::array<sockaddr_in, MAX_PLAYERS> m_endpoints{};   ///< UDP の送り先（ID が添字）
     std::array<bool, MAX_PLAYERS> m_isEndpointActive{};   ///< 送り先が分かっているか
+
+    /// @brief 1人分の、届いた車の状態がどこまで進んだか（直近の集計。履歴に残らないとアイテムの請求が確かめられない）
+    struct CarFlow
+    {
+        int received = 0;          ///< 届いた数
+        int movementRejected = 0;  ///< ありえない動きとして弾いた数
+        int notRelayed = 0;        ///< 計算し直しのずれで疑っていて、中継しなかった数
+        int recorded = 0;          ///< 履歴に残した数
+        int tooOld = 0;            ///< 状態の時刻が古すぎて残さなかった数
+        int tooFuture = 0;         ///< 状態の時刻が未来すぎて残さなかった数
+        int outOfOrder = 0;        ///< 順番が入れ替わって届いて残さなかった数
+        int32_t lastAgeMs = 0;     ///< 最後に届いた状態の古さ（受け取った時刻 − 状態の時刻。負なら未来）
+    };
+    std::vector<CarFlow> m_carFlows = std::vector<CarFlow>(MAX_PLAYERS); ///< ID が添字
+    LogThrottle m_carFlowLog{ WARNING_LOG_INTERVAL_MS };                  ///< 履歴に残らなかった人の集計
+
+    /// @brief 届いた状態が履歴に残らなかった人がいれば、その内訳をログに出して集計を始め直す（1秒に1回まで）
+    void LogCarFlows(uint64_t nowMs);
 
     GameStateValidator m_stateValidator; ///< 車の状態がありえる動きか（トークンバケット）
     ClockRateMonitor m_clockMonitor;     ///< 時計の進む速さ（スピードハックを見つける）

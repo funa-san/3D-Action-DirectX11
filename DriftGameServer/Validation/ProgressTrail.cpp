@@ -2,13 +2,14 @@
 
 #include <cmath>
 
-void ProgressTrail::Record(uint8_t clientId, uint32_t stateServerMs, float progress, uint64_t nowMs)
+ProgressTrail::RecordResult ProgressTrail::Record(uint8_t clientId, uint32_t stateServerMs, float progress, uint64_t nowMs)
 {
-    if (!std::isfinite(progress)) return;
+    if (!std::isfinite(progress)) return RecordResult::NotFinite;
 
     // パケットの時刻はサーバー時計の下位32bit。今との差を符号付きで取り、32bit が一周する所でも正しく戻す
     const int32_t ageMs = static_cast<int32_t>(static_cast<uint32_t>(nowMs) - stateServerMs);
-    if (ageMs < -MAX_FUTURE_MS || ageMs > MAX_SAMPLE_AGE_MS) return;
+    if (ageMs < -MAX_FUTURE_MS) return RecordResult::TooFuture;
+    if (ageMs > MAX_SAMPLE_AGE_MS) return RecordResult::TooOld;
 
     // 少しだけ未来の時刻（時計合わせの誤差）は、受け取った時刻として残す
     const uint64_t safeAgeMs = (ageMs > 0) ? static_cast<uint64_t>(ageMs) : 0;
@@ -17,11 +18,12 @@ void ProgressTrail::Record(uint8_t clientId, uint32_t stateServerMs, float progr
     Trail& trail = m_trails[clientId];
 
     // 時刻の順に並べておく（UDP で順番が入れ替わって届いた古い状態は残さない）
-    if (trail.count > 0 && timeMs <= At(trail, trail.count - 1).timeMs) return;
+    if (trail.count > 0 && timeMs <= At(trail, trail.count - 1).timeMs) return RecordResult::OutOfOrder;
 
     trail.samples[trail.next] = Sample{ timeMs, progress };
     trail.next = (trail.next + 1) % SAMPLES_PER_CLIENT;
     if (trail.count < SAMPLES_PER_CLIENT) ++trail.count;
+    return RecordResult::Recorded;
 }
 
 std::optional<float> ProgressTrail::GetProgressAt(uint8_t clientId, uint64_t timeMs) const
