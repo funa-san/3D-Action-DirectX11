@@ -97,6 +97,9 @@ private:
     /// @brief 戻るの入力（Esc / B ボタン）
     bool IsBackPressed() const;
 
+    /// @brief 部屋で待っている間の bot の操作（X / X ボタンで1台足す、Y / Y ボタンで全部外す）
+    void UpdateBotKeys();
+
     // 背景や車をセットアップする関数
     void SetupShowroom(ID3D11Device* device);
 

@@ -236,6 +236,11 @@ void LobbyUIManager::Draw(LobbyState state)
         {
             const float slideX = m_playerBarCurrentPos[0].x - m_layout.playerBarTargetPos[0].x;
             m_text.DrawWord(UI2Text::Word::LobbyHint, m_layout.hintPos.x + slideX, m_layout.hintPos.y, m_layout.hintScale, { 1.0f, 1.0f, 1.0f, 0.85f });
+
+            // その下に bot の操作。足せない（満員・レース中）で、外す bot もいない時は薄くする
+            const bool canUseBots = m_localBots->CanAddBot() || m_localBots->GetBotCount() > 0;
+            const float botHintY = m_layout.hintPos.y + UI2Text::WORD_ROW_HEIGHT * m_layout.hintScale;
+            m_text.DrawWord(UI2Text::Word::BotHint, m_layout.hintPos.x + slideX, botHintY, m_layout.hintScale, { 1.0f, 1.0f, 1.0f, canUseBots ? 0.85f : 0.35f });
         }
         // ホスト＆全員準備完了時にスタートプロンプトを表示
         bool isHost = net.IsHost();

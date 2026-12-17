@@ -64,6 +64,7 @@ public:
         ItemOil,       ///< オイル
         Spin,          ///< スピン！
         SpinOther,     ///< がスピン！
+        BotHint,       ///< X bot を足す　Y bot を全部外す
     };
 
     /// @brief 色（0〜1）
