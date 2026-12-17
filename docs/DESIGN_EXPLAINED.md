@@ -173,7 +173,7 @@ eventmanager は「ID で相手を指し、仲介役（EventManager）が配る�
 | 通信も画面も無しにレースを確かめられる | ① インターフェースで受け取る | `DriftTests` の `RaceManagerTests`（`FakeRaceCourse`・`FakeClock`） |
 | 退出した人の車を触って落ちない | ② 消えうる相手は ID | `RemoteCarManager::RemoveCarsNotIn`、他車は毎回 `clientId` で探す |
 | 記録や音を足しても、アイテムのコードは変えない | ④ ためて配る知らせ | `ItemEvents.h`、`ReplayRecorder::SubscribeItemEvents` |
-| 知らせの順番が毎回同じ | ④ 決まった位置で配る | `DriftTests/EventQueueTests.cpp`（配る時・順番・途中の知らせ・書き出し） |
+| 知らせの順番が毎回同じ | ④ 決まった位置で配る | `DriftTests/Engine/EventQueueTests.cpp`（配る時・順番・途中の知らせ・書き出し） |
 | 型の間違いがコンパイルで分かる | ④⑥ コンセプト | `GameEvent`・`OneOfEvents`・`AddComponent`・`CreateDrivenCar` |
 | 開発用の画面を外しても、ゲームの層は変わらない | 作る関数の登録 | `DevOverlay.h`、`Application` の `#if defined(DRIFT_DEV_TOOLS)` |
 

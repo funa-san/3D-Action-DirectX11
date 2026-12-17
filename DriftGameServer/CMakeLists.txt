@@ -16,28 +16,28 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 add_executable(DriftGameServer
-    CarMotionVerifier.cpp
-    EffectLedger.cpp
-    CheckpointTracker.cpp
-    ClientIdAllocator.cpp
-    ClientSessions.cpp
-    ClockRateMonitor.cpp
+    Validation/CarMotionVerifier.cpp
+    Validation/EffectLedger.cpp
+    Validation/CheckpointTracker.cpp
+    Connection/ClientIdAllocator.cpp
+    Connection/ClientSessions.cpp
+    Validation/ClockRateMonitor.cpp
     GameServer.cpp
-    GameStateValidator.cpp
-    ItemArbiter.cpp
+    Validation/GameStateValidator.cpp
+    Item/ItemArbiter.cpp
     main.cpp
-    MatchController.cpp
-    MatchRoom.cpp
-    OilRegistry.cpp
-    ProgressTrail.cpp
-    ReliableLinks.cpp
-    RoomDirectory.cpp
-    RoomSelector.cpp
-    ServerLogTap.cpp
-    ServerSockets.cpp
-    SocketPlatform.cpp
-    TcpSession.cpp
-    UdpRelay.cpp
+    Room/MatchController.cpp
+    Room/MatchRoom.cpp
+    Item/OilRegistry.cpp
+    Validation/ProgressTrail.cpp
+    Connection/ReliableLinks.cpp
+    Room/RoomDirectory.cpp
+    Room/RoomSelector.cpp
+    Connection/ServerLogTap.cpp
+    Connection/ServerSockets.cpp
+    Connection/SocketPlatform.cpp
+    Connection/TcpSession.cpp
+    Connection/UdpRelay.cpp
     ../Shared/CarPhysicsCore.cpp
     ../Shared/CourseRoad.cpp
     ../Shared/ItemRules.cpp

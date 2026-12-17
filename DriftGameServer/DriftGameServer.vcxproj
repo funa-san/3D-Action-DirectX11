@@ -112,7 +112,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalOptions>/utf-8 /FS %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>$(ProjectDir)..\Shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)..\Shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
     <Link>
@@ -133,7 +133,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>$(ProjectDir)..\Shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)..\Shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
     <Link>
@@ -145,59 +145,59 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="SocketPlatform.cpp" />
+    <ClCompile Include="Connection\SocketPlatform.cpp" />
     <ClCompile Include="..\Shared\CarPhysicsCore.cpp" />
     <ClCompile Include="..\Shared\CourseRoad.cpp" />
     <ClCompile Include="..\Shared\ItemRules.cpp" />
     <ClCompile Include="..\Shared\NetworkPacket.cpp" />
     <ClCompile Include="..\Shared\ReliableChannel.cpp" />
-    <ClCompile Include="CarMotionVerifier.cpp" />
-    <ClCompile Include="EffectLedger.cpp" />
-    <ClCompile Include="ClientIdAllocator.cpp" />
-    <ClCompile Include="ClientSessions.cpp" />
-    <ClCompile Include="ClockRateMonitor.cpp" />
+    <ClCompile Include="Validation\CarMotionVerifier.cpp" />
+    <ClCompile Include="Validation\EffectLedger.cpp" />
+    <ClCompile Include="Connection\ClientIdAllocator.cpp" />
+    <ClCompile Include="Connection\ClientSessions.cpp" />
+    <ClCompile Include="Validation\ClockRateMonitor.cpp" />
     <ClCompile Include="GameServer.cpp" />
-    <ClCompile Include="GameStateValidator.cpp" />
-    <ClCompile Include="ItemArbiter.cpp" />
-    <ClCompile Include="OilRegistry.cpp" />
+    <ClCompile Include="Validation\GameStateValidator.cpp" />
+    <ClCompile Include="Item\ItemArbiter.cpp" />
+    <ClCompile Include="Item\OilRegistry.cpp" />
     <ClCompile Include="main.cpp" />
-    <ClCompile Include="MatchController.cpp" />
-    <ClCompile Include="MatchRoom.cpp" />
-    <ClCompile Include="CheckpointTracker.cpp" />
-    <ClCompile Include="ProgressTrail.cpp" />
-    <ClCompile Include="RoomDirectory.cpp" />
-    <ClCompile Include="RoomSelector.cpp" />
-    <ClCompile Include="ServerSockets.cpp" />
-    <ClCompile Include="ServerLogTap.cpp" />
-    <ClCompile Include="TcpSession.cpp" />
-    <ClCompile Include="UdpRelay.cpp" />
-    <ClCompile Include="ReliableLinks.cpp" />
+    <ClCompile Include="Room\MatchController.cpp" />
+    <ClCompile Include="Room\MatchRoom.cpp" />
+    <ClCompile Include="Validation\CheckpointTracker.cpp" />
+    <ClCompile Include="Validation\ProgressTrail.cpp" />
+    <ClCompile Include="Room\RoomDirectory.cpp" />
+    <ClCompile Include="Room\RoomSelector.cpp" />
+    <ClCompile Include="Connection\ServerSockets.cpp" />
+    <ClCompile Include="Connection\ServerLogTap.cpp" />
+    <ClCompile Include="Connection\TcpSession.cpp" />
+    <ClCompile Include="Connection\UdpRelay.cpp" />
+    <ClCompile Include="Connection\ReliableLinks.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\Shared\CarPhysicsCore.h" />
     <ClInclude Include="..\Shared\CourseRoad.h" />
-    <ClInclude Include="CarMotionVerifier.h" />
-    <ClInclude Include="EffectLedger.h" />
-    <ClInclude Include="ClientIdAllocator.h" />
-    <ClInclude Include="ClientSessions.h" />
-    <ClInclude Include="ClockRateMonitor.h" />
+    <ClInclude Include="Validation\CarMotionVerifier.h" />
+    <ClInclude Include="Validation\EffectLedger.h" />
+    <ClInclude Include="Connection\ClientIdAllocator.h" />
+    <ClInclude Include="Connection\ClientSessions.h" />
+    <ClInclude Include="Validation\ClockRateMonitor.h" />
     <ClInclude Include="GameServer.h" />
-    <ClInclude Include="GameStateValidator.h" />
-    <ClInclude Include="ItemArbiter.h" />
-    <ClInclude Include="OilRegistry.h" />
-    <ClInclude Include="MatchController.h" />
-    <ClInclude Include="MatchRoom.h" />
-    <ClInclude Include="Packet.h" />
-    <ClInclude Include="CheckpointTracker.h" />
-    <ClInclude Include="ProgressTrail.h" />
-    <ClInclude Include="RoomDirectory.h" />
-    <ClInclude Include="RoomSelector.h" />
-    <ClInclude Include="ServerSockets.h" />
-    <ClInclude Include="SocketPlatform.h" />
-    <ClInclude Include="ServerLogTap.h" />
-    <ClInclude Include="TcpSession.h" />
-    <ClInclude Include="UdpRelay.h" />
-    <ClInclude Include="ReliableLinks.h" />
+    <ClInclude Include="Validation\GameStateValidator.h" />
+    <ClInclude Include="Item\ItemArbiter.h" />
+    <ClInclude Include="Item\OilRegistry.h" />
+    <ClInclude Include="Room\MatchController.h" />
+    <ClInclude Include="Room\MatchRoom.h" />
+    <ClInclude Include="Connection\Packet.h" />
+    <ClInclude Include="Validation\CheckpointTracker.h" />
+    <ClInclude Include="Validation\ProgressTrail.h" />
+    <ClInclude Include="Room\RoomDirectory.h" />
+    <ClInclude Include="Room\RoomSelector.h" />
+    <ClInclude Include="Connection\ServerSockets.h" />
+    <ClInclude Include="Connection\SocketPlatform.h" />
+    <ClInclude Include="Connection\ServerLogTap.h" />
+    <ClInclude Include="Connection\TcpSession.h" />
+    <ClInclude Include="Connection\UdpRelay.h" />
+    <ClInclude Include="Connection\ReliableLinks.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

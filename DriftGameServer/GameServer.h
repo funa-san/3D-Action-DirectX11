@@ -13,16 +13,16 @@
  * - ServerLogTap    : コンソールに出したログを行ごとにためる（入室した人のゲーム画面にも送る）
  */
 #pragma once
-#include "SocketPlatform.h"
+#include "Connection/SocketPlatform.h"
 #include <cstdint>
 #include <optional>
-#include "ClientSessions.h"
-#include "ProgressTrail.h"
-#include "ReliableLinks.h"
-#include "RoomDirectory.h"
-#include "ServerLogTap.h"
-#include "ServerSockets.h"
-#include "UdpRelay.h"
+#include "Connection/ClientSessions.h"
+#include "Validation/ProgressTrail.h"
+#include "Connection/ReliableLinks.h"
+#include "Room/RoomDirectory.h"
+#include "Connection/ServerLogTap.h"
+#include "Connection/ServerSockets.h"
+#include "Connection/UdpRelay.h"
 
 class GameServer
 {

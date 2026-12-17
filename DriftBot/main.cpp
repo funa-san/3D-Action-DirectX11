@@ -10,7 +10,7 @@
  */
 #include "BotClient.h"
 #include "BotOptions.h"
-#include "BotSummary.h"
+#include "Measurement/BotSummary.h"
 #include "Engine/Platform/NetworkClock.h"
 
 #include <Windows.h>
