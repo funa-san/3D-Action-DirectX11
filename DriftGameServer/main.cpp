@@ -10,10 +10,12 @@
  *   DriftBot は本物のコースではなく円を走るので、bot で測る時は付けない（付けると完走と認められない）
  * - ポートを変えた時は、クライアントの Asset/Config/network.json の serverPort も合わせる
  * - ハッシュは car_physics.json から作った値（16進数8桁。クライアントのコンソールに「Car settings hash」として出る）。
- *   渡すと、最初に入る人も含めて全員がこの値と同じでなければ入れない。
- *   渡さなければ、最初に入った人の値がその部屋の基準になる（車の性能を調整しながら試す時用）
+ *   最初に入る人も含めて、全員がこの値と同じでなければ入れない。
+ *   省くと、公式の性能（Shared/CarPhysicsCore.h の OFFICIAL_CAR_PARAMS）のハッシュを使う。
+ *   any を渡すと、最初に入った人の値がその部屋の基準になる（車の性能を調整しながら試す時用）
  */
 #include "GameServer.h"
+#include "CarPhysicsCore.h"
 
 #include <charconv>
 #include <cstdint>
@@ -72,15 +74,20 @@ int main(int argc, char* argv[])
         }
     }
 
+    // 省いた時は公式の性能のハッシュ（引数を付け忘れても、改造した性能の人が基準にならないように）
     // 読めない値を無視して起動すると、公式の値で守ったつもりで守られていない状態になるので、起動しない
-    std::optional<uint32_t> officialCarParamsHash;
-    if (argc >= 3)
+    std::optional<uint32_t> officialCarParamsHash = CarPhysicsCore::HashParams(OFFICIAL_CAR_PARAMS);
+    if (argc >= 3 && std::string_view(argv[2]) == "any")
+    {
+        officialCarParamsHash = std::nullopt;
+    }
+    else if (argc >= 3)
     {
         officialCarParamsHash = ParseHash(argv[2]);
         if (!officialCarParamsHash)
         {
             std::cout << "[Fatal Error] Invalid car settings hash \"" << argv[2]
-                << "\". Use the 8 hex digits the client prints as \"Car settings hash\".\n";
+                << "\". Use the 8 hex digits the client prints as \"Car settings hash\", or any.\n";
             return 1;
         }
     }
