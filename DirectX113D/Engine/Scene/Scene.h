@@ -13,7 +13,7 @@
  * 呼ばれる順番
  * 1. SetServices（予約した時。外の窓口を受け取る）
  * 2. Init（切り替えた時に1回）
- * 3. 毎フレーム Update → Draw → DrawUI
+ * 3. 毎フレーム Update → Draw → DrawUI → DrawSubWindows
  * 4. デストラクタ（次のシーンに切り替わった時）
  */
 class Scene
@@ -49,6 +49,11 @@ public:
 	 * （SpriteManager の Begin と End は SceneManager が前後で呼ぶので、書かなくてよい）
 	 */
 	virtual void DrawUI(ID3D11DeviceContext* context) {}
+
+	/**
+	 * @brief ゲームとは別のウィンドウの描画（ゲームの画面を表示した後に呼ぶ。別のウィンドウを開くシーンだけが実装する）
+	 */
+	virtual void DrawSubWindows(ID3D11DeviceContext* context) {}
 
 	/**
 	 * @brief 画面の右側にエディタのパネル（Inspector など）が使っている幅

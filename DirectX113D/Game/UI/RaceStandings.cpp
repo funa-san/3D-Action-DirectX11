@@ -21,6 +21,7 @@ namespace RaceStandings
         StandingsEntry me;
         me.row.slot = view.localSlot;
         me.row.isMe = true;
+        me.row.isLocalPlayer = true;
         me.order = RaceOrder::MakeKey(localCar);
         me.order.id = myId; // オフラインの時も、通信の窓口の ID にそろえる
         entries.push_back(me);

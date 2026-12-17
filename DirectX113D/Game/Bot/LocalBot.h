@@ -13,6 +13,7 @@
 #pragma once
 #include "Game/Bot/BotCourseLine.h"
 #include "Game/Bot/BotDriver.h"
+#include "Game/Bot/SoundCheckDriver.h"
 #include "Domain/Car/CarPhysics.h"
 #include "Network/Sync/CarSendScheduler.h"
 #include "Network/Session/LobbyRoom.h"
@@ -45,6 +46,14 @@ enum class BotCheat : int
 
 /// @brief ずるをした性能（None なら元のまま）
 CarPhysicsParams ApplyBotCheat(const CarPhysicsParams& params, BotCheat cheat);
+
+/// @brief 音の同期の確認（SoundCheckDriver）で、この bot がすること
+enum class SoundCheckRole
+{
+    None,  ///< 確認していない（いつもどおりコースを走る）
+    Quiet, ///< その場で静かに止まっている（音を出す bot の邪魔をしない）
+    Cue,   ///< その場で、決まったリズムで音の出る操作を繰り返す
+};
 
 /// @brief bot ごとの設定（画面から変えられる）
 struct LocalBotSettings
@@ -87,6 +96,19 @@ struct BotTrueDrive
     bool isRacing = false;     ///< 走っているか（GO の前とゴールした後は false。他車の音も、その間は消していく）
 };
 
+/// @brief bot の画面に出す HUD の中身（bot の視点のウィンドウで、自分の画面と同じ UI を出すため）
+struct BotHudInfo
+{
+    float raceProgress = 0.0f;   ///< 進行度（周）
+    float speed = 0.0f;          ///< 速さ（1フレームあたり。スピードメーターに使う）
+    float forwardSpeed = 0.0f;   ///< 車体の向きに沿った速さ（1フレームあたり。速さの演出に使う）
+    float maxSpeed = 0.0f;       ///< 最高速（速さの演出を 0〜1 にする）
+    bool isRacing = false;       ///< 走っているか（GO の後、ゴールする前）
+    bool isFinished = false;     ///< ゴールしたか
+    bool isBoosting = false;     ///< ダッシュ中か
+    std::optional<ItemKind> heldItem; ///< 持っているアイテム
+};
+
 class LocalBot
 {
 public:
@@ -119,12 +141,16 @@ public:
     /// @brief 設定を変える（遅れ・揺れ・ロスは、これから送る座標から効く）
     void SetSettings(const LocalBotSettings& settings);
 
+    /// @brief 音の同期の確認で、この bot がすることを決める（走っている間だけ効く。毎フレーム呼んでよい）
+    void SetSoundCheckRole(SoundCheckRole role);
+
     const LocalBotSettings& GetSettings() const { return m_settings; } ///< 今の設定
     int GetNumber() const { return m_number; }                         ///< 画面に出す番号
     uint8_t GetClientId() const { return m_connection.GetMyClientId(); } ///< サーバーが決めた ID（入室前は 0）
     bool HasFailed() const { return m_phase == Phase::Failed; }        ///< 失敗したか
     bool IsInRoom() const;                                             ///< 部屋に入れたか
     LocalBotStatus GetStatus() const;                                  ///< 画面に出す様子
+    BotHudInfo GetHudInfo() const;                                     ///< bot の画面に出す HUD の中身
 
     /**
      * @brief 指定した時刻の、本当の位置と向き（前後のステップの間を混ぜる。自車の描き方と同じ考え）
@@ -220,6 +246,8 @@ private:
     CarInputState m_input;           ///< 最後に使った操作（送る判断と、受け手の先読みに使う）
     std::deque<StepRecord> m_stepHistory; ///< 直近のステップの操作（古い順）
     BotDriver m_driver;              ///< 運転（操作と進行度を決める）
+    SoundCheckDriver m_soundCheckDriver; ///< 音の同期を確かめる時の運転
+    SoundCheckRole m_soundCheckRole = SoundCheckRole::None;
     float m_raceProgress = 0.0f;     ///< 進行度（周）
 
     // ---- アイテム（自分の画面の車と同じ決まりで、箱を取って使い、オイルを踏んだら滑る） ----

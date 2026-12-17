@@ -13,6 +13,7 @@
 #include "Game/UI/LapRankHud.h"
 #include "Game/UI/RaceBannerHud.h"
 #include "Game/UI/ResultHud.h"
+#include "Game/UI/NameTagHud.h"
 
 class ISoundPlayer;
 
@@ -86,6 +87,9 @@ public:
 
     /// @brief 1P〜4P の名前を更新する（リザルトの行に YOU / BOT 1 などを出す）
     void UpdatePlayerNames(const std::array<PlayerName, MAX_RACE_PLAYERS>& names) { m_result.SetPlayerNames(names); }
+
+    /// @brief 他車の上に出す「何P と名前」の札（毎フレーム。カウントダウンからゴール直後まで出す）
+    void UpdateNameTags(std::vector<CarNameTag> tags) { m_nameTags.SetTags(std::move(tags)); }
 
     /// @brief 先読みの見比べに出すもの（見比べ中でなければ何も描かない）
     void UpdateCompare(const PredictionCompareView& view) { m_compare.SetView(view); }
@@ -161,4 +165,5 @@ private:
     LapRankHud m_lapRank;
     RaceBannerHud m_banner;
     ResultHud m_result;
+    NameTagHud m_nameTags;
 };

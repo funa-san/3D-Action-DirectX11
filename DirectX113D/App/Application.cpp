@@ -194,6 +194,9 @@ bool Application::GameLoop()
 
     m_pSwapChain->Present(0, 0);
 
+    // 別のウィンドウ（bot の視点など）は、ゲームの画面を出し終えてから描く
+    SceneManager::Instance().DrawSubWindows(m_pDeviceContext.Get());
+
     return true;
 }
 

@@ -65,10 +65,24 @@ void StandingsHud::Draw(HudPainter& painter, const GameSceneUILayout& layout) co
         HudPainter::DrawTinted(chips, chipX, centerY - chips->GetHeight() * 0.25f * chipS * 0.5f, chipS, chipS, 1.0f, 1.0f, 1.0f, 1.0f);
 
         const float afterChipX = chipX + chips->GetWidth() * chipS + 8.0f;
-        if (isMe)
+        const float nameScale = layout.standingsTextScale * 1.2f;
+        const float nameY = centerY - UI2Text::WORD_ROW_HEIGHT * nameScale * 0.5f;
+        if (isMe && row.botNumber > 0)
         {
-            painter.Text().DrawWord(UI2Text::Word::You, afterChipX, centerY - UI2Text::WORD_ROW_HEIGHT * layout.standingsTextScale * 1.2f * 0.5f,
-                layout.standingsTextScale * 1.2f, { HudColors::INK.r, HudColors::INK.g, HudColors::INK.b, 1.0f });
+            // bot の視点では、自分の行は bot（BOT 1 など）
+            const UI2Text::Color ink = { HudColors::INK.r, HudColors::INK.g, HudColors::INK.b, 1.0f };
+            const float w = painter.Text().DrawWord(UI2Text::Word::Bot, afterChipX, nameY, nameScale, ink);
+            painter.Text().DrawNumberInline(std::to_string(row.botNumber), afterChipX + w, nameY, nameScale, ink);
+        }
+        else if (isMe)
+        {
+            painter.Text().DrawWord(UI2Text::Word::You, afterChipX, nameY,
+                nameScale, { HudColors::INK.r, HudColors::INK.g, HudColors::INK.b, 1.0f });
+        }
+        else if (row.isLocalPlayer)
+        {
+            // bot の視点での、この PC で遊んでいる人の行（回線の様子は測っていないので、YOU と出す）
+            painter.Text().DrawWord(UI2Text::Word::You, afterChipX, nameY, nameScale, HudColors::GOOD);
         }
         else
         {

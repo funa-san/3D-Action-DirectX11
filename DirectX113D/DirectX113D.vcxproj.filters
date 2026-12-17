@@ -390,6 +390,18 @@
     <ClCompile Include="Game\Bot\BotDriver.cpp">
       <Filter>ソース ファイル\Game\Bot</Filter>
     </ClCompile>
+    <ClCompile Include="Game\Bot\SoundCheckDriver.cpp">
+      <Filter>ソース ファイル\Game\Bot</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Bot\BotViewWindow.cpp">
+      <Filter>ソース ファイル\Game\Bot</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\RemoteCar\SoundCheckPanel.cpp">
+      <Filter>ソース ファイル\Game\RemoteCar</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Graphics\SubWindow.cpp">
+      <Filter>ソース ファイル\Engine\Graphics</Filter>
+    </ClCompile>
     <ClCompile Include="Game\Bot\LocalBot.cpp">
       <Filter>ソース ファイル\Game\Bot</Filter>
     </ClCompile>
@@ -571,6 +583,9 @@
       <Filter>ソース ファイル\Game\UI</Filter>
     </ClCompile>
     <ClCompile Include="Game\UI\StandingsHud.cpp">
+      <Filter>ソース ファイル\Game\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\UI\NameTagHud.cpp">
       <Filter>ソース ファイル\Game\UI</Filter>
     </ClCompile>
     <ClCompile Include="Game\UI\RaceStandings.cpp">
@@ -869,6 +884,18 @@
     <ClInclude Include="Game\Bot\BotDriver.h">
       <Filter>ヘッダー ファイル\Game\Bot</Filter>
     </ClInclude>
+    <ClInclude Include="Game\Bot\SoundCheckDriver.h">
+      <Filter>ヘッダー ファイル\Game\Bot</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Bot\BotViewWindow.h">
+      <Filter>ヘッダー ファイル\Game\Bot</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\RemoteCar\SoundCheckPanel.h">
+      <Filter>ヘッダー ファイル\Game\RemoteCar</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Graphics\SubWindow.h">
+      <Filter>ヘッダー ファイル\Engine\Graphics</Filter>
+    </ClInclude>
     <ClInclude Include="Game\Bot\LocalBot.h">
       <Filter>ヘッダー ファイル\Game\Bot</Filter>
     </ClInclude>
@@ -1095,6 +1122,9 @@
       <Filter>ヘッダー ファイル\Game\UI</Filter>
     </ClInclude>
     <ClInclude Include="Game\UI\StandingsHud.h">
+      <Filter>ヘッダー ファイル\Game\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\UI\NameTagHud.h">
       <Filter>ヘッダー ファイル\Game\UI</Filter>
     </ClInclude>
     <ClInclude Include="Game\UI\RaceStandings.h">

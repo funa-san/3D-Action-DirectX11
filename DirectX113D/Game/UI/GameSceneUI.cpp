@@ -38,6 +38,9 @@ void GameSceneUI::Draw(int state, bool isLocalDriving)
     // ラップと順位はカウントダウン(1)～ゴール直後(4)まで表示
     const bool showRankAndLap = (state >= 1 && state <= 4);
 
+    // 他車の上の札は、ほかの UI の下に描く（順位表やメーターを隠さない）
+    if (showRankAndLap) m_nameTags.Draw(m_painter);
+
     // 描く順番は前と同じ（後に描いたものが上に重なる）
     if (showSpeed) m_speedMeter.Draw(m_painter, m_layout);       // 右下のスピードメーター
     if (showRankAndLap) m_standings.Draw(m_painter, m_layout);   // 左上の順位表

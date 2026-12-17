@@ -84,6 +84,13 @@ void LocalBot::SetSettings(const LocalBotSettings& settings)
     m_link.SetConditions(settings.lossPercent / 100.0f, static_cast<uint32_t>(settings.delayMs), static_cast<uint32_t>(settings.jitterMs));
 }
 
+void LocalBot::SetSoundCheckRole(SoundCheckRole role)
+{
+    // 走る運転から替わる時は、まず止まる所から始める（音を出す番が替わるだけなら、止まった場所はそのまま使う）
+    if (m_soundCheckRole == SoundCheckRole::None && role != SoundCheckRole::None) m_soundCheckDriver.Begin();
+    m_soundCheckRole = role;
+}
+
 bool LocalBot::IsInRoom() const
 {
     return m_phase != Phase::Connecting && m_phase != Phase::Failed;
@@ -424,11 +431,14 @@ void LocalBot::StepCar(const BotCourseLine& course, uint32_t stepIndex)
     const int32_t boostLeftMs = m_boostEndMs ? static_cast<int32_t>(*m_boostEndMs - stepTimeMs) : 0;
     const int boostSteps = (boostLeftMs > 0) ? static_cast<int>(static_cast<uint32_t>(boostLeftMs) * STEPS_PER_SEC / 1000u) + 1 : 0;
 
-    // ゴールした後は、ゆっくり流す
-    m_input = m_driver.Decide(course, m_car, CurrentSpeedScale(), boostSteps);
+    // 音の同期を確かめている間は、コースを走らずにその場で音を出す。それ以外はいつもの運転（ゴールした後は、ゆっくり流す）
+    const bool isSoundCheck = (m_soundCheckRole != SoundCheckRole::None && m_phase == Phase::Racing);
+    m_input = isSoundCheck
+        ? m_soundCheckDriver.Decide(m_drivingParams, m_car, m_soundCheckRole == SoundCheckRole::Cue)
+        : m_driver.Decide(course, m_car, CurrentSpeedScale(), boostSteps);
 
     // ダッシュとスピンは、自分の画面の車と同じく操作として入れる（受け手も同じ式で先読みする）
-    m_input.boost = (boostLeftMs > 0) || (m_settings.cheat == BotCheat::BoostAlways);
+    m_input.boost = (boostLeftMs > 0) || (m_settings.cheat == BotCheat::BoostAlways && !isSoundCheck);
     if (m_spinEndMs && static_cast<int32_t>(stepTimeMs - *m_spinEndMs) < 0)
     {
         m_input = CarInputState();
@@ -562,6 +572,20 @@ LocalBotStatus LocalBot::GetStatus() const
     return status;
 }
 
+BotHudInfo LocalBot::GetHudInfo() const
+{
+    BotHudInfo info;
+    info.raceProgress = m_raceProgress;
+    info.speed = std::hypot(m_car.velX, m_car.velZ);
+    info.forwardSpeed = m_car.forwardSpeed;
+    info.maxSpeed = m_drivingParams.maxSpeed;
+    info.isRacing = (m_phase == Phase::Racing);
+    info.isFinished = (m_phase == Phase::Finished || m_phase == Phase::Result);
+    info.isBoosting = info.isRacing && m_input.boost; // 最後のステップでダッシュしていたか
+    info.heldItem = m_heldItem;
+    return info;
+}
+
 std::optional<BotTruePose> LocalBot::GetTruePoseAt(uint32_t localMs) const
 {
     // 走っていない間（ロビー・読み込み中・結果）は、画面に bot の車がいない
@@ -687,6 +711,7 @@ void LocalBot::UseItemIfDue(uint32_t nowMs, const BotCourseLine& course)
     }
 
     if (!m_heldItem || static_cast<int32_t>(nowMs - m_useItemAtMs) < 0) return;
+    if (m_soundCheckRole != SoundCheckRole::None) return; // 音の同期を確かめている間は、持ったままにする
     if (m_spinEndMs && static_cast<int32_t>(nowMs - *m_spinEndMs) < 0) return; // スピン中は使えない
 
     const ItemKind kind = *m_heldItem;

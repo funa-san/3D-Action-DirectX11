@@ -114,5 +114,39 @@ namespace RaceStandingsTests
             Assert::AreEqual(0, rows[2].slot, L"ゴールしていない人は、進行度が大きくても後ろ");
             Assert::AreEqual(3, rows[3].slot);
         }
+
+        TEST_METHOD(SeenByMovesTheMeMarkToTheBot)
+        {
+            // 自分の画面の並び：1位 2P、2位 自分（1P）、3位 3P
+            StandingsView mine;
+            mine.count = 3;
+            mine.localSlot = 0;
+            mine.rows[0].slot = 1;
+            mine.rows[1].slot = 0;
+            mine.rows[1].isMe = true;
+            mine.rows[1].isLocalPlayer = true;
+            mine.rows[2].slot = 2;
+
+            // 3P の bot（BOT 2）を自分として見る
+            const StandingsView seen = RaceStandings::SeenBy(mine, 2, 2);
+
+            Assert::AreEqual(2, seen.localSlot);
+            Assert::AreEqual(1, seen.rows[0].slot, L"並びは変えない");
+            Assert::IsFalse(seen.rows[1].isMe, L"この PC の人は、bot の視点では自分ではない");
+            Assert::IsTrue(seen.rows[1].isLocalPlayer, L"この PC の人の印は残す（YOU と出す）");
+            Assert::IsTrue(seen.rows[2].isMe);
+            Assert::AreEqual(2, seen.rows[2].botNumber, L"自分の行に bot の番号を出す");
+            Assert::AreEqual(0, seen.rows[0].botNumber);
+            Assert::AreEqual(3, RaceStandings::RankOf(seen, 2), L"3P は3位");
+        }
+
+        TEST_METHOD(RankOfSomeoneNotInTheListIsZero)
+        {
+            StandingsView view;
+            view.count = 1;
+            view.rows[0].slot = 0;
+            Assert::AreEqual(1, RaceStandings::RankOf(view, 0));
+            Assert::AreEqual(0, RaceStandings::RankOf(view, 3));
+        }
     };
 }

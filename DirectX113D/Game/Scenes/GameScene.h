@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file GameScene.h
  * @brief レース本編のシーン
  */
@@ -16,6 +16,8 @@
 #include "Game/RemoteCar/RemoteCarCollision.h"
 #include "Game/RemoteCar/PredictionCompareDemo.h"
 #include "Game/RemoteCar/RemoteCarSounds.h"
+#include "Game/RemoteCar/SoundCheckPanel.h"
+#include "Game/Bot/BotViewWindow.h"
 #include "Engine/Utility/TransformData.h"
 #include "Game/Debug/RaceDebugOverlay.h"
 #include "Game/Race/RaceManager.h"
@@ -31,6 +33,7 @@
 #include <vector>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 
@@ -63,6 +66,9 @@ public:
 
     /// @brief 2D UIを描画する
     void DrawUI(ID3D11DeviceContext* context) override;
+
+    /// @brief bot の視点のウィンドウを描画する（F7 で開いている間だけ）
+    void DrawSubWindows(ID3D11DeviceContext* context) override;
 
     /// @brief 右側の Inspector が使っている幅（リリースビルドでは描かないので 0）
     // 見せるモードでは右のパネルを出さないので、ゲーム画面を横いっぱいに使う
@@ -109,6 +115,9 @@ private:
     static constexpr float SOUND_NOTICE_SEC = 3.0f;     ///< 音を切り替えた時に、設定を画面に出しておく時間
     float m_soundNoticeSec = 0.0f;                      ///< 音の設定を画面に出しておく残りの時間
     bool m_wasBgmEnabled = true;                        ///< 前のフレームの BGM の設定（F5 で変わったのを見つける）
+    SoundCheckPanel m_soundCheck;                       ///< 音の同期の確認（F6。bot がその場で音を出し、音量を並べて見る）
+    static constexpr size_t MAX_BOT_VIEWS = 3;          ///< bot の視点のウィンドウの数の上限（bot は最大3台なので、全員を同時に見られる）
+    std::vector<std::unique_ptr<BotViewWindow>> m_botViews; ///< bot の視点のウィンドウ（F7 で1つずつ開く。1つに1台）
     StageManager m_stageManager;   ///< コース（道路・縁石・中心線。周回の判定にも使う）
 
     DirectX::XMMATRIX m_view;          ///< このフレームのビュー行列
@@ -131,8 +140,36 @@ private:
     uint32_t m_frameNowMs = 0;       ///< このフレームの時刻（Update で1回だけ読み、Draw と DrawUI でも使う）
     PredictionCompareDemo m_compareDemo; ///< 先読みの見比べ（F3。bot の本当の位置を薄い車で重ね、1〜4 で方式を切り替える）
 
+    /**
+     * @brief コース・車・演出を、渡されたカメラで描く（ゲームの画面と、bot の視点のウィンドウで使う）
+     * @param botView bot の視点で描く時の、そのウィンドウ（映している bot を本当の位置に描く）。ゲームの画面では nullptr
+     */
+    void DrawWorld(ID3D11DeviceContext* context, const DirectX::XMMATRIX& view, const DirectX::XMMATRIX& proj,
+        const BotViewWindow* botView);
+
+    /// @brief F6・F7・F8（音の同期の確認・bot の視点のウィンドウ・見る bot）
+    void HandleBotKeys();
+
     /// @brief 左上の順位表とリザルトの名前を UI に渡す（集めて並べるのは RaceStandings）
     void UpdateStandingsUI();
+
+    /// @brief bot の視点のウィンドウの UI に、その bot の速さ・周回・順位・順位表・アイテム・他車の札を入れる
+    void UpdateBotViewUI(BotViewWindow& botView, float dt);
+
+    /// @brief F7：まだ映していない bot のウィンドウを開く（全員を映している・上限の時は、全部閉じる）
+    void ToggleBotViews();
+
+    /// @brief 速さ（1フレームあたり）を、スピードメーターの km/h にする（自車と bot で同じ式を使う）
+    static float ToMeterKmH(float speedPerFrame);
+
+    static constexpr float NAME_TAG_HEIGHT = 110.0f; ///< 他車の札を出す高さ（車の位置から上へ。車の屋根の少し上）
+
+    /**
+     * @brief 他車の上に出す札を作る（画面に映っている車だけ）
+     * @param camera 映しているカメラ
+     * @param viewerBotId bot の視点の時の、その bot の ID（その bot の札は出さず、自車の札を YOU で出す）。自分の画面では nullopt
+     */
+    std::vector<CarNameTag> BuildNameTags(const Camera& camera, std::optional<uint8_t> viewerBotId) const;
 
     // ---- アイテムとオイル ----
     // メンバーは宣言の逆順に消える。この並びで「受け手（上の m_replayRecorder）は入れ物より後に消え、

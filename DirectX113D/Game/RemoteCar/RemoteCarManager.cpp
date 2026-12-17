@@ -67,12 +67,13 @@ void RemoteCarManager::UpdateDisplay(uint32_t frameNowMs, float dt)
     }
 }
 
-void RemoteCarManager::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj, bool showGhost, float carAlpha)
+void RemoteCarManager::Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj, bool showGhost, float carAlpha,
+    std::optional<uint8_t> skipId)
 {
     for (auto& [id, car] : m_cars)
     {
         // 通信が途絶えた車は描かない
-        if (car.drive->IsTimeout()) continue;
+        if (car.drive->IsTimeout() || id == skipId) continue;
 
         // 届いたままの位置（遅延ぶん後ろに見える）を半透明で描く
         if (showGhost && !car.drive->IsFinished())

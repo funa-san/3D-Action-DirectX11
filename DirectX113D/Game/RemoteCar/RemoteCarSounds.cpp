@@ -28,11 +28,19 @@ void RemoteCarSounds::Advance(VolumeTrack& track, bool isDriving, const CarInput
 {
     using namespace CarSoundMix;
 
+    // 鳴らす音量は本来の音量を追う。下がる時はそのまま、上がる時は ONSET_RISE_PER_SEC より速くしない
+    const auto follow = [dt](float played, float level)
+    {
+        return (std::min)(level, played + ONSET_RISE_PER_SEC * dt);
+    };
+
     if (!isDriving)
     {
         track.hasInput = false;
-        track.accel = Fade(track.accel, false, 0.0f, STOP_FADE_PER_SEC, dt);
-        track.curve = Fade(track.curve, false, 0.0f, STOP_FADE_PER_SEC, dt);
+        track.accelLevel = Fade(track.accelLevel, false, 0.0f, STOP_FADE_PER_SEC, dt);
+        track.curveLevel = Fade(track.curveLevel, false, 0.0f, STOP_FADE_PER_SEC, dt);
+        track.accel = follow(track.accel, track.accelLevel);
+        track.curve = follow(track.curve, track.curveLevel);
         return;
     }
 
@@ -47,16 +55,21 @@ void RemoteCarSounds::Advance(VolumeTrack& track, bool isDriving, const CarInput
     track.wasAccelInput = isAccelInput;
     track.wasDriftInput = isDriftInput;
 
-    track.accel = Fade(track.accel, isAccelInput, ACCEL_FADE_IN_PER_SEC, ACCEL_FADE_OUT_PER_SEC, accelDt);
-    track.curve = Fade(track.curve, IsDrifting(forwardSpeed, input), CURVE_FADE_IN_PER_SEC, CURVE_FADE_OUT_PER_SEC, curveDt);
+    track.accelLevel = Fade(track.accelLevel, isAccelInput, ACCEL_FADE_IN_PER_SEC, ACCEL_FADE_OUT_PER_SEC, accelDt);
+    track.curveLevel = Fade(track.curveLevel, IsDrifting(forwardSpeed, input), CURVE_FADE_IN_PER_SEC, CURVE_FADE_OUT_PER_SEC, curveDt);
+    track.accel = follow(track.accel, track.accelLevel);
+    track.curve = follow(track.curve, track.curveLevel);
 }
 
 void RemoteCarSounds::Update(const RemoteCarManager::CarMap& cars, const Listener& listener, float dt,
-    uint32_t nowMs, const TruthSource& truth)
+    uint32_t nowMs, uint32_t displayMs, const TruthSource& truth)
 {
     using namespace CarSoundMix;
     m_lastNowMs = nowMs;
     m_hasTruth = false;
+
+    // 画面の他車は「今」より少し前（1ステップ）の時刻で描いている。遅れの分だけ先に進める時も、その時刻までにする
+    const int32_t displayBehindMs = (std::max)(0, static_cast<int32_t>(nowMs - displayMs));
 
     // いなくなった車（退出した人）の音を消す
     for (auto it = m_voices.begin(); it != m_voices.end();)
@@ -93,7 +106,9 @@ void RemoteCarSounds::Update(const RemoteCarManager::CarMap& cars, const Listene
 
         // 同期あり：画面に描いている位置と速さ（先読みして、自車と同じ時刻に合わせてある）
         // 操作が変わったのが届いたら、届くまでに遅れた分だけ音を先に進める（相手はその分だけ前から踏んでいた）
-        const float lateSec = (std::min)(static_cast<float>(drive.GetLastPacketAgeMs()) / 1000.0f, MAX_CATCH_UP_SEC);
+        // 届いた時の古さは「今」から測っているので、画面の時刻が遅れている分を引く（引かないと、画面の車より早く鳴る）
+        const int32_t lateMs = (std::max)(0, static_cast<int32_t>(drive.GetLastPacketAgeMs()) - displayBehindMs);
+        const float lateSec = (std::min)(static_cast<float>(lateMs) / 1000.0f, MAX_CATCH_UP_SEC);
         Advance(voice.tracks[SYNCED], isDriving, input, drive.GetForwardSpeed(), dt, lateSec);
 
         // 同期なし：届いたままの位置と速さ（遅れの分だけ後ろ）。届いた瞬間から変え始める
@@ -136,12 +151,29 @@ void RemoteCarSounds::Update(const RemoteCarManager::CarMap& cars, const Listene
         }
         const VolumeTrack& play = voice.tracks[playIndex];
 
-        // 自車からの距離と左右
-        const Spatial spatial = ComputeSpatial(listener.posX, listener.posZ, listener.yawDeg, posX, posZ);
+        // 自車からの距離と左右（1台だけを聞いている時は、その車だけを真ん中から同じ大きさで鳴らす）
+        Spatial spatial;
+        if (!m_soloCar) spatial = ComputeSpatial(listener.posX, listener.posZ, listener.yawDeg, posX, posZ);
+        else if (*m_soloCar == id) spatial.volume = 1.0f;
         const float gain = spatial.volume * REMOTE_GAIN;
         m_sound.SetEmitter(voice.accel, play.accel * ACCEL_MAX_VOLUME * gain, spatial.pan);
         m_sound.SetEmitter(voice.curve, play.curve * CURVE_MAX_VOLUME * gain, spatial.pan);
     }
+}
+
+void RemoteCarSounds::SetSoloCar(std::optional<uint8_t> carId)
+{
+    if (m_soloCar == carId) return;
+    m_soloCar = carId;
+    m_lagMeter.Clear(); // 聞く車が替わったら、ずれも測り直す（前の車の数字を平均に混ぜない）
+}
+
+RemoteCarSounds::Volumes RemoteCarSounds::GetVolumes(uint8_t carId, SyncMode mode) const
+{
+    const auto it = m_voices.find(carId);
+    if (it == m_voices.end()) return {};
+    const VolumeTrack& track = it->second.tracks[static_cast<size_t>(mode)];
+    return { track.accel, track.curve };
 }
 
 void RemoteCarSounds::Clear()

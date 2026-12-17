@@ -54,6 +54,7 @@
     <ClCompile Include="Game\UI\HudPainter.cpp" />
     <ClCompile Include="Game\UI\SpeedMeterHud.cpp" />
     <ClCompile Include="Game\UI\StandingsHud.cpp" />
+    <ClCompile Include="Game\UI\NameTagHud.cpp" />
     <ClCompile Include="Game\UI\RaceStandings.cpp" />
     <ClCompile Include="Game\UI\ItemHud.cpp" />
     <ClCompile Include="Game\UI\CompareHud.cpp" />
@@ -84,6 +85,10 @@
     <ClCompile Include="Game\Bot\BotCourseLine.cpp" />
     <ClCompile Include="Game\Bot\BotDriver.cpp" />
     <ClCompile Include="Game\Bot\LocalBot.cpp" />
+    <ClCompile Include="Game\Bot\SoundCheckDriver.cpp" />
+    <ClCompile Include="Game\Bot\BotViewWindow.cpp" />
+    <ClCompile Include="Game\RemoteCar\SoundCheckPanel.cpp" />
+    <ClCompile Include="Engine\Graphics\SubWindow.cpp" />
     <ClCompile Include="Game\Bot\LocalBotManager.cpp" />
     <ClCompile Include="Game\Scenes\LobbyScene.cpp" />
     <ClCompile Include="Game\UI\LobbyUIManager.cpp" />
@@ -206,6 +211,7 @@
     <ClInclude Include="Game\UI\HudPainter.h" />
     <ClInclude Include="Game\UI\SpeedMeterHud.h" />
     <ClInclude Include="Game\UI\StandingsHud.h" />
+    <ClInclude Include="Game\UI\NameTagHud.h" />
     <ClInclude Include="Game\UI\RaceStandings.h" />
     <ClInclude Include="Game\UI\ItemHud.h" />
     <ClInclude Include="Game\UI\CompareHud.h" />
@@ -245,6 +251,10 @@
     <ClInclude Include="Game\Bot\BotCourseLine.h" />
     <ClInclude Include="Game\Bot\BotDriver.h" />
     <ClInclude Include="Game\Bot\LocalBot.h" />
+    <ClInclude Include="Game\Bot\SoundCheckDriver.h" />
+    <ClInclude Include="Game\Bot\BotViewWindow.h" />
+    <ClInclude Include="Game\RemoteCar\SoundCheckPanel.h" />
+    <ClInclude Include="Engine\Graphics\SubWindow.h" />
     <ClInclude Include="Game\Bot\LocalBotManager.h" />
     <ClInclude Include="Network\Diagnostics\SimulatedLink.h" />
     <ClInclude Include="Game\Scenes\LobbyScene.h" />

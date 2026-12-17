@@ -111,7 +111,9 @@
     <ClCompile Include="BrakeLampTests.cpp" />
     <ClCompile Include="CarSoundMixTests.cpp" />
     <ClCompile Include="SoundLagMeterTests.cpp" />
+    <ClCompile Include="SoundCheckDriverTests.cpp" />
     <ClCompile Include="RaceStandingsTests.cpp" />
+    <ClCompile Include="NameTagHudTests.cpp" />
   </ItemGroup>
   <ItemGroup Label="Code under test (server)">
     <ClCompile Include="..\DriftGameServer\ClockRateMonitor.cpp" />
@@ -142,6 +144,7 @@
     <ClCompile Include="..\DirectX113D\Game\Car\BrakeLamp.cpp" />
     <ClCompile Include="..\DirectX113D\Game\Car\CarSoundMix.cpp" />
     <ClCompile Include="..\DirectX113D\Game\RemoteCar\SoundLagMeter.cpp" />
+    <ClCompile Include="..\DirectX113D\Game\Bot\SoundCheckDriver.cpp" />
     <ClCompile Include="..\DirectX113D\Domain\Car\RemotePrediction.cpp" />
   </ItemGroup>
   <ItemGroup>

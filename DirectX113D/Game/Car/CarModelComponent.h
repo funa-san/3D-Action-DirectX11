@@ -46,6 +46,9 @@ public:
     /// @brief パーツの姿勢を差し替える（デバッグUIで調整した時など）
     void SetParts(const CarPartsTransforms& parts) { m_parts = parts; }
 
+    /// @brief 車の中での車体の高さ（ランプの光を、DrawPose で描いた車に合わせて出す時に使う）
+    float GetBodyOffsetY() const { return m_parts.body.posY; }
+
     /// @brief 不透明度を変える（ゴールした他車を薄くする時など）
     void SetAlpha(float alpha) { m_alpha = alpha; }
 

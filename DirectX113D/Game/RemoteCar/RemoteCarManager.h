@@ -20,6 +20,7 @@
 #include <DirectXMath.h>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -74,8 +75,10 @@ public:
      * @param proj カメラのプロジェクション行列
      * @param showGhost 届いたままの位置も半透明で描くか（遅延の確認用）
      * @param carAlpha 予想した位置に描く車の不透明度（リプレイで「相手の画面での自車」を、本当の自車と重ねて薄く描く時に使う）
+     * @param skipId 描かない車（bot の視点で、その bot を本当の位置に描き直す時に使う）
      */
-    void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj, bool showGhost, float carAlpha = 1.0f);
+    void Draw(ID3D11DeviceContext* context, DirectX::XMMATRIX view, DirectX::XMMATRIX proj, bool showGhost, float carAlpha = 1.0f,
+        std::optional<uint8_t> skipId = std::nullopt);
 
     /// @brief 他車と計測の履歴を捨てる（計測の集計は残す）
     void Clear();

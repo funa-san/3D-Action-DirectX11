@@ -68,6 +68,11 @@ void SceneManager::DrawUI(ID3D11DeviceContext* context)
     sprites.End();
 }
 
+void SceneManager::DrawSubWindows(ID3D11DeviceContext* context)
+{
+    if (m_pCurrentScene) m_pCurrentScene->DrawSubWindows(context);
+}
+
 float SceneManager::GetEditorPanelWidth() const
 {
     return m_pCurrentScene ? m_pCurrentScene->GetEditorPanelWidth() : 0.0f;

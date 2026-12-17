@@ -27,6 +27,8 @@ struct StandingRow
     bool isMe = false;     ///< 自分の行か
     PeerLinkStats link;    ///< 相手の回線の様子（自分の行では使わない）
     bool isTimeout = false;///< 相手のパケットがしばらく届いていないか
+    bool isLocalPlayer = false; ///< この PC で遊んでいる人の行か（bot の視点では、自分の行ではないが YOU と出す）
+    int botNumber = 0;     ///< 自分の行が bot の時の番号（YOU の代わりに BOT 1 などと出す。0 なら YOU）
 };
 
 /// @brief その人（1P〜4P）の名前の出し方（自分は YOU、bot は BOT 1 など）
@@ -79,6 +81,35 @@ namespace RaceStandings
      * @return 順位表に渡すもの
      */
     StandingsView Collect(const IRaceNetwork& net, const RemoteCarManager& remoteCars, const IRaceVehicle& localCar);
+
+    /**
+     * @brief 同じ並びを、別の人（bot）を自分として見た形にする（bot の視点のウィンドウの順位表）
+     * @param view 自分の画面の順位表（Collect の結果）
+     * @param viewerSlot 自分として見る人（何P。0〜3）
+     * @param viewerBotNumber その bot の番号（自分の行に BOT 1 などと出す）
+     */
+    inline StandingsView SeenBy(const StandingsView& view, int viewerSlot, int viewerBotNumber)
+    {
+        StandingsView seen = view;
+        seen.localSlot = viewerSlot;
+        for (int i = 0; i < seen.count; ++i)
+        {
+            StandingRow& row = seen.rows[i];
+            row.isMe = (row.slot == viewerSlot);
+            row.botNumber = row.isMe ? viewerBotNumber : 0;
+        }
+        return seen;
+    }
+
+    /// @brief その人（何P）が何位か（1始まり。並びにいなければ 0）
+    inline int RankOf(const StandingsView& view, int slot)
+    {
+        for (int i = 0; i < view.count; ++i)
+        {
+            if (view.rows[i].slot == slot) return i + 1;
+        }
+        return 0;
+    }
 
     /**
      * @brief リザルトに出す名前を、部屋にいる人から集める（bot かどうかを調べる）

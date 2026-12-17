@@ -27,10 +27,30 @@ void LocalBotManager::Update()
 
     const uint32_t nowMs = NetworkClock::NowMs();
     const BotCourseLine* course = m_course ? &*m_course : nullptr;
+    const LocalBot* target = GetTarget();
     for (const std::unique_ptr<LocalBot>& bot : m_bots)
     {
+        bot->SetSoundCheckRole(!m_isSoundCheck ? SoundCheckRole::None
+            : (bot.get() == target) ? SoundCheckRole::Cue : SoundCheckRole::Quiet);
         bot->Update(nowMs, course);
     }
+}
+
+const LocalBot* LocalBotManager::GetTarget() const
+{
+    if (m_bots.empty()) return nullptr;
+    return m_bots[(m_targetIndex < m_bots.size()) ? m_targetIndex : 0].get();
+}
+
+void LocalBotManager::SelectNextTarget()
+{
+    m_targetIndex = (m_targetIndex + 1 < m_bots.size()) ? m_targetIndex + 1 : 0;
+}
+
+void LocalBotManager::SetTargetSettings(const LocalBotSettings& settings)
+{
+    if (m_bots.empty()) return;
+    m_bots[(m_targetIndex < m_bots.size()) ? m_targetIndex : 0]->SetSettings(settings);
 }
 
 void LocalBotManager::SetCourse(const StageManager& stage)
@@ -61,6 +81,15 @@ const LocalBot* LocalBotManager::FindByClientId(uint8_t clientId) const
     {
         // 入室前の bot は ID が決まっていない（0）ので、部屋に入れたものだけ比べる
         if (bot && bot->IsInRoom() && bot->GetClientId() == clientId) return bot.get();
+    }
+    return nullptr;
+}
+
+const LocalBot* LocalBotManager::FindByNumber(int number) const
+{
+    for (const auto& bot : m_bots)
+    {
+        if (bot && bot->GetNumber() == number) return bot.get();
     }
     return nullptr;
 }
@@ -138,6 +167,7 @@ void LocalBotManager::DrawDebugGUI()
         "bot は本物のクライアントと同じ通信で、自分のいる部屋に入ります。"
         "遅延・揺れ・ロスは bot が送る座標に掛かります（bot ごとに違う回線の相手になります）。"
         "「ずる」は入室した後に性能を書き換えた想定で、サーバーが見つけるとその bot の座標を中継しなくなります。");
+    ImGui::TextDisabled("レース中：F6 音の同期の確認　F7 bot の視点のウィンドウ　F8 見る bot を変える");
     ImGui::Spacing();
 
     if (!IsMeInRoom())

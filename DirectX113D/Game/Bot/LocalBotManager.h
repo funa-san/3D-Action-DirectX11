@@ -71,6 +71,33 @@ public:
      */
     const LocalBot* FindByClientId(uint8_t clientId) const;
 
+    /// @brief 画面に出す番号（BOT 1 の 1）から bot を探す（bot の視点のウィンドウが、どの bot を映すかを覚えておくのに使う）
+    const LocalBot* FindByNumber(int number) const;
+
+    /// @brief 足した順に i 番目の bot（範囲の外なら nullptr）
+    const LocalBot* GetBotAt(int index) const
+    {
+        return (index >= 0 && index < GetBotCount()) ? m_bots[static_cast<size_t>(index)].get() : nullptr;
+    }
+
+    // ---- 見る・聞く bot（音の同期の確認と、bot の視点のウィンドウが同じ bot を指す） ----
+
+    /// @brief 選んでいる bot（いなければ nullptr）
+    const LocalBot* GetTarget() const;
+
+    /// @brief 次の bot を選ぶ（最後の次は最初に戻る）
+    void SelectNextTarget();
+
+    /// @brief 選んでいる bot の設定を変える（音の同期の確認の画面から、遅延を変える）
+    void SetTargetSettings(const LocalBotSettings& settings);
+
+    /**
+     * @brief 音の同期の確認を始める・やめる
+     * @details 始めると、選んでいる bot はその場で決まったリズムで音を出し、ほかの bot は静かに止まる。
+     *          レースの画面を抜ける時は、必ずやめること（bot はシーンをまたいで残るため）
+     */
+    void SetSoundCheck(bool isEnabled) { m_isSoundCheck = isEnabled; }
+
     /// @brief bot の追加と、bot ごとの悪い回線の設定を出す（ロビーとレースの右のパネルから呼ぶ）
     void DrawDebugGUI();
 
@@ -83,6 +110,8 @@ private:
     std::optional<BotCourseLine> m_course; ///< レースの画面が渡したコース（同じマップなので、次のレースでも使える）
     uint8_t m_roomId = NO_ROOM;            ///< bot を入れた部屋（自分がこの部屋を出たら、bot も外す）
     int m_nextNumber = 1;                  ///< 次に足す bot の番号
+    size_t m_targetIndex = 0;              ///< 見る・聞く bot（m_bots の番号。bot が減って範囲を外れたら最初の bot）
+    bool m_isSoundCheck = false;           ///< 音の同期を確かめているか
 
     /// @brief 何台目に足すかで変える、最初の設定（良い回線・普通・悪い回線の3台が並ぶように）
     static LocalBotSettings DefaultSettings(int slot);
