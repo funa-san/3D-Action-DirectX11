@@ -58,6 +58,7 @@ private:
     float m_speedRatio = 0.0f;      ///< 加速の効き（0〜1、調整画面に出す）
     bool m_isBoosting = false;      ///< ダッシュ中か（GameScene が毎フレーム渡す）
     float m_boostBlend = 0.0f;      ///< ダッシュの効き（0〜1。始まりと終わりをなめらかにする）
+    bool m_isSpinning = false;      ///< スピン中か（GameScene が毎フレーム渡す。この間は車の向きを追わない）
     float m_currentFovDeg = 45.0f;  ///< 今の画角（度）
 
     /**
@@ -122,6 +123,13 @@ public:
 
     /// @brief ダッシュ中かを伝える（毎フレーム、カメラの Update の前に呼ぶ）
     void SetBoosting(bool isBoosting) { m_isBoosting = isBoosting; }
+
+    /**
+     * @brief スピン中かを伝える（毎フレーム、カメラの Update の前に呼ぶ）
+     * @details スピン中は車の向きを追わず、回り始めた時の向きのまま車の位置だけ追う（車がくるくる回るのが見える）。
+     *          終わったら、いつものばねで車の真後ろへ回り込む
+     */
+    void SetSpinning(bool isSpinning) { m_isSpinning = isSpinning; }
 
     // 調整画面に出す今の値
     float GetSpeedRatio() const { return m_speedRatio; }

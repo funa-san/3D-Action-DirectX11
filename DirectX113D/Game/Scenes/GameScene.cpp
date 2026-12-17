@@ -576,6 +576,9 @@ void GameScene::UpdateCameraAndUI(float dt)
         if (m_carController)
         {
             m_camera->SetBoosting(m_carController->IsBoosting());
+
+            // スピン中は車の向きを追わない（終わったら真後ろへ戻る）
+            m_camera->SetSpinning(m_carController->IsSpinning());
         }
 
         m_camera->Update(dt);

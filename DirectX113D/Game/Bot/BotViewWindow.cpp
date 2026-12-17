@@ -64,6 +64,7 @@ void BotViewWindow::Update(const LocalBot* bot, uint32_t displayMs, float dt, bo
 
     // ダッシュ中のカメラの寄り方も、自分の画面と同じにする
     m_camera.SetBoosting(m_hud.isBoosting);
+    m_camera.SetSpinning(m_hud.isSpinning);
     m_camera.Update(dt);
 }
 
