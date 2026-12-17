@@ -6,7 +6,9 @@
 #pragma once
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <vector>
+#include "CheckpointTracker.h"
 #include "Packet.h"
 
  /// @brief 試合の進行段階
@@ -19,7 +21,7 @@ enum class MatchPhase : uint8_t
 class MatchRoom
 {
 public:
-    static constexpr size_t MAX_MEMBERS = 4;                ///< 定員
+    static constexpr size_t MAX_MEMBERS = MAX_RACE_PLAYERS;                ///< 定員
     static constexpr size_t MIN_MEMBERS_TO_START = 1;       ///< 開始に必要な人数
     static constexpr uint64_t LOAD_TIMEOUT_MS = 8000;       ///< 読み込み待ちの上限（切断判定の10秒より短く）
     static constexpr uint64_t RACE_START_DELAY_MS = 6000;   ///< カウントダウン開始からGOまで（導入3秒 + 3,2,1 の3秒）
@@ -41,6 +43,7 @@ public:
         bool hasFinished = false;        ///< ゴールを確認した（報告と進行度の両方がそろった）
         uint32_t finishTimeMs = 0;       ///< 確定したゴールタイム
         float raceProgress = 0.0f;       ///< 最後に届いた進行度（周回数単位。未完走の順位付けにも使う）
+        CheckpointTracker checkpoints;   ///< コースを本当に走ったか（申告された進行度を、これで抑える）
         uint64_t lastBeforeFinishMs = 0; ///< 「まだゴール前」の進行度を最後に受け取ったサーバー時刻（0は未受信）
     };
 
@@ -50,6 +53,12 @@ public:
      * @param carParamsHash 公式の車の性能のハッシュ
      */
     void SetOfficialCarParamsHash(uint32_t carParamsHash) { m_officialCarParamsHash = carParamsHash; }
+
+    /**
+     * @brief コースを本当に走ったかを、チェックポイントで確かめるようにする（決めなければ確かめない）
+     * @param checkpoints 1周で通る順のチェックポイント（この部屋より長く残る配列を渡す）
+     */
+    void SetCheckpoints(std::span<const CourseCheckpoint> checkpoints) { m_checkpoints = checkpoints; }
 
     /// @brief 公式の車の性能のハッシュ（決まっていなければ空）
     std::optional<uint32_t> GetOfficialCarParamsHash() const { return m_officialCarParamsHash; }
@@ -109,12 +118,21 @@ public:
     uint64_t GetGoTimeMs() const { return m_goTimeMs; }
 
     /**
-     * @brief 最新の進行度を記録する（報告が先に届いていれば、ここで完走を確定する）
+     * @brief 車の位置で、チェックポイントを通ったかを確かめる（同じパケットの UpdateProgress より先に呼ぶ）
      * @param id プレイヤーのID
-     * @param raceProgress スタートからの進行度（周回数単位）
+     * @param x, z 車の位置（GameStateValidator を通ったもの）
      * @param nowMs 受信したサーバー時刻
      */
-    void UpdateProgress(uint8_t id, float raceProgress, uint64_t nowMs);
+    void UpdatePosition(uint8_t id, float x, float z, uint64_t nowMs);
+
+    /**
+     * @brief 最新の進行度を記録する（報告が先に届いていれば、ここで完走を確定する）
+     * @param id プレイヤーのID
+     * @param raceProgress スタートからの進行度（周回数単位。本人の申告）
+     * @param nowMs 受信したサーバー時刻
+     * @return 認めた進行度（チェックポイントを通っていない分は、申告より小さくなる）
+     */
+    float UpdateProgress(uint8_t id, float raceProgress, uint64_t nowMs);
 
     /**
      * @brief ゴールの報告を受け付ける
@@ -145,6 +163,7 @@ private:
     MatchPhase m_phase = MatchPhase::Lobby;
     std::optional<uint32_t> m_officialCarParamsHash; ///< 公式の車の性能（サーバーの起動時に渡された値。無ければ空）
     uint32_t m_firstMemberCarParamsHash = 0;         ///< 公式の値が無い時の基準（部屋が空の時に入った人の値）
+    std::span<const CourseCheckpoint> m_checkpoints; ///< コースのチェックポイント（空なら確かめない）
     uint64_t m_raceStartedMs = 0;      ///< 開始を決めた時刻
     uint64_t m_goTimeMs = 0;           ///< GOのサーバー時刻
     bool m_isCountdownStarted = false; ///< カウントダウンを送ったか

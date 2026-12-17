@@ -1,12 +1,13 @@
 /**
  * @file ServerSockets.h
- * @brief サーバーの窓口（Winsock と、UDP のソケット・TCP の待ち受けソケット）を開けて閉じる
+ * @brief サーバーの窓口（ソケットの始まりと終わり、UDP のソケット・TCP の待ち受けソケット）を開けて閉じる
  * @details
- * Winsock の初期化とソケットの細かい設定はここに閉じ込める。
- * ほかのクラスは「新しい接続を受け取る」「UDP を1件読む・送る」だけを頼む
+ * ソケットの初期化と細かい設定はここに閉じ込める。
+ * ほかのクラスは「新しい接続を受け取る」「UDP を1件読む・送る」だけを頼む。
+ * Windows と Linux の違いは SocketPlatform.h が吸収する
  */
 #pragma once
-#include <winsock2.h>
+#include "SocketPlatform.h"
 #include <cstdint>
 
 class ServerSockets
@@ -29,13 +30,13 @@ public:
     ServerSockets& operator=(const ServerSockets&) = delete;
 
     /**
-     * @brief Winsock を始め、UDP と TCP の待ち受けを開く
+     * @brief ソケットを使い始め、UDP と TCP の待ち受けを開く
      * @param port 待ち受けるポート（TCP と UDP で同じ番号）
      * @return 開けたら true
      */
     bool Open(uint16_t port);
 
-    /// @brief すべてのソケットを閉じ、Winsock を終える（何度呼んでもよい）
+    /// @brief すべてのソケットを閉じ、ソケットを使い終える（何度呼んでもよい）
     void Close();
 
     SOCKET GetListenSocket() const { return m_tcpListenSocket; } ///< TCP の待ち受け（select で見張る）
@@ -68,7 +69,7 @@ public:
     void SendDatagram(const void* data, int size, const sockaddr_in& to);
 
 private:
-    bool m_isWinsockStarted = false;
+    bool m_isStarted = false; ///< SocketPlatform::Startup が成功したか（Cleanup と対にする）
     SOCKET m_tcpListenSocket = INVALID_SOCKET;
     SOCKET m_udpSocket = INVALID_SOCKET;
 

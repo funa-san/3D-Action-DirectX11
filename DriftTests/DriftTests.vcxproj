@@ -55,7 +55,7 @@
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalOptions>/utf-8 /FS %(AdditionalOptions)</AdditionalOptions>
       <!-- サーバーのフォルダを先に置く（Packet.h など、サーバー専用の定義を優先する） -->
-      <AdditionalIncludeDirectories>$(VCInstallDir)Auxiliary\VS\UnitTest\include;$(ProjectDir);$(ProjectDir)..\DriftGameServer;$(ProjectDir)..\Shared;$(ProjectDir)..\DirectX113D;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(VCInstallDir)Auxiliary\VS\UnitTest\include;$(ProjectDir);$(ProjectDir)..\DriftGameServer;$(ProjectDir)..\Shared;$(ProjectDir)..\DirectX113D;$(ProjectDir)..\packages\nlohmann.json.3.12.0\build\native\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
@@ -67,6 +67,7 @@
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
       <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -74,6 +75,7 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
     <Link>
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
@@ -84,26 +86,75 @@
     <ClCompile Include="ClockRateMonitorTests.cpp" />
     <ClCompile Include="ClockSyncTests.cpp" />
     <ClCompile Include="GameStateValidatorTests.cpp" />
+    <ClCompile Include="CarMotionVerifierTests.cpp" />
     <ClCompile Include="ItemArbiterTests.cpp" />
     <ClCompile Include="ItemWindowSweepTests.cpp" />
     <ClCompile Include="MatchRoomTests.cpp" />
     <ClCompile Include="PacketTests.cpp" />
+    <ClCompile Include="ReliableChannelTests.cpp" />
+    <ClCompile Include="OilTests.cpp" />
+    <ClCompile Include="ItemPickupTests.cpp" />
+    <ClCompile Include="CarInputTests.cpp" />
+    <ClCompile Include="MenuCursorInputTests.cpp" />
+    <ClCompile Include="StartCountdownTests.cpp" />
+    <ClCompile Include="StartCameraWorkTests.cpp" />
+    <ClCompile Include="RaceManagerTests.cpp" />
     <ClCompile Include="ProgressTrailTests.cpp" />
     <ClCompile Include="RoomSelectorTests.cpp" />
+    <ClCompile Include="EventQueueTests.cpp" />
+    <ClCompile Include="TimeManagerTests.cpp" />
+    <ClCompile Include="CarPhysicsTests.cpp" />
+    <ClCompile Include="RemotePredictionTests.cpp" />
+    <ClCompile Include="RecordedDriveTests.cpp" />
+    <ClCompile Include="CheckpointTests.cpp" />
+    <ClCompile Include="TireMarkTests.cpp" />
+    <ClCompile Include="BrakeLampTests.cpp" />
+    <ClCompile Include="CarSoundMixTests.cpp" />
+    <ClCompile Include="SoundLagMeterTests.cpp" />
+    <ClCompile Include="SoundCheckDriverTests.cpp" />
+    <ClCompile Include="RaceStandingsTests.cpp" />
+    <ClCompile Include="NameTagHudTests.cpp" />
   </ItemGroup>
   <ItemGroup Label="Code under test (server)">
     <ClCompile Include="..\DriftGameServer\ClockRateMonitor.cpp" />
     <ClCompile Include="..\DriftGameServer\GameStateValidator.cpp" />
+    <ClCompile Include="..\DriftGameServer\CarMotionVerifier.cpp" />
+    <ClCompile Include="..\DriftGameServer\EffectLedger.cpp" />
     <ClCompile Include="..\DriftGameServer\ItemArbiter.cpp" />
+    <ClCompile Include="..\DriftGameServer\OilRegistry.cpp" />
     <ClCompile Include="..\DriftGameServer\MatchRoom.cpp" />
+    <ClCompile Include="..\DriftGameServer\CheckpointTracker.cpp" />
     <ClCompile Include="..\DriftGameServer\ProgressTrail.cpp" />
     <ClCompile Include="..\DriftGameServer\RoomSelector.cpp" />
   </ItemGroup>
   <ItemGroup Label="Code under test (client)">
-    <ClCompile Include="..\DirectX113D\ClockSync.cpp" />
+    <ClCompile Include="..\DirectX113D\Network\Session\ClockSync.cpp" />
+    <ClCompile Include="..\DirectX113D\Game\Item\OilSpots.cpp" />
+    <ClCompile Include="..\DirectX113D\Game\Item\ItemSlot.cpp" />
+    <ClCompile Include="..\DirectX113D\Game\Item\ItemPickup.cpp" />
+    <ClCompile Include="..\DirectX113D\Game\Car\ICarInput.cpp" />
+    <ClCompile Include="..\DirectX113D\Engine\Input\MenuCursorInput.cpp" />
+    <ClCompile Include="..\DirectX113D\Game\Race\StartCountdown.cpp" />
+    <ClCompile Include="..\DirectX113D\Game\Race\StartCameraWork.cpp" />
+    <ClCompile Include="..\DirectX113D\Engine\Core\TimeManager.cpp" />
+    <ClCompile Include="..\DirectX113D\Game\Race\RaceManager.cpp" />
+    <ClCompile Include="..\DirectX113D\Game\Race\RaceData.cpp" />
+    <ClCompile Include="..\DirectX113D\Domain\Car\CarPhysics.cpp" />
+    <ClCompile Include="..\DirectX113D\Game\Car\TireMarkEmitter.cpp" />
+    <ClCompile Include="..\DirectX113D\Game\Car\BrakeLamp.cpp" />
+    <ClCompile Include="..\DirectX113D\Game\Car\CarSoundMix.cpp" />
+    <ClCompile Include="..\DirectX113D\Game\RemoteCar\SoundLagMeter.cpp" />
+    <ClCompile Include="..\DirectX113D\Game\Bot\SoundCheckDriver.cpp" />
+    <ClCompile Include="..\DirectX113D\Domain\Car\RemotePrediction.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="TestHelpers.h" />
+    <ClInclude Include="CarTestData.h" />
+    <ClInclude Include="RecordedDrive.h" />
+    <ClInclude Include="FakeRaceNetwork.h" />
+    <ClInclude Include="FakeInputDevice.h" />
+    <ClInclude Include="FakeClock.h" />
+    <ClInclude Include="FakeRaceCourse.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

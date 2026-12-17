@@ -20,7 +20,7 @@
    - サーバーを起動する。初めての時は Windows のファイアウォールの確認が出るので「プライベート ネットワーク」で許可する
 
      ```bash
-     .\x64\Debug\DriftGameServer.exe 50000 5321667E
+     .\x64\Debug\DriftGameServer.exe 50000 49F39FD3
      ```
 
 2. **もう1台（B）**
@@ -107,8 +107,8 @@
 ゲームと bot を同じ部屋に入れても取り合いは起きます。ただ、bot は円のコースを一定の速さで走るので、同じ箱で競る回数は少なめです。
 
 ```bash
-.\x64\Debug\DriftGameServer.exe 50000 5321667E
-.\x64\Debug\DriftBot.exe --bots 1 --room 1 --races 3 --hash 5321667E --delay 150
+.\x64\Debug\DriftGameServer.exe 50000 49F39FD3
+.\x64\Debug\DriftBot.exe --bots 1 --room 1 --races 3 --hash 49F39FD3 --delay 150
 ```
 
 先にゲームで部屋1に入り、そのあと bot を起動します（ゲームの人がホストになり、開始を押す）。bot 2台同士なら必ず競るので、窓とゲージの数字だけ先に見たい時は、結合テストと同じく `--bots 2` にしてゲームは入れずに回します。

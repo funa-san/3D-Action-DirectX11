@@ -119,18 +119,25 @@ void ServerLogTap::Append(const char* text, std::streamsize count)
     // 元のコンソールにもそのまま出す（サーバーの画面の見え方は変わらない）
     if (m_original != nullptr) m_original->sputn(text, count);
 
+    bool hasFinishedLine = false;
     for (std::streamsize i = 0; i < count; ++i)
     {
         const char c = text[i];
         if (c == '\n')
         {
             FinishLine();
+            hasFinishedLine = true;
         }
         else if (c != '\r')
         {
             m_pendingLine += c;
         }
     }
+
+    // 1行書き終えたら、元の出力先へすぐ書き出す。
+    // 出力をファイルに向けると（DriftGameServer.exe > log.txt や、Linux のサービスとして動かす時）、
+    // 溜めてから書くので、レースの途中や、落ちた時のログがファイルに残らない
+    if (hasFinishedLine && m_original != nullptr) m_original->pubsync();
 }
 
 void ServerLogTap::FinishLine()

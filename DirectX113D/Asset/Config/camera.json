@@ -12,13 +12,12 @@
         "yaw_deg": 17.170000076293945
     },
     "normal": {
-        "distance": 400.0,
+        "distance": 353.8900146484375,
         "fov_deg": 46.93000030517578,
         "fov_follow": 0.07999999821186066,
-        "height": 105.80000305175781,
+        "height": 132.85000610351563,
         "look_height_ratio": 0.25,
-        "yaw_smooth_time": 0.3499999940395355,
-        "yaw_smooth_time_cinematic": 1.0
+        "yaw_smooth_time": 0.3499999940395355
     },
     "speed": {
         "distance_follow": 0.05000000074505806,

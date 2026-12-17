@@ -17,8 +17,8 @@ TcpSession::~TcpSession()
 {
     // 入室拒否の理由などを届けるため、送り残しを送ってから閉じる
     FlushSend();
-    shutdown(m_socket, SD_SEND);
-    closesocket(m_socket);
+    SocketPlatform::ShutdownSend(m_socket);
+    SocketPlatform::Close(m_socket);
 }
 
 void TcpSession::ReceiveAvailable(uint64_t nowMs)
@@ -28,7 +28,7 @@ void TcpSession::ReceiveAvailable(uint64_t nowMs)
     // 受信バッファが空になるまで読み切る
     while (true)
     {
-        const int received = recv(m_socket, buffer, sizeof(buffer), 0);
+        const int received = static_cast<int>(recv(m_socket, buffer, sizeof(buffer), 0));
 
         if (received > 0)
         {
@@ -39,8 +39,8 @@ void TcpSession::ReceiveAvailable(uint64_t nowMs)
 
         if (received == 0) throw std::runtime_error("Connection closed by peer.");
 
-        const int error = WSAGetLastError();
-        if (error == WSAEWOULDBLOCK) break;
+        const int error = SocketPlatform::LastError();
+        if (SocketPlatform::IsWouldBlock(error)) break;
 
         throw std::runtime_error("recv failed. Error: " + std::to_string(error));
     }
@@ -108,12 +108,12 @@ void TcpSession::FlushSend()
     while (sentTotal < m_sendBuffer.size())
     {
         const int remaining = static_cast<int>(m_sendBuffer.size() - sentTotal);
-        const int sent = send(m_socket, m_sendBuffer.data() + sentTotal, remaining, 0);
+        const int sent = static_cast<int>(send(m_socket, m_sendBuffer.data() + sentTotal, remaining, 0));
 
         if (sent == SOCKET_ERROR)
         {
             // OSの送信バッファが一杯なだけ。続きは書き込み可能になってから送る
-            if (WSAGetLastError() == WSAEWOULDBLOCK) break;
+            if (SocketPlatform::IsWouldBlock(SocketPlatform::LastError())) break;
 
             MarkForClose();
             m_sendBuffer.clear();

@@ -6,7 +6,7 @@
  * 遅延の揺れ・行きと帰りの偏り・32bit の一周を、本物の回線を使わずに作って確かめる
  */
 #include "TestHelpers.h"
-#include "ClockSync.h"
+#include "Network/Session/ClockSync.h"
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 

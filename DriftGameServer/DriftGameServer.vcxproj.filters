@@ -48,6 +48,9 @@
     <ClCompile Include="UdpRelay.cpp">
       <Filter>ソース ファイル\Network</Filter>
     </ClCompile>
+    <ClCompile Include="ReliableLinks.cpp">
+      <Filter>ソース ファイル\Network</Filter>
+    </ClCompile>
     <ClCompile Include="TcpSession.cpp">
       <Filter>ソース ファイル\Network</Filter>
     </ClCompile>
@@ -69,10 +72,22 @@
     <ClCompile Include="GameStateValidator.cpp">
       <Filter>ソース ファイル\AntiCheat</Filter>
     </ClCompile>
+    <ClCompile Include="EffectLedger.cpp">
+      <Filter>ソース ファイル\AntiCheat</Filter>
+    </ClCompile>
+    <ClCompile Include="CarMotionVerifier.cpp">
+      <Filter>ソース ファイル\AntiCheat</Filter>
+    </ClCompile>
     <ClCompile Include="ClockRateMonitor.cpp">
       <Filter>ソース ファイル\AntiCheat</Filter>
     </ClCompile>
     <ClCompile Include="ItemArbiter.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="OilRegistry.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="CheckpointTracker.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="ProgressTrail.cpp">
@@ -98,6 +113,9 @@
     <ClInclude Include="ServerSockets.h">
       <Filter>ヘッダー ファイル\Network</Filter>
     </ClInclude>
+    <ClInclude Include="SocketPlatform.h">
+      <Filter>ヘッダー ファイル\Network</Filter>
+    </ClInclude>
     <ClInclude Include="ClientSessions.h">
       <Filter>ヘッダー ファイル\Network</Filter>
     </ClInclude>
@@ -105,6 +123,9 @@
       <Filter>ヘッダー ファイル\Network</Filter>
     </ClInclude>
     <ClInclude Include="UdpRelay.h">
+      <Filter>ヘッダー ファイル\Network</Filter>
+    </ClInclude>
+    <ClInclude Include="ReliableLinks.h">
       <Filter>ヘッダー ファイル\Network</Filter>
     </ClInclude>
     <ClInclude Include="MatchController.h">
@@ -122,7 +143,19 @@
     <ClInclude Include="GameStateValidator.h">
       <Filter>ヘッダー ファイル\AntiCheat</Filter>
     </ClInclude>
+    <ClInclude Include="EffectLedger.h">
+      <Filter>ヘッダー ファイル\AntiCheat</Filter>
+    </ClInclude>
+    <ClInclude Include="CarMotionVerifier.h">
+      <Filter>ヘッダー ファイル\AntiCheat</Filter>
+    </ClInclude>
     <ClInclude Include="ItemArbiter.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="OilRegistry.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="CheckpointTracker.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="ProgressTrail.h">

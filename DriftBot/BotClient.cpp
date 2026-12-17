@@ -1,11 +1,13 @@
 #include "BotClient.h"
+#include "CourseRoad.h"
 #include "ItemRules.h"
-#include "NetworkClock.h"
-#include "NetworkConfig.h"
+#include "Engine/Platform/NetworkClock.h"
+#include "Network/Session/NetworkConfig.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <iostream>
 
 namespace
@@ -44,7 +46,8 @@ bool BotClient::Start()
     config.serverIp = m_options.serverIp;
     config.serverPort = m_options.serverPort;
 
-    if (!m_connection.Connect(config, m_options.carParamsHash))
+    // 円を走るのでコースは使わないが、サーバーは道の形が同じ人だけを入れるので、公式のハッシュを送る
+    if (!m_connection.Connect(config, m_options.carParamsHash, CourseRoad::OfficialHash()))
     {
         Fail("could not connect to the server");
         return false;
@@ -133,7 +136,7 @@ void BotClient::HandleTcpPacket(const std::vector<char>& packet, uint32_t nowMs)
         if (!TryParsePacket(packet.data(), packet.size(), accepted)) return;
 
         // サーバーには入った。続けて部屋に入る（部屋の人の Join と準備状態は、入れた時に届く）
-        m_connection.OnJoinAccepted(accepted.header.clientId, accepted.sessionToken);
+        m_connection.OnJoinAccepted(accepted);
         m_connection.SendTcp(PacketRoomEnter{ MakeHeader<PacketRoomEnter>(PacketType::RoomEnter, GetClientId()), m_options.roomId });
         break;
     }
@@ -212,6 +215,17 @@ void BotClient::HandleTcpPacket(const std::vector<char>& packet, uint32_t nowMs)
         // 「誰も取っていない」は、受け付けられなかった請求の本人にだけ届く
         if (result.winnerId == GetClientId())        ++m_report.itemWins;
         else if (result.winnerId == NO_ITEM_WINNER)  ++m_report.itemRejected;
+
+        // 誰かが取った箱は、戻るまで消えている（サーバーは消えている箱への請求に返事をしないので、測る数字にも入れない）
+        if (result.winnerId != NO_ITEM_WINNER) m_boxRespawnServerMs[result.boxId] = result.respawnServerMs;
+
+        // 自分が請求した箱なら、請求してから結果が分かるまでの時間を記録する（誰が取ったかは問わない）
+        const auto pending = m_claimSentMs.find(result.boxId);
+        if (pending != m_claimSentMs.end())
+        {
+            m_report.itemResultMs.Add(static_cast<int32_t>(nowMs - pending->second));
+            m_claimSentMs.erase(pending);
+        }
         break;
     }
 
@@ -236,7 +250,9 @@ void BotClient::ReceiveUdp(uint32_t nowMs)
 
     for (const PacketPing& ping : m_received.pings)
     {
-        m_report.rttMs.Add(static_cast<int32_t>(nowMs - ping.clientTimeMs));
+        const int32_t rtt = static_cast<int32_t>(nowMs - ping.clientTimeMs);
+        m_report.rttMs.Add(rtt);
+        m_report.samples.push_back({ nowMs, 'r', rtt });
     }
 
     const ClockSync& clock = m_connection.GetClock();
@@ -248,18 +264,46 @@ void BotClient::ReceiveUdp(uint32_t nowMs)
 
         if (clock.IsSynced())
         {
-            m_report.stateAgeMs.Add(static_cast<int32_t>(clock.ToServerMs(nowMs) - update.sendTimeMs));
+            const int32_t age = static_cast<int32_t>(clock.ToServerMs(nowMs) - update.sendTimeMs);
+            m_report.stateAgeMs.Add(age);
+            m_report.samples.push_back({ nowMs, 'a', age });
         }
 
         // 連番が飛んだ分は届かなかった。前より古い連番は、順番が入れ替わって届いた
         auto [it, isFirst] = m_lastSequence.try_emplace(update.header.clientId, update.sequence);
-        if (isFirst) continue;
+        if (isFirst)
+        {
+            m_lastArrival[update.header.clientId] = { nowMs, update.sendTimeMs };
+            continue;
+        }
 
         const int32_t step = static_cast<int32_t>(update.sequence - it->second);
-        if (step > 1)       m_report.carUpdatesMissing += static_cast<uint64_t>(step - 1);
-        else if (step <= 0) ++m_report.carUpdatesReordered;
+        if (step > 1)
+        {
+            const int32_t burst = step - 1;
+            m_report.carUpdatesMissing += static_cast<uint64_t>(burst);
+            m_report.lossBurstLength.Add(burst);
+            m_report.samples.push_back({ nowMs, 'l', burst });
+        }
+        else if (step <= 0)
+        {
+            ++m_report.carUpdatesReordered;
+        }
 
-        if (step > 0) it->second = update.sequence;
+        if (step > 0)
+        {
+            it->second = update.sequence;
+
+            // ジッター：届いた間隔が、送った間隔からどれだけずれたか。
+            // 送った間隔は相手の時刻どうし、届いた間隔は自分の時刻どうしの差なので、時計のずれは引き算で消える
+            ArrivalMark& last = m_lastArrival[update.header.clientId];
+            const int32_t arrivalGap = static_cast<int32_t>(nowMs - last.arrivalMs);
+            const int32_t sendGap = static_cast<int32_t>(update.sendTimeMs - last.sendMs);
+            const int32_t jitter = std::abs(arrivalGap - sendGap);
+            m_report.jitterMs.Add(jitter);
+            m_report.samples.push_back({ nowMs, 'j', jitter });
+            last = { nowMs, update.sendTimeMs };
+        }
     }
 }
 
@@ -309,6 +353,11 @@ void BotClient::BeginRace(uint32_t nowMs)
 
     m_lastSendMs = nowMs - 1000; // GO の瞬間の位置をすぐ送る
     m_link.Clear();
+
+    // 前のレースで結果が届かなかった請求は、届かなかったと数えて捨てる（次のレースの結果と取り違えない）
+    m_report.itemUnanswered += static_cast<int>(m_claimSentMs.size());
+    m_claimSentMs.clear();
+    m_boxRespawnServerMs.clear(); // レースの始めは全部の箱がある
     Log("Race " + std::to_string(m_report.racesCompleted + 1) + ": GO.");
 }
 
@@ -417,7 +466,7 @@ void BotClient::SendCarUpdate(uint32_t nowMs)
     values.velZ = std::sin(pose.headingRad) * speedPerStep;
     values.raceProgress = m_progress;
     update.state = QuantizeCarState(values); // 本物のクライアントと同じく 16bit に詰めて送る
-    update.accelInput = EncodeInputAxis(isMoving ? -1.0f : 0.0f);
+    update.accelInput = EncodeInputAxis(isMoving ? 1.0f : 0.0f);
     update.flags.isOnRoad = 1;
     update.flags.isFinished = (m_phase == Phase::Finished) ? 1 : 0;
 
@@ -436,11 +485,18 @@ void BotClient::ClaimItemsPassed(float previousProgress, uint32_t nowMs)
         // 箱の場所を通り過ぎた回数が増えたら、その瞬間に触った
         if (std::floor(m_progress - box.lapPoint) <= std::floor(previousProgress - box.lapPoint)) continue;
 
-        m_connection.SendTcp(PacketItemClaim{
+        // 取られて消えている箱は請求しない（本物のゲームと同じ）
+        const auto taken = m_boxRespawnServerMs.find(static_cast<uint8_t>(boxId));
+        if (taken != m_boxRespawnServerMs.end() &&
+            static_cast<int32_t>(m_connection.GetClock().ToServerMs(nowMs) - taken->second) < 0) continue;
+
+        // サーバーが決めた方法（ふだんは RUDP、比べる時は TCP）で送る
+        m_connection.SendItemMessage(PacketItemClaim{
             MakeHeader<PacketItemClaim>(PacketType::ItemClaim, GetClientId()),
             static_cast<uint8_t>(boxId),
             m_connection.GetClock().ToServerMs(nowMs) });
         ++m_report.itemClaims;
+        m_claimSentMs.try_emplace(static_cast<uint8_t>(boxId), nowMs); // 前の請求の結果を待っている間は、最初の時刻のまま測る
     }
 }
 

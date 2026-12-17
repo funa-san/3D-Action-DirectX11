@@ -8,15 +8,17 @@
  * - ClientSessions  : 接続中の人の一覧（受信・生存確認・切断）
  * - RoomDirectory   : サーバーへの入室と部屋の案内（部屋は ROOM_COUNT 個。中に部屋ごとの MatchRoom と MatchController）
  * - ProgressTrail   : 中継した座標の進行度の履歴（アイテムの請求を確かめる。通信を知らない）
+ * - ReliableLinks   : 各クライアントとの RUDP（アイテムの知らせ。番号・確認・送り直し）
  * - UdpRelay        : UDP の本人確認・Ping への返事・車の状態の検証と、同じ部屋の人への中継
  * - ServerLogTap    : コンソールに出したログを行ごとにためる（入室した人のゲーム画面にも送る）
  */
 #pragma once
-#include <winsock2.h>
+#include "SocketPlatform.h"
 #include <cstdint>
 #include <optional>
 #include "ClientSessions.h"
 #include "ProgressTrail.h"
+#include "ReliableLinks.h"
 #include "RoomDirectory.h"
 #include "ServerLogTap.h"
 #include "ServerSockets.h"
@@ -35,9 +37,12 @@ public:
      * @brief ソケットを開き、部屋の決まりを設定する
      * @param port 待ち受けるポート（TCP と UDP で同じ番号）
      * @param officialCarParamsHash 公式の車の性能のハッシュ（空なら、最初に入った人の値が部屋の基準になる）
+     * @param itemTransport アイテムの知らせを RUDP と TCP のどちらで送るか（ふだんは RUDP。比べる時だけ TCP）
+     * @param checksCourse コースを本当に走ったかを確かめるか（円を走る DriftBot とは一緒に使えない）
      * @return 開けたら true
      */
-    bool Init(uint16_t port, std::optional<uint32_t> officialCarParamsHash);
+    bool Init(uint16_t port, std::optional<uint32_t> officialCarParamsHash, ItemTransport itemTransport = ItemTransport::Rudp,
+        bool checksCourse = false);
 
     /// @brief メインループを回す（終了するまで戻らない）
     void Run();
@@ -54,17 +59,20 @@ private:
     static constexpr long TICK_INTERVAL_MS = 50; ///< 何も届かなくても、この間隔で定期処理を回す
 
     uint16_t m_port = 0;
+    bool m_checksCourse = false; ///< コースを本当に走ったかを確かめるか（起動時の表示に使う）
 
     // メンバーは宣言した順に作られ、逆の順に壊される。
     // ログの横取りを一番先に作って一番後に壊すので、ほかの担当が壊れる時に出すログも元のコンソールに残る
     ServerLogTap m_logTap;                                    ///< コンソールに出したログ（クライアントにも送る）
 
-    // ソケット（Winsock）をその次に作って、その前に壊すので、接続を全部閉じてから WSACleanup される
-    ServerSockets m_sockets;                                  ///< Winsock とソケット
+    // ソケットをその次に作って、その前に壊すので、接続を全部閉じてからソケットを使い終える（Windows は WSACleanup）
+    ServerSockets m_sockets;                                  ///< 待ち受けのソケット
     ClientSessions m_sessions;                                ///< 接続中の人の一覧
     ProgressTrail m_trail;                                     ///< 中継した座標の進行度の履歴（UdpRelay が書き、各部屋の MatchController が読む）
-    RoomDirectory m_rooms{ m_sessions, m_trail };              ///< 入室と部屋の案内（部屋ごとの試合も持つ）
-    UdpRelay m_udp{ m_sockets, m_sessions, m_rooms, m_trail }; ///< UDP の本人確認と、同じ部屋の人への中継
+    ReliableLinks m_reliable;                                  ///< 各クライアントとの RUDP（部屋の担当が預け、UdpRelay が送る）
+    CarMotionVerifier m_motion;                                ///< 届いた車の状態を同じ物理で計算し直す（UdpRelay が渡し、各部屋の MatchController がレースごとに集計を出す）
+    RoomDirectory m_rooms{ m_sessions, m_trail, m_reliable, m_motion };              ///< 入室と部屋の案内（部屋ごとの試合も持つ）
+    UdpRelay m_udp{ m_sockets, m_sessions, m_rooms, m_trail, m_reliable, m_motion }; ///< UDP の本人確認と、同じ部屋の人への中継
 
     void PrintStartupInfo() const; ///< 起動時の設定を表示する
 

@@ -97,6 +97,9 @@ bool MatchRoom::TryStartRace(uint8_t requesterId, uint64_t nowMs)
         member = Member{};
         member.id = id;
         member.isInLobby = false;
+
+        // GO の時刻が決まるまでも、進行度を抑えておく（先に「ゴールした」と送っておき、GO の直後に報告する嘘を防ぐ）
+        member.checkpoints.Start(m_checkpoints, CheckpointTracker::NOT_STARTED);
     }
     return true;
 }
@@ -121,6 +124,7 @@ bool MatchRoom::TryBeginCountdown(uint64_t nowMs)
 
     m_isCountdownStarted = true;
     m_goTimeMs = nowMs + RACE_START_DELAY_MS;
+    for (Member& member : m_members) member.checkpoints.Start(m_checkpoints, m_goTimeMs);
     return true;
 }
 
@@ -133,13 +137,27 @@ bool MatchRoom::IsEveryoneLoaded() const
     return true;
 }
 
-void MatchRoom::UpdateProgress(uint8_t id, float raceProgress, uint64_t nowMs)
+void MatchRoom::UpdatePosition(uint8_t id, float x, float z, uint64_t nowMs)
 {
-    if (m_phase != MatchPhase::InRace || !std::isfinite(raceProgress)) return;
+    // GO の時刻が決まるまでは、どの位置も「走った」ことにならない
+    if (m_phase != MatchPhase::InRace || !m_isCountdownStarted) return;
+
+    if (Member* member = FindMember(id))
+    {
+        member->checkpoints.OnPosition(x, z, nowMs);
+    }
+}
+
+float MatchRoom::UpdateProgress(uint8_t id, float raceProgress, uint64_t nowMs)
+{
+    if (m_phase != MatchPhase::InRace || !std::isfinite(raceProgress)) return raceProgress;
 
     Member* member = FindMember(id);
-    if (member == nullptr) return;
+    if (member == nullptr) return raceProgress;
 
+    // 進行度は本人の申告なので、位置で確かめた分までしか認めない
+    // （ここで抑えれば、下の「まだゴール前」の時刻・完走の確定・未完走の順位のどれも、嘘の進行度に引っ張られない）
+    raceProgress = member->checkpoints.LimitProgress(raceProgress);
     member->raceProgress = raceProgress;
 
     // まだゴール前だと分かっている最後の時刻を控える（これより前のゴールタイムはありえない）
@@ -150,6 +168,7 @@ void MatchRoom::UpdateProgress(uint8_t id, float raceProgress, uint64_t nowMs)
 
     // 報告が先にTCPで届いていた場合は、進行度が追いついたここで確定する
     TryConfirmFinish(*member, nowMs);
+    return raceProgress;
 }
 
 bool MatchRoom::ReportFinish(uint8_t id, uint32_t reportedMs, uint64_t nowMs)

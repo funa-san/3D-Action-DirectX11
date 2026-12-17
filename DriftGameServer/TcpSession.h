@@ -7,7 +7,7 @@
  * それ以降のストリームがすべて読めなくなります。
  */
 #pragma once
-#include <winsock2.h>
+#include "SocketPlatform.h"
 #include <cstdint>
 #include <vector>
 #include <stdexcept>

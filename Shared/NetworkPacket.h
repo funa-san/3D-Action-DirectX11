@@ -15,15 +15,16 @@
 #include <type_traits>
 #include <vector>
 #include "RaceRules.h"
+#include "ItemRules.h"
 
  /// @brief 通信仕様のバージョン（パケット定義を変えたら上げる）
-constexpr uint8_t PROTOCOL_VERSION = 16;
+constexpr uint8_t PROTOCOL_VERSION = 20; // 18：accelInput の向きを +1 が前進にそろえた　19：進行度を測る位置を、後ろのバンパーから前のバンパーに直した　20：Join に道の形のハッシュを足した
 
 /// @brief トークンがまだ無いことを表す値（サーバーは 0 を発行しない）
 constexpr uint32_t NO_SESSION_TOKEN = 0;
 
 /// @brief リザルトに載せる最大人数（部屋の定員と同じ）
-constexpr int MAX_RESULT_ENTRIES = 4;
+constexpr int MAX_RESULT_ENTRIES = MAX_RACE_PLAYERS;
 
 /// @brief サーバーにある部屋の数（決まった数だけ用意し、作ったり消したりしない）
 constexpr int ROOM_COUNT = 4;
@@ -43,7 +44,7 @@ constexpr float INPUT_AXIS_SCALE = 127.0f;
 // ---- 車の状態を 16bit の整数で送るときの、1目盛りの大きさ（量子化） ----
 // float（4バイト）のままだと 1台の状態が 55バイトになる。範囲と必要な細かさを決めて 2バイトに詰め、37バイトにする
 
-/// @brief 水平の位置（x, z）。±32767 まで送れる（コースは x が約 -11000〜14000、z が約 -14500〜0）。1目盛りは車の長さ（280）の約1/280
+/// @brief 水平の位置（x, z）。±32767 まで送れる（コースは x が約 -13600〜13500、z が約 0〜14700）。1目盛りは車の長さ（280）の約1/280
 constexpr float CAR_POSITION_STEP = 1.0f;
 
 /// @brief 高さ（y）。±4096 まで送れる
@@ -90,6 +91,10 @@ enum class PacketType : uint8_t
     RoomEntered = 20,       ///< 部屋に入った（本人にだけ。部屋の人の Join と Ready の後に届く） (TCP)
     RoomEnterRejected = 21, ///< 部屋に入れなかった（サーバーからは切断しない） (TCP)
     RoomLeave = 22,         ///< 部屋を出て一覧に戻る (TCP)
+    Reliable = 23,          ///< 落とせない知らせを UDP で確実に届ける（RUDP。ヘッダーの後ろに知らせのパケット1つが続く。長さは可変） (UDP)
+    OilPlace = 24,          ///< オイルを置いた（置いた人 → サーバー） (RUDP)
+    OilPlaced = 25,         ///< オイルが置かれた（サーバー → 部屋の全員。置いた本人にも、番号を知らせるため） (RUDP)
+    OilHit = 26,            ///< オイルを踏んだ（踏んだ人 → サーバー → 部屋の全員） (RUDP)
 };
 
 /// @brief 入室を断った理由
@@ -99,6 +104,17 @@ enum class JoinRejectReason : uint8_t
     RaceInProgress = 1,      ///< レース中
     VersionMismatch = 2,     ///< バージョン違い
     CarSettingsMismatch = 3, ///< 車の性能（car_physics.json）が部屋の基準と違う
+    CourseMismatch = 4,      ///< コースの道の形（map.json）がサーバーと違う
+};
+
+/**
+ * @brief アイテムの知らせ（請求・結果）を何で送るか
+ * @details ふだんは RUDP。TCP と比べる時だけ、サーバーの起動引数で TCP にする（RUDP_DESIGN.md）
+ */
+enum class ItemTransport : uint8_t
+{
+    Tcp = 0,  ///< TCP（1つ落ちると、後ろの知らせも送り直しを待つ）
+    Rudp = 1, ///< RUDP（落ちたものだけ送り直し、ほかは届いた瞬間に渡す）
 };
 
 /// @brief Readyパケットの状態
@@ -127,7 +143,8 @@ struct CarStateFlags
     uint8_t isOnRoad : 1;
     uint8_t isFinished : 1;
     uint8_t isBoosting : 1; ///< ダッシュ中（受け手のデッドレコニングも、同じ倍率で先を予想する）
-    uint8_t reserved : 3;
+    uint8_t isSpinning : 1; ///< オイルでスピン中（ダッシュと同じく操作として送り、受け手も同じ式で回す）
+    uint8_t reserved : 2;
 };
 
 /**
@@ -141,6 +158,7 @@ struct PacketJoin
     PacketHeader header;
     uint8_t protocolVersion; ///< 通信仕様のバージョン
     uint32_t carParamsHash;  ///< 車の性能（car_physics.json の値）から作ったハッシュ。部屋の基準と違えば入れない
+    uint32_t courseHash;     ///< 道の形（map.json の制御点）から作ったハッシュ（CourseRoad::HashPoints）。サーバーと違えば入れない
 };
 
 /// @brief 部屋の一覧の1部屋分
@@ -189,8 +207,9 @@ struct PacketJoinRejected
 /// @brief 入室許可（TCPで本人にだけ送る）
 struct PacketJoinAccepted
 {
-    PacketHeader header;   ///< clientId が決まったID
-    uint32_t sessionToken; ///< 以後のUDPに載せるトークン（UDPで本人だと示すのに使う）
+    PacketHeader header;     ///< clientId が決まったID
+    uint32_t sessionToken;   ///< 以後のUDPに載せるトークン（UDPで本人だと示すのに使う）
+    ItemTransport itemTransport; ///< アイテムの知らせをどちらで送るか（サーバーの起動引数で決まる。全員が従う）
 };
 
 /// @brief 準備状態・開始
@@ -264,6 +283,44 @@ struct PacketItemResult
     uint8_t firstArrivedId;       ///< 届いた順なら取っていた人（winnerId と違えば、触った時刻で決めたことで結果が変わった）
     uint32_t winnerTouchServerMs; ///< 取った人が触った時刻（サーバー時計）
     uint32_t respawnServerMs;     ///< 箱が戻る時刻（サーバー時計）
+    ItemKind itemKind;            ///< 取った人が手に入れたアイテム（サーバーが決める。誰も取っていなければ意味はない）
+};
+
+/**
+ * @brief オイルを置いた（置いた本人の画面にはすぐ出し、サーバーに知らせる）
+ * @details 位置は車の座標と同じ目盛りで 16bit にする。サーバーはオイルを持っていた人の分だけ受け付ける
+ */
+struct PacketOilPlace
+{
+    PacketHeader header;    ///< clientId は置いた人
+    uint8_t placeSeq;       ///< 置いた人が付けた番号（OilPlaced が届いた時、自分の画面に先に出したオイルと結び付ける）
+    int16_t posX, posY, posZ; ///< 置いた場所（CAR_POSITION_STEP・CAR_HEIGHT_STEP の目盛り）
+    uint32_t placeServerMs; ///< 置いた時刻（サーバー時計）
+};
+
+/**
+ * @brief オイルが置かれた（部屋の全員へ。置いた本人にも）
+ * @details 効き始めと消える時刻はサーバー時刻で送るので、全員の画面で同じ瞬間に効き始めて消える（箱が戻る時刻と同じ考え）
+ */
+struct PacketOilPlaced
+{
+    PacketHeader header;      ///< clientId は置いた人
+    uint8_t placeSeq;         ///< 置いた人が付けた番号（そのまま返す）
+    uint16_t oilId;           ///< サーバーが付けたオイルの番号（部屋の中で1つ）
+    int16_t posX, posY, posZ; ///< 置いた場所
+    uint32_t activeServerMs;  ///< 効き始める時刻（サーバー時計）
+    uint32_t expireServerMs;  ///< 消える時刻（サーバー時計）
+};
+
+/**
+ * @brief オイルを踏んだ（踏んだ本人の画面で決める。サーバーは確かめてから部屋の全員に配る）
+ * @details オイルは動かないので先読みが要らず、自分の車の位置がいちばん正確なのは自分の画面。当たる側の画面を正にする
+ */
+struct PacketOilHit
+{
+    PacketHeader header;  ///< clientId は踏んだ人
+    uint16_t oilId;       ///< 踏んだオイル
+    uint32_t hitServerMs; ///< 踏んだ時刻（サーバー時計）
 };
 
 /**
@@ -291,21 +348,45 @@ struct PacketCarUpdate
 
     QuantizedCarState state; ///< 位置・向き・速度・進行度（量子化した値）
 
-    int8_t accelInput;     ///< アクセル操作（EncodeInputAxis で1バイトにした値。-1 で前進）
+    int8_t accelInput;     ///< アクセル操作（EncodeInputAxis で1バイトにした値。+1 で前進）
     int8_t turnInput;      ///< ハンドル操作（同じく1バイト。+1 で左）
     CarStateFlags flags;   ///< サイドブレーキなど
 };
 
+/// @brief PacketReliable のフラグ
+enum ReliableFlags : uint8_t
+{
+    RELIABLE_HAS_MESSAGE = 1 << 0, ///< 知らせが続いている（無ければ確認だけ）
+    RELIABLE_HAS_ACK = 1 << 1,     ///< 確認が入っている（相手から1つも受け取っていない間は付けない）
+};
+
+/**
+ * @brief RUDP のデータグラムの頭（この後ろに、知らせのパケット1つがそのまま続く）
+ * @details 番号・確認の意味は ReliableChannel.h。header.packetSize は後ろの知らせまで含めた全体の大きさ
+ */
+struct PacketReliable
+{
+    PacketHeader header;
+    uint32_t sessionToken; ///< 入室時のトークン（UDP のパケットはすべてヘッダーの直後に置く）
+    uint16_t sequence;     ///< 知らせの番号（RELIABLE_HAS_MESSAGE の時だけ意味がある）
+    uint16_t ack;          ///< 受け取った一番新しい番号
+    uint32_t ackBits;      ///< ack の1つ前から32個を受け取ったか（ビット i が ack - 1 - i）
+    uint8_t flags;         ///< ReliableFlags
+};
+
 #pragma pack(pop)
+
+/// @brief RUDP で運べる知らせの大きさの上限（アイテムの知らせは数十バイト。大きいものは TCP で送る）
+constexpr size_t MAX_RELIABLE_PAYLOAD = 128;
 
 /// @brief UDPのパケットでトークンが置かれている位置（サーバーは種類に関係なくここを読む）
 constexpr size_t UDP_SESSION_TOKEN_OFFSET = sizeof(PacketHeader);
 
 static_assert(sizeof(PacketHeader) == 4, "PacketHeader size mismatch.");
 static_assert(sizeof(CarStateFlags) == 1, "CarStateFlags size mismatch.");
-static_assert(sizeof(PacketJoin) == 9, "PacketJoin size mismatch.");
+static_assert(sizeof(PacketJoin) == 13, "PacketJoin size mismatch.");
 static_assert(sizeof(PacketJoinRejected) == 5, "PacketJoinRejected size mismatch.");
-static_assert(sizeof(PacketJoinAccepted) == 8, "PacketJoinAccepted size mismatch.");
+static_assert(sizeof(PacketJoinAccepted) == 9, "PacketJoinAccepted size mismatch.");
 static_assert(sizeof(PacketReady) == 5, "PacketReady size mismatch.");
 static_assert(sizeof(PacketPing) == 16, "PacketPing size mismatch.");
 static_assert(sizeof(PacketCountdown) == 12, "PacketCountdown size mismatch.");
@@ -315,7 +396,10 @@ static_assert(sizeof(PacketRaceResult) == 25, "PacketRaceResult size mismatch.")
 static_assert(sizeof(QuantizedCarState) == 18, "QuantizedCarState size mismatch.");
 static_assert(sizeof(PacketCarUpdate) == 37, "PacketCarUpdate size mismatch.");
 static_assert(sizeof(PacketItemClaim) == 9, "PacketItemClaim size mismatch.");
-static_assert(sizeof(PacketItemResult) == 15, "PacketItemResult size mismatch.");
+static_assert(sizeof(PacketItemResult) == 16, "PacketItemResult size mismatch.");
+static_assert(sizeof(PacketOilPlace) == 15, "PacketOilPlace size mismatch.");
+static_assert(sizeof(PacketOilPlaced) == 21, "PacketOilPlaced size mismatch.");
+static_assert(sizeof(PacketOilHit) == 10, "PacketOilHit size mismatch.");
 static_assert(sizeof(RoomListEntry) == 2, "RoomListEntry size mismatch.");
 static_assert(sizeof(PacketRoomList) == 4 + 2 * ROOM_COUNT, "PacketRoomList size mismatch.");
 static_assert(sizeof(PacketRoomEnter) == 5, "PacketRoomEnter size mismatch.");
@@ -325,6 +409,8 @@ static_assert(sizeof(PacketRoomEnterRejected) == 6, "PacketRoomEnterRejected siz
 // UDPのパケットはすべてヘッダーの直後にトークンを置く（ずれたらビルドで気づけるようにする）
 static_assert(offsetof(PacketPing, sessionToken) == UDP_SESSION_TOKEN_OFFSET, "PacketPing token offset mismatch.");
 static_assert(offsetof(PacketCarUpdate, sessionToken) == UDP_SESSION_TOKEN_OFFSET, "PacketCarUpdate token offset mismatch.");
+static_assert(offsetof(PacketReliable, sessionToken) == UDP_SESSION_TOKEN_OFFSET, "PacketReliable token offset mismatch.");
+static_assert(sizeof(PacketReliable) == 17, "PacketReliable size mismatch.");
 
 /**
  * @brief 操作量（-1〜1）を1バイトにする
@@ -520,4 +606,76 @@ inline std::optional<std::string> ParseServerLogPacket(const char* data, size_t 
         if (code < 0x20 || code == 0x7F) ch = '?';
     }
     return text;
+}
+
+/**
+ * @brief RUDP のデータグラムを作る（頭の後ろに知らせを続ける。トークンは送る直前に入れる）
+ * @param clientId 送る人の ID（サーバーから送る時は 0）
+ * @param head 番号・確認・フラグ（header と sessionToken は中で入れる）
+ * @param payload 知らせ（確認だけなら nullptr）
+ * @param payloadSize その大きさ（MAX_RELIABLE_PAYLOAD まで）
+ * @return 送るバイト列
+ */
+inline std::vector<char> BuildReliablePacket(uint8_t clientId, PacketReliable head, const char* payload, size_t payloadSize)
+{
+    const size_t size = sizeof(PacketReliable) + payloadSize;
+    head.header = { PacketType::Reliable, clientId, static_cast<uint16_t>(size) };
+    head.sessionToken = NO_SESSION_TOKEN;
+
+    std::vector<char> packet(size);
+    std::memcpy(packet.data(), &head, sizeof(PacketReliable));
+    if (payloadSize > 0) std::memcpy(packet.data() + sizeof(PacketReliable), payload, payloadSize);
+    return packet;
+}
+
+/**
+ * @brief 届いた RUDP のデータグラムを読む
+ * @details
+ * 長さ・フラグと中身の有無・中の知らせの長さがすべて合うものだけ読む（UDP は誰でも任意のバイト列を送れる）。
+ * 中の知らせの種類までは見ない。種類ごとの大きさは、TCP で届いた時と同じ処理で確かめる
+ * @param data 届いたデータグラム
+ * @param size その大きさ
+ * @param head 読んだ頭
+ * @param payloadOffset 知らせの始まり（data からの位置）
+ * @param payloadSize 知らせの大きさ（確認だけなら 0）
+ * @return 読めたら true
+ */
+inline bool ParseReliablePacket(const char* data, size_t size, PacketReliable& head, size_t& payloadOffset, size_t& payloadSize)
+{
+    if (!TryParsePacket(data, size, head)) return false;
+    if (head.header.type != PacketType::Reliable || head.header.packetSize != size) return false;
+
+    payloadOffset = sizeof(PacketReliable);
+    payloadSize = size - sizeof(PacketReliable);
+    if (payloadSize > MAX_RELIABLE_PAYLOAD) return false;
+
+    // 知らせがあるはずなのに無い・無いはずなのにある、は壊れている
+    const bool hasMessage = (head.flags & RELIABLE_HAS_MESSAGE) != 0;
+    if (hasMessage != (payloadSize > 0)) return false;
+    if (!hasMessage) return true;
+
+    // 中の知らせも、ヘッダーの長さと実際の長さが合うこと（TCP で届いた時と同じ形で渡すため）
+    PacketHeader inner;
+    if (!TryParsePacket(data + payloadOffset, payloadSize, inner)) return false;
+    return inner.packetSize == payloadSize;
+}
+
+/**
+ * @brief RUDP で運んでよい知らせか
+ * @details レース中の、落とせなくて順番が関係ない知らせだけ。入室・部屋の出入り・準備・着順は TCP（順番どおりに届くことの方が大事）。
+ * サーバーは、RUDP で届いたこれ以外の知らせを捨てる（UDP で入室や部屋の出入りをさせない）
+ */
+inline bool IsAllowedOverReliable(PacketType type)
+{
+    switch (type)
+    {
+    case PacketType::ItemClaim:
+    case PacketType::ItemResult:
+    case PacketType::OilPlace:
+    case PacketType::OilPlaced:
+    case PacketType::OilHit:
+        return true;
+    default:
+        return false;
+    }
 }

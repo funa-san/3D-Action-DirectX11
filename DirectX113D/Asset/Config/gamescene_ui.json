@@ -1,81 +1,163 @@
 {
     "countdown": {
-        "goOffsetX": 456.0,
+        "goOffsetX": 0.0,
         "goOffsetY": 0.0,
-        "posX": 453.0,
-        "posY": 91.0,
-        "scale": 0.44999998807907104
+        "posX": 640.0,
+        "posY": 300.0,
+        "scale": 0.41999998688697815
     },
     "goal": {
-        "offsetX": 324.0,
-        "offsetY": 150.0,
-        "posX": 528.0,
-        "posY": 280.0,
-        "scale": 0.23000000417232513
+        "offsetX": 0.0,
+        "offsetY": 0.0,
+        "posX": 640.0,
+        "posY": 300.0,
+        "scale": 0.5
     },
     "lap": {
-        "maxOffsetX": 944.0,
-        "maxOffsetY": 11.0,
-        "posX": 83.0,
-        "posY": 489.0,
-        "scale": 0.20000000298023224,
-        "slashOffsetX": 462.0,
-        "slashOffsetY": 9.0
+        "maxOffsetX": 140.0,
+        "maxOffsetY": 0.0,
+        "posX": 1162.0,
+        "posY": 149.0,
+        "scale": 0.4,
+        "slashOffsetX": 74.0,
+        "slashOffsetY": 0.0
     },
     "rank": {
-        "posX": 1018.0,
-        "posY": 467.0,
-        "scale": 0.30000001192092896
+        "posX": 1110.0,
+        "posY": 21.0,
+        "scale": 0.46
     },
     "result": {
-        "barScale": 0.17000000178813934,
-        "playerOffsetX1": 117.0,
-        "playerOffsetX2": 120.0,
-        "playerOffsetX3": 120.0,
-        "playerOffsetX4": 120.0,
-        "playerOffsetY1": 13.0,
-        "playerOffsetY2": 13.0,
-        "playerOffsetY3": 10.0,
-        "playerOffsetY4": 8.0,
-        "playerScale1": 0.25,
-        "playerScale2": 0.25,
-        "playerScale3": 0.25,
-        "playerScale4": 0.25,
-        "posX1": 432.0,
-        "posX2": 432.0,
-        "posX3": 432.0,
-        "posX4": 432.0,
-        "posY1": 172.0,
-        "posY2": 272.0,
-        "posY3": 372.0,
-        "posY4": 472.0,
-        "timeOffsetX1": 182.0,
-        "timeOffsetX2": 182.0,
-        "timeOffsetX3": 182.0,
-        "timeOffsetX4": 182.0,
-        "timeOffsetY1": 13.0,
-        "timeOffsetY2": 15.0,
-        "timeOffsetY3": 15.0,
-        "timeOffsetY4": 16.0,
-        "timeScale1": 0.1899999976158142,
-        "timeScale2": 0.1899999976158142,
-        "timeScale3": 0.1899999976158142,
-        "timeScale4": 0.1899999976158142,
-        "timeSpacing1": 22.0,
-        "timeSpacing2": 22.0,
-        "timeSpacing3": 22.0,
-        "timeSpacing4": 22.0
+        "barScale": 0.7200000286102295,
+        "playerOffsetX1": 150.0,
+        "playerOffsetX2": 150.0,
+        "playerOffsetX3": 150.0,
+        "playerOffsetX4": 150.0,
+        "playerOffsetY1": 17.0,
+        "playerOffsetY2": 17.0,
+        "playerOffsetY3": 17.0,
+        "playerOffsetY4": 17.0,
+        "playerScale1": 0.6200000047683716,
+        "playerScale2": 0.6200000047683716,
+        "playerScale3": 0.6200000047683716,
+        "playerScale4": 0.6200000047683716,
+        "posX1": 260.0,
+        "posX2": 284.0,
+        "posX3": 308.0,
+        "posX4": 332.0,
+        "posY1": 190.0,
+        "posY2": 282.0,
+        "posY3": 374.0,
+        "posY4": 466.0,
+        "timeOffsetX1": 440.0,
+        "timeOffsetX2": 440.0,
+        "timeOffsetX3": 440.0,
+        "timeOffsetX4": 440.0,
+        "timeOffsetY1": 14.0,
+        "timeOffsetY2": 14.0,
+        "timeOffsetY3": 14.0,
+        "timeOffsetY4": 14.0,
+        "timeScale1": 0.550000011920929,
+        "timeScale2": 0.550000011920929,
+        "timeScale3": 0.550000011920929,
+        "timeScale4": 0.550000011920929,
+        "timeSpacing1": 28.0,
+        "timeSpacing2": 28.0,
+        "timeSpacing3": 28.0,
+        "timeSpacing4": 28.0
     },
     "resultSelect": {
-        "posX": 630.0,
-        "posY": 438.0,
-        "scale": 0.44999998807907104,
-        "spacing": 152.0
+        "posX": 640.0,
+        "posY": 400.0,
+        "scale": 0.6000000238418579,
+        "spacing": 72.0
     },
-    "speed": {
-        "posX": 986.0,
-        "posY": 300.0,
-        "scale": 0.30000001192092896,
-        "spacing": 70.0
+    "ui2": {
+        "bandPos": [
+            640.0,
+            300.0
+        ],
+        "bandRotationDeg": -4.0,
+        "bandScale": [
+            1.0,
+            0.550000011920929
+        ],
+        "comparePos": [
+            640.0,
+            20.0
+        ],
+        "compareScale": 0.5,
+        "itemIconScale": 0.41999998688697815,
+        "itemNoticeOffset": [
+            0.0,
+            -50.0
+        ],
+        "itemPlateScale": [
+            0.6200000047683716,
+            0.6600000262260437
+        ],
+        "itemPos": [
+            24.0,
+            633.0
+        ],
+        "itemTextScale": 0.41999998688697815,
+        "labelScale": 0.5,
+        "lapLabelPos": [
+            1064.0,
+            155.0
+        ],
+        "lapPlatePos": [
+            1086.0,
+            144.0
+        ],
+        "lapPlateScale": [
+            0.38,
+            0.24
+        ],
+        "meterDigitAdvance": 0.72,
+        "meterDigitOffset": [
+            0.0,
+            65.5
+        ],
+        "meterDigitScale": 0.8,
+        "meterNeedleSmoothSec": 0.05999999865889549,
+        "meterPos": [
+            1124.0,
+            578.0
+        ],
+        "meterScale": 0.6100000143051147,
+        "meterUnitOffset": [
+            0.0,
+            122.0
+        ],
+        "meterUnitScale": 0.3199999928474426,
+        "plateAlpha": 0.699999988079071,
+        "rankPlatePos": [
+            1075.0,
+            18.0
+        ],
+        "rankPlateScale": [
+            0.4,
+            0.46
+        ],
+        "resultDimAlpha": 0.550000011920929,
+        "resultYouOffset": [
+            236.0,
+            22.0
+        ],
+        "standingsChipScale": 0.5,
+        "standingsDigitScale": 0.32,
+        "standingsLinkX": 114.0,
+        "standingsPlateScale": [
+            0.5600000023841858,
+            0.4000000059604645
+        ],
+        "standingsPos": [
+            24.0,
+            22.0
+        ],
+        "standingsRowShift": 8.0,
+        "standingsRowSpacing": 44.0,
+        "standingsTextScale": 0.30000001192092896
     }
 }

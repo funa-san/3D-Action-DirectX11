@@ -1,5 +1,6 @@
 ﻿#include "GameServer.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <iostream>
 #include <string>
@@ -18,12 +19,15 @@ namespace
     }
 }
 
-bool GameServer::Init(uint16_t port, std::optional<uint32_t> officialCarParamsHash)
+bool GameServer::Init(uint16_t port, std::optional<uint32_t> officialCarParamsHash, ItemTransport itemTransport, bool checksCourse)
 {
     // 起動時のログからクライアントにも送れるよう、何かを出す前に std::cout を横取りする
     m_logTap.Install();
 
     m_port = port;
+    m_checksCourse = checksCourse;
+    m_reliable.SetItemTransport(itemTransport);
+    if (checksCourse) m_rooms.EnableCourseCheck();
     if (officialCarParamsHash) m_rooms.SetOfficialCarParamsHash(*officialCarParamsHash);
 
     return m_sockets.Open(port);
@@ -61,6 +65,9 @@ bool GameServer::Tick(long waitMs)
     m_udp.LogClockRates(nowMs);
     m_sessions.RemoveClosed([this](const TcpSession& session) { OnSessionClosed(session); });
     m_rooms.Update(nowMs);
+
+    // RUDP：このティックで預けた知らせ・送り直す時になった知らせ・まだ返していない確認を送る
+    m_udp.FlushReliable(nowMs);
 
     // このティックで出したログを、入室している人のゲーム画面にも送る
     ForwardServerLog();
@@ -103,7 +110,21 @@ void GameServer::PrintStartupInfo() const
     std::cout << " Protocol Version: " << static_cast<int>(PROTOCOL_VERSION) << "\n";
     std::cout << " Rooms: " << ROOM_COUNT << " (up to " << MatchRoom::MAX_MEMBERS << " players each)\n";
     std::cout << " Car Settings: " << DescribeCarSettings(officialHash) << "\n";
+    std::cout << " Course Check: " << (m_checksCourse ? "on" : "off") << "\n";
+    std::cout << " Item Messages: " << ((m_reliable.GetItemTransport() == ItemTransport::Tcp) ? "TCP (for comparison)" : "RUDP") << "\n";
+
+    // 計算し直しに使う公式の性能（Shared/CarPhysicsCore.h）と同じハッシュの部屋だけ、車の動きを計算し直す
+    const uint32_t resimHash = CarPhysicsCore::HashParams(OFFICIAL_CAR_PARAMS);
+    char resimText[128];
+    std::snprintf(resimText, sizeof(resimText), " Re-simulation: rooms with car settings %08X (stops relaying cars that keep differing)", resimHash);
+    std::cout << resimText << "\n";
     std::cout << "=======================================\n\n";
+
+    if (officialHash && *officialHash != resimHash)
+    {
+        std::cout << "[Warning] The official car settings hash differs from OFFICIAL_CAR_PARAMS in Shared/CarPhysicsCore.h.\n"
+            "          Car motion will not be re-simulated. Update OFFICIAL_CAR_PARAMS to match car_physics.json.\n\n";
+    }
 
     // 公式の値が無いと、車の性能を書き換えた人が最初に入れば、その値が部屋の基準になってしまう
     if (!officialHash)
@@ -119,13 +140,23 @@ bool GameServer::WaitForEvents(fd_set& readfds, fd_set& writefds, long waitMs) c
     FD_ZERO(&writefds);
     FD_SET(m_sockets.GetListenSocket(), &readfds);
     FD_SET(m_sockets.GetUdpSocket(), &readfds);
-    m_sessions.AddToFdSets(readfds, writefds);
+    SOCKET maxSocket = (std::max)(m_sockets.GetListenSocket(), m_sockets.GetUdpSocket());
+    m_sessions.AddToFdSets(readfds, writefds, maxSocket);
 
     // 定期処理のため、何も届かなくても一定時間で戻る
     timeval timeout = { waitMs / 1000, (waitMs % 1000) * 1000 };
-    if (select(0, &readfds, &writefds, nullptr, &timeout) == SOCKET_ERROR)
+    if (select(SocketPlatform::SelectCount(maxSocket), &readfds, &writefds, nullptr, &timeout) == SOCKET_ERROR)
     {
-        std::cout << "[Fatal Error] select failed. Error: " << WSAGetLastError() << "\n";
+        // Linux では、Ctrl+C などのシグナルで待ちが途中で起こされることがある（EINTR）。エラーではないので次のティックへ
+#ifndef _WIN32
+        if (errno == EINTR)
+        {
+            FD_ZERO(&readfds);
+            FD_ZERO(&writefds);
+            return true;
+        }
+#endif
+        std::cout << "[Fatal Error] select failed. Error: " << SocketPlatform::LastError() << "\n";
         return false;
     }
     return true;

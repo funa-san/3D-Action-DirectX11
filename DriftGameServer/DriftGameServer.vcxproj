@@ -113,6 +113,7 @@
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalOptions>/utf-8 /FS %(AdditionalOptions)</AdditionalOptions>
       <AdditionalIncludeDirectories>$(ProjectDir)..\Shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -133,6 +134,7 @@
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
       <AdditionalIncludeDirectories>$(ProjectDir)..\Shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -143,15 +145,19 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="CarMotionVerifier.cpp" />
+    <ClCompile Include="EffectLedger.cpp" />
     <ClCompile Include="ClientIdAllocator.cpp" />
     <ClCompile Include="ClientSessions.cpp" />
     <ClCompile Include="ClockRateMonitor.cpp" />
     <ClCompile Include="GameServer.cpp" />
     <ClCompile Include="GameStateValidator.cpp" />
     <ClCompile Include="ItemArbiter.cpp" />
+    <ClCompile Include="OilRegistry.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="MatchController.cpp" />
     <ClCompile Include="MatchRoom.cpp" />
+    <ClCompile Include="CheckpointTracker.cpp" />
     <ClCompile Include="ProgressTrail.cpp" />
     <ClCompile Include="RoomDirectory.cpp" />
     <ClCompile Include="RoomSelector.cpp" />
@@ -159,24 +165,33 @@
     <ClCompile Include="ServerLogTap.cpp" />
     <ClCompile Include="TcpSession.cpp" />
     <ClCompile Include="UdpRelay.cpp" />
+    <ClCompile Include="ReliableLinks.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\Shared\CarPhysicsCore.h" />
+    <ClInclude Include="..\Shared\CourseRoad.h" />
+    <ClInclude Include="CarMotionVerifier.h" />
+    <ClInclude Include="EffectLedger.h" />
     <ClInclude Include="ClientIdAllocator.h" />
     <ClInclude Include="ClientSessions.h" />
     <ClInclude Include="ClockRateMonitor.h" />
     <ClInclude Include="GameServer.h" />
     <ClInclude Include="GameStateValidator.h" />
     <ClInclude Include="ItemArbiter.h" />
+    <ClInclude Include="OilRegistry.h" />
     <ClInclude Include="MatchController.h" />
     <ClInclude Include="MatchRoom.h" />
     <ClInclude Include="Packet.h" />
+    <ClInclude Include="CheckpointTracker.h" />
     <ClInclude Include="ProgressTrail.h" />
     <ClInclude Include="RoomDirectory.h" />
     <ClInclude Include="RoomSelector.h" />
     <ClInclude Include="ServerSockets.h" />
+    <ClInclude Include="SocketPlatform.h" />
     <ClInclude Include="ServerLogTap.h" />
     <ClInclude Include="TcpSession.h" />
     <ClInclude Include="UdpRelay.h" />
+    <ClInclude Include="ReliableLinks.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

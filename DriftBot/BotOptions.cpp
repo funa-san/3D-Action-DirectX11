@@ -75,6 +75,9 @@ std::optional<BotOptions> BotOptions::Parse(int argc, char* argv[], std::string&
         else if (name == "--delay")    ok = Assign(ParseWhole<uint32_t>(value), 0u, 2000u, options.delayMs);
         else if (name == "--jitter")   ok = Assign(ParseWhole<uint32_t>(value), 0u, 1000u, options.jitterMs);
         else if (name == "--timeout")  ok = Assign(ParseWhole<uint32_t>(value), 10u, 86400u, options.timeoutSec);
+        else if (name == "--label")    { options.label = std::string(value); ok = !value.empty(); }
+        else if (name == "--csv")      { options.csvPath = std::string(value); ok = !value.empty(); }
+        else if (name == "--samples")  { options.samplesPath = std::string(value); ok = !value.empty(); }
         else if (name == "--room")
         {
             // 人が読む番号（1 から）で受け取り、パケットの番号（0 から）に直す
@@ -117,12 +120,15 @@ void BotOptions::PrintUsage()
         "  --hash <hex>       Car settings hash for Join    (default 00000000)\n"
         "  --room <1-4>       Room to enter                 (default: any, the server picks)\n"
         "  --speed <u/s>      Driving speed                 (default 3000)\n"
-        "  --lap <units>      Lap length                    (default 68000)\n"
+        "  --lap <units>      Lap length                    (default 82000)\n"
         "  --send-hz <n>      CarUpdate send rate           (default 20)\n"
         "  --loss <0-0.9>     Drop this ratio of sent CarUpdates\n"
         "  --delay <ms>       Delay sent CarUpdates\n"
         "  --jitter <ms>      Random extra delay (0 to this value)\n"
         "  --timeout <sec>    Give up after this time       (default 900)\n"
+        "  --label <text>     Name of this run, written to the CSV files\n"
+        "  --csv <path>       Append one summary row per run to this CSV\n"
+        "  --samples <path>   Write every RTT / age / jitter / loss sample with its time to this CSV\n"
         "\n"
         "Exit code: 0 if every bot finished every race and all bots received the same results.\n";
 }

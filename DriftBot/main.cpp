@@ -11,7 +11,7 @@
 #include "BotClient.h"
 #include "BotOptions.h"
 #include "BotSummary.h"
-#include "NetworkClock.h"
+#include "Engine/Platform/NetworkClock.h"
 
 #include <Windows.h>
 #include <timeapi.h>
@@ -108,6 +108,11 @@ int main(int argc, char* argv[])
 
     timeEndPeriod(1);
 
-    const bool passed = PrintSummary(bots, options, NetworkClock::NowMs() - startMs);
+    const uint32_t elapsedMs = NetworkClock::NowMs() - startMs;
+    const bool passed = PrintSummary(bots, options, elapsedMs);
+
+    // CSV に書けなくても合否は変えない（計測の結果と、記録できたかは別のこと）。書けなかった時はエラーが表示される
+    AppendRunCsv(bots, options, elapsedMs, passed);
+    WriteSamplesCsv(bots, options);
     return passed ? 0 : 1;
 }

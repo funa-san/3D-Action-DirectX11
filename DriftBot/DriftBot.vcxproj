@@ -61,6 +61,7 @@
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
       <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -68,6 +69,7 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
     <Link>
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
@@ -86,14 +88,14 @@
     <ClInclude Include="BotOptions.h" />
     <ClInclude Include="BotSummary.h" />
     <ClInclude Include="LatencySamples.h" />
-    <ClInclude Include="SimulatedLink.h" />
+    <ClInclude Include="..\DirectX113D\Network\Diagnostics\SimulatedLink.h" />
   </ItemGroup>
   <ItemGroup Label="Network layer shared with the game client">
-    <ClCompile Include="..\DirectX113D\ClockSync.cpp" />
-    <ClCompile Include="..\DirectX113D\ServerConnection.cpp" />
-    <ClCompile Include="..\DirectX113D\TcpConnection.cpp" />
-    <ClCompile Include="..\DirectX113D\UdpConnection.cpp" />
-    <ClCompile Include="..\DirectX113D\WinsockScope.cpp" />
+    <ClCompile Include="..\DirectX113D\Network\Session\ClockSync.cpp" />
+    <ClCompile Include="..\DirectX113D\Network\Session\ServerConnection.cpp" />
+    <ClCompile Include="..\DirectX113D\Network\Transport\TcpConnection.cpp" />
+    <ClCompile Include="..\DirectX113D\Network\Transport\UdpConnection.cpp" />
+    <ClCompile Include="..\DirectX113D\Network\Transport\WinsockScope.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

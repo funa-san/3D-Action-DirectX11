@@ -67,6 +67,7 @@
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
       <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -74,6 +75,7 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
     <Link>
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
@@ -89,10 +91,15 @@
     <ClCompile Include="..\DriftGameServer\ClockRateMonitor.cpp" />
     <ClCompile Include="..\DriftGameServer\GameServer.cpp" />
     <ClCompile Include="..\DriftGameServer\GameStateValidator.cpp" />
+    <ClCompile Include="..\DriftGameServer\CarMotionVerifier.cpp" />
+    <ClCompile Include="..\DriftGameServer\EffectLedger.cpp" />
     <ClCompile Include="..\DriftGameServer\ItemArbiter.cpp" />
+    <ClCompile Include="..\DriftGameServer\OilRegistry.cpp" />
     <ClCompile Include="..\DriftGameServer\MatchController.cpp" />
     <ClCompile Include="..\DriftGameServer\MatchRoom.cpp" />
+    <ClCompile Include="..\DriftGameServer\CheckpointTracker.cpp" />
     <ClCompile Include="..\DriftGameServer\ProgressTrail.cpp" />
+    <ClCompile Include="..\DriftGameServer\ReliableLinks.cpp" />
     <ClCompile Include="..\DriftGameServer\RoomDirectory.cpp" />
     <ClCompile Include="..\DriftGameServer\RoomSelector.cpp" />
     <ClCompile Include="..\DriftGameServer\ServerLogTap.cpp" />
@@ -102,11 +109,11 @@
   </ItemGroup>
   <ItemGroup Label="Bot and the network layer shared with the game client">
     <ClCompile Include="..\DriftBot\BotClient.cpp" />
-    <ClCompile Include="..\DirectX113D\ClockSync.cpp" />
-    <ClCompile Include="..\DirectX113D\ServerConnection.cpp" />
-    <ClCompile Include="..\DirectX113D\TcpConnection.cpp" />
-    <ClCompile Include="..\DirectX113D\UdpConnection.cpp" />
-    <ClCompile Include="..\DirectX113D\WinsockScope.cpp" />
+    <ClCompile Include="..\DirectX113D\Network\Session\ClockSync.cpp" />
+    <ClCompile Include="..\DirectX113D\Network\Session\ServerConnection.cpp" />
+    <ClCompile Include="..\DirectX113D\Network\Transport\TcpConnection.cpp" />
+    <ClCompile Include="..\DirectX113D\Network\Transport\UdpConnection.cpp" />
+    <ClCompile Include="..\DirectX113D\Network\Transport\WinsockScope.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

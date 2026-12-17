@@ -19,11 +19,12 @@ void ClientSessions::Add(SOCKET clientSocket, uint32_t peerIpV4, uint64_t nowMs)
     std::cout << "[TCP] New connection accepted. Waiting for Join packet...\n";
 }
 
-void ClientSessions::AddToFdSets(fd_set& readfds, fd_set& writefds) const
+void ClientSessions::AddToFdSets(fd_set& readfds, fd_set& writefds, SOCKET& maxSocket) const
 {
     for (const auto& session : m_sessions)
     {
         FD_SET(session->GetSocket(), &readfds);
+        maxSocket = (std::max)(maxSocket, session->GetSocket());
 
         // 送り残しがある相手だけ、書き込み可能になったかを監視する
         if (session->HasPendingSend()) FD_SET(session->GetSocket(), &writefds);

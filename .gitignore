@@ -18,6 +18,9 @@ mono_crash.*
 
 # Build results
 [Dd]ebug/
+# ソースの Debug フォルダー（開発用の画面のコード）はビルドの出力ではないので含める
+!DirectX113D/Engine/Debug/
+!DirectX113D/Game/Debug/
 [Dd]ebugPublic/
 [Rr]elease/
 [Rr]eleases/
@@ -405,3 +408,13 @@ DirectX113D/Replay/
 
 # コンパイル済みのシェーダー（ビルドで .hlsl から作る。Debug ではビルドのたびにデバッグ情報が変わるので管理しない）
 *.cso
+
+# 他の PC に渡すフォルダー（tools/make_dist.ps1 が作る）と、Linux 用サーバーの CMake のビルド先
+/dist/
+/build/
+
+# Doxygen の出力（doxygen Doxyfile で作り直せる）
+docs/doxygen/
+
+# ImGui がウィンドウの位置と大きさを自動で保存するファイル（PC ごとに違い、起動するたびに書き換わる）
+imgui.ini

@@ -17,6 +17,11 @@ cbuffer PostProcessBuffer : register(b0)
     float chromaticAberration; // 色収差の強さ
     float gradeStrength; // ティール&オレンジの適用量
     float blurInnerRadius; // この半径の内側は効果を掛けない
+
+    float blurOuterRadius; // この半径でブラーが最大になる（PS_Composite だけが使う）
+    float speedLines; // 加速線の濃さ（PS_Composite だけが使う）
+    float speedLineDensity; // 加速線の数の割合（PS_Composite だけが使う）
+    float time; // 起動からの秒数（PS_Composite だけが使う）
 };
 
 struct PS_IN

@@ -1,23 +1,14 @@
-// 空を描く頂点シェーダー（キューブの内側を、カメラの位置に関係なく一番奥に描く）
+// 空を描く頂点シェーダー（画面全体を覆う大きな三角形1枚を、一番奥に描く）
+// 頂点バッファは使わず、頂点番号 0〜2 から位置を作る
 #include "SkyCommon.hlsli"
 
-struct VS_INPUT
+SKY_PS_INPUT VS_main(uint vertexId : SV_VertexID)
 {
-    float3 Pos : POSITION;
-};
+    // (-1,-1) (-1,3) (3,-1) の三角形で、画面 (-1〜1) をすき間なく覆う
+    float2 ndc = float2((vertexId == 2) ? 3.0f : -1.0f, (vertexId == 1) ? 3.0f : -1.0f);
 
-SKY_PS_INPUT VS_main(VS_INPUT input)
-{
     SKY_PS_INPUT output;
-
-    // 座標変換
-    float4 pos = mul(float4(input.Pos, 1.0f), wvp);
-
-    // 深度を常に最大(1.0)にするためのトリック（xyww）
-    output.Pos = pos.xyww;
-
-    // ローカル座標をそのままワールド方向ベクトルとして渡す
-    output.WorldPos = input.Pos;
-
+    output.Pos = float4(ndc, 1.0f, 1.0f); // z = w なので深度は 1.0（一番奥）
+    output.Ndc = ndc;
     return output;
 }
