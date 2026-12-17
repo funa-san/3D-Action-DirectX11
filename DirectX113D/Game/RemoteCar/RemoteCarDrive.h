@@ -78,15 +78,7 @@ public:
      * @param posZ 位置Z
      * @param yawDeg 向き（度）
      */
-    TransformData MakePoseAt(float posX, float posY, float posZ, float yawDeg) const
-    {
-        Motion motion;
-        motion.posX = posX;
-        motion.posY = posY;
-        motion.posZ = posZ;
-        motion.yawDeg = yawDeg;
-        return MakeWorldTransform(motion);
-    }
+    TransformData MakePoseAt(float posX, float posY, float posZ, float yawDeg) const;
 
     float GetPosX() const { return m_render.posX; }                                     ///< 表示中の位置X
     float GetPosZ() const { return m_render.posZ; }                                     ///< 表示中の位置Z

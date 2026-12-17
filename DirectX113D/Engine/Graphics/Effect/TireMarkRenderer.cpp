@@ -241,3 +241,9 @@ void TireMarkRenderer::DrawDebugGUI()
         m_settings = Settings{};
     }
 }
+
+TireMarkRenderer& TireMarkRenderer::Instance()
+{
+    static TireMarkRenderer instance;
+    return instance;
+}

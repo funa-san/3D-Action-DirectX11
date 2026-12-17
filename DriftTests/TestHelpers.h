@@ -25,33 +25,14 @@ namespace TestHelpers
      * @param velX, velZ 速度（1/60秒あたり。パケットと同じ単位）
      * @details 本物のクライアントと同じく 16bit に詰める（範囲の外の値は端に寄り、NaN は 0 になる）
      */
-    inline PacketCarUpdate MakeCarUpdate(uint8_t clientId, float x, float z, float velX = 0.0f, float velZ = 0.0f)
-    {
-        PacketCarUpdate packet{};
-        packet.header = MakeHeader<PacketCarUpdate>(PacketType::CarUpdate, clientId);
-
-        CarStateValues values;
-        values.posX = x;
-        values.posZ = z;
-        values.velX = velX;
-        values.velZ = velZ;
-        packet.state = QuantizeCarState(values);
-        return packet;
-    }
+    PacketCarUpdate MakeCarUpdate(uint8_t clientId, float x, float z, float velX = 0.0f, float velZ = 0.0f);
 
     /**
      * @brief 往復してきた Ping を作る
      * @param clientSendMs クライアントが送った時刻（クライアントの時計）
      * @param serverMs サーバーが受け取った時刻（サーバーの時計）
      */
-    inline PacketPing MakePingReply(uint32_t clientSendMs, uint32_t serverMs)
-    {
-        PacketPing ping{};
-        ping.header = MakeHeader<PacketPing>(PacketType::Ping, 1);
-        ping.clientTimeMs = clientSendMs;
-        ping.serverTimeMs = serverMs;
-        return ping;
-    }
+    PacketPing MakePingReply(uint32_t clientSendMs, uint32_t serverMs);
 }
 
 // Assert::AreEqual で enum class を比べた時に、失敗メッセージへ値を出せるようにする

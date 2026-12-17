@@ -422,3 +422,9 @@ HRESULT Sound::ReadChunkData(HANDLE hFile, void* buffer, DWORD buffersize, DWORD
     // 途中でファイルが終わっていたら、壊れたファイルとして扱う
     return (bytesRead == buffersize) ? S_OK : E_FAIL;
 }
+
+Sound& Sound::Instance()
+{
+    static Sound instance;
+    return instance;
+}

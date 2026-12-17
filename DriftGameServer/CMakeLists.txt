@@ -35,8 +35,14 @@ add_executable(DriftGameServer
     RoomSelector.cpp
     ServerLogTap.cpp
     ServerSockets.cpp
+    SocketPlatform.cpp
     TcpSession.cpp
     UdpRelay.cpp
+    ../Shared/CarPhysicsCore.cpp
+    ../Shared/CourseRoad.cpp
+    ../Shared/ItemRules.cpp
+    ../Shared/NetworkPacket.cpp
+    ../Shared/ReliableChannel.cpp
 )
 
 # クライアントと共有する決まり（パケットの形・アイテム・レースの決まり）

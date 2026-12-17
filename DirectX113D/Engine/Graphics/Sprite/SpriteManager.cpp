@@ -30,3 +30,9 @@ void SpriteManager::End()
     m_spriteBatch->End();
     m_isDrawing = false;
 }
+
+SpriteManager& SpriteManager::Instance()
+{
+    static SpriteManager instance;
+    return instance;
+}

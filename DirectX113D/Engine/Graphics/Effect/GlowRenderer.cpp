@@ -192,3 +192,9 @@ void GlowRenderer::Draw(ID3D11DeviceContext* context, const XMMATRIX& view, cons
     context->OMSetDepthStencilState(nullptr, 0);
     context->RSSetState(nullptr);
 }
+
+GlowRenderer& GlowRenderer::Instance()
+{
+    static GlowRenderer instance;
+    return instance;
+}

@@ -18,11 +18,7 @@ class GlowRenderer
 public:
     static constexpr size_t MAX_QUADS = 128; ///< 1フレームに描ける板の数（超えた分は描かない）
 
-    static GlowRenderer& Instance()
-    {
-        static GlowRenderer instance;
-        return instance;
-    }
+    static GlowRenderer& Instance();
 
     bool Init(ID3D11Device* device);
 

@@ -77,6 +77,14 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup Label="Bot">
+    <ClCompile Include="..\DirectX113D\Engine\Platform\NetworkClock.cpp" />
+    <ClCompile Include="BotCourse.cpp" />
+    <ClCompile Include="LatencySamples.cpp" />
+    <ClCompile Include="..\Shared\CarPhysicsCore.cpp" />
+    <ClCompile Include="..\Shared\CourseRoad.cpp" />
+    <ClCompile Include="..\Shared\ItemRules.cpp" />
+    <ClCompile Include="..\Shared\NetworkPacket.cpp" />
+    <ClCompile Include="..\Shared\ReliableChannel.cpp" />
     <ClCompile Include="BotClient.cpp" />
     <ClCompile Include="BotOptions.cpp" />
     <ClCompile Include="BotSummary.cpp" />

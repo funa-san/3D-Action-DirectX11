@@ -9,6 +9,13 @@
 // ============================================================
 // 受信
 // ============================================================
+bool UdpRelay::LogThrottle::ShouldLog(uint64_t nowMs)
+{
+    if (nowMs - m_lastLogMs < m_intervalMs) return false;
+    m_lastLogMs = nowMs;
+    return true;
+}
+
 void UdpRelay::ReceiveAll(uint64_t nowMs)
 {
     char buffer[MAX_PACKET_SIZE];

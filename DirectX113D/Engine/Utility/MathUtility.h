@@ -15,12 +15,7 @@ namespace MathUtility
      * @param dt     デルタタイム（秒）
      * @return 今フレームで使うべき補間係数
      */
-    inline float FrameRateIndependentLerp(float factor, float dt)
-    {
-        if (factor <= 0.0f) return 0.0f;
-        if (factor >= 1.0f) return 1.0f;
-        return 1.0f - std::pow(1.0f - factor, dt * 60.0f);
-    }
+    float FrameRateIndependentLerp(float factor, float dt);
 
     /**
      * @brief 2つの角度(度)の最短差分を -180〜+180 の範囲で返す
@@ -28,12 +23,7 @@ namespace MathUtility
      * @param to   目標の角度（度）
      * @return -180〜+180 に畳んだ差分（度）
      */
-    inline float ShortestAngleDeltaDeg(float from, float to)
-    {
-        float diff = std::fmod(to - from + 180.0f, 360.0f);
-        if (diff < 0.0f) diff += 360.0f;
-        return diff - 180.0f;
-    }
+    float ShortestAngleDeltaDeg(float from, float to);
 
     /**
      * @brief 角度(度)を 0〜360 の範囲へ折り返す
@@ -41,12 +31,7 @@ namespace MathUtility
      * if文1回だけの折り返しだと、1フレームで360度以上回った場合に
      * 範囲外へ抜けてしまうため fmod を使う
      */
-    inline float WrapDegrees(float degrees)
-    {
-        float wrapped = std::fmod(degrees, 360.0f);
-        if (wrapped < 0.0f) wrapped += 360.0f;
-        return wrapped;
-    }
+    float WrapDegrees(float degrees);
 
     /**
      * @brief 2つの姿勢を線形補間する
@@ -56,16 +41,5 @@ namespace MathUtility
      * @param t    補間の割合（0〜1）
      * @return 補間した姿勢
      */
-    inline TransformData LerpTransform(const TransformData& from, const TransformData& to, float t)
-    {
-        TransformData result;
-        result.posX = std::lerp(from.posX, to.posX, t);
-        result.posY = std::lerp(from.posY, to.posY, t);
-        result.posZ = std::lerp(from.posZ, to.posZ, t);
-        result.rotX = std::lerp(from.rotX, to.rotX, t);
-        result.rotY = std::lerp(from.rotY, to.rotY, t);
-        result.rotZ = std::lerp(from.rotZ, to.rotZ, t);
-        result.scale = std::lerp(from.scale, to.scale, t);
-        return result;
-    }
+    TransformData LerpTransform(const TransformData& from, const TransformData& to, float t);
 }

@@ -83,6 +83,19 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup Label="Tests">
+    <ClCompile Include="..\DirectX113D\Game\UI\RaceStandingsOrder.cpp" />
+    <ClCompile Include="..\DirectX113D\Game\UI\NameTagHudLayout.cpp" />
+    <ClCompile Include="..\DirectX113D\Engine\Utility\MathUtility.cpp" />
+    <ClCompile Include="..\DirectX113D\Game\Race\IRaceVehicle.cpp" />
+    <ClCompile Include="CarTestData.cpp" />
+    <ClCompile Include="FakeRaceCourse.cpp" />
+    <ClCompile Include="FakeRaceNetwork.cpp" />
+    <ClCompile Include="TestHelpers.cpp" />
+    <ClCompile Include="..\Shared\CarPhysicsCore.cpp" />
+    <ClCompile Include="..\Shared\CourseRoad.cpp" />
+    <ClCompile Include="..\Shared\ItemRules.cpp" />
+    <ClCompile Include="..\Shared\NetworkPacket.cpp" />
+    <ClCompile Include="..\Shared\ReliableChannel.cpp" />
     <ClCompile Include="ClockRateMonitorTests.cpp" />
     <ClCompile Include="ClockSyncTests.cpp" />
     <ClCompile Include="GameStateValidatorTests.cpp" />

@@ -48,3 +48,15 @@ namespace CarSoundMix
         return velX * -std::sin(rad) + velZ * -std::cos(rad);
     }
 }
+
+bool CarSoundMix::IsAccelPressed(const CarInputState& input)
+{
+    return input.accel > ACCEL_PRESSED;
+}
+
+bool CarSoundMix::IsDrifting(float forwardSpeed, const CarInputState& input)
+{
+    return (forwardSpeed > DRIFT_MIN_SPEED || forwardSpeed < -DRIFT_MIN_SPEED)
+        && (input.turn > DRIFT_MIN_TURN || input.turn < -DRIFT_MIN_TURN)
+        && input.handbrake;
+}

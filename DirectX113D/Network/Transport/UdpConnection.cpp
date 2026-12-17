@@ -175,3 +175,12 @@ void UdpConnection::DispatchDatagram(const char* data, size_t size, ReceivedPack
         break;
     }
 }
+
+void ReceivedPackets::Clear()
+{
+    carUpdates.clear();
+    pings.clear();
+    reliable.clear();
+    datagramCount = 0;
+    receivedBytes = 0;
+}

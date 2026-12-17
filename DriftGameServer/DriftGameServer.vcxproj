@@ -145,6 +145,12 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="SocketPlatform.cpp" />
+    <ClCompile Include="..\Shared\CarPhysicsCore.cpp" />
+    <ClCompile Include="..\Shared\CourseRoad.cpp" />
+    <ClCompile Include="..\Shared\ItemRules.cpp" />
+    <ClCompile Include="..\Shared\NetworkPacket.cpp" />
+    <ClCompile Include="..\Shared\ReliableChannel.cpp" />
     <ClCompile Include="CarMotionVerifier.cpp" />
     <ClCompile Include="EffectLedger.cpp" />
     <ClCompile Include="ClientIdAllocator.cpp" />

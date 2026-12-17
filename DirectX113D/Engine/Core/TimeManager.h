@@ -79,13 +79,7 @@ public:
      * @brief 目標フレームレートを設定する
      * @param fps 目標FPS。0以下を渡すとリミッターを無効化する
      */
-    void SetTargetFps(float fps)
-    {
-        if (fps <= 0.0f) { m_targetFps = 0.0f; return; } // 無制限
-        if (fps < MIN_TARGET_FPS) fps = MIN_TARGET_FPS;
-        if (fps > MAX_TARGET_FPS) fps = MAX_TARGET_FPS;
-        m_targetFps = fps;
-    }
+    void SetTargetFps(float fps);
 
     /**
      * @brief 現在の目標フレームレートを取得する（0ならリミッター無効）

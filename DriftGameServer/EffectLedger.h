@@ -51,11 +51,7 @@ public:
     Check Inspect(uint8_t clientId, uint32_t stateTimeMs, bool isBoosting, bool isSpinning);
 
     /// @brief その時刻のスピンを確かめられるか（踏んだ知らせを受け付けていて、その時刻がスピンの間か）
-    bool IsSpinConfirmed(uint8_t clientId, uint32_t stateTimeMs) const
-    {
-        const ClientEffects& effects = m_clients[clientId];
-        return effects.hasSpin && IsWithin(stateTimeMs, effects.spinHitMs, OIL_SPIN_MS, SPIN_TOLERANCE_MS);
-    }
+    bool IsSpinConfirmed(uint8_t clientId, uint32_t stateTimeMs) const;
 
     /// @brief 1人分を消す（レースの始まり・切断の時）
     void ResetClient(uint8_t clientId) { m_clients[clientId] = ClientEffects{}; }

@@ -21,23 +21,11 @@ public:
     int GetTotalPointsCount() const override { return POINT_COUNT; }
     int GetGoalLineIndex() const override { return 0; }
 
-    DirectX::XMFLOAT3 GetCenterPoint(int index) const override
-    {
-        const int wrapped = ((index % POINT_COUNT) + POINT_COUNT) % POINT_COUNT;
-        return { static_cast<float>(wrapped), 0.0f, 5.0f };
-    }
+    DirectX::XMFLOAT3 GetCenterPoint(int index) const override;
 
-    float FindProgress(const DirectX::XMFLOAT3& pos, int) const override
-    {
-        float progress = std::fmod(pos.x, static_cast<float>(POINT_COUNT));
-        if (progress < 0.0f) progress += static_cast<float>(POINT_COUNT);
-        return progress;
-    }
+    float FindProgress(const DirectX::XMFLOAT3& pos, int) const override;
 
-    int FindClosestPoint(const DirectX::XMFLOAT3& pos, int hintIndex) const override
-    {
-        return static_cast<int>(std::floor(FindProgress(pos, hintIndex))) % POINT_COUNT;
-    }
+    int FindClosestPoint(const DirectX::XMFLOAT3& pos, int hintIndex) const override;
 
     bool CheckOnRoad(const DirectX::XMFLOAT3&) override { return isOnRoad; }
 };

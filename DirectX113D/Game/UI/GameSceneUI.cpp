@@ -52,3 +52,21 @@ void GameSceneUI::Draw(int state, bool isLocalDriving)
     m_banner.DrawPreviews(m_painter, m_layout);
     m_result.DrawPreview(m_painter, m_layout);
 }
+
+void GameSceneUI::UpdateItemHud(const ItemHudState& hud)
+{
+    m_item.SetItem(hud.isVisible, hud.item);
+    m_item.SetItemNotice(hud.notice);
+    m_item.SetOilNotice(hud.oilNotice);
+}
+
+void GameSceneUI::DrawFade(float alpha)
+{
+    if (alpha <= 0.0f) return;
+    HudPainter::DrawTinted(m_painter.White(), 0.0f, 0.0f, 1280.0f / 8.0f, 720.0f / 8.0f, 0.0f, 0.0f, 0.0f, alpha);
+}
+
+void GameSceneUI::DrawRanking(const std::array<int, MAX_RACE_PLAYERS>& finalRanking, const std::array<float, MAX_RACE_PLAYERS>& finalTimes)
+{
+    m_result.DrawRanking(m_painter, m_layout, finalRanking, finalTimes);
+}

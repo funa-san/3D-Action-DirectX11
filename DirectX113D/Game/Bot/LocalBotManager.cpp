@@ -264,3 +264,8 @@ bool LocalBotManager::DrawBot(LocalBot& bot)
 
     return ImGui::SmallButton("この bot を外す");
 }
+
+const LocalBot* LocalBotManager::GetBotAt(int index) const
+{
+    return (index >= 0 && index < GetBotCount()) ? m_bots[static_cast<size_t>(index)].get() : nullptr;
+}

@@ -72,12 +72,7 @@ private:
         explicit LogThrottle(uint64_t intervalMs) : m_intervalMs(intervalMs) {}
 
         /// @brief 今出してよいか（よければ、出した時刻として覚える）
-        bool ShouldLog(uint64_t nowMs)
-        {
-            if (nowMs - m_lastLogMs < m_intervalMs) return false;
-            m_lastLogMs = nowMs;
-            return true;
-        }
+        bool ShouldLog(uint64_t nowMs);
 
     private:
         uint64_t m_intervalMs;

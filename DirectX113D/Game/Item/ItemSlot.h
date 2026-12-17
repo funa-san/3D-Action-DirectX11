@@ -91,9 +91,5 @@ private:
     uint32_t m_lostStartMs = 0;   ///< 「取られた！」を出し始めた時刻
 
     /// @brief from から今までの経過時間（32bit の時刻が一周しても正しい。from が少し先なら 0）
-    static uint32_t Elapsed(uint32_t fromMs, uint32_t nowMs)
-    {
-        const int32_t diffMs = static_cast<int32_t>(nowMs - fromMs);
-        return diffMs > 0 ? static_cast<uint32_t>(diffMs) : 0;
-    }
+    static uint32_t Elapsed(uint32_t fromMs, uint32_t nowMs);
 };

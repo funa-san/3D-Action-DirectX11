@@ -21,6 +21,14 @@ TcpSession::~TcpSession()
     SocketPlatform::Close(m_socket);
 }
 
+void TcpSession::Join(uint8_t id, uint32_t sessionToken, uint32_t carParamsHash)
+{
+    m_id = id;
+    m_sessionToken = sessionToken;
+    m_carParamsHash = carParamsHash;
+    m_isJoined = true;
+}
+
 void TcpSession::ReceiveAvailable(uint64_t nowMs)
 {
     char buffer[MAX_PACKET_SIZE];

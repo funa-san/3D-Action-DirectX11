@@ -95,3 +95,9 @@ float ItemSlot::GetPickupRate(uint32_t nowLocalMs) const
     if (m_state != ItemSlotState::Picking) return 0.0f;
     return std::clamp(static_cast<float>(Elapsed(m_pickupStartMs, nowLocalMs)) / static_cast<float>(PICKUP_SHOW_MS), 0.0f, 1.0f);
 }
+
+uint32_t ItemSlot::Elapsed(uint32_t fromMs, uint32_t nowMs)
+{
+    const int32_t diffMs = static_cast<int32_t>(nowMs - fromMs);
+    return diffMs > 0 ? static_cast<uint32_t>(diffMs) : 0;
+}

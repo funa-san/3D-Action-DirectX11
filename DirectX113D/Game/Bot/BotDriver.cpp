@@ -358,3 +358,8 @@ CarInputState CourseDriveInput::GetInput(const TransformData* carTransform)
     }
     return m_driver.Decide(m_course, car, m_speedScale);
 }
+
+bool BotDriver::Candidate::operator==(const Candidate& other) const
+{
+    return turn == other.turn && handbrake == other.handbrake && throttle == other.throttle;
+}

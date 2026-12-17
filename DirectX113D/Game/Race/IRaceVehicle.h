@@ -36,10 +36,7 @@ struct RaceOrderKey
 namespace RaceOrder
 {
     /// @brief 車から比べる値を取り出す
-    inline RaceOrderKey MakeKey(const IRaceVehicle& car)
-    {
-        return { car.GetRaceProgress(), car.IsFinished(), car.GetFinishTimeMs(), car.GetId() };
-    }
+    RaceOrderKey MakeKey(const IRaceVehicle& car);
 
     /**
      * @brief a が b より前の順位か
@@ -48,20 +45,5 @@ namespace RaceOrder
      * ゴールした後も車は走り続けて進行度が増えるので、進行度で比べると、ゴールした後に順位が入れ替わってしまう。
      * ゴールしていない車どうしは進行度で比べ、同じなら ID の小さい方が前
      */
-    inline bool IsAhead(const RaceOrderKey& a, const RaceOrderKey& b)
-    {
-        if (a.isFinished != b.isFinished) return a.isFinished;
-
-        if (a.isFinished)
-        {
-            // 時刻は32bitで一周するので、大小ではなく差分で前後を判定する
-            const int32_t diffMs = static_cast<int32_t>(a.finishTimeMs - b.finishTimeMs);
-            if (diffMs != 0) return diffMs < 0;
-        }
-        else if (a.progress != b.progress)
-        {
-            return a.progress > b.progress;
-        }
-        return a.id < b.id;
-    }
+    bool IsAhead(const RaceOrderKey& a, const RaceOrderKey& b);
 }

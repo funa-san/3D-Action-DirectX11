@@ -147,3 +147,8 @@ void BotViewWindow::DrawLamps(ID3D11DeviceContext* context, ID3D11RenderTargetVi
     context1->ClearView(target, m_isAccel ? ACCEL : OFF, &accelRect, 1);
     context1->ClearView(target, m_isDrift ? DRIFT : OFF, &driftRect, 1);
 }
+
+void BotViewWindow::EmitBrakeLamp(const TransformData& pose, float bodyOffsetY, std::vector<GlowQuad>& out) const
+{
+    m_brakeLamp.Emit(pose, bodyOffsetY, m_camera.GetEye(), 1.0f, out);
+}

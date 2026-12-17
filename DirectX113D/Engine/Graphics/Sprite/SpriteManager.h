@@ -30,11 +30,7 @@ private:
     SpriteManager() = default;
 
 public:
-    static SpriteManager& Instance()
-    {
-        static SpriteManager instance;
-        return instance;
-    }
+    static SpriteManager& Instance();
 
     /**
      * @brief スプライトバッチとステートの初期化

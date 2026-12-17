@@ -96,12 +96,7 @@ private:
      */
     struct ReleasesLater
     {
-        bool operator()(const DelayedCarUpdate& a, const DelayedCarUpdate& b) const
-        {
-            const int32_t diffMs = static_cast<int32_t>(a.releaseLocalMs - b.releaseLocalMs);
-            if (diffMs != 0) return diffMs > 0;
-            return a.arrivalOrder > b.arrivalOrder;
-        }
+        bool operator()(const DelayedCarUpdate& a, const DelayedCarUpdate& b) const;
     };
 
     std::unordered_map<uint8_t, uint32_t> m_latestSequences; ///< IDごとの、最後に渡した連番（古いパケットを捨てる判定に使う）

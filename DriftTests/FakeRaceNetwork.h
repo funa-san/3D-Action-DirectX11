@@ -38,11 +38,7 @@ public:
     // ---- 自分と部屋の人 ----
     uint8_t GetMyClientId() const override { return myClientId; }
     int GetMyGridIndex() const override { return GetRaceSlot(myClientId); }
-    int GetRaceSlot(uint8_t id) const override
-    {
-        const auto it = raceSlots.find(id);
-        return (it != raceSlots.end()) ? it->second : -1;
-    }
+    int GetRaceSlot(uint8_t id) const override;
     const std::vector<uint8_t>& GetPlayersInRoom() const override { return m_players; }
 
     // ---- 他車の受信 ----

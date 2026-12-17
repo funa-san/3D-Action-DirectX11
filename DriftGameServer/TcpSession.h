@@ -34,10 +34,7 @@ public:
      * @param sessionToken UDPで本人だと確かめるためのトークン（本人にだけTCPで渡す）
      * @param carParamsHash 車の性能のハッシュ（部屋に入る時に、部屋の基準と比べる）
      */
-    void Join(uint8_t id, uint32_t sessionToken, uint32_t carParamsHash)
-    {
-        m_id = id; m_sessionToken = sessionToken; m_carParamsHash = carParamsHash; m_isJoined = true;
-    }
+    void Join(uint8_t id, uint32_t sessionToken, uint32_t carParamsHash);
     uint8_t GetId() const { return m_id; }
     uint32_t GetSessionToken() const { return m_sessionToken; }
     uint32_t GetCarParamsHash() const { return m_carParamsHash; }

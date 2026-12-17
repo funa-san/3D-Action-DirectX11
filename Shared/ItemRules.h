@@ -7,9 +7,7 @@
  * 値を変えたら、通信仕様のバージョン（PROTOCOL_VERSION）も上げる
  */
 #pragma once
-#include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstdint>
 
  /**
@@ -123,11 +121,4 @@ constexpr uint32_t OIL_HIT_TIME_TOLERANCE_MS = 200;
  * @param lapPoint 1周のうちの場所（0〜1）
  * @return 近さ（0 なら同じ場所）
  */
-inline float GetLapGap(float raceProgress, float lapPoint)
-{
-    const float lapFraction = raceProgress - std::floor(raceProgress);
-    const float gap = std::abs(lapFraction - lapPoint);
-
-    // サーバーは <winsock2.h>（windows.h の min マクロ）を読むので、括弧で囲んでマクロとして展開させない
-    return (std::min)(gap, 1.0f - gap);
-}
+float GetLapGap(float raceProgress, float lapPoint);

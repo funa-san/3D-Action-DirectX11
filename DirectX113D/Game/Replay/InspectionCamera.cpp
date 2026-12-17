@@ -135,3 +135,9 @@ void InspectionCamera::DrawGUI()
     ImGui::TextDisabled("（カメラが回らず、ずれだけが動いて見えます）");
     ImGui::Checkbox("2台が入るように離れる##Inspection", &m_isAutoFit);
 }
+
+void InspectionCamera::ResetHeading()
+{
+    m_hasHeading = false;
+    m_hasFraming = false;
+}

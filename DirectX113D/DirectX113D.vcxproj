@@ -19,6 +19,18 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Game\UI\NameTagHudLayout.cpp" />
+    <ClCompile Include="Game\UI\RaceStandingsOrder.cpp" />
+    <ClCompile Include="Engine\Platform\NetworkClock.cpp" />
+    <ClCompile Include="Engine\Utility\JsonRead.cpp" />
+    <ClCompile Include="Game\Race\IRaceVehicle.cpp" />
+    <ClCompile Include="Game\Car\CarPartsTransforms.cpp" />
+    <ClCompile Include="Engine\Utility\StringUtility.cpp" />
+    <ClCompile Include="..\Shared\CarPhysicsCore.cpp" />
+    <ClCompile Include="..\Shared\CourseRoad.cpp" />
+    <ClCompile Include="..\Shared\ItemRules.cpp" />
+    <ClCompile Include="..\Shared\NetworkPacket.cpp" />
+    <ClCompile Include="..\Shared\ReliableChannel.cpp" />
     <ClCompile Include="..\imgui\backends\imgui_impl_dx11.cpp" />
     <ClCompile Include="..\imgui\backends\imgui_impl_win32.cpp" />
     <ClCompile Include="..\imgui\imgui.cpp" />

@@ -36,10 +36,7 @@ public:
      * @return 進めた後の状態
      */
     static CarPhysicsState Step(const CarPhysicsParams& params, const CarPhysicsState& state,
-        const CarInputState& input, bool isOnRoad, float dt)
-    {
-        return CarPhysicsCore::Step(params, state, input, isOnRoad, dt);
-    }
+        const CarInputState& input, bool isOnRoad, float dt);
 
     /**
      * @brief 車の性能をJSONから読む（書かれていない項目は元の値のまま）

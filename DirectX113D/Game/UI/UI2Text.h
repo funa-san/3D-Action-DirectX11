@@ -115,10 +115,7 @@ public:
     float DrawNumberInline(const std::string& text, float x, float wordTop, float wordScale, const Color& color, float sizeRatio = 0.58f);
 
     /// @brief DrawNumberInline で並べた時の幅
-    float GetNumberInlineWidth(const std::string& text, float wordScale, float sizeRatio = 0.58f) const
-    {
-        return GetNumberWidth(text, wordScale * sizeRatio);
-    }
+    float GetNumberInlineWidth(const std::string& text, float wordScale, float sizeRatio = 0.58f) const;
 
     static constexpr float WORD_ROW_HEIGHT = 64.0f;  ///< ことばの1行の高さ（ピクセル）
     static constexpr float DIGIT_CELL_HEIGHT = 96.0f;///< 数字の1マスの高さ（ピクセル）

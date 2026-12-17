@@ -409,3 +409,9 @@ void ParticleSystem::Draw(ID3D11DeviceContext* context, const XMMATRIX& view, co
     context->OMSetBlendState(nullptr, nullptr, 0xffffffff);
     context->OMSetDepthStencilState(nullptr, 0);
 }
+
+ParticleSystem& ParticleSystem::Instance()
+{
+    static ParticleSystem instance;
+    return instance;
+}

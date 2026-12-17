@@ -37,11 +37,7 @@ public:
     void CycleMode();
 
     /// @brief 見る車が変わった時に呼ぶ（向きと画面への収め方を、寄せずに新しい車へすぐ合わせる）
-    void ResetHeading()
-    {
-        m_hasHeading = false;
-        m_hasFraming = false;
-    }
+    void ResetHeading();
 
     /**
      * @brief 横・真上から見る行列を作り、カメラに書き込む（後ろから追う時は何もしない）

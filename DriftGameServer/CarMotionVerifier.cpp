@@ -4,6 +4,11 @@
 #include <cmath>
 #include <cstdio>
 
+bool CarMotionVerifier::Result::IsLarge() const
+{
+    return outcome == Outcome::Compared && IsLargeGap(positionGap, velocityGap, yawGapDeg);
+}
+
 CarPhysicsState CarMotionVerifier::ToPhysicsState(const PacketCarUpdate& packet)
 {
     // 16bit の整数から戻すので、どんなバイト列が届いても有限の値になる

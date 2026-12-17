@@ -29,15 +29,7 @@ public:
     }
 
     /// @brief 進行度（周回数単位）の位置
-    BotPose PoseAt(float progress) const
-    {
-        const float angle = 2.0f * std::numbers::pi_v<float> * progress;
-        BotPose pose;
-        pose.x = m_radius * std::cos(angle);
-        pose.z = m_radius * std::sin(angle);
-        pose.headingRad = angle + std::numbers::pi_v<float> * 0.5f; // 円の接線の向き
-        return pose;
-    }
+    BotPose PoseAt(float progress) const;
 
 private:
     float m_radius;

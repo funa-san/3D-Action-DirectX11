@@ -127,3 +127,9 @@ void LightingManager::DrawDebugGUI()
     ImGui::SameLine();
     ImGui::TextUnformatted("地面からの照り返し（下を向いた面）");
 }
+
+LightingManager& LightingManager::Instance()
+{
+    static LightingManager instance;
+    return instance;
+}

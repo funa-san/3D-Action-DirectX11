@@ -123,10 +123,7 @@ public:
         int roadOverrides = 0;      ///< 道の上かの申告と違う値で計算し直したステップ数（道から十分離れていた）
 
         /// @brief 原因を調べるため、1件ずつログに出すほど大きくずれたか（疑う判定にも数える）
-        bool IsLarge() const
-        {
-            return outcome == Outcome::Compared && IsLargeGap(positionGap, velocityGap, yawGapDeg);
-        }
+        bool IsLarge() const;
     };
 
     /// @brief 1人分の集計（レースごとに ResetClient で消す）

@@ -38,28 +38,10 @@ public:
      * @param viewProj ビュー行列 × 射影行列
      * @return 画面の位置（カメラの後ろ・画面の外なら nullopt）
      */
-    static std::optional<DirectX::XMFLOAT2> ProjectToHud(const DirectX::XMFLOAT3& world, DirectX::FXMMATRIX viewProj)
-    {
-        using namespace DirectX;
-        const XMVECTOR clip = XMVector4Transform(XMVectorSet(world.x, world.y, world.z, 1.0f), viewProj);
-        const float w = XMVectorGetW(clip);
-        if (w <= 1.0e-3f) return std::nullopt; // カメラの後ろ
-
-        const float ndcX = XMVectorGetX(clip) / w;
-        const float ndcY = XMVectorGetY(clip) / w;
-        constexpr float MARGIN = 1.1f; // 札は車より上に出るので、少しはみ出していても出す
-        if (ndcX < -MARGIN || ndcX > MARGIN || ndcY < -MARGIN || ndcY > MARGIN) return std::nullopt;
-
-        return XMFLOAT2{ (ndcX + 1.0f) * 0.5f * HUD_WIDTH, (1.0f - ndcY) * 0.5f * HUD_HEIGHT };
-    }
+    static std::optional<DirectX::XMFLOAT2> ProjectToHud(const DirectX::XMFLOAT3& world, DirectX::FXMMATRIX viewProj);
 
     /// @brief カメラからの距離から、札の大きさを決める（近いほど大きく、下限あり）
-    static float ScaleForDistance(float distance)
-    {
-        if (distance <= NEAR_DISTANCE) return 1.0f;
-        const float scale = NEAR_DISTANCE / distance;
-        return (scale < MIN_SCALE) ? MIN_SCALE : scale;
-    }
+    static float ScaleForDistance(float distance);
 
     /// @brief 出す札を決める（毎フレーム。出さない時は空にする）
     void SetTags(std::vector<CarNameTag> tags) { m_tags = std::move(tags); }

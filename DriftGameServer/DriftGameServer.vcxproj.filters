@@ -1,6 +1,9 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <Filter Include="ソース ファイル\Shared">
+      <UniqueIdentifier>{e7a6da0d-bf5a-4f75-beb6-1aa0d0b6a7e7}</UniqueIdentifier>
+    </Filter>
     <Filter Include="ソース ファイル">
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
       <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
@@ -39,6 +42,24 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="SocketPlatform.cpp">
+      <Filter>ソース ファイル\Network</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\CarPhysicsCore.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\CourseRoad.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\ItemRules.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\NetworkPacket.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\ReliableChannel.cpp">
+      <Filter>ソース ファイル\Shared</Filter>
+    </ClCompile>
     <ClCompile Include="main.cpp">
       <Filter>ソース ファイル\Core</Filter>
     </ClCompile>

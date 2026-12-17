@@ -7,6 +7,12 @@ bool EffectLedger::IsWithin(uint32_t t, uint32_t start, uint32_t length, uint32_
         && sinceStart <= static_cast<int32_t>(length + tolerance);
 }
 
+bool EffectLedger::IsSpinConfirmed(uint8_t clientId, uint32_t stateTimeMs) const
+{
+    const ClientEffects& effects = m_clients[clientId];
+    return effects.hasSpin && IsWithin(stateTimeMs, effects.spinHitMs, OIL_SPIN_MS, SPIN_TOLERANCE_MS);
+}
+
 void EffectLedger::GrantItem(uint8_t clientId, ItemKind kind)
 {
     // 持てるアイテムは1つ（新しい箱の中身で上書きされる。使ったダッシュの知らせは来ないので、上書きで消える）

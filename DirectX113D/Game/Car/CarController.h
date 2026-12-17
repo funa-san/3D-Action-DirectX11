@@ -154,10 +154,7 @@ public:
     DirectX::XMFLOAT3 GetFrontBumperPos() const override;
 
     /// @brief 車の中心（物理が動かす姿勢の位置。道路の上かを調べるのに使う）
-    DirectX::XMFLOAT3 GetPosition() const override
-    {
-        return m_pAllOffset ? DirectX::XMFLOAT3{ m_pAllOffset->posX, m_pAllOffset->posY, m_pAllOffset->posZ } : DirectX::XMFLOAT3{ 0.0f, 0.0f, 0.0f };
-    }
+    DirectX::XMFLOAT3 GetPosition() const override;
 
     /// @brief 今の位置を計算した時刻
     uint32_t GetPhysicsTimeMs() const override { return m_physicsTimeMs; }
@@ -178,11 +175,7 @@ public:
     /**
      * @brief 車体の向きに沿って前進している速さを返す（バック中・停止中は0）
      */
-    float GetForwardDriveSpeed() const
-    {
-        const float driveSpeed = GetForwardSpeed();
-        return (driveSpeed > 0.0f) ? driveSpeed : 0.0f;
-    }
+    float GetForwardDriveSpeed() const;
 
     /**
      * @brief タイヤが滑っているか（スモークの発生判定用）

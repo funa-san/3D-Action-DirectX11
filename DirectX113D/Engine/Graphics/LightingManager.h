@@ -78,11 +78,7 @@ private:
     void UpdateFromTimeOfDay();
 
 public:
-    static LightingManager& Instance()
-    {
-        static LightingManager instance;
-        return instance;
-    }
+    static LightingManager& Instance();
 
     /**
      * @brief 定数バッファを生成する（アプリ初期化時に1回）

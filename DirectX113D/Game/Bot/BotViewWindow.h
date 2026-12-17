@@ -77,10 +77,7 @@ public:
      * @param bodyOffsetY 車の中での車体の高さ
      * @param out 作った光を足す先
      */
-    void EmitBrakeLamp(const TransformData& pose, float bodyOffsetY, std::vector<GlowQuad>& out) const
-    {
-        m_brakeLamp.Emit(pose, bodyOffsetY, m_camera.GetEye(), 1.0f, out);
-    }
+    void EmitBrakeLamp(const TransformData& pose, float bodyOffsetY, std::vector<GlowQuad>& out) const;
 
     /// @brief 映している bot の本当の位置（走っていない間は nullopt）
     const std::optional<BotTruePose>& GetPose() const { return m_pose; }

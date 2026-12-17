@@ -182,3 +182,13 @@ TransformData RemoteCarDrive::MakeWorldTransform(const Motion& motion) const
     world.scale = m_allScale;
     return world;
 }
+
+TransformData RemoteCarDrive::MakePoseAt(float posX, float posY, float posZ, float yawDeg) const
+{
+    Motion motion;
+    motion.posX = posX;
+    motion.posY = posY;
+    motion.posZ = posZ;
+    motion.yawDeg = yawDeg;
+    return MakeWorldTransform(motion);
+}

@@ -75,10 +75,7 @@ public:
     const LocalBot* FindByNumber(int number) const;
 
     /// @brief 足した順に i 番目の bot（範囲の外なら nullptr）
-    const LocalBot* GetBotAt(int index) const
-    {
-        return (index >= 0 && index < GetBotCount()) ? m_bots[static_cast<size_t>(index)].get() : nullptr;
-    }
+    const LocalBot* GetBotAt(int index) const;
 
     // ---- 見る・聞く bot（音の同期の確認と、bot の視点のウィンドウが同じ bot を指す） ----
 

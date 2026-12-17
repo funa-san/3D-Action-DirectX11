@@ -4,8 +4,6 @@
  * @details 両方のプロジェクトが Shared フォルダのこのファイルを読む。サーバー専用の値はサーバーの Packet.h に置く
  */
 #pragma once
-#include <algorithm>
-#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <cstddef>
@@ -417,21 +415,14 @@ static_assert(sizeof(PacketReliable) == 17, "PacketReliable size mismatch.");
  * @param value 操作量
  * @return -127〜127（キーボードの -1 / 0 / 1 は、戻すと同じ値になる）
  */
-inline int8_t EncodeInputAxis(float value)
-{
-    const float clamped = std::clamp(value, -1.0f, 1.0f);
-    return static_cast<int8_t>(std::lround(clamped * INPUT_AXIS_SCALE));
-}
+int8_t EncodeInputAxis(float value);
 
 /**
  * @brief 1バイトの操作量を -1〜1 に戻す
  * @param value 受け取った値（-128 は -1 として扱う）
  * @return 操作量
  */
-inline float DecodeInputAxis(int8_t value)
-{
-    return std::clamp(static_cast<float>(value) / INPUT_AXIS_SCALE, -1.0f, 1.0f);
-}
+float DecodeInputAxis(int8_t value);
 
 /**
  * @brief 値を目盛りの数（16bit）にする。一番近い目盛りに丸め、範囲の外は端に寄せる
@@ -439,60 +430,30 @@ inline float DecodeInputAxis(int8_t value)
  * @param value 送る値
  * @param step 1目盛りの大きさ
  */
-inline int16_t QuantizeToInt16(float value, float step)
-{
-    if (!std::isfinite(value)) return 0;
-    const float steps = std::clamp(value / step, -32767.0f, 32767.0f);
-    return static_cast<int16_t>(std::lround(steps));
-}
+int16_t QuantizeToInt16(float value, float step);
 
 /// @brief 目盛りの数を値に戻す
-inline float DequantizeFromInt16(int16_t steps, float step)
-{
-    return static_cast<float>(steps) * step;
-}
+float DequantizeFromInt16(int16_t steps, float step);
 
 /**
  * @brief 角度（度）を 16bit にする
  * @details 自車の向きは折り返さない連続した値（720度なども）なので、-180〜180 に畳んでから丸める。受け手は最短の差で補間するので、畳んでも回り込まない
  * @param degrees 角度（度）
  */
-inline int16_t QuantizeAngleDeg(float degrees)
-{
-    if (!std::isfinite(degrees)) return 0;
-
-    float wrapped = std::fmod(degrees, 360.0f); // -360〜360
-    if (wrapped >= 180.0f) wrapped -= 360.0f;
-    else if (wrapped < -180.0f) wrapped += 360.0f;
-
-    long steps = std::lround(wrapped / CAR_ANGLE_STEP); // -32768〜32768
-    if (steps > 32767) steps -= 65536;                  // 180度は -180度と同じ向き
-    return static_cast<int16_t>(steps);
-}
+int16_t QuantizeAngleDeg(float degrees);
 
 /// @brief 16bit の角度を度（-180〜180）に戻す
-inline float DequantizeAngleDeg(int16_t steps)
-{
-    return static_cast<float>(steps) * CAR_ANGLE_STEP;
-}
+float DequantizeAngleDeg(int16_t steps);
 
 /**
  * @brief 進行度を 16bit にする
  * @details 切り捨てで丸める。四捨五入だとゴールの手前（2.99995周など）を 3周と送り、サーバーが一瞬早く完走と認めてしまう
  * @param laps スタートからの進行度（周回数）
  */
-inline int16_t QuantizeRaceProgress(float laps)
-{
-    if (!std::isfinite(laps)) return 0;
-    const float steps = std::clamp(std::floor(laps / RACE_PROGRESS_STEP), -32768.0f, 32767.0f);
-    return static_cast<int16_t>(steps);
-}
+int16_t QuantizeRaceProgress(float laps);
 
 /// @brief 16bit の進行度を周回数に戻す
-inline float DequantizeRaceProgress(int16_t steps)
-{
-    return static_cast<float>(steps) * RACE_PROGRESS_STEP;
-}
+float DequantizeRaceProgress(int16_t steps);
 
 /// @brief 量子化する前の車の状態（送り手が詰める値・受け手が戻した値）
 struct CarStateValues
@@ -504,36 +465,10 @@ struct CarStateValues
 };
 
 /// @brief 車の状態をパケットに載せる形にする
-inline QuantizedCarState QuantizeCarState(const CarStateValues& values)
-{
-    QuantizedCarState q;
-    q.posX = QuantizeToInt16(values.posX, CAR_POSITION_STEP);
-    q.posY = QuantizeToInt16(values.posY, CAR_HEIGHT_STEP);
-    q.posZ = QuantizeToInt16(values.posZ, CAR_POSITION_STEP);
-    q.rotX = QuantizeAngleDeg(values.rotX);
-    q.rotY = QuantizeAngleDeg(values.rotY);
-    q.rotZ = QuantizeAngleDeg(values.rotZ);
-    q.velX = QuantizeToInt16(values.velX, CAR_VELOCITY_STEP);
-    q.velZ = QuantizeToInt16(values.velZ, CAR_VELOCITY_STEP);
-    q.raceProgress = QuantizeRaceProgress(values.raceProgress);
-    return q;
-}
+QuantizedCarState QuantizeCarState(const CarStateValues& values);
 
 /// @brief パケットの車の状態を値に戻す（どんなバイト列からでも、有限の値しか出てこない）
-inline CarStateValues DequantizeCarState(const QuantizedCarState& q)
-{
-    CarStateValues values;
-    values.posX = DequantizeFromInt16(q.posX, CAR_POSITION_STEP);
-    values.posY = DequantizeFromInt16(q.posY, CAR_HEIGHT_STEP);
-    values.posZ = DequantizeFromInt16(q.posZ, CAR_POSITION_STEP);
-    values.rotX = DequantizeAngleDeg(q.rotX);
-    values.rotY = DequantizeAngleDeg(q.rotY);
-    values.rotZ = DequantizeAngleDeg(q.rotZ);
-    values.velX = DequantizeFromInt16(q.velX, CAR_VELOCITY_STEP);
-    values.velZ = DequantizeFromInt16(q.velZ, CAR_VELOCITY_STEP);
-    values.raceProgress = DequantizeRaceProgress(q.raceProgress);
-    return values;
-}
+CarStateValues DequantizeCarState(const QuantizedCarState& q);
 
 /**
  * @brief 種類とIDからヘッダーを作る
@@ -568,20 +503,7 @@ bool TryParsePacket(const char* data, size_t size, T& out)
  * @param text ログ1行（改行は含めない）
  * @return 送るバイト列
  */
-inline std::vector<char> BuildServerLogPacket(std::string_view text)
-{
-    size_t length = (std::min)(text.size(), MAX_SERVER_LOG_TEXT);
-    while (length < text.size() && length > 0 && (static_cast<unsigned char>(text[length]) & 0xC0) == 0x80)
-    {
-        --length;
-    }
-
-    const PacketHeader header = { PacketType::ServerLog, 0, static_cast<uint16_t>(sizeof(PacketHeader) + length) };
-    std::vector<char> packet(sizeof(PacketHeader) + length);
-    std::memcpy(packet.data(), &header, sizeof(PacketHeader));
-    if (length > 0) std::memcpy(packet.data() + sizeof(PacketHeader), text.data(), length);
-    return packet;
-}
+std::vector<char> BuildServerLogPacket(std::string_view text);
 
 /**
  * @brief 届いたサーバーのログのパケットから、文字列を取り出す
@@ -590,23 +512,7 @@ inline std::vector<char> BuildServerLogPacket(std::string_view text)
  * @param size その大きさ
  * @return ログ1行（読めなければ nullopt）
  */
-inline std::optional<std::string> ParseServerLogPacket(const char* data, size_t size)
-{
-    PacketHeader header;
-    if (!TryParsePacket(data, size, header)) return std::nullopt;
-    if (header.type != PacketType::ServerLog || header.packetSize != size) return std::nullopt;
-
-    const size_t length = size - sizeof(PacketHeader);
-    if (length > MAX_SERVER_LOG_TEXT) return std::nullopt;
-
-    std::string text(data + sizeof(PacketHeader), length);
-    for (char& ch : text)
-    {
-        const unsigned char code = static_cast<unsigned char>(ch);
-        if (code < 0x20 || code == 0x7F) ch = '?';
-    }
-    return text;
-}
+std::optional<std::string> ParseServerLogPacket(const char* data, size_t size);
 
 /**
  * @brief RUDP のデータグラムを作る（頭の後ろに知らせを続ける。トークンは送る直前に入れる）
@@ -616,17 +522,7 @@ inline std::optional<std::string> ParseServerLogPacket(const char* data, size_t 
  * @param payloadSize その大きさ（MAX_RELIABLE_PAYLOAD まで）
  * @return 送るバイト列
  */
-inline std::vector<char> BuildReliablePacket(uint8_t clientId, PacketReliable head, const char* payload, size_t payloadSize)
-{
-    const size_t size = sizeof(PacketReliable) + payloadSize;
-    head.header = { PacketType::Reliable, clientId, static_cast<uint16_t>(size) };
-    head.sessionToken = NO_SESSION_TOKEN;
-
-    std::vector<char> packet(size);
-    std::memcpy(packet.data(), &head, sizeof(PacketReliable));
-    if (payloadSize > 0) std::memcpy(packet.data() + sizeof(PacketReliable), payload, payloadSize);
-    return packet;
-}
+std::vector<char> BuildReliablePacket(uint8_t clientId, PacketReliable head, const char* payload, size_t payloadSize);
 
 /**
  * @brief 届いた RUDP のデータグラムを読む
@@ -640,42 +536,11 @@ inline std::vector<char> BuildReliablePacket(uint8_t clientId, PacketReliable he
  * @param payloadSize 知らせの大きさ（確認だけなら 0）
  * @return 読めたら true
  */
-inline bool ParseReliablePacket(const char* data, size_t size, PacketReliable& head, size_t& payloadOffset, size_t& payloadSize)
-{
-    if (!TryParsePacket(data, size, head)) return false;
-    if (head.header.type != PacketType::Reliable || head.header.packetSize != size) return false;
-
-    payloadOffset = sizeof(PacketReliable);
-    payloadSize = size - sizeof(PacketReliable);
-    if (payloadSize > MAX_RELIABLE_PAYLOAD) return false;
-
-    // 知らせがあるはずなのに無い・無いはずなのにある、は壊れている
-    const bool hasMessage = (head.flags & RELIABLE_HAS_MESSAGE) != 0;
-    if (hasMessage != (payloadSize > 0)) return false;
-    if (!hasMessage) return true;
-
-    // 中の知らせも、ヘッダーの長さと実際の長さが合うこと（TCP で届いた時と同じ形で渡すため）
-    PacketHeader inner;
-    if (!TryParsePacket(data + payloadOffset, payloadSize, inner)) return false;
-    return inner.packetSize == payloadSize;
-}
+bool ParseReliablePacket(const char* data, size_t size, PacketReliable& head, size_t& payloadOffset, size_t& payloadSize);
 
 /**
  * @brief RUDP で運んでよい知らせか
  * @details レース中の、落とせなくて順番が関係ない知らせだけ。入室・部屋の出入り・準備・着順は TCP（順番どおりに届くことの方が大事）。
  * サーバーは、RUDP で届いたこれ以外の知らせを捨てる（UDP で入室や部屋の出入りをさせない）
  */
-inline bool IsAllowedOverReliable(PacketType type)
-{
-    switch (type)
-    {
-    case PacketType::ItemClaim:
-    case PacketType::ItemResult:
-    case PacketType::OilPlace:
-    case PacketType::OilPlaced:
-    case PacketType::OilHit:
-        return true;
-    default:
-        return false;
-    }
-}
+bool IsAllowedOverReliable(PacketType type);

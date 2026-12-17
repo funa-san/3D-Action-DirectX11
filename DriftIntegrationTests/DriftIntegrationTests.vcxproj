@@ -83,6 +83,14 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup Label="Tests">
+    <ClCompile Include="..\DirectX113D\Engine\Platform\NetworkClock.cpp" />
+    <ClCompile Include="..\DriftBot\BotCourse.cpp" />
+    <ClCompile Include="..\DriftGameServer\SocketPlatform.cpp" />
+    <ClCompile Include="..\Shared\CarPhysicsCore.cpp" />
+    <ClCompile Include="..\Shared\CourseRoad.cpp" />
+    <ClCompile Include="..\Shared\ItemRules.cpp" />
+    <ClCompile Include="..\Shared\NetworkPacket.cpp" />
+    <ClCompile Include="..\Shared\ReliableChannel.cpp" />
     <ClCompile Include="LoopbackRaceTests.cpp" />
   </ItemGroup>
   <ItemGroup Label="Server (everything except main.cpp)">

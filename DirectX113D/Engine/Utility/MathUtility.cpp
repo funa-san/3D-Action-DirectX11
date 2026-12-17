@@ -36,3 +36,37 @@ namespace MathUtility
         return std::sqrt(dx * dx + dz * dz);
     }
 }
+
+float MathUtility::FrameRateIndependentLerp(float factor, float dt)
+{
+    if (factor <= 0.0f) return 0.0f;
+    if (factor >= 1.0f) return 1.0f;
+    return 1.0f - std::pow(1.0f - factor, dt * 60.0f);
+}
+
+float MathUtility::ShortestAngleDeltaDeg(float from, float to)
+{
+    float diff = std::fmod(to - from + 180.0f, 360.0f);
+    if (diff < 0.0f) diff += 360.0f;
+    return diff - 180.0f;
+}
+
+float MathUtility::WrapDegrees(float degrees)
+{
+    float wrapped = std::fmod(degrees, 360.0f);
+    if (wrapped < 0.0f) wrapped += 360.0f;
+    return wrapped;
+}
+
+TransformData MathUtility::LerpTransform(const TransformData& from, const TransformData& to, float t)
+{
+    TransformData result;
+    result.posX = std::lerp(from.posX, to.posX, t);
+    result.posY = std::lerp(from.posY, to.posY, t);
+    result.posZ = std::lerp(from.posZ, to.posZ, t);
+    result.rotX = std::lerp(from.rotX, to.rotX, t);
+    result.rotY = std::lerp(from.rotY, to.rotY, t);
+    result.rotZ = std::lerp(from.rotZ, to.rotZ, t);
+    result.scale = std::lerp(from.scale, to.scale, t);
+    return result;
+}

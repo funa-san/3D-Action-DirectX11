@@ -86,11 +86,7 @@ public:
      * @brief Soundクラスの唯一のインスタンスを取得する
      * @return Sound& インスタンスの参照
      */
-    static Sound& Instance()
-    {
-        static Sound instance;
-        return instance;
-    }
+    static Sound& Instance();
 
     /**
      * @brief XAudio2 の初期化と、全サウンドファイルの読み込みを行う

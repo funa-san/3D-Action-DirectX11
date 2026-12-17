@@ -28,3 +28,9 @@ CarMotionState TurntableComponent::GetMotionState() const
     state.pose.rotZ += m_offset.pose.rotZ;
     return state;
 }
+
+void TurntableComponent::SetTargetSpinSpeed(float degPerSec, float response)
+{
+    m_targetSpinSpeed = degPerSec;
+    m_spinResponse = response;
+}
